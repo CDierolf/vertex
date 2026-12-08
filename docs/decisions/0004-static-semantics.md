@@ -23,7 +23,7 @@ These leave the following programs undecided. Each is small, and each would be a
 | 3 | `let x = 1` ⏎ `if c { let x = x + 1 … }` | Does the inner initialiser see the outer `x` or the `x` being declared? |
 | 4 | `fn f() -> i64 { while true { return 1 } }` | "Conservative check acceptable" lets one compiler accept this and another reject it. |
 | 5 | `if true { return 1 }` with no `else`, then end of function | Same question; does the checker evaluate constant conditions? |
-| 6 | `return 1` ⏎ `x = 2` | Is code after a `return` an error, a warning, or accepted? Is it type-checked? |
+| 6 | `let mut x = 0` ⏎ `return 1` ⏎ `x = 2` | Is code after a `return` an error, a warning, or accepted? Is it type-checked? |
 | 7 | `fn g() -> i64 { return main() }` | May `main` be called? |
 | 8 | `fn f(a: i64, a: i64) -> i64`, or two functions named `f` | Duplicate parameters and duplicate functions are not mentioned. |
 | 9 | `let b: Bool = 1 < 2 < 3` | Parses under the grammar; the specification does not say it is a type error. |
@@ -65,11 +65,11 @@ Proposed:
   - Nothing else definitely returns: not an `if` without `else`, not a `while`, whatever their conditions.
 
   A body that does not definitely return is an error reported at the function's closing brace. Conditions are never evaluated at compile time.
-- **S6 — Statements after a return.** Statements that follow a definitely-returning statement in the same block are accepted, are fully name- and type-checked, and generate no code. v0.1 has no warnings.
+- **S6 — Statements after a return.** Statements that follow a definitely-returning statement in the same block are accepted, are fully name- and type-checked, and generate no code. A dead statement that fails those checks is still an error: `return 1` followed by `x = 2` with no `x` in scope reports an unknown name, and with an immutable `x` reports an assignment to an immutable name. v0.1 has no warnings.
 - **S7 — Entry point.** The file must contain a function `main` with no parameters and return type `i64`. Its absence, or a `main` with any other signature, is an error. `main` is otherwise an ordinary function and may be called.
 - **S8 — No other diagnostics.** Unused functions, parameters and variables are not reported.
 
-Under these rules the table above resolves as: 1 duplicate declaration; 2 valid, returns 1; 3 the outer `x`; 4 rejected; 5 rejected; 6 accepted, `x = 2` checked and dropped; 7 valid; 8 both errors; 9 type error.
+Under these rules the table above resolves as: 1 duplicate declaration; 2 valid, returns 1; 3 the outer `x`; 4 rejected; 5 rejected; 6 accepted, `x = 2` checked and dropped (and rejected as an unknown name if the `let mut x` line is removed); 7 valid; 8 both errors; 9 type error.
 
 ## Rationale
 - A structural return rule is a dozen lines, needs no IR, and gives every implementation the same answer. Rejecting `while true { return 1 }` is the price; such a function gains a trailing `return`.

@@ -47,7 +47,7 @@ Distinguishable at the wait-status level, but brings back core files and makes t
 ## Decision
 Proposed: **Alternative B**, in five parts.
 
-- **T1 — Mechanism.** A trap writes exactly one line to file descriptor 2 and then terminates the process with `exit_group(70)`. Nothing else is written.
+- **T1 — Mechanism.** The exit status is the guarantee; the message is best effort. A trap (1) blocks SIGPIPE with `rt_sigprocmask`, (2) makes one `write` of the message line to file descriptor 2 and ignores its result, including a short write, and (3) terminates the process with `exit_group(70)`. Nothing else is written. The status is therefore 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears. Without step 1 a broken pipe would kill the process with SIGPIPE before it could exit.
 - **T2 — Messages.** `vertex: trap: division by zero` and `vertex: trap: integer overflow in division`, each followed by a newline. No source location in v0.1.
 - **T3 — Which operations trap.**
 
@@ -71,7 +71,7 @@ The value 70 is the conventional `EX_SOFTWARE` status. An earlier draft proposed
 
 ## Consequences and risks
 - A trap is identified by the pair (status 70, message on standard error). A program whose `main` returns 70 exits with the same status and an empty standard error. Tests must check both.
-- The generated program needs a `write` system call, a few message bytes in a read-only mapping, and a guard before every `/` and `%`. No optimisation removes guards in v0.1.
+- The generated program needs `rt_sigprocmask` and `write` system calls, a few message bytes in a read-only mapping, and a guard before every `/` and `%`. No optimisation removes guards in v0.1.
 - Trap messages carry no source location; a later ADR can add one.
 - The statement on stack exhaustion admits a failure mode the language does not define. A guaranteed stack check belongs with the runtime design (VTX-013).
 
@@ -80,4 +80,4 @@ Conformance fixtures, each asserting status and standard error:
 `1 / 0`, `1 % 0`, `(-9223372036854775807 - 1) / -1` trap with their messages;
 `(-9223372036854775807 - 1) % -1` returns 0;
 `false && (1 / 0 == 0)` and `true || (1 / 0 == 0)` do not trap;
-`return 70` exits 70 with nothing on standard error; `return -1` exits 255.
+`return 70` exits 70 with nothing on standard error; `return -1` exits 255. Each trapping fixture is also run with standard error closed (`2>&-`) and with standard error connected to a pipe whose reader has exited; both must exit 70. The SIGPIPE behaviour in T1 is reasoned from the kernel's documented semantics and has not yet been run on the host; it must be confirmed by these two fixtures before the ADR's validation is considered met.
