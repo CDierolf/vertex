@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "note": "Proposed assignments only; coordinator must confirm availability and owner gates. Later planning tasks are not authorization to implement future releases.",
+  "tasks": [
+    {
+      "id": "VTX-001",
+      "title": "Review and accept v0.1 language semantics",
+      "depends_on": [],
+      "allowed_paths": [
+        "docs/specification/",
+        "docs/decisions/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Resolve statement termination, literal ranges, Bool and error semantics; owner accepts grammar/spec.",
+      "status": "spec_required",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-002",
+      "title": "Review ABI, IR and ELF architecture",
+      "depends_on": [
+        "VTX-001"
+      ],
+      "allowed_paths": [
+        "docs/architecture/compiler.md",
+        "docs/decisions/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Define stack layout, call convention, IR invariants, encoding and ELF format; owner accepts design.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-003",
+      "title": "Bootstrap Rust workspace and CI",
+      "depends_on": [
+        "VTX-001",
+        "VTX-002"
+      ],
+      "allowed_paths": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "compiler/",
+        "tools/cli/",
+        ".github/workflows/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Workspace builds; formatter, lint and test commands run in Linux CI; module interfaces documented.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-004",
+      "title": "Lexer and source diagnostics",
+      "depends_on": [
+        "VTX-003"
+      ],
+      "allowed_paths": [
+        "compiler/lexer/",
+        "compiler/diagnostics/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Tokenizes all accepted syntax with spans; malformed token/overflow tests; token interface agreed.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-005",
+      "title": "ELF writer and encoder",
+      "depends_on": [
+        "VTX-003"
+      ],
+      "allowed_paths": [
+        "compiler/codegen/x86_64/",
+        "compiler/codegen/elf/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Emit known instruction bytes and minimal runnable ELF; validate permissions, bounds and fixups.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-006",
+      "title": "AST and parser",
+      "depends_on": [
+        "VTX-004"
+      ],
+      "allowed_paths": [
+        "compiler/ast/",
+        "compiler/parser/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Pratt precedence and accepted grammar; source spans; negative tests.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-007",
+      "title": "Semantic analysis and type checker",
+      "depends_on": [
+        "VTX-006"
+      ],
+      "allowed_paths": [
+        "compiler/semantic/",
+        "compiler/types/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Name resolution, mutability, type checking, returns and entry point validated.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-008",
+      "title": "Typed IR and lowering",
+      "depends_on": [
+        "VTX-007",
+        "VTX-002"
+      ],
+      "allowed_paths": [
+        "compiler/ir/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Verified basic blocks, operations, branches, calls, short circuit and typed locals.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-009",
+      "title": "Native code generation",
+      "depends_on": [
+        "VTX-005",
+        "VTX-008"
+      ],
+      "allowed_paths": [
+        "compiler/codegen/x86_64/",
+        "compiler/codegen/elf/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Verified IR emits machine code; calling convention and recursive factorial correct.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-010",
+      "title": "Compiler CLI integration",
+      "depends_on": [
+        "VTX-009"
+      ],
+      "allowed_paths": [
+        "tools/cli/",
+        "compiler/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "vertex check and build; diagnostic failures leave no new artifact; direct ELF output.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-011",
+      "title": "End-to-end conformance and independent review",
+      "depends_on": [
+        "VTX-010"
+      ],
+      "allowed_paths": [
+        "tests/conformance/",
+        "examples/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Factorial exit 120, all required valid/invalid tests, ELF inspection, deterministic rebuild; evidence for owner release gate.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-012",
+      "title": "Memory/type system RFCs",
+      "depends_on": [
+        "VTX-011"
+      ],
+      "allowed_paths": [
+        "docs/rfcs/",
+        "docs/specification/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Evaluate ownership, GC/reference counting, errors, generics and aggregates; approved roadmap for v0.2.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-013",
+      "title": "Runtime and concurrency design",
+      "depends_on": [
+        "VTX-012"
+      ],
+      "allowed_paths": [
+        "docs/architecture/",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Accepted memory, cancellation, task scheduling and platform interface decisions before runtime work.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-014",
+      "title": "Web runtime design and implementation plan",
+      "depends_on": [
+        "VTX-013"
+      ],
+      "allowed_paths": [
+        "docs/architecture/web-ui.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Define HTTP, routing, TLS boundary and SSR acceptance before implementation.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-015",
+      "title": "ORM and database implementation plan",
+      "depends_on": [
+        "VTX-014"
+      ],
+      "allowed_paths": [
+        "docs/architecture/data.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Typed schema/query IR, PostgreSQL integration, migrations and reactive invalidation contracts.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-016",
+      "title": "Reactive UI and browser backend plan",
+      "depends_on": [
+        "VTX-015"
+      ],
+      "allowed_paths": [
+        "docs/architecture/web-ui.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Define component state, event protocol, incremental DOM, Wasm and isolation tests.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-017",
+      "title": "Platform and self-host planning",
+      "depends_on": [
+        "VTX-016"
+      ],
+      "allowed_paths": [
+        "docs/architecture/platform.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Scope auth/jobs/cache/observe/tooling/self-host work into independent release-specific tasks.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    }
+  ]
+}

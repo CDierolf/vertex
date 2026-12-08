@@ -1,0 +1,27 @@
+(* PROPOSED: normalize line/semicolon terminators before parsing; finalize in VTX-001 *)
+program = { function }, EOF ;
+function = "fn", identifier, "(", [ params ], ")", "->", type, block ;
+params = param, { ",", param } ;
+param = identifier, ":", type ;
+type = "i64" | "Bool" ;
+block = "{", { statement }, "}" ;
+statement = declaration, terminator
+          | assignment, terminator
+          | "return", expression, terminator
+          | "if", expression, block, [ "else", block ]
+          | "while", expression, block
+          | expression, terminator ;
+declaration = "let", [ "mut" ], identifier, [ ":", type ], "=", expression ;
+assignment = identifier, "=", expression ;
+expression = logical_or ;
+logical_or = logical_and, { "||", logical_and } ;
+logical_and = equality, { "&&", equality } ;
+equality = comparison, { ("==" | "!="), comparison } ;
+comparison = sum, { ("<" | "<=" | ">" | ">="), sum } ;
+sum = product, { ("+" | "-"), product } ;
+product = unary, { ("*" | "/" | "%"), unary } ;
+unary = ("-" | "!"), unary | primary ;
+primary = integer | "true" | "false" | identifier, [ "(", [ args ], ")" ]
+        | "(", expression, ")" ;
+args = expression, { ",", expression } ;
+terminator = ";" | NEWLINE | BEFORE_BLOCK_END ;
