@@ -17,7 +17,7 @@ Status: `independent_review`. Waiting for an independent review and for owner de
 | 3 | Which line breaks end a statement; calls as the only expression statements; `else if` | ADR-0002 | Accept D1–D5; D5 is new syntax and can be struck |
 | 4 | Identifier and literal rules; reject `-9223372036854775808`; `i64` versus `Bool` spelling | ADR-0003 | Accept L1–L8; the spelling question has no recommendation |
 | 5 | Scopes, one namespace, structural return rule | ADR-0004 | Accept S1–S8; S2 (parameters share the body scope) is the most debatable |
-| 6 | Trap mechanism, status 101, `minimum % -1` is 0 | ADR-0005 | Accept T1–T5; the number is arbitrary |
+| 6 | Trap mechanism, status 70, `minimum % -1` is 0 | ADR-0005 | Accept T1–T5; the number is arbitrary |
 | 7 | Diagnostic line format, compiler exit statuses, output-file rules | ADR-0006 | Accept O1–O7 and the kind identifier |
 | 8 | Registry of record: `board.json` or GitHub issues | PLAYBOOK.md says both | `board.json` until there is a reason to move |
 | 9 | Protect `main` on GitHub | AGENTS.md assumes it | Yes, require a pull request |
@@ -175,6 +175,37 @@ I am the proposed reviewer of VTX-002, so I have written no ADRs for it. These a
 - **A8 — Exit.** `exit_group` (231) rather than `exit` (60).
 - **A9 — Encoder verification.** The conformance README offers "known instruction byte sequences or an independent disassembler". `objdump` 2.46 is on this host; CI would need binutils.
 
+## Addendum — backend cross-check
+A second Claude subagent read the backend design with fresh context. It is a same-vendor cross-check, **not** an independent review. It confirmed A1–A9 and discrepancies 2–5 and 7, corrected two of my proposals, and added the points below. Where it says "observed", it ran its own probes on this host; I have not re-run them.
+
+Corrections already applied on this branch:
+
+- ADR-0005 proposed trap status 101. A panicking Rust compiler and a failing `cargo test` also exit 101. The proposal is now 70.
+- ADR-0006 promised status 3 for internal compiler errors, but a Rust panic exits 101 unless the CLI intercepts it. O6 now says so.
+- I wrote that VTX-004 and VTX-005 "share nothing except the diagnostics and span types". That was wrong; see discrepancy 13.
+
+More input for VTX-002:
+
+- **A10 — Operation set.** `compiler.md` lists "constants, load/store, arithmetic, comparisons, calls". Negation, `!`, Bool equality, separate division and remainder, and parameter access are not listed. VTX-005 starts before any IR exists and needs the instruction list derived from a closed table.
+- **A11 — Dead and unterminated blocks.** `if c { return 1 } else { return 2 }` leaves a join block with no predecessor. Either the lowerer applies ADR-0004 S5 and never opens it, or the IR gains an `unreachable` terminator. The verifier must know which.
+- **A12 — Type checker output.** "Typed AST" (PLAYBOOK.md) is defined nowhere, and it is the interface between VTX-007 and VTX-008, which have different primaries.
+- **A13 — Argument order.** The specification requires left-to-right evaluation; System V puts the seventh argument at the lowest stack address. Evaluate all arguments into homes first, then place them. ADR-0005's two messages make the order testable: `f(1 / 0, minimum / -1)` must report division by zero.
+- **A14 — More than six parameters, if rejected.** It must be a positioned diagnostic from the type checker and a stated limit in the specification, not a backend failure.
+- **A15 — ABI conformance is invisible to the suite.** With no external calls, a misaligned stack never changes an exit status. It needs byte-level tests on prologues and call sites, or a debug alignment check.
+- **A16 — ELF facts observed.** A segment whose file offset and address disagree modulo the page size is killed at exec. The kernel accepts and maps a writable-and-executable segment, so only the writer and its tests enforce the rule against them. `objdump -d` on a file without section headers prints nothing and exits 0, so a test that checks only its exit status checks nothing.
+- **A17 — Encoding choices.** Byte-exact fixtures need a rule for short versus long displacement and immediate forms. Always-widest is the simple one.
+- **A18 — Reference evaluator.** `compiler.md` defers it to "a later task"; no task exists. If written in Rust it must not use native `%`, which panics on `minimum % -1`.
+
+More discrepancies in the kit:
+
+13. **Concurrent tasks share undeclared files.** In one crate, VTX-004 and VTX-005 both edit `compiler/src/lib.rs`; in several crates, both edit the root `Cargo.toml` and `Cargo.lock`, which only VTX-003 may touch. VTX-003 should pre-create every module declaration.
+14. **The conformance harness has no Cargo home.** Observed: in a virtual workspace `cargo test --workspace` does not run a root `tests/conformance/`. Wiring it in needs files outside VTX-011's paths.
+15. **VTX-005 and VTX-009 have identical paths**, and lowering from IR to machine code has no directory of its own.
+16. **`tests/conformance/README.md` lists no trap fixtures**, and only VTX-011 may edit it. ADR-0005's fixtures need a route in.
+17. **Diagnostics ownership is stated three ways**: the board gives `compiler/diagnostics/` to VTX-004 alone, this handoff says VTX-003 defines the types, and ADR-0006 says VTX-004 fixes the kind list. Proposed: VTX-003 defines span and diagnostic types, VTX-004 the first kinds, later phases add their own.
+18. **Negative tests arrive late.** ROADMAP.md wants them "before adding significant complexity"; the CLI that runs them lands at VTX-010, after code generation. `vertex check` needs only VTX-007.
+19. Small: PLAYBOOK.md's worktree example names `feat/VTX-003-lexer`, but the lexer is VTX-004; `compiler.md` says "no libc required for small programs", implying large ones might; AGENTS.md routes semantics through RFCs while VTX-001 may write only ADRs.
+
 ## Known limitations and outstanding questions
 - Everything here is one model's analysis. Two further read-throughs were run by Claude subagents with fresh context; those are the same vendor and the same coordinator, so they are a cross-check and **not** the independent review the charter requires.
 - The two evidence scripts sit in `docs/handoffs/evidence/`, outside VTX-001's allowed paths (see discrepancy 5). They are throwaway Python, not compiler source.
@@ -194,7 +225,7 @@ None yet. No review has taken place.
 | 5 | VTX-006, 007, 008 | per `board.json` | one worktree each | in sequence after VTX-004 |
 | 6 | VTX-009, 010, 011 | per `board.json` | one worktree each | VTX-009 needs VTX-005 and VTX-008 |
 
-VTX-004 and VTX-005 are the first pair that can run in parallel. They share nothing except the diagnostics and span types, which VTX-003 must define first. Each worktree is created with `git worktree add -b <branch> <path> main` from the accepted `main`.
+VTX-004 and VTX-005 are the first pair that can run in parallel. They need the diagnostics and span types, and every module declaration, to exist before they start (discrepancy 13); VTX-003 must provide both. Each worktree is created with `git worktree add -b <branch> <path> main` from the accepted `main`.
 
 Blocked now: everything after VTX-001, on the owner decisions in the table at the top. No task other than VTX-001 has been claimed.
 
