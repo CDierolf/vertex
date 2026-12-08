@@ -21,6 +21,8 @@ P2 blocks only for violated acceptance criteria, established requirements or doc
 Each actionable finding needs an ID, reviewed SHA, file/line, severity, confidence, requirement, triggering conditions, expected and actual behavior, impact, proposed correction and verification strategy. Provide a minimal reproduction where practical; rigorous static proof is acceptable.
 Confidence: Confirmed (reproduced or conclusively proven), High (strong evidence with limited assumptions), Medium (requires investigation), Low (speculative). Confidence is independent of severity. Low confidence is an investigation request, not a confirmed defect. Credible critical concerns may temporarily block pending investigation; speculation alone is not a confirmed defect.
 
+Canonical findings live in PR review comments, one template per finding; handoffs and PR summaries link to those records.
+
 ## 4. Finding lifecycle
 Reported, Investigating, Confirmed, Disputed, False Positive, Duplicate, Out of Scope, Accepted Risk, Deferred, Fixed, Verified, Overruled. Preserve original findings and disposition history; never silently delete or reclassify to improve statistics.
 
@@ -48,16 +50,16 @@ Scanners, linters and AI reviews are evidence, not authorities. Evaluate reachab
 Inspect corrective commit; verify original defect is addressed, specification compliance, regression coverage, absence of obvious new defects and applicable validation. Distinguish static verification from runtime execution.
 
 ## 12. Completion
-Disposition: Approved; Approved with nonblocking suggestions; Changes requested; Blocked pending investigation; Blocked pending architectural decision. Approval binds to reviewed SHA. Material subsequent changes require review of affected code. Reopen resolved findings only with new evidence or regression.
+Disposition: Approved; Approved with nonblocking suggestions; Changes requested; Blocked pending investigation; Blocked pending architectural decision. Approval binds to reviewed SHA. Material subsequent changes require review of affected code. Reopen resolved findings only with new evidence or regression. Approved dispositions remain in review until merge, then done; changes requested returns to in_progress; investigation or architectural blockers remain in review with the blocker recorded, unless the registry supports a blocked state.
 
 ## 13. Metrics
-Track confirmed findings, false positives, duplicates, overruled findings, escaped defects, verified fixes, turnaround, reopened findings and unresolved disputes. Precision = confirmed / (confirmed + false positives); exclude unresolved findings, report N/A for zero denominator. Metrics are diagnostic, not quotas; do not penalize legitimate uncertainty.
+Track confirmed findings, false positives, duplicates, overruled findings, escaped defects, verified fixes, turnaround, reopened findings and unresolved disputes. Precision = confirmed / (confirmed + false positives); exclude unresolved findings, report N/A for zero denominator. Count distinct defects ever substantiated (including Fixed, Verified, Deferred or Accepted Risk when substantiated); count only explicitly disproven findings as false positives. Overruled findings are classified by evidence, not the ruling alone. Metrics are diagnostic, not quotas; do not penalize legitimate uncertainty.
 
 ## 14. Grievances
 Record repeated false positives, severity inflation, ignored specifications, dismissed verified defects, architectural churn, misrepresented validation and repeated unsupported disputes in GRIPES.md. Focus on evidence and engineering behavior. Owner has final authority.
 
 ## 15. Merge policy
-No unresolved P0/P1 findings may merge. Blocking P2 must be fixed or explicitly accepted by owner. Nonblocking findings may be deferred to tracked issues. Exceptional overrides must document rationale, risk and approver; they do not turn defects into false positives. Required CI and independent review must follow governance.
+No unresolved P0/P1 findings may merge. Blocking P2 must be fixed or explicitly accepted by owner. Nonblocking findings may be deferred in the registry of record. Deferred nonblocking findings, authorized Accepted Risk and documented Overruled dispositions count as resolved for the charter's definition of done; this protocol defines review resolution subject to mandatory governance gates. Exceptional overrides must document rationale, risk and approver; they do not turn defects into false positives. Required CI and independent review must follow governance.
 
 ## 16. Principle
 Neither reviewer nor implementer is automatically right. Specifications, reproducible evidence and observable behavior determine correctness. When insufficient, the owner decides.
