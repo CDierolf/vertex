@@ -58,8 +58,9 @@ Proposed: **Alternative B**, in five parts.
   | `i64 minimum / -1` | trap, integer overflow in division |
   | `i64 minimum % -1` | `0`, no trap |
 
+  The compiler never evaluates operands at compile time: `1 / 0` compiles and traps when executed, and `9223372036854775807 + 1` compiles and wraps.
 - **T4 — Normal exit.** The entry stub calls `main` and passes its result to `exit_group`; the kernel keeps the low 8 bits, so the status is the result modulo 256 (`-1` gives 255).
-- **T5 — Stack exhaustion.** Not a Vertex trap in v0.1. Unbounded recursion ends when the kernel delivers SIGSEGV at the stack guard page. This is documented as an implementation limit and is not part of the conformance suite.
+- **T5 — Stack exhaustion.** Not a Vertex trap in v0.1. Unbounded recursion ends when the kernel delivers SIGSEGV at the stack guard page. This is documented as an implementation limit and is not part of the conformance suite. The v0.1 compiler performs no tail-call elimination, so the outcome does not depend on the shape of the recursion.
 
 The value 101 is arbitrary (it is the status Rust uses for a panic). Any value outside 0–2 and 126–165 would serve; the owner may pick another.
 

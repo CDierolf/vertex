@@ -94,6 +94,8 @@ What the rules do to the corner cases:
 | `x = 1;` ⏎ | one terminator |
 | `x = 1;;` or a line holding only `;` | error (D3) |
 | `x = 1 // note` ⏎ | terminator inserted after `1` |
+| `fn f(` ⏎ `a: i64,` ⏎ `b: i64` ⏎ `) -> i64 {` | valid; D1 counts every parenthesis, not only those in expressions |
+| `if c { } return 2` on one line | valid; a block needs no terminator after it |
 | `f(a, b,)` | error; the draft grammar has no trailing comma and this ADR adds none |
 
 ## Rationale

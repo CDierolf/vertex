@@ -44,7 +44,7 @@ These leave the following programs undecided. Each is small, and each would be a
 Proposed:
 
 - **S1 — One namespace.** Functions and variables share a single namespace. Every function is declared in the file scope and is visible in the whole file regardless of order. Two functions with the same name are an error. A function name may appear only as the callee of a call; a variable may not be called.
-- **S2 — Scopes.** Each block opens a scope nested in the enclosing one. A function's parameters are declared in the scope of its body block, so a top-level `let` with a parameter's name is a duplicate declaration. Two parameters with the same name are an error. A name declared in a block may shadow a name from any enclosing scope, including a function name.
+- **S2 — Scopes.** Each block opens a scope nested in the enclosing one. The grammar has no bare block statement, so nested scopes arise only from `if`, `else` and `while` bodies. A function's parameters are declared in the scope of its body block, so a top-level `let` with a parameter's name is a duplicate declaration. Two parameters with the same name are an error. A name declared in a block may shadow a name from any enclosing scope, including a function name.
 - **S3 — Visibility of `let`.** A `let` binding is in scope from the end of its own statement to the end of its block. Its initialiser therefore sees the enclosing binding of the same name, if one exists. A use before the declaration resolves to an enclosing binding or is an unresolved identifier.
 - **S4 — Types.** An integer literal has type `i64`; `true` and `false` have type `Bool`. `let x = e` gives `x` the type of `e`; with an annotation the types must be equal. There are no conversions. Operators:
 

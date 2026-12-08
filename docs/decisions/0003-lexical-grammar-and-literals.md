@@ -38,10 +38,10 @@ Proposed:
 
 - **L1 — Encoding.** Source is UTF-8. Invalid UTF-8 is an error. Code points above U+007F may appear only inside comments; anywhere else they are an invalid token. A leading byte-order mark is therefore an error.
 - **L2 — Whitespace and line breaks.** Whitespace is space (U+0020) and horizontal tab (U+0009). A line break is `\n` or `\r\n`. A `\r` not followed by `\n`, and every other control character, is an invalid token.
-- **L3 — Comments.** `//` to the end of the line. No block comments. A comment is not a token and does not affect terminator insertion (ADR-0002).
+- **L3 — Comments.** `//` up to, but not including, the next line break. Any other code point may appear inside a comment; L2's restrictions apply outside comments. No block comments. A comment is not a token and does not affect terminator insertion (ADR-0002).
 - **L4 — Identifiers.** `[A-Za-z_][A-Za-z0-9_]*`, case-sensitive, excluding reserved words. The single character `_` is reserved and is not an identifier.
 - **L5 — Reserved words.** Exactly the specification's list: `fn let mut if else while return true false i64 Bool`. No words are reserved for future use.
-- **L6 — Integer literals.** `0`, or a nonzero decimal digit followed by decimal digits. No sign, separators, prefixes or suffixes. A literal with a leading zero (`007`) is an error. A digit sequence directly followed by a letter or `_` (`123abc`, `1_000`) is one invalid token. The value must be at most `9223372036854775807`; a larger literal is an error reported at the literal.
+- **L6 — Integer literals.** `0`, or a nonzero decimal digit followed by decimal digits. No sign, separators, prefixes or suffixes. A literal with a leading zero (`007`) is an error. A digit sequence directly followed by a letter or `_` (`123abc`, `1_000`) is one invalid token. The value must be at most `9223372036854775807`; a larger literal is an error reported by the lexer, and its span is the literal alone.
 - **L7 — Minimum negative literal.** Alternative (a): rejected. `-9223372036854775808` is the unary minus applied to an out-of-range literal and reports the L6 error.
 - **L8 — Tokens.** Longest match. Punctuation and operators: `( ) { } , : ; -> = == != < <= > >= + - * / % ! && ||`. A single `&` or `|` is an invalid token.
 

@@ -231,6 +231,8 @@ CASES = [
     ("else if chain", body("if a { return 1 } else if b { return 2 } else { return 3 }")),
     ("1 + 2 as a statement", body("1 + 2")),
     ("f(1) as a statement", body("f(1)")),
+    ("multi-line parameter list", "fn f(\na: i64,\nb: i64\n) -> i64 { return a }\n"),
+    ("if c { } return 2", "fn main() -> i64 { if c { } return 2 }\n"),
 ]
 
 

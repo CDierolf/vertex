@@ -42,6 +42,19 @@ Proposed:
   ```
 
   `<line>` and `<column>` are 1-based and locate the first byte of the diagnostic's span. `<column>` counts bytes from the start of the line. Lines after the header (source snippet, underline) are optional and not normative.
+  Position reported for each required error class:
+
+  | Error | Position |
+  | --- | --- |
+  | invalid token, out-of-range literal | first byte of the token |
+  | missing closing brace or other syntax error | the token found where another was required; end of file if none |
+  | unknown name, not a function, wrong arity | the identifier (the callee, for arity) |
+  | duplicate declaration | the name in the second declaration |
+  | assignment to an immutable name | the assignment target |
+  | type mismatch | first byte of the expression that has the wrong type |
+  | missing return | the function's closing brace |
+  | wrong `main` signature | the name `main` in its declaration |
+  | absent `main` | 1:1 |
 - **O5 — Error count.** The compiler must report the first error in source order within the first phase that fails. It may report more. Each negative conformance fixture contains exactly one error, and tests assert only the first header line.
 - **O6 — Compiler exit status.** 0 success; 1 the source program was rejected; 2 usage or I/O error (bad arguments, unreadable input, unwritable output); 3 internal compiler error, including an IR verification failure.
 - **O7 — `vertex check`.** Same diagnostics and exit statuses as `build`; never writes a file.
