@@ -2,11 +2,11 @@
 
 Task ID: VTX-001, plus START_HERE.md steps 1–3 and 5
 Primary: Claude (Claude Code), acting as coordinator
-Reviewer: ChatGPT (proposed). **No review by ChatGPT or anyone else has occurred.**
+Reviewer: ChatGPT. When this handoff was written no review had occurred; ChatGPT's scoped static review of pull request #3 followed on 2026-12-08 (see the addendum at the end).
 Branch: `rfc/VTX-001-v0.1-semantics`
 Base SHA: `f1fe443` (`chore/import-orchestration-kit`: kit import plus MIT license)
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-001 (the commit that holds the ADRs and evidence; this file is committed after it)
-Status: `independent_review`. Waiting for an independent review and for owner decisions.
+Status: `independent_review`. The text below is the handoff as first written, on 2026-12-07; the addendum at the end records what has happened since, including that the decisions in the next table are now delegated.
 
 ## What the owner needs to decide
 
@@ -231,3 +231,88 @@ Blocked now: everything after VTX-001, on the owner decisions in the table at th
 
 ## Owner approval if applicable
 Pending. See the table at the top.
+
+## Addendum — acceptance pull request (2026-12-08)
+
+### What happened after this handoff was written
+- ChatGPT reviewed pull request #3 (this branch) and filed REV-CGPT-001, 002 and 003. 001 and 002 were confirmed and fixed in ADR-0004 and ADR-0005; 003 (handoff paths outside `allowed_paths`) was resolved by the governance change in pull request #7. ChatGPT's final disposition, at `c4dc513`: no remaining blocking finding, a scoped static review, no executed tests claimed.
+- Pull request #3 was merged into `main` as `9b0787a`, with the ADRs still marked Proposed.
+- Pull request #7 (`458c206`) put the owner's delegation into `GOVERNANCE.md`: architecture decisions, ADR acceptance and merges rest with Claude and ChatGPT, and foundational changes need the documented agreement of both. Decisions 3 to 7 in the table at the top are therefore no longer waiting for the owner.
+
+### What the acceptance pull request (#8) changes
+Branch `rfc/VTX-001-accept-spec`, base `458c206`.
+
+- ADR-0002 to ADR-0006: status Accepted, headers moved to the current template, sentences that deferred to the owner removed.
+- `docs/specification/language-v0.1.md`: rewritten from the ADRs, one sentence per line, each rule tagged with its decision.
+- `docs/specification/grammar.ebnf`: the ADR-0002 statement grammar and the ADR-0003 lexical productions.
+- `docs/handoffs/evidence/VTX-001-grammar-check.py`: reports the error positions the specification now fixes, and five more cases.
+- `orchestration/tasks/board.json`: VTX-001 only.
+
+ADR-0001 (Rust bootstrap, direct ELF output) is not touched. It is an architecture decision and belongs with VTX-002.
+
+### Decisions in #8 that pull request #3 did not contain
+These are new and have not been reviewed by anyone. Merging #8 accepts them along with the rest.
+
+| # | Decision | Where |
+| --- | --- | --- |
+| 1 | The type names stay `i64` and `Bool` in v0.1; making them uniform is left open until a release promises compatibility | ADR-0003 L9 |
+| 2 | Diagnostics carry a kind identifier, `error[<kind>]`, and the thirteen kinds are fixed now rather than in VTX-004 | ADR-0006 O8, specification 6.2 |
+| 3 | `_` alone, a leading zero (`007`) and invalid UTF-8 are reported as `invalid-token` | specification 2.3 and 6.2 |
+| 4 | A function name used as a value is `not-a-value`; an assignment to a parameter or a function name is `immutable-assignment` | specification 6.2 |
+| 5 | An inserted terminator is positioned at the byte after the token that caused it; end of file is one past the last byte | specification 2.4 and 3.1 |
+| 6 | An identifier that begins a statement and is not followed by `=` or `(` is reported at the identifier, not at the next token | specification 3.1 |
+| 7 | Which expression a `type-mismatch` points at, per construct | specification 4.2 |
+| 8 | `<path>` in a diagnostic is the path as given on the command line; tests assert path, position and kind only | ADR-0006 O4 and O5 |
+| 9 | The phases of O5 are decoding, lexing, parsing and checking, each over the whole file, so a lexical error anywhere is reported before any syntax error | specification 6.2 |
+| 10 | An expression in which an error was reported has no type and causes no further diagnostic; after a duplicate declaration the first declaration stands; with several functions named `main` the signature rule applies to the first | specification 4.1, 4.2, 4.4 |
+
+### Commands and observed results
+```text
+$ /usr/bin/python3 -I orchestration/check_board.py
+Validated 17 tasks; dependency graph is acyclic.
+Tasks with completed prerequisites (approval may still be required):
+
+$ /usr/bin/python3 -I docs/handoffs/evidence/VTX-001-grammar-check.py examples/factorial.vtx
+draft grammar,    factorial.vtx: reject at 1:30: expected an expression, found `NL`
+proposed grammar, factorial.vtx: accept
+proposed  { return 1 } on one line   accept
+proposed  let a = 1 let b = 2        reject at 2:11: missing statement terminator
+proposed  x = a + / b                accept
+proposed  x = a / + b                reject at 3:1: only a call may be used as a statement
+proposed  x = a / - b                reject at 3:1: only a call may be used as a statement
+proposed  return / x                 accept
+proposed  let x = / 5                accept
+proposed  f(a, / b)                  accept
+proposed  f / (a)                    reject at 2:1: only a call may be used as a statement
+proposed  if c / {                   reject at 2:5: expected `{`, found `TERM`
+proposed  fn f() -> i64 / {          reject at 1:17: expected `{`, found `TERM`
+proposed  } / else {                 accept
+proposed  else / {                   accept
+proposed  x = 1; then line break     accept
+proposed  x = 1;;                    reject at 2:7: empty statement
+proposed  a line holding only ;      reject at 3:1: empty statement
+proposed  x = 1 // note              accept
+proposed  f(a, b,)                   reject at 2:8: expected an expression, found `)`
+proposed  else if chain              accept
+proposed  1 + 2 as a statement       reject at 2:1: only a call may be used as a statement
+proposed  f(1) as a statement        accept
+proposed  multi-line parameter list  accept
+proposed  if c { } return 2          accept
+proposed  x == 1 as a statement      reject at 2:1: only a call may be used as a statement
+proposed  f(1) + 2 as a statement    reject at 2:6: missing statement terminator
+proposed  let x: i64 / = 5           reject at 2:11: expected `=`, found `TERM`
+proposed  no closing brace, final \n reject at 3:1: expected `}`, found end of file
+proposed  no closing brace, no \n    reject at 2:9: expected `}`, found end of file
+```
+
+Each case body sits on line 2 of a small wrapper function, so a position of 2:1 is the first token of the statement under test.
+The first 25 lines match the run recorded above except two: `x = a / + b` has the same position and a different message, and `fn f() -> i64 / {` was 1:15 and is now 1:17, which follows decision 5.
+
+### Limitations
+- No compiler exists. Every rule in the specification is untested against generated code; the recogniser covers only ADR-0002 and the positions in sections 2.4 and 3.1.
+- The recogniser does not implement the ADR-0003 token rules, the type rules or the diagnostic kinds.
+- The specification was checked against the five ADRs by its author and by one Claude subagent with fresh context. That is a cross-check from the same vendor and the same coordinator, **not** an independent review. It reported one contradiction (the position of an `invalid-token`), two overlapping kinds for an assignment to a function name, the undefined phases of O5, cascading type errors, and four smaller gaps; all were closed in the specification, and decisions 9 and 10 above come from it.
+- `tests/conformance/README.md` still says "verify diagnostic span" without the kind identifier. It is outside VTX-001's allowed paths and is left for VTX-011.
+
+### Next
+When #8 is merged: VTX-001 moves to `done` in a board-only change, which makes VTX-002 (ChatGPT primary) startable under `check_board.py`. VTX-003 still waits for VTX-002 and for ADR-0001.
