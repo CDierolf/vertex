@@ -13,11 +13,11 @@ Repository state, accepted specifications and ADRs are authoritative; chat histo
 - Use a dedicated branch/worktree. Do not modify another contributor's active work or shared interfaces without coordination.
 - Implement only the task scope. Add positive, negative and regression tests. Run actual checks; disclose skipped or unavailable checks.
 - Create an engineering handoff with commit SHA, commands/results, limitations and review requests. Reviewer independently inspects the diff and reruns relevant tests; do not manufacture approvals or results.
-- Resolve findings and pass CI. Owner approval is required for foundational changes and merging to protected main. No self-approval or force-pushing shared branches. Never delete work or overwrite secrets.
+- Resolve findings and pass CI. Foundational changes and merges follow delegated authority and independent review under GOVERNANCE.md; owner-reserved decisions require owner approval. No self-approval or force-pushing shared branches. Never delete work or overwrite secrets.
 - If blocked, document exact blocker and the smallest decision needed. Continue unrelated authorized ready tasks where possible.
 
 ## Architecture governance
-Use RFCs for new syntax, semantics, memory/concurrency, ABI/IR changes, security boundaries, reactivity or SQL semantics, and breaking changes. Use ADRs for significant implementation/architecture decisions. Mark records Proposed, Accepted, Rejected, Superseded or Deprecated, including reviewer/owner decision. Only accepted decisions are binding. Routine bug fixes may use the abbreviated issue/PR workflow.
+Use RFCs for new syntax, semantics, memory/concurrency, ABI/IR changes, security boundaries, reactivity or SQL semantics, and breaking changes. Use ADRs for significant implementation/architecture decisions. Mark records Proposed, Accepted, Rejected, Superseded or Deprecated, including reviewer and delegated decision or owner decision as applicable. Only accepted decisions are binding. Routine bug fixes may use the abbreviated issue/PR workflow.
 
 ## Quality gates
 - Defined semantics and useful source diagnostics; no silent grammar changes.
