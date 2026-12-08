@@ -47,7 +47,7 @@ Distinguishable at the wait-status level, but brings back core files and makes t
 ## Decision
 Proposed: **Alternative B**, in five parts.
 
-- **T1 — Mechanism.** A trap writes exactly one line to file descriptor 2 and then terminates the process with `exit_group(101)`. Nothing else is written.
+- **T1 — Mechanism.** A trap writes exactly one line to file descriptor 2 and then terminates the process with `exit_group(70)`. Nothing else is written.
 - **T2 — Messages.** `vertex: trap: division by zero` and `vertex: trap: integer overflow in division`, each followed by a newline. No source location in v0.1.
 - **T3 — Which operations trap.**
 
@@ -62,7 +62,7 @@ Proposed: **Alternative B**, in five parts.
 - **T4 — Normal exit.** The entry stub calls `main` and passes its result to `exit_group`; the kernel keeps the low 8 bits, so the status is the result modulo 256 (`-1` gives 255).
 - **T5 — Stack exhaustion.** Not a Vertex trap in v0.1. Unbounded recursion ends when the kernel delivers SIGSEGV at the stack guard page. This is documented as an implementation limit and is not part of the conformance suite. The v0.1 compiler performs no tail-call elimination, so the outcome does not depend on the shape of the recursion.
 
-The value 101 is arbitrary (it is the status Rust uses for a panic). Any value outside 0–2 and 126–165 would serve; the owner may pick another.
+The value 70 is the conventional `EX_SOFTWARE` status. An earlier draft proposed 101; it was dropped because a panicking Rust compiler and a failing `cargo test` both exit 101, which would make CI logs ambiguous. Any value outside 0–3, 101 and 126–165 would serve; the owner may pick another.
 
 ## Rationale
 - Guards are needed regardless of the choice for `%`, because a bare `idiv` faults on `INT64_MIN % -1`; once guards exist, a message costs one small shared routine.
@@ -70,7 +70,7 @@ The value 101 is arbitrary (it is the status Rust uses for a panic). Any value o
 - An ordinary exit keeps the conformance harness simple: it compares a status and a line of text.
 
 ## Consequences and risks
-- A trap is identified by the pair (status 101, message on standard error). A program whose `main` returns 101 exits with the same status and an empty standard error. Tests must check both.
+- A trap is identified by the pair (status 70, message on standard error). A program whose `main` returns 70 exits with the same status and an empty standard error. Tests must check both.
 - The generated program needs a `write` system call, a few message bytes in a read-only mapping, and a guard before every `/` and `%`. No optimisation removes guards in v0.1.
 - Trap messages carry no source location; a later ADR can add one.
 - The statement on stack exhaustion admits a failure mode the language does not define. A guaranteed stack check belongs with the runtime design (VTX-013).
@@ -80,4 +80,4 @@ Conformance fixtures, each asserting status and standard error:
 `1 / 0`, `1 % 0`, `(-9223372036854775807 - 1) / -1` trap with their messages;
 `(-9223372036854775807 - 1) % -1` returns 0;
 `false && (1 / 0 == 0)` and `true || (1 / 0 == 0)` do not trap;
-`return 101` exits 101 with nothing on standard error; `return -1` exits 255.
+`return 70` exits 70 with nothing on standard error; `return -1` exits 255.

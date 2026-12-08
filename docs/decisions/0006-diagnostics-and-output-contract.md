@@ -56,7 +56,7 @@ Proposed:
   | wrong `main` signature | the name `main` in its declaration |
   | absent `main` | 1:1 |
 - **O5 — Error count.** The compiler must report the first error in source order within the first phase that fails. It may report more. Each negative conformance fixture contains exactly one error, and tests assert only the first header line.
-- **O6 — Compiler exit status.** 0 success; 1 the source program was rejected; 2 usage or I/O error (bad arguments, unreadable input, unwritable output); 3 internal compiler error, including an IR verification failure.
+- **O6 — Compiler exit status.** 0 success; 1 the source program was rejected; 2 usage or I/O error (bad arguments, unreadable input, unwritable output); 3 internal compiler error, including an IR verification failure. The CLI must turn a Rust panic into status 3 (panic hook or `catch_unwind`); left alone, a panic exits 101.
 - **O7 — `vertex check`.** Same diagnostics and exit statuses as `build`; never writes a file.
 
 Open sub-question for the owner: should the header carry a stable kind identifier (`error[unknown-name]: …`) so tests do not depend on message wording? Recommended yes, with the list of identifiers fixed in VTX-004 alongside the diagnostics interface.
