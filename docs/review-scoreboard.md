@@ -10,6 +10,9 @@ Initial baseline; no reviews measured yet. See CODE_REVIEW.md and GRIPES.md.
 | Escaped defects | 0 | 0 |
 | Verified fixes | 0 | 0 |
 | Review precision | N/A | N/A |
-| Architectural grievances upheld | 0 | 0 |
+| Duplicates | 0 | 0 |
+| Review turnaround | N/A | N/A |
+| Reopened findings | 0 | 0 |
+| Unresolved disputes | 0 | 0 |
 
-Update only from documented dispositions. Metrics are diagnostic, not quotas.
+Derive from canonical PR finding records; do not maintain independent manual counts. Grievances are tracked separately. Metrics are diagnostic, not quotas.
