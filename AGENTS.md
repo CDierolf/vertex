@@ -32,3 +32,7 @@ Use RFCs for new syntax, semantics, memory/concurrency, ABI/IR changes, security
 Definition of done: accepted criteria demonstrated, tests pass, relevant docs updated, review findings resolved, required approvals recorded, integrated after review. Code generation alone is not completion.
 
 See orchestration/PLAYBOOK.md for operational coordination and docs/handoffs/TEMPLATE.md for evidence format.
+
+## Mandatory engineering priorities
+
+Read PILLARS.md before every engineering assignment and review. Apply its ordered priorities to design, implementation, RFCs, ADRs and disputes. Read and follow CODE_REVIEW.md when present; do not treat unmerged proposals as binding policy.
