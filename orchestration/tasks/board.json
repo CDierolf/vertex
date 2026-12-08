@@ -13,12 +13,12 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
       "acceptance": "Resolve statement termination, literal ranges, Bool and error semantics; owner accepts grammar/spec.",
-      "status": "spec_required",
-      "base_sha": null,
-      "branch": null,
-      "head_sha": null,
+      "status": "independent_review",
+      "base_sha": "f1fe443",
+      "branch": "rfc/VTX-001-v0.1-semantics",
+      "head_sha": "c4dc513",
       "review": null,
-      "blocker": null
+      "blocker": "Awaiting independent review (ChatGPT proposed; none has occurred) and owner decisions on ADR-0001..0006. See docs/handoffs/VTX-001-coordinator-review.md."
     },
     {
       "id": "VTX-002",
