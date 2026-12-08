@@ -1,13 +1,13 @@
 # Multi-agent orchestration playbook
 
 ## Roles
-Owner: architectural approval, priorities, merge authorization.
+Owner: ultimate authority and reserved decisions; delegated engineering authority follows GOVERNANCE.md.
 Coordinator: maintains task dependency graph, claims and interface contracts; proposes review assignments. Initially Claude Code, interchangeable later.
 Primary: implementation and evidence; reviewer: independent verification and adversarial review. ChatGPT/Claude alternate roles. No assumption that either can launch or message the other. If unavailable, human relays the handoff or reviews. Do not mislabel a self-review as independent.
 
 ## Task state machine
 backlog -> spec_required -> ready -> in_progress -> independent_review -> validation -> awaiting_approval -> done
-Any blocked task records blocker and prerequisite; review rejection returns to in_progress. A task is ready only when prerequisites are done, relevant specifications accepted and allowed paths/interfaces defined. Coordinator updates registry in one serialized branch/PR; avoid parallel edits to the board. GitHub issue/board may replace registry if documented, not duplicate independently.
+Any blocked task records blocker and prerequisite; review rejection returns to in_progress. A task is ready only when prerequisites are done, relevant specifications accepted and allowed paths/interfaces defined. Tasks may propose changes to their own board object; coordinator serializes integration and resolves conflicts. GitHub issue/board may replace registry if documented, not duplicate independently.
 
 ## Dispatch
 1. Read registry, git status and accepted ADRs. Select earliest unblocked task (priority and dependencies).
@@ -15,7 +15,7 @@ Any blocked task records blocker and prerequisite; review rejection returns to i
 3. Create isolated worktree from accepted base (example commands below). Don't reset a dirty branch.
 4. Primary commits focused changes and creates a handoff from template.
 5. Reviewer checks out exact commit, inspects specs/diff, reproduces checks, reports findings with severity and file/line references.
-6. Resolve findings, run CI again on updated SHA; review evidence must match final SHA. Owner authorizes merge; update task status only after integration.
+6. Resolve findings, run CI again on updated SHA; review evidence must match final SHA. Independent reviewer authorizes and performs merge under GOVERNANCE.md; update task status only after integration.
 7. Sync ready dependencies with new main; resolve conflicts normally; never discard someone else's changes.
 
 Example (replace task number/base with actual assignment):
