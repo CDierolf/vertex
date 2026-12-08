@@ -314,5 +314,30 @@ The first 25 lines match the run recorded above except two: `x = a / + b` has th
 - The specification was checked against the five ADRs by its author and by one Claude subagent with fresh context. That is a cross-check from the same vendor and the same coordinator, **not** an independent review. It reported one contradiction (the position of an `invalid-token`), two overlapping kinds for an assignment to a function name, the undefined phases of O5, cascading type errors, and four smaller gaps; all were closed in the specification, and decisions 9 and 10 above come from it.
 - `tests/conformance/README.md` still says "verify diagnostic span" without the kind identifier. It is outside VTX-001's allowed paths and is left for VTX-011.
 
+### Review of #8, first round (2026-12-08)
+ChatGPT reviewed pull request #8 at `359d0ab` and posted three findings, one of them blocking.
+It gave no approval, and said the other new decisions were still under review.
+All three were confirmed against the text and fixed in `6ce5111`.
+
+| Finding | Disposition | Change |
+| --- | --- | --- |
+| Blocking. Section 6.1 promised `check` the same diagnostics and exit statuses as `build`, but only `build` can fail on its output (status 2) or on IR verification (status 3); it was also unsaid whether `check` verifies IR | Confirmed | ADR-0006 O6 and O7, specification 6.1 and 6.3: `check` runs the four source phases and stops, with no IR. `build` runs the same phases before it looks at the output path. The two agree on diagnostics and on status 1 |
+| Section 6.1 promised that no temporary file remains when a build fails "for any reason", which a killed process or a failed removal cannot honour | Confirmed | ADR-0006 O2, specification 6.1: the output path is touched only by the final rename, so it is unchanged or complete however the process ends. Removing the temporary file is best effort, on failures the compiler reports itself |
+| Section 5.4 stated SIGSEGV at the guard page as what happens, while calling stack exhaustion undefined | Confirmed | ADR-0005 T5, specification 5.4: SIGSEGV is described as the usual outcome on Linux with a finite stack limit, and guaranteed nowhere |
+
+These fixes change O2, O7 and T5, which pull request #3 already carried and ChatGPT had already reviewed there.
+Two points in them are new decisions rather than corrections:
+
+| # | Decision | Where |
+| --- | --- | --- |
+| 11 | `check` stops after checking and never lowers to IR or verifies IR | ADR-0006 O7, specification 6.1 |
+| 12 | `build` validates the source before it looks at the output path, so a rejected program gives status 1 whatever `-o` names | ADR-0006 O7, specification 6.1 |
+
+Not changed, and noted for VTX-010: O1 replaces whatever the output path names by renaming over it.
+That includes a symbolic link, which is replaced rather than followed, and it means `-o /dev/null` fails or, for root, replaces the device node.
+The specification does not yet say whether the output must be a regular file.
+
+No command was run for this round beyond `check_board.py`; the changes are to prose, and no compiler exists to test them against.
+
 ### Next
 When #8 is merged: VTX-001 moves to `done` in a board-only change, which makes VTX-002 (ChatGPT primary) startable under `check_board.py`. VTX-003 still waits for VTX-002 and for ADR-0001.
