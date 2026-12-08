@@ -242,10 +242,11 @@ It calls `main` and passes the result to `exit_group` (T4).
 The kernel keeps the low 8 bits, so the exit status is the result modulo 256; a result of `-1` gives 255.
 
 ### 5.4 Stack exhaustion
-Stack exhaustion is not a trap in v0.1 (T5).
-Unbounded recursion ends when the kernel delivers SIGSEGV at the stack guard page.
-This is an implementation limit, not defined behaviour, and it is outside the conformance suite.
-The compiler performs no tail-call elimination, so the outcome does not depend on the shape of the recursion.
+Stack exhaustion is not a trap in v0.1, and this specification does not define what happens when a program exhausts its stack (T5).
+v0.1 requires no stack check in generated code, so the outcome is whatever the operating system does when the stack cannot grow.
+On Linux with a finite stack limit that is usually a SIGSEGV that ends the process; this describes the usual case and guarantees nothing.
+It is an implementation limit, and no conformance test depends on it.
+The compiler performs no tail-call elimination, so unbounded recursion of any shape uses stack without bound.
 
 ## 6. Compiler interface
 
@@ -256,10 +257,20 @@ vertex check <source>
 ```
 
 - `-o` is required for `build`; there is no default output name (O3).
+- Both commands first run the four phases of section 6.2 on the source. Until those phases have passed, `build` creates no file and reports no error about the output path (O7).
+- `check` stops there. It does not lower the program to IR, verify IR or generate code, and it never writes a file (O7).
+- `build` goes on to lower the program, verify the IR, generate code and write the output.
 - On success, `build` writes the executable to a temporary file in the destination directory and renames it over the output path. An existing file is replaced (O1).
 - The output file is created executable, subject to the process umask (O3).
-- If the build fails for any reason, the output path is not created, modified or removed, and no temporary file remains (O2).
-- `check` produces the same diagnostics and exit statuses as `build` and never writes a file (O7).
+- `build` performs no operation on the output path other than that rename. The output path therefore names either what it named before the build or the complete executable, however the compiler process ends (O2).
+- When `build` fails and reports the failure itself, with status 1, 2 or 3 of section 6.3, it removes the temporary file if it created one. The removal is best effort: if it fails, or if a signal ends the process, a temporary file may remain (O2).
+
+The guarantee about the output path rests on `rename` being atomic, which is why the temporary file is in the destination directory.
+It does not cover a system crash or a power failure.
+
+For the same `<source>`, `check` and `build` write the same diagnostics, and one exits with status 1 exactly when the other does (O7).
+A `check` that exits 0 says that the source is a valid v0.1 program and nothing more.
+`build` on that source can still exit 2, because the output cannot be written, or 3, because of a compiler error after checking.
 
 ### 6.2 Diagnostics
 Each diagnostic starts with one header line on standard error (O4, O8):
@@ -304,10 +315,10 @@ Each negative conformance fixture contains exactly one error, and tests assert o
 ### 6.3 Compiler exit status
 | Status | Meaning |
 | --- | --- |
-| 0 | success |
+| 0 | success: the source passed the four phases and, for `build`, the output was written |
 | 1 | the source program was rejected |
-| 2 | usage or I/O error: bad arguments, unreadable input, unwritable output |
-| 3 | internal compiler error, including an IR verification failure |
+| 2 | usage or I/O error: bad arguments or unreadable input and, for `build` only, an output that cannot be written |
+| 3 | internal compiler error; for `build` this includes an IR verification failure, which `check` cannot report because it does not build IR |
 
 The compiler turns a Rust panic into status 3; left alone a panic exits 101 (O6).
 

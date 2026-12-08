@@ -61,7 +61,7 @@ Distinguishable at the wait-status level, but brings back core files and makes t
 
   The compiler never evaluates operands at compile time: `1 / 0` compiles and traps when executed, and `9223372036854775807 + 1` compiles and wraps.
 - **T4 — Normal exit.** The entry stub calls `main` and passes its result to `exit_group`; the kernel keeps the low 8 bits, so the status is the result modulo 256 (`-1` gives 255).
-- **T5 — Stack exhaustion.** Not a Vertex trap in v0.1. Unbounded recursion ends when the kernel delivers SIGSEGV at the stack guard page. This is documented as an implementation limit and is not part of the conformance suite. The v0.1 compiler performs no tail-call elimination, so the outcome does not depend on the shape of the recursion.
+- **T5 — Stack exhaustion.** Not a Vertex trap in v0.1, and not defined: v0.1 requires no stack check in generated code, so a program that exhausts its stack gets whatever the operating system does when the stack cannot grow. On Linux with a finite stack limit that is usually a SIGSEGV that ends the process, which describes the usual case and guarantees nothing. It is documented as an implementation limit and is not part of the conformance suite. The v0.1 compiler performs no tail-call elimination, so unbounded recursion of any shape uses stack without bound.
 
 The value 70 is the conventional `EX_SOFTWARE` status. An earlier draft proposed 101; it was dropped because a panicking Rust compiler and a failing `cargo test` both exit 101, which would make CI logs ambiguous. Any value outside 0–3, 101 and 126–165 would serve.
 
