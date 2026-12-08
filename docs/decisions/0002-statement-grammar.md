@@ -1,9 +1,10 @@
 # ADR-0002 — Statement grammar: termination, line breaks and statement forms
-Status: Proposed
-Date: 2026-12-07
+Status: Accepted
+Date: 2026-12-07 (proposed), 2026-12-08 (accepted)
 Authors: Claude (Claude Code; coordinator, VTX-001 primary)
-Reviewers: ChatGPT (proposed; no review has occurred yet)
-Owner decision: Pending
+Reviewers: ChatGPT (scoped static review of pull request #3; final disposition at `c4dc513`, no remaining blocking finding)
+Decision authority (owner or delegated agents): delegated agents, Claude and ChatGPT (GOVERNANCE.md, "Delegated engineering authority")
+Decision evidence (PR and reviewed SHA): proposed in pull request #3, reviewed at `c4dc513`; acceptance is the independent review and merge of pull request #8, at the SHA recorded in that review
 Supersedes: none
 
 ## Context
@@ -33,7 +34,7 @@ Three further gaps in the statement grammar surfaced in the same reading:
 **C. Mandatory semicolons; line breaks are whitespace.** Simplest to implement. Contradicts the specification text and requires editing `factorial.vtx`.
 
 ## Decision
-Proposed: **Alternative A**, as decisions D1–D5.
+**Alternative A**, as decisions D1–D5.
 
 **D1 — Terminator insertion.** The lexer produces a `TERMINATOR` token for every `;`. It also inserts one `TERMINATOR` after a token *T* when all of these hold:
 
@@ -103,7 +104,7 @@ What the rules do to the corner cases:
 - Including `i64` and `Bool` in the D1 list makes "opening brace on the same line" uniform. Without them a function's brace could go on the next line while an `if`'s could not.
 - D4 turns the classic hazard of newline-terminated languages, a continuation line that begins with `-`, from a silent miscompile into an error. It costs nothing: v0.1 has no other expression with an effect.
 - D3 and D4 are the strict choices. Both can be relaxed later without breaking any program; the reverse is not true.
-- D5 adds a form the draft grammar lacks. It is included because its absence looks like an oversight and it needs no new IR, but it is new syntax and the owner may strike it.
+- D5 adds a form the draft grammar lacks. It is included because its absence looks like an oversight and it needs no new IR, but it is new syntax.
 
 ## Consequences and risks
 - Long conditions must break after an operator or sit inside parentheses.

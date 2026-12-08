@@ -1,9 +1,10 @@
 # ADR-0004 — Static semantics: names, scopes, types and return checking
-Status: Proposed
-Date: 2026-12-07
+Status: Accepted
+Date: 2026-12-07 (proposed), 2026-12-08 (accepted)
 Authors: Claude (Claude Code; coordinator, VTX-001 primary)
-Reviewers: ChatGPT (proposed; no review has occurred yet)
-Owner decision: Pending
+Reviewers: ChatGPT (scoped static review of pull request #3; final disposition at `c4dc513`, no remaining blocking finding)
+Decision authority (owner or delegated agents): delegated agents, Claude and ChatGPT (GOVERNANCE.md, "Delegated engineering authority")
+Decision evidence (PR and reviewed SHA): proposed in pull request #3, reviewed at `c4dc513`; acceptance is the independent review and merge of pull request #8, at the SHA recorded in that review
 Supersedes: none
 
 ## Context
@@ -41,8 +42,6 @@ These leave the following programs undecided. Each is small, and each would be a
 - **Unreachable statements:** accept and check, reject, or warn.
 
 ## Decision
-Proposed:
-
 - **S1 — One namespace.** Functions and variables share a single namespace. Every function is declared in the file scope and is visible in the whole file regardless of order. Two functions with the same name are an error. A function name may appear only as the callee of a call; a variable may not be called.
 - **S2 — Scopes.** Each block opens a scope nested in the enclosing one. The grammar has no bare block statement, so nested scopes arise only from `if`, `else` and `while` bodies. A function's parameters are declared in the scope of its body block, so a top-level `let` with a parameter's name is a duplicate declaration. Two parameters with the same name are an error. A name declared in a block may shadow a name from any enclosing scope, including a function name.
 - **S3 — Visibility of `let`.** A `let` binding is in scope from the end of its own statement to the end of its block. Its initialiser therefore sees the enclosing binding of the same name, if one exists. A use before the declaration resolves to an enclosing binding or is an unresolved identifier.
@@ -73,7 +72,7 @@ Under these rules the table above resolves as: 1 duplicate declaration; 2 valid,
 
 ## Rationale
 - A structural return rule is a dozen lines, needs no IR, and gives every implementation the same answer. Rejecting `while true { return 1 }` is the price; such a function gains a trailing `return`.
-- Putting parameters in the body scope prevents a `let` from silently discarding an argument. Rust permits the shadowing; either choice is defensible, and the owner may prefer the other.
+- Putting parameters in the body scope prevents a `let` from silently discarding an argument. Rust permits the shadowing; either choice is defensible.
 - One namespace keeps name resolution to a single lookup and leaves room for first-class functions later without a migration.
 - Accepting statements after a return avoids inventing a warning channel and keeps negative fixtures to one error each (ADR-0006 O5).
 
