@@ -16,7 +16,7 @@
       "status": "independent_review",
       "base_sha": "f1fe443",
       "branch": "rfc/VTX-001-v0.1-semantics",
-      "head_sha": "1b6296a",
+      "head_sha": "886b17c",
       "review": null,
       "blocker": "Awaiting independent review (ChatGPT proposed; none has occurred) and owner decisions on ADR-0001..0006. See docs/handoffs/VTX-001-coordinator-review.md."
     },
