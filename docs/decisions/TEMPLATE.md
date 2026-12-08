@@ -3,7 +3,8 @@ Status: Proposed
 Date:
 Authors:
 Reviewers:
-Owner decision:
+Decision authority (owner or delegated agents):
+Decision evidence (PR and reviewed SHA):
 Supersedes:
 
 ## Context
