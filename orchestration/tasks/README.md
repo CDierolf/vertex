@@ -17,7 +17,7 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-018 | Lowering to IR | VTX-007, VTX-008 | Claude / Claude reviewer agent | done |
 | VTX-019 | Initialisation check in bounded memory | VTX-008 | Claude / Claude reviewer agent | done |
 | VTX-009 | Native code generation | VTX-005, VTX-008 | Claude / Claude reviewer agent | done |
-| VTX-020 | Source size limit: decision and specification text | VTX-009 | Claude / Claude reviewer agent | independent_review |
+| VTX-020 | Source size limit: decision and specification text | VTX-009 | Claude / Claude reviewer agent | done |
 | VTX-010 | Compiler CLI integration | VTX-009, VTX-018, VTX-019, VTX-020 | Claude / Claude reviewer agent | backlog |
 | VTX-011 | End-to-end conformance and review | VTX-010 | Claude / Claude reviewer agent | backlog |
 | VTX-012 | Memory/type system RFCs | VTX-011 | Claude / Claude reviewer agent | backlog |
