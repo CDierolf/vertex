@@ -195,12 +195,12 @@
         "compiler/ir/tests/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Issue #27: the verifier's definite-initialisation check stays exact, and its peak auxiliary allocation is bounded linearly in the function, for malformed IR too. Loops, unreachable blocks, joins, invalid numbers, error order and the absence of recursion are as before. The differential test is kept and extended with large, independent slot and block counts and a source-shaped case; measured peak memory and time are reported.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
-      "head_sha": null,
+      "status": "independent_review",
+      "base_sha": "cf05eb8",
+      "branch": "feat/VTX-019-bounded-init",
+      "head_sha": "284bacf",
       "review": null,
       "blocker": null
     },
