@@ -161,11 +161,13 @@ VARIABLE = re.compile(r"\$(\w+)|\$\{(\w+)\}")
 
 def expanded(word, variables):
     """A word with its variables filled in, from what the command line
-    itself assigned and then from the environment. None when one is not
-    known or the word holds something else for the shell to work out."""
+    itself assigned and, for a name it never assigned, from the
+    environment. None when one is not known or the word holds something
+    else for the shell to work out. A name the command line assigned a
+    value that could not be read stays unknown."""
     def value(found):
         name = found.group(1) or found.group(2)
-        known = variables.get(name, os.environ.get(name))
+        known = variables[name] if name in variables else os.environ.get(name)
         return known if known is not None else found.group(0)
     word = VARIABLE.sub(value, word)
     return None if "$" in word or "`" in word else word
@@ -176,9 +178,8 @@ def assigned(segment, variables):
     found = [ASSIGNMENT.fullmatch(word) for word in segment.split()]
     if found and all(found):
         for one in found:
-            variables[one.group(1)] = expanded(one.group(2), variables)
-        for name in [name for name, value in variables.items() if value is None]:
-            del variables[name]
+            # Nothing after the `=` is what is left of `S=$(...)`: not known.
+            variables[one.group(1)] = expanded(one.group(2), variables) or None
 
 
 def joined(directory, path):
@@ -196,6 +197,10 @@ def directory_after(words, directory, variables):
     """Where the shell is after a command: somewhere else after a `cd`, and
     not known (None) when the `cd` cannot be read off the text."""
     if not words or words[0] != "cd":
+        return directory
+    if len(words) == 1:
+        # What is left of `cd "$(git rev-parse --show-toplevel)"`, which
+        # stays in the same checkout. (A bare `cd` goes home: rare.)
         return directory
     if len(words) != 2 or words[1] == "-":
         return None
@@ -321,6 +326,9 @@ def refusal(command, directory=".", branch_at=branch_of, in_agent=False):
     limited_before = False
     variables = {}
     for segment in segments(command):
+        # The environment's PWD and OLDPWD are the session's, not the
+        # shell's at this point of the command line.
+        variables["PWD"], variables["OLDPWD"] = directory, None
         assigned(segment, variables)
         words = command_words(segment)
         reason = git_refusal(words, directory, branch_at, in_agent, variables) or gh_refusal(
@@ -372,6 +380,13 @@ CASES = [
     ("cd $NO_SUCH_VARIABLE_OF_THE_GUARD && cd /main-checkout && git commit -m 'fix: x'", "main", True),
     ("cd $NO_SUCH_VARIABLE_OF_THE_GUARD && git push --force", "main", True),
     ("cd $NO_SUCH_VARIABLE_OF_THE_GUARD && cargo test", "main", True),
+    ("cd - && git commit -m 'fix: x'", "main", False),
+    ("cd \"$(git rev-parse --show-toplevel)\" && git commit -m 'fix: x'", "main", True),
+    ("S=/main-checkout; S=/scratch; cd $S/wt && git commit -m 'fix: x'", "main", False),
+    ("S=/scratch; S=/main-checkout; cd $S && git commit -m 'fix: x'", "main", True),
+    ("S=$(mktemp -d); cd $S/compiler && git commit -m 'fix: x'", "main", False),
+    ("cd /scratch/wt && cd \"$PWD\" && git commit -m 'fix: x'", "main", False),
+    ("cd /scratch/wt && cd $OLDPWD && git commit -m 'fix: x'", "main", False),
     ("git -C /scratch/wt commit -m 'fix: x'", "main", False),
     ("git -C /main-checkout commit -m 'fix: x'", "feat/x", False),
     ("git -C $NO_SUCH_VARIABLE_OF_THE_GUARD/wt merge feat/x", "main", False),
@@ -468,9 +483,13 @@ CASES = [
 
 
 def branch_in_a_case(directory, branch):
-    """The branch of a directory in the cases: the session's directory and
-    `/main-checkout` are on the branch the case names, any other on another."""
-    return branch if directory in (".", "/main-checkout") else "feat/elsewhere"
+    """The branch of a directory in the cases: those under `/scratch` are on
+    a branch of their own, every other on the branch the case names. So a
+    directory worked out wrongly does not pass for one that may be
+    committed in. The guard never asks for the branch of a directory it
+    does not know."""
+    assert directory is not None, "the branch of an unknown directory was asked for"
+    return "feat/elsewhere" if directory.startswith("/scratch") else branch
 
 
 def self_test():
