@@ -197,11 +197,11 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Issue #27: the verifier's definite-initialisation check stays exact, and its peak auxiliary allocation is bounded linearly in the function, for malformed IR too. Loops, unreachable blocks, joins, invalid numbers, error order and the absence of recursion are as before. The differential test is kept and extended with large, independent slot and block counts and a source-shaped case; measured peak memory and time are reported.",
-      "status": "independent_review",
+      "status": "done",
       "base_sha": "cf05eb8",
       "branch": "feat/VTX-019-bounded-init",
       "head_sha": "284bacf",
-      "review": null,
+      "review": "Claude reviewer agent: same-vendor agent review of pull request #30, not an independent review. Changes requested at 2da9ae4: the second step, a queue that took the earliest waiting block first, was 63 to 143 times slower than the old check (optimised) on a shape the reviewer built, growing with size, and the handoff claimed the time was of the old check's order. Fixed in 01e43ab: passes in the order of the graph. Approved at a2fe056 with suggestions that did not block: the worst case is the cube of the size, as the old check's was, not the square; the unoptimised build is slower than the old check on hand-written IR where every slot needs the second step (12 to 18 times in the reviewer's measurement; 4 to 12 in the author's, timed through all of verify). Documentation corrected in 284bacf and the handoff. Confirmed at 6401f4f and at 139b693, the merged head. The reviewer reran the five checks (322 compiler tests, 3 CLI), compared every graph of 3 and of 4 blocks, with a fixed set of patterns of loads and stores, with the old check (262,039 functions, no difference), measured time and peak memory on shapes of its own (memory linear in each), and agreed with the reasons given for the surviving mutations. It did not rerun the mutation lists or the source-program table. CI passed both jobs on 139b693. Merged by the coordinator session as 82245de under the owner's rule of 2026-12-09. VTX-010's dependency on this task is met. Issue #27 asked for independent review; this was a same-vendor agent review under the owner's rule of 2026-12-09, and the issue stays open until the owner decides whether that answers it.",
       "blocker": null
     },
     {
