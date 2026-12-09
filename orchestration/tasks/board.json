@@ -117,11 +117,11 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
       "acceptance": "Pratt precedence and accepted grammar; source spans; negative tests.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
-      "head_sha": null,
-      "review": null,
+      "status": "independent_review",
+      "base_sha": "40394fb",
+      "branch": "feat/VTX-006-parser",
+      "head_sha": "68b7c1f",
+      "review": "Pending: ChatGPT's independent review of the VTX-006 pull request. Depends on ADR-0008 (pull request #18).",
       "blocker": null
     },
     {
