@@ -2,11 +2,11 @@
 
 Task ID: VTX-009
 Primary: Claude implementer agent (Opus)
-Reviewer: Claude reviewer agent (same-vendor agent review); not yet done
+Reviewer: Claude reviewer agent (same-vendor agent review); approved at `bb2f607`, confirmed at `69dfd80`
 Branch: `feat/VTX-009-codegen`
 Base SHA: `dd68faf` (`origin/main`)
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-009 (the commit that holds the code and tests; this file is committed after it). The implementer's work ends at `b8ea232`; what follows it is the coordinator's.
-Status: `independent_review` (the state's name; the review is a same-vendor agent review). The board entry was added by the coordinator.
+Status: `done`. Merged as `c29119b` (pull request #33). The board entry was added by the coordinator.
 
 ## Scope and acceptance criteria
 Board: "Verified IR emits machine code; calling convention and recursive factorial correct."
@@ -190,7 +190,7 @@ On anything but Linux x86-64 the tests that execute programs are ignored with "r
 ### Reviewer agent: same-vendor agent review of `bb2f607`
 A Claude reviewer agent (Opus) with a fresh context that wrote none of this reviewed `bb2f607` in its own copy. It is a same-vendor agent review, not an independent one. Verdict: **approved, with two suggestions that do not block**.
 
-What it ran: `orchestration/checks.sh` (all six pass; 384 compiler tests, 1 ignored, 3 command-line); the new encodings derived by hand from the Intel rules and compared with objdump on a program of nine arguments, with stack alignment derived from the emitted bytes; 12 probes of its own, all passing (dozens of parameters, a chain of 30 calls with every parity of stack arguments, calls nested 40 deep in arguments, 600 and 5,000 locals, nesting 110 deep, every operator and comparison over 18 edge values with all traps, hand-built IR that lowering does not produce, the largest legal frame generated and run with an unlimited stack); the differential tally, which it reproduced exactly; the measurements (byte counts identical, times within about 30%); and 7 mutations of its own. It checked that the expected values of `9df6489` were not changed afterwards, and the scope.
+What it ran: `orchestration/checks.sh` (all six pass; 384 compiler tests, 1 ignored, 3 command-line); the new encodings derived by hand from the Intel rules and compared with objdump on a program of nine arguments, with stack alignment derived from the emitted bytes; 12 probes of its own, all passing (dozens of parameters, a chain of 30 calls with every parity of stack arguments, calls nested 40 deep in arguments, 600 and 5,000 locals, nesting 110 deep, every operator and comparison over 18 edge values with all traps, hand-built IR that lowering does not produce, the largest legal frame generated and run with an unlimited stack); the differential tally, which it reproduced exactly; the measurements (byte counts identical, times within about 30%); and 7 mutations: five of its own and two of the author's survivors again. It checked that the expected values of `9df6489` were not changed afterwards, and the scope.
 
 It accepted all thirteen proposed decisions, two with a note: the long instruction forms (decision 4) make `CodeTooLarge` reachable sooner; a separate read-only segment for the messages (decision 9) would be later hardening and is not required by ADR-0005 or the architecture. It found the gap in the specification real, and leaving the exit status to VTX-010 and the specification's change procedure correct: by O7 status 1 is ruled out for a failure `check` cannot see, and status 3 is defined as an internal error, which a size limit is not.
 
@@ -200,6 +200,9 @@ It accepted all thirteen proposed decisions, two with a note: the long instructi
 | P3 | The handoff said a program too large to generate needs "source of several gigabytes"; measured, about 100 MB reaches 2 GiB of code | Confirmed. Limitation 1 is corrected. The decision for VTX-010 is less remote than it read |
 
 Its third surviving mutation is limitation 2 (`CodeTooLarge` is never produced by a test). It could not verify the author's first mutation script, the list of 68 or the prober's 155 programs, none of which is in the repository.
+
+### Confirmation and merge
+The same reviewer confirmed `69dfd80`: its two mutations are caught by the extended test (2 caught, 0 survived), limitation 1 matches its measurement, this record is faithful, the six checks pass and CI passed both jobs on that head (run 48331865973). It asked for two corrections to this file, both made after the merge: the reviewer line at the top, and that its seven mutations were five of its own and two of the author's survivors run again. Merged by the coordinator session at `69dfd80`, squashed, as `c29119b`.
 
 ## Next ready tasks and blockers
 - VTX-010 (command-line integration) can call `elf::executable` when this and VTX-019 are merged. It must choose the exit status for `ExecutableError` (limitation 1).

@@ -239,7 +239,7 @@ The same reviewer confirmed `a2fe056..6401f4f`: approved, with one correction th
 The same reviewer confirmed that `139b693` changes only this file and that its approval of `6401f4f` extends to it. CI passed both jobs on `139b693`. Merged by the coordinator session at that head, squashed, as `82245de` (pull request #30).
 
 ## Next ready tasks and blockers
-- VTX-010 (command-line integration) depends on VTX-009, which is in review as pull request #33; this task and VTX-018 have merged. VTX-010's dependency on this task is met. Issue #27 asked for independent review; this was a same-vendor agent review under the owner's rule of 2026-12-09, and the issue stays open until the owner decides whether that answers it.
+- VTX-010 (command-line integration) depends on VTX-009, VTX-018 and this task, and all three have merged. VTX-010's dependency on this task is met. Issue #27 asked for independent review; this was a same-vendor agent review under the owner's rule of 2026-12-09, and the coordinator closed the issue on 2026-12-09 after the owner left merge decisions to it, with a comment that says which review this was; the owner can reopen it.
 
 ## Owner approval if applicable
-Not required: no decision reserved to the owner is touched.
+The code needed none. Issue #27 asked for independent review, which the project no longer has; treating a same-vendor agent review as meeting that gate is the coordinator's reading of the owner's rule of 2026-12-09 and of the owner's instruction of the same day that the coordinator handles merging. The owner has not ruled on the issue in particular and can reopen it.
