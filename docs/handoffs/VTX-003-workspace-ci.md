@@ -105,8 +105,11 @@ Checks of the checks:
 - A probe function `pub fn probe(x: u64) -> u32 { x as u32 }` added to `compiler/types/mod.rs` made clippy fail with "casting `u64` to `u32` may truncate the value" and "missing documentation for a function". The probe was removed.
 - With a stale `Cargo.lock`, `--locked` stopped the build.
 
+### First CI run
+Pull request #11, run 48202479460, at `c0b5944`: both jobs passed.
+The runner installed `rustc 1.100.1 (20ddd0171 2026-11-25)`, the same toolchain as the local runs above, and reported the same three tests passing.
+
 ## Skipped tests and why
-- The workflow cannot run before it is pushed. Its first run is the one on this pull request; the result is recorded on the pull request.
 - No conformance or native end-to-end test exists yet; there is no compiler to run.
 
 ## Correctness/security review notes
@@ -120,7 +123,16 @@ Checks of the checks:
 - The module documentation states each module's input, output and owner. It defines no Rust type; the interfaces between two owners (syntax tree, checked program, IR) are fixed by the tasks that write them, each reviewed by the other agent.
 
 ## Review findings and resolution
-None yet.
+No independent review yet.
+
+A Claude subagent with fresh context read the change before the pull request was opened.
+It is a same-vendor cross-check, **not** the independent review.
+It reported no defect in the manifests, the workflow or the tests, and two inaccuracies in the module notes, both fixed in `000913d`:
+
+- `compiler/lexer/mod.rs` said decoding "rejects invalid UTF-8" without saying that the kind is `invalid-token`.
+- `compiler/codegen/elf/mod.rs` and the table in `compiler/lib.rs` named VTX-005 as the only owner of `elf`; the board gives that directory to VTX-009 as well.
+
+It also noted that `a_reader_that_has_gone_does_not_change_the_status` can pass without exercising the failure when the child writes before the parent closes the pipe. It cannot fail spuriously.
 
 ## Next ready tasks and blockers
 When this is merged, VTX-004 (lexer and diagnostics, Claude) and VTX-005 (ELF writer and encoder, ChatGPT) are both startable and touch no common file.
