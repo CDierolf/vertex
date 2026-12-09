@@ -177,7 +177,6 @@ fn build(path: &Path, output: &Path, pipeline: Pipeline) -> Status {
             return Status::Internal;
         }
     };
-    drop(text);
     match output::write(output, &image) {
         Ok(()) => Status::Success,
         Err(error) => {
