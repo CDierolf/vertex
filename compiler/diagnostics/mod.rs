@@ -2,15 +2,208 @@
 //!
 //! Owner: VTX-004. Used by the lexer, the parser and the checker.
 //!
-//! Section 6.2 of the specification fixes what this module has to provide:
+//! Section 6.2 of the specification fixes what this module provides:
 //!
-//! - a position is a 1-based line and a 1-based column, the column counted in
-//!   bytes from the start of the line;
-//! - a diagnostic has a kind, a position and a message, and the kind is one
-//!   of the thirteen identifiers in the table of that section;
-//! - its header line is `<path>:<line>:<column>: error[<kind>]: <message>`,
-//!   where `<path>` is the source path as given on the command line;
+//! - a [`Position`] is a 1-based line and a 1-based column, the column
+//!   counted in bytes from the start of the line;
+//! - a [`Diagnostic`] has a [`Kind`], a position and a message, and the kind
+//!   is one of the thirteen identifiers in the table of that section;
+//! - its header line is `<path>:<line>:<column>: error[<kind>]: <message>`;
 //! - the kind identifiers are normative and the message text is not.
 //!
 //! The library returns diagnostics as values. Writing them to standard error
 //! is the command-line tool's job.
+//!
+//! A stage that rejects a program returns `Err(Vec<Diagnostic>)`: never
+//! empty, in source order, and all from that one stage.
+
+#[cfg(test)]
+mod tests;
+
+use std::fmt;
+
+/// A place in a source file.
+///
+/// Positions compare in source order: by line, then by column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Position {
+    /// Line number, starting at 1. A line ends at `\n`.
+    pub line: usize,
+    /// Column number, starting at 1 and counted in bytes from the start of
+    /// the line.
+    pub column: usize,
+}
+
+impl Position {
+    /// The first byte of a file. `missing-main` is reported here.
+    pub const START: Position = Position { line: 1, column: 1 };
+
+    /// The position at `line` and `column`, both counted from 1.
+    #[must_use]
+    pub const fn new(line: usize, column: usize) -> Self {
+        Self { line, column }
+    }
+}
+
+impl fmt::Display for Position {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}:{}", self.line, self.column)
+    }
+}
+
+/// What a diagnostic is about: the identifier in `error[<kind>]`.
+///
+/// The list is the table in section 6.2 of the specification, in the same
+/// order. Adding, removing or renaming a kind is a specification change
+/// (ADR-0006 O8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// Invalid UTF-8, a character that is not allowed where it stands, a
+    /// malformed number, or a character that begins no token.
+    InvalidToken,
+    /// An integer literal greater than `9223372036854775807`.
+    IntegerOutOfRange,
+    /// Any other violation of the grammar.
+    Syntax,
+    /// A name that is not in scope.
+    UnknownName,
+    /// A call whose callee names a variable or a parameter.
+    NotAFunction,
+    /// A function name used in an expression other than as a callee.
+    NotAValue,
+    /// A call with the wrong number of arguments.
+    WrongArity,
+    /// A second function, parameter or `let` of a name in one scope.
+    DuplicateDeclaration,
+    /// An assignment whose target is in scope but is not a `let mut` variable.
+    ImmutableAssignment,
+    /// An expression whose type is not the one its place requires.
+    TypeMismatch,
+    /// A function body that does not definitely return.
+    MissingReturn,
+    /// A `main` with parameters or a return type other than `i64`.
+    MainSignature,
+    /// No function named `main`.
+    MissingMain,
+}
+
+impl Kind {
+    /// Every kind, in the order of the specification's table.
+    pub const ALL: [Kind; 13] = [
+        Kind::InvalidToken,
+        Kind::IntegerOutOfRange,
+        Kind::Syntax,
+        Kind::UnknownName,
+        Kind::NotAFunction,
+        Kind::NotAValue,
+        Kind::WrongArity,
+        Kind::DuplicateDeclaration,
+        Kind::ImmutableAssignment,
+        Kind::TypeMismatch,
+        Kind::MissingReturn,
+        Kind::MainSignature,
+        Kind::MissingMain,
+    ];
+
+    /// The identifier written between the brackets of a header line.
+    #[must_use]
+    pub const fn identifier(self) -> &'static str {
+        match self {
+            Kind::InvalidToken => "invalid-token",
+            Kind::IntegerOutOfRange => "integer-out-of-range",
+            Kind::Syntax => "syntax",
+            Kind::UnknownName => "unknown-name",
+            Kind::NotAFunction => "not-a-function",
+            Kind::NotAValue => "not-a-value",
+            Kind::WrongArity => "wrong-arity",
+            Kind::DuplicateDeclaration => "duplicate-declaration",
+            Kind::ImmutableAssignment => "immutable-assignment",
+            Kind::TypeMismatch => "type-mismatch",
+            Kind::MissingReturn => "missing-return",
+            Kind::MainSignature => "main-signature",
+            Kind::MissingMain => "missing-main",
+        }
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.identifier())
+    }
+}
+
+/// One reason the compiler rejected a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Diagnostic {
+    /// What the diagnostic is about. Tests compare this, never the message.
+    pub kind: Kind,
+    /// The first byte of the text the diagnostic is about.
+    pub position: Position,
+    /// Free text for the reader. Its wording is not part of any contract.
+    pub message: String,
+}
+
+impl Diagnostic {
+    /// A diagnostic of `kind` at `position`.
+    #[must_use]
+    pub fn new(kind: Kind, position: Position, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            position,
+            message: message.into(),
+        }
+    }
+
+    /// The header line of specification section 6.2, without a line break:
+    /// `<path>:<line>:<column>: error[<kind>]: <message>`.
+    ///
+    /// `path` is the source path as the user gave it. Characters of the path
+    /// and of the message that could break the line or mislead the reader
+    /// are written as `\u{..}` escapes: control characters, the line and
+    /// paragraph separators, and invisible or bidirectional formatting
+    /// characters. The result is therefore always one line, and cannot carry
+    /// a terminal escape sequence or reordered text taken from a file name
+    /// or from source text.
+    #[must_use]
+    pub fn header(&self, path: &str) -> String {
+        format!(
+            "{}:{}: error[{}]: {}",
+            escape_unsafe(path),
+            self.position,
+            self.kind,
+            escape_unsafe(&self.message),
+        )
+    }
+}
+
+/// Replaces every character of `text` that [`is_unsafe_in_a_header`] by a
+/// `\u{..}` escape.
+fn escape_unsafe(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        if is_unsafe_in_a_header(character) {
+            escaped.push_str(&format!("\\u{{{:x}}}", u32::from(character)));
+        } else {
+            escaped.push(character);
+        }
+    }
+    escaped
+}
+
+/// Whether `character` could split a header line, hide text or reorder it.
+///
+/// Covers the control characters (C0, DEL and C1), the line and paragraph
+/// separators, the zero-width and invisible formatting characters, and the
+/// bidirectional marks, embeddings, overrides and isolates.
+fn is_unsafe_in_a_header(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{feff}'
+        )
+}
