@@ -76,6 +76,7 @@
 //! printed for IR that fails verification as well. Nothing reads it back.
 
 mod initialization;
+pub mod lower;
 mod text;
 mod verify;
 
