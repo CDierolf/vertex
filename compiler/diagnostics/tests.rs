@@ -310,10 +310,12 @@ mod raw_paths {
     }
 
     /// Reads an escaped path back, by the rules of section 6.2, and refuses
-    /// every form that those rules do not produce: digits that are not
+    /// these forms, which those rules never produce: digits that are not
     /// lowercase hexadecimal, a byte escape that is not two digits of a byte
     /// from 0x80, a character escape with leading zeros or for a character
-    /// that `listed` does not hold.
+    /// that `listed` does not hold. It does not refuse everything the rules
+    /// never produce: byte escapes side by side that together make a
+    /// well-formed sequence are read.
     fn unescaped(escaped: &str, listed: &[RangeInclusive<u32>]) -> Vec<u8> {
         let mut bytes = Vec::new();
         let mut rest = escaped;

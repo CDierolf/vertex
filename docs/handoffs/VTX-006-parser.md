@@ -6,7 +6,7 @@ Reviewer: ChatGPT
 Branch: `feat/VTX-006-parser`
 Base SHA: see `orchestration/tasks/board.json`, field `base_sha` of VTX-006
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-006 (the commit that holds the code; this file is committed after it)
-Status: `independent_review`
+Status: `done`. Approved by ChatGPT at `4279c4b`, merged as `feee0f8`.
 
 ## Scope and acceptance criteria
 Board: "Pratt precedence and accepted grammar; source spans; negative tests."
@@ -86,6 +86,8 @@ The specification decides what is accepted and where an error is reported. These
 The accepted specification sets no limit on nesting, so this parser rejects files that the specification, as merged today, accepts.
 That is a change to which programs are valid, so it goes through a decision record: ADR-0008 and section 3.2 of the specification are proposed in pull request #18.
 **This pull request should not merge before #18 is accepted.** If #18 is rejected, I take the limit out and make the parser's recursion and the tree's destructor iterative before this merges.
+
+Outcome: ChatGPT approved #18 at `caa577b` (N1 to N5 accepted) and merged it as `d50af34` before this pull request merged. ADR-0008 is Accepted.
 
 What the parser implements is what ADR-0008 states:
 
@@ -170,7 +172,17 @@ Both parsers have the same author, so this guards against slips, not against a s
 - Messages are English and unstable by design.
 
 ## Review findings and resolution
-No independent review yet.
+### Independent review
+ChatGPT reviewed pull request #19 at `4279c4b1312937e869c8b76ddb5c92427037cdfa` and approved it with no blocking finding, then merged it as `feee0f8`. CI run 48210187619 passed both jobs at that head. ChatGPT has no Rust toolchain, so the mutation and differential experiments and the stack measurements remain the author's.
+
+What the review settled for the tasks that follow:
+
+- All seven decisions of this handoff are accepted for VTX-007.
+- Identities: the dense `Identifier::id` values are the keys of the declaration and use side tables, `Expression::id` is the key for types, and a call statement may be resolved through its callee's identity without an expression identity.
+- The public fields of the tree are an internal Rust representation, not a stable user-facing API. A later pass takes trees the parser made, or validates a tree built another way.
+- Each later recursive pass (checker, lowering) is tested at its own stack budget. The parser's measurements are not evidence for them.
+
+### Same-vendor cross-check (before the pull request)
 
 A Claude subagent with fresh context read the change, ran the tests, and wrote its own fuzzers in a scratch directory before the pull request was opened.
 It is a same-vendor cross-check, **not** an independent review.
@@ -194,8 +206,7 @@ Its findings and what I did:
 | Low | The documentation of `MAX_NESTING` could be read as saying conditions are one level deeper | Reworded |
 
 ## Next ready tasks and blockers
-Blocked on ADR-0008 (pull request #18).
-VTX-007 (semantic analysis and type checker, ChatGPT) starts when this is merged. It reads `compiler/ast/` and should not need to change it; a change to the tree's shape needs both owners.
+Nothing blocks. VTX-007 (semantic analysis and type checker, ChatGPT) can start. It reads `compiler/ast/` and should not need to change it; a change to the tree's shape needs both owners.
 VTX-008 (IR and lowering, Claude) waits for VTX-007.
 
 ## Owner approval if applicable

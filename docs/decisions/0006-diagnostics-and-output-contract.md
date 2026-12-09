@@ -77,7 +77,7 @@ The backslash is escaped so that the mapping can be read back: a backslash in th
 
 A message is different: it is not normative and nobody reads it back, and the lexer quotes the offending character in it. A user who types a stray `\` should read ``unexpected character `\` ``, not `\u{5c}`. So a backslash in a message is kept, and only the characters that are unsafe on a terminal are escaped there.
 
-The list is not an attempt to make different paths look different. No list can do that (letters of different scripts look alike), and Unicode has more invisible characters than the ones listed. Its purposes are the three above: one header line, no terminal control sequence or reordering, and a written path that reads back.
+The list is not an attempt to make different paths look different. No list can do that (letters of different scripts look alike), and Unicode has more invisible characters than the ones listed. Its purposes are the three above: one header line, no terminal control sequence and no character that explicitly directs reordering, and a written path that reads back. Two limits, recorded at the review of pull request #20: text in a right-to-left script is still laid out by the terminal's own bidirectional rules, and it is the path on its own that reads back, not the header as a whole, which is text for a reader (a path or a message may contain `: `). Diagnostics for programs to read would be a separate, structured output.
 
 The list of characters is closed and written out, so that it does not change with the version of Unicode a compiler was built against. A later version of the specification may add to it.
 
