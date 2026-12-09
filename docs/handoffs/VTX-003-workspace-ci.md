@@ -133,7 +133,7 @@ The merge happened before the two corrections below were pushed, so they reach `
 
 A Claude subagent with fresh context read the change before the pull request was opened.
 It is a same-vendor cross-check, **not** an independent review.
-It reported no defect in the manifests, the workflow or the tests, and two inaccuracies in the module notes, both fixed in `000913d`:
+It reported no defect in the manifests, the workflow or the tests, and two inaccuracies in the module notes, both fixed in `b1d0d37`:
 
 - `compiler/lexer/mod.rs` said decoding "rejects invalid UTF-8" without saying that the kind is `invalid-token`.
 - `compiler/codegen/elf/mod.rs` and the table in `compiler/lib.rs` named VTX-005 as the only owner of `elf`; the board gives that directory to VTX-009 as well.
