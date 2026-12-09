@@ -1,0 +1,359 @@
+//! Helpers shared by the tests that run the built `vertex` command.
+//!
+//! Each file under `tests/` is a crate of its own and uses some of these
+//! helpers, so a helper one crate does not use is allowed to be dead there.
+//!
+//! Every expected status and limit here is written from
+//! `docs/specification/language-v0.1.md` (sections 2.1, 6.1 to 6.3), not
+//! taken from the code under test.
+
+#![allow(dead_code)]
+
+use std::ffi::{OsStr, OsString};
+use std::fs;
+use std::os::unix::fs::{FileTypeExt, PermissionsExt};
+use std::os::unix::process::ExitStatusExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// Status 1 of section 6.3: the source program was rejected.
+pub const REJECTED: i32 = 1;
+/// Status 2 of section 6.3: usage or I/O error.
+pub const USAGE_OR_IO: i32 = 2;
+/// Status 3 of section 6.3: internal compiler error.
+pub const INTERNAL: i32 = 3;
+
+/// The limit of section 2.1, written out by hand: 16 MiB.
+pub const LIMIT: usize = 16_777_216;
+
+/// A valid program whose executable exits with 7.
+pub const RETURNS_7: &str = "fn main() -> i64 {\n    return 7\n}\n";
+
+/// A program with an invalid token, `@`, at 2:14.
+pub const INVALID_TOKEN: &str = "fn main() -> i64 {\n    return 0 @ 1\n}\n";
+
+/// The second line of the usage text.
+pub const USAGE_BUILD: &str = "vertex build <source> -o <output>";
+/// The third line of the usage text.
+pub const USAGE_CHECK: &str = "vertex check <source>";
+
+/// The path of `examples/factorial.vtx`.
+pub fn factorial_example() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/factorial.vtx")
+}
+
+/// What a run of `vertex` did.
+#[derive(Debug)]
+pub struct Run {
+    /// The exit status, if the process exited.
+    pub status: Option<i32>,
+    /// The signal that ended it, if one did.
+    pub signal: Option<i32>,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+impl Run {
+    fn of(output: Output) -> Self {
+        Self {
+            status: output.status.code(),
+            signal: output.status.signal(),
+            stdout: output.stdout,
+            stderr: output.stderr,
+        }
+    }
+
+    /// The lines of standard error. Every line ends in a line feed, and
+    /// standard error is always UTF-8: whatever it quotes is escaped.
+    pub fn lines(&self) -> Vec<String> {
+        let text = String::from_utf8(self.stderr.clone())
+            .unwrap_or_else(|_| panic!("standard error is not UTF-8: {:?}", self.stderr));
+        assert!(
+            text.is_empty() || text.ends_with('\n'),
+            "the last line of standard error has no line feed: {text:?}"
+        );
+        text.lines().map(str::to_owned).collect()
+    }
+
+    /// Requires this status and nothing on standard output.
+    pub fn assert_status(&self, status: i32, what: &str) {
+        assert_eq!(
+            (self.status, self.signal),
+            (Some(status), None),
+            "{what}: {self:?}\nstandard error: {}",
+            String::from_utf8_lossy(&self.stderr)
+        );
+        assert!(self.stdout.is_empty(), "{what}: standard output {self:?}");
+    }
+
+    /// Requires status 0 and nothing on either stream.
+    pub fn assert_success(&self, what: &str) {
+        self.assert_status(0, what);
+        assert!(self.stderr.is_empty(), "{what}: {:?}", self.lines());
+    }
+
+    /// Requires status 1 and a first header line that starts with
+    /// `<path>:<line>:<column>: error[<kind>]: `, `path` being already
+    /// escaped. Every other line must be a header too.
+    pub fn assert_rejected(&self, path: &str, position: (usize, usize), kind: &str, what: &str) {
+        self.assert_status(REJECTED, what);
+        let lines = self.lines();
+        let expected = format!("{path}:{}:{}: error[{kind}]: ", position.0, position.1);
+        assert!(
+            lines
+                .first()
+                .is_some_and(|line| line.starts_with(&expected)),
+            "{what}: expected a first line starting {expected:?}, found {lines:?}"
+        );
+        for line in &lines {
+            assert!(line.starts_with(&format!("{path}:")), "{what}: {line:?}");
+            assert!(line.contains(": error["), "{what}: {line:?}");
+        }
+    }
+
+    /// Requires status 2, the one line `vertex: ...` naming `path` as
+    /// escaped, and nothing on standard output.
+    pub fn assert_io_error(&self, path: &str, what: &str) {
+        self.assert_status(USAGE_OR_IO, what);
+        let lines = self.lines();
+        assert_eq!(lines.len(), 1, "{what}: {lines:?}");
+        assert!(lines[0].starts_with("vertex: "), "{what}: {lines:?}");
+        assert!(lines[0].contains(path), "{what}: {path:?} in {lines:?}");
+    }
+
+    /// Requires status 2 and the usage text after one line that says what
+    /// is wrong.
+    pub fn assert_usage_error(&self, what: &str) {
+        self.assert_status(USAGE_OR_IO, what);
+        let lines = self.lines();
+        assert!(lines.len() >= 3, "{what}: {lines:?}");
+        assert!(lines[0].starts_with("vertex: "), "{what}: {lines:?}");
+        assert!(
+            lines.iter().any(|line| line.ends_with(USAGE_BUILD)),
+            "{what}: {lines:?}"
+        );
+        assert!(
+            lines.iter().any(|line| line.ends_with(USAGE_CHECK)),
+            "{what}: {lines:?}"
+        );
+    }
+}
+
+/// The `vertex` command, not yet started.
+pub fn vertex() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_vertex"))
+}
+
+/// Runs `vertex` with `arguments` in `directory` and waits for it.
+pub fn run_in<I, S>(directory: &Path, arguments: I) -> Run
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let output = vertex()
+        .args(arguments)
+        .current_dir(directory)
+        .stdin(Stdio::null())
+        .output()
+        .expect("the vertex binary starts");
+    Run::of(output)
+}
+
+/// Runs a shell command line in `directory`, with `$VERTEX` naming the
+/// command, for what a test cannot set up without `unsafe`: a closed
+/// descriptor, a umask, a file size limit.
+pub fn shell_in(directory: &Path, script: &str) -> Run {
+    let output = Command::new("/bin/sh")
+        .arg("-c")
+        .arg(script)
+        .env("VERTEX", env!("CARGO_BIN_EXE_vertex"))
+        .current_dir(directory)
+        .stdin(Stdio::null())
+        .output()
+        .expect("/bin/sh starts");
+    Run::of(output)
+}
+
+/// Waits for `child` at most `limit`, then kills it and fails the test.
+pub fn wait_at_most(child: &mut Child, limit: Duration, what: &str) -> Option<i32> {
+    let started = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().expect("the child can be waited for") {
+            return status.code();
+        }
+        if started.elapsed() > limit {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("{what}: still running after {limit:?}, killed");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// A fresh directory of its own under the system temporary directory,
+/// removed with everything in it when dropped.
+pub struct Scratch {
+    root: PathBuf,
+}
+
+impl Scratch {
+    /// Creates the directory. Its name holds the process, a counter and the
+    /// time, and creating it fails if it exists.
+    pub fn new() -> Self {
+        static MADE: AtomicUsize = AtomicUsize::new(0);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.subsec_nanos());
+        let name = format!(
+            "vertex-cli-test-{}-{}-{nanos}",
+            std::process::id(),
+            MADE.fetch_add(1, Ordering::Relaxed)
+        );
+        let root = std::env::temp_dir().join(name);
+        fs::create_dir(&root).expect("a fresh scratch directory");
+        Self { root }
+    }
+
+    /// The directory.
+    pub fn path(&self) -> &Path {
+        &self.root
+    }
+
+    /// A path inside the directory.
+    pub fn join(&self, name: impl AsRef<Path>) -> PathBuf {
+        self.root.join(name)
+    }
+
+    /// Writes a file inside the directory and gives its path.
+    pub fn write(&self, name: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> PathBuf {
+        let path = self.root.join(name);
+        fs::write(&path, bytes).expect("the scratch file is written");
+        path
+    }
+
+    /// Makes a directory inside this one and gives its path.
+    pub fn directory(&self, name: impl AsRef<Path>) -> PathBuf {
+        let path = self.root.join(name);
+        fs::create_dir(&path).expect("the directory is made");
+        path
+    }
+
+    /// Every entry below the directory, as its path relative to the
+    /// directory and a letter for its type, in order.
+    pub fn listing(&self) -> Vec<(OsString, char)> {
+        let mut entries = Vec::new();
+        list(&self.root, Path::new(""), &mut entries);
+        entries.sort();
+        entries
+    }
+}
+
+fn list(root: &Path, relative: &Path, entries: &mut Vec<(OsString, char)>) {
+    let Ok(reader) = fs::read_dir(root.join(relative)) else {
+        entries.push((relative.as_os_str().to_owned(), '?'));
+        return;
+    };
+    for entry in reader {
+        let entry = entry.expect("a directory entry");
+        let name = relative.join(entry.file_name());
+        let kind = entry.file_type().expect("a file type");
+        let letter = if kind.is_symlink() {
+            'l'
+        } else if kind.is_dir() {
+            'd'
+        } else if kind.is_fifo() {
+            'p'
+        } else {
+            'f'
+        };
+        entries.push((name.as_os_str().to_owned(), letter));
+        if letter == 'd' {
+            list(root, &name, entries);
+        }
+    }
+}
+
+impl Default for Scratch {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        writable(&self.root);
+        if let Err(error) = fs::remove_dir_all(&self.root) {
+            eprintln!("could not remove {}: {error}", self.root.display());
+        }
+    }
+}
+
+/// Gives the owner every permission on `path` and on each directory below
+/// it, so that tests that took permissions away can be cleaned up.
+fn writable(path: &Path) {
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if !metadata.is_dir() {
+        return;
+    }
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
+    if let Ok(reader) = fs::read_dir(path) {
+        for entry in reader.flatten() {
+            writable(&entry.path());
+        }
+    }
+}
+
+/// Whether permissions are enforced on this process: false for root, for
+/// which a test of an unreadable file or a read-only directory says
+/// nothing.
+pub fn permissions_are_enforced(scratch: &Scratch) -> bool {
+    let probe = scratch.write("permission-probe", b"x");
+    fs::set_permissions(&probe, fs::Permissions::from_mode(0o000)).expect("chmod");
+    let enforced = fs::File::open(&probe).is_err();
+    fs::remove_file(&probe).expect("the probe is removed");
+    if !enforced {
+        eprintln!("skipped: permissions are not enforced for this user");
+    }
+    enforced
+}
+
+/// The source of a valid program padded with a comment to exactly `length`
+/// bytes. Its executable exits with 7.
+pub fn padded_valid(length: usize) -> Vec<u8> {
+    let mut text = b"fn main() -> i64 {\n    return 7\n}\n//".to_vec();
+    assert!(text.len() <= length);
+    text.resize(length, b'x');
+    text
+}
+
+/// Runs an executable at most ten seconds and gives its exit status.
+pub fn execute(path: &Path) -> Option<i32> {
+    let mut attempts = 0;
+    let mut child = loop {
+        match Command::new(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            Ok(child) => break child,
+            // Another thread of this test process may hold the file open
+            // for writing for a moment after a fork ("text file busy").
+            Err(error) if error.raw_os_error() == Some(26) && attempts < 50 => {
+                attempts += 1;
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(error) => panic!("{} does not start: {error}", path.display()),
+        }
+    };
+    wait_at_most(&mut child, Duration::from_secs(10), "the built program")
+}
+
+/// The mode bits of a file.
+pub fn mode_of(path: &Path) -> u32 {
+    fs::metadata(path).expect("metadata").permissions().mode() & 0o7777
+}

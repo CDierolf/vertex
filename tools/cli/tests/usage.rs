@@ -1,0 +1,159 @@
+//! Command lines that section 6.1 does not allow: status 2, the usage text,
+//! and no file read or written.
+//!
+//! The usage is exactly
+//!
+//! ```text
+//! vertex build <source> -o <output>
+//! vertex check <source>
+//! ```
+//!
+//! and these tests read it strictly: the words in that order, `-o` the only
+//! option, and no operand that begins with `-` (proposed in the handoff;
+//! a file whose name begins with `-` is named `./-name`).
+
+mod common;
+
+use common::{INVALID_TOKEN, RETURNS_7, Scratch, run_in};
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
+
+/// Runs each command line in a directory that holds a valid `ok.vtx`, an
+/// invalid `bad.vtx` and a valid `-x.vtx`, and requires a usage error that
+/// leaves the directory as it was.
+fn assert_usage_errors(lines: &[&[&str]]) {
+    let scratch = Scratch::new();
+    scratch.write("ok.vtx", RETURNS_7);
+    scratch.write("bad.vtx", INVALID_TOKEN);
+    scratch.write("-x.vtx", RETURNS_7);
+    let before = scratch.listing();
+    for arguments in lines {
+        let run = run_in(scratch.path(), *arguments);
+
+        run.assert_usage_error(&format!("{arguments:?}"));
+        assert_eq!(
+            scratch.listing(),
+            before,
+            "{arguments:?} changed the directory"
+        );
+    }
+}
+
+#[test]
+fn no_arguments_is_a_usage_error() {
+    assert_usage_errors(&[&[]]);
+}
+
+#[test]
+fn a_command_that_does_not_exist_is_a_usage_error() {
+    assert_usage_errors(&[
+        &["ok.vtx"],
+        &["help"],
+        &["--help"],
+        &["-h"],
+        &["--version"],
+        &["Check", "ok.vtx"],
+        &["checks", "ok.vtx"],
+        &["run", "ok.vtx"],
+        &["", "ok.vtx"],
+        &["check ok.vtx"],
+    ]);
+}
+
+#[test]
+fn check_takes_exactly_one_source() {
+    assert_usage_errors(&[
+        &["check"],
+        &["check", "ok.vtx", "ok.vtx"],
+        &["check", "ok.vtx", "-o", "out"],
+        &["check", "-o", "out", "ok.vtx"],
+    ]);
+}
+
+#[test]
+fn build_takes_a_source_then_dash_o_then_an_output() {
+    assert_usage_errors(&[
+        &["build"],
+        &["build", "ok.vtx"],
+        &["build", "ok.vtx", "-o"],
+        &["build", "ok.vtx", "out"],
+        &["build", "ok.vtx", "out", "-o"],
+        &["build", "-o", "out", "ok.vtx"],
+        &["build", "ok.vtx", "-O", "out"],
+        &["build", "ok.vtx", "--output", "out"],
+        &["build", "ok.vtx", "-oout"],
+        &["build", "ok.vtx", "-o", "out", "extra"],
+        &["build", "ok.vtx", "-o", "out", "-o", "other"],
+    ]);
+}
+
+#[test]
+fn an_operand_that_begins_with_a_dash_is_a_usage_error() {
+    assert_usage_errors(&[
+        &["check", "-x.vtx"],
+        &["check", "-"],
+        &["check", "--", "ok.vtx"],
+        &["check", "-o"],
+        &["build", "-x.vtx", "-o", "out"],
+        &["build", "ok.vtx", "-o", "-out"],
+        &["build", "ok.vtx", "-o", "-"],
+    ]);
+}
+
+#[test]
+fn a_file_whose_name_begins_with_a_dash_is_named_with_dot_slash() {
+    let scratch = Scratch::new();
+    scratch.write("-x.vtx", RETURNS_7);
+
+    run_in(scratch.path(), ["check", "./-x.vtx"]).assert_success("check ./-x.vtx");
+}
+
+#[test]
+fn a_usage_error_comes_before_reading_the_source() {
+    // An invalid source and a missing one give status 2, not 1, when the
+    // command line is wrong: nothing is read before the line is accepted.
+    assert_usage_errors(&[
+        &["check", "bad.vtx", "extra"],
+        &["build", "bad.vtx", "-o"],
+        &["build", "bad.vtx", "-o", "out", "extra"],
+        &["check", "missing.vtx", "extra"],
+    ]);
+}
+
+#[test]
+fn an_argument_that_is_not_utf8_is_escaped_in_the_usage_error() {
+    let scratch = Scratch::new();
+    let command = OsStr::from_bytes(b"ch\xffeck");
+
+    let run = run_in(scratch.path(), [command, OsStr::new("ok.vtx")]);
+
+    run.assert_usage_error("a command that is not UTF-8");
+    assert!(run.lines()[0].contains("ch\\x{ff}eck"), "{:?}", run.lines());
+}
+
+#[test]
+fn a_control_character_in_an_argument_is_escaped_in_the_usage_error() {
+    let scratch = Scratch::new();
+
+    let run = run_in(scratch.path(), ["\u{1b}[2J\nforged line", "ok.vtx"]);
+
+    run.assert_usage_error("a command with an escape sequence and a line feed");
+    let first = &run.lines()[0];
+    assert!(first.contains("\\u{1b}[2J\\u{a}forged line"), "{first:?}");
+    assert!(!run.stderr.contains(&0x1b), "{:?}", run.lines());
+}
+
+#[test]
+fn a_reader_of_standard_error_that_has_gone_does_not_change_the_status() {
+    let mut child = common::vertex()
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("the vertex binary starts");
+    // Closed before the child writes its usage text, or after: the status
+    // is 2 either way.
+    drop(child.stderr.take());
+
+    let status = child.wait().expect("the child exits");
+
+    assert_eq!(status.code(), Some(2));
+}

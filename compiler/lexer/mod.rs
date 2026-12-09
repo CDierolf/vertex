@@ -20,6 +20,8 @@ mod terminators;
 mod token;
 
 #[cfg(test)]
+mod limit_tests;
+#[cfg(test)]
 mod tests;
 
 pub use token::{Token, TokenKind};

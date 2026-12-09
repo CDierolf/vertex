@@ -13,7 +13,7 @@ mod builder;
 mod depth;
 mod limits;
 mod meaning;
-mod random;
+pub(crate) mod random;
 mod reference;
 mod sources;
 mod text;

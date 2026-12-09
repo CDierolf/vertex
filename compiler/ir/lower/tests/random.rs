@@ -375,6 +375,23 @@ impl Generator {
     }
 }
 
+/// `count` programs of this generator from `seed`, for the tests of later
+/// stages: the bound of ADR-0009 is held on them in
+/// `compiler/codegen/x86_64/density.rs`.
+pub(crate) fn programs(seed: u64, count: usize) -> Vec<String> {
+    let mut generator = Generator {
+        random: Random(seed),
+        names: 0,
+        functions: Vec::new(),
+    };
+    (0..count)
+        .map(|_| {
+            generator.functions.clear();
+            generator.program()
+        })
+        .collect()
+}
+
 #[test]
 fn random_programs_end_the_same_way_from_the_source_and_from_the_ir() {
     const STEPS: u64 = 200_000;

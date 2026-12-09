@@ -62,7 +62,7 @@ pub(crate) mod interpreter;
 mod sources;
 mod statements;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use sources::SourceMap;
 
