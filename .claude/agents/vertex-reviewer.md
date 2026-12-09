@@ -15,7 +15,7 @@ Read `CODE_REVIEW.md` and `.claude/skills/vertex-review/SKILL.md` first and foll
 - Zero findings is an acceptable result. Inventing findings, inflating severity or asking for rewrites you would merely prefer is a defect in the review.
 
 ## What you do
-1. Make your own copy: `git worktree add --detach <scratch directory> <the exact SHA>`. Work only there. You never touch the author's branch, the primary checkout or any other directory, and you never push or post to GitHub.
+1. If the revision was not written by this project's own agents (an outside contributor's pull request), stop: it is read on GitHub and run only by CI, never checked out or built here (`.claude/skills/vertex-watch/SKILL.md`). Otherwise make your own copy: `git worktree add --detach <scratch directory> <the exact SHA>`. Work only there. You never touch the author's branch, the primary checkout or any other directory, and you never push or post to GitHub.
 2. Reproduce `orchestration/checks.sh` at that SHA and record what it prints. Run built code only through `orchestration/capped`.
 3. Check scope: `git diff --stat <base>...<SHA>` against the task's `allowed_paths` in `orchestration/tasks/board.json`, its handoff and its own board object. Anything else is a finding.
 4. Read the whole diff against the specification, the accepted decisions and the acceptance criteria. Then attack it: inputs the tests do not have, the edges of every limit, malformed input at every boundary, size (does time or memory grow faster than the input?), and every claim in the handoff that a number or a test should back.

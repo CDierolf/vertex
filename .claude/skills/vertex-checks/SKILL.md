@@ -28,9 +28,9 @@ orchestration/capped cargo test -p vertex-compiler --lib ir::lower
 VERTEX_SECONDS=120 VERTEX_MEMORY_KB=4000000 orchestration/capped ./target/release/vertex big.vtx
 ```
 
-Defaults: about 8 GiB of address space, 600 seconds, 4 build jobs, 4 test threads, low priority. The reason is an event, not a principle: a test run over a checkout that still had a deliberate defect in it looped, allocated on every thread and took the owner's workstation down. The command guard (`.claude/hooks/guard.py`) refuses an uncapped `cargo test`, `cargo run`, `cargo bench` or a binary under `target/`.
+Defaults: about 8 GiB of memory, 600 seconds, 4 build jobs, 4 test threads, low priority. Where systemd can make a scope for the user, the memory limit is on the command and everything it starts, together; elsewhere it is on each process. The reason is an event, not a principle: a test run over a checkout that still had a deliberate defect in it looped, allocated on every thread and took the owner's workstation down. The command guard (`.claude/hooks/guard.py`) refuses an uncapped `cargo test`, `cargo run`, `cargo bench` and the like, and a binary run from a build directory. It decides for each command of a line on its own: `orchestration/capped cargo build && ./target/release/vertex` is refused for its second half.
 
 - One heavy command at a time in a session; at most three agents running at once.
-- A separate `CARGO_TARGET_DIR` for each worktree that builds at the same time as another.
+- One build directory for each worktree, always, and never one shared between worktrees, even at different times. Cargo reuses a build made from another worktree when the files it looks at are older, so a shared directory can run another revision's code and report its results as this one's. The default (`target/` inside the worktree) is right; `orchestration/checks.sh` and `orchestration/mutate.py` insist on it.
 - Measuring memory: `/usr/bin/time -v` inside the cap, and report "maximum resident set size".
 - A run that hits a limit is a result. Report it as one; do not raise the limit to get past it without saying so.

@@ -13,14 +13,14 @@ Vertex is being built as a complete, production-capable language and application
 
 ## Design goals
 
-- **Security and correctness first.** Explicit semantics, typed interfaces, verified compiler stages, secure defaults and independent review.
+- **Security and correctness first.** Explicit semantics, typed interfaces, verified compiler stages, secure defaults and review of every change by someone who did not write it.
 - **Native performance.** A direct x86-64 machine-code backend and ELF writer, targeting Linux initially. No mandatory LLVM, external assembler or linker in the bootstrap executable-generation path.
 - **Developer experience.** Expressive syntax, useful diagnostics, integrated tooling and less boilerplate without hiding important behavior.
 - **One full-stack language.** The long-term platform includes typed database queries and migrations, server-side rendering, reactive components, browser WebAssembly and typed client/server communication.
 - **Accessible metaprogramming.** A proposed first-class compile-time syntax model with typed AST access, hygienic macros, structural matching and controlled compile-time execution.
 - **Independence.** A Rust bootstrap compiler today, with eventual self-hosting in Vertex.
 
-Every milestone is an implementation milestone. Features become part of Vertex through specified semantics, actual code, conformance tests and independent review. Security, production readiness and performance will be established by evidence as the platform matures.
+Every milestone is an implementation milestone. Features become part of Vertex through specified semantics, actual code, conformance tests and review under [GOVERNANCE.md](GOVERNANCE.md). Security, production readiness and performance will be established by evidence as the platform matures.
 
 ## What works today?
 

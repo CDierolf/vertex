@@ -11,18 +11,28 @@ The list is a JSON array of objects:
      "old": "&& stored_in[slot.0] != number + 1\\n",
      "new": ""}
 
-`old` must occur exactly once in the file.
+`old` must occur exactly once in the file, and the file must be one git
+tracks inside the worktree.
 
-It refuses to run anywhere but in a clean, linked git worktree, because it
-edits the files it is run on: a run that is cut off must not leave a defect
-in a checkout anybody works in. The worktree is put back with git before
-every mutation and at the end, also when the run is stopped by a signal.
+It edits the files it is run on, so it refuses to run anywhere but in a
+scratch copy: a linked git worktree with a detached HEAD and no uncommitted
+change. A run that is cut off must not leave a defect in a checkout anybody
+works in, and nobody works on a detached HEAD. The worktree is put back
+with git before every mutation and at the end, also when the run is stopped
+by a signal. (Nothing can put it back after SIGKILL or a power cut: remove
+a scratch copy whose run ended that way.)
+
+It builds into `target/` of the scratch copy and nowhere else. Cargo reuses
+a build made from another worktree when the files it looks at are older, so
+a shared target directory can hand a mutant to the next test run of a clean
+checkout.
+
 Every test run has limits on memory, time, build jobs and test threads.
 
 What is printed for each mutation:
 
     caught     a test failed, or the run hit a limit (a defect that hangs or
-               exhausts memory is a caught defect)
+               exhausts memory is a caught defect; the line says which)
     SURVIVED   every test passed: a missing test, or a change that makes no
                difference, and the handoff must say which and why
     NOCOMPILE  the change does not compile: not a mutation, rewrite it
@@ -34,9 +44,11 @@ import json
 import os
 import pathlib
 import resource
+import shutil
 import signal
 import subprocess
 import sys
+import time
 
 
 def git(*arguments):
@@ -47,18 +59,46 @@ def refuse_unless_scratch():
     root = pathlib.Path(git("rev-parse", "--show-toplevel"))
     own = pathlib.Path(git("rev-parse", "--absolute-git-dir"))
     shared = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+    scratch = "Make a scratch copy:\n  git worktree add --detach <scratch directory> <revision>"
     if own == shared:
-        sys.exit(
-            "mutate.py: this is the primary checkout. Make a scratch copy:\n"
-            "  git worktree add --detach <scratch directory> <revision>"
-        )
+        sys.exit(f"mutate.py: this is the primary checkout. {scratch}")
+    on_a_branch = subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], capture_output=True, check=False)
+    if on_a_branch.returncode == 0:
+        sys.exit(f"mutate.py: this worktree is on a branch, so somebody may work in it. {scratch}")
     if git("status", "--porcelain"):
         sys.exit("mutate.py: the worktree has uncommitted changes; commit or discard them first.")
     return root
 
 
 def restore(root):
+    """Puts every tracked file back. Signals wait until it is done."""
+    for number in STOPPING:
+        signal.signal(number, signal.SIG_IGN)
     subprocess.run(["git", "checkout", "-q", "--", "."], cwd=root, check=True)
+
+
+def file_to_mutate(root, name):
+    """The path of a file a mutation names, which must be a tracked file
+    inside the worktree: a list must not be able to reach another checkout."""
+    path = (root / name).resolve()
+    inside = path.is_relative_to(root.resolve())
+    tracked = inside and subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "--", str(path)],
+        cwd=root, capture_output=True, check=False,
+    ).returncode == 0
+    if not tracked:
+        sys.exit(f"mutate.py: {name!r} is not a tracked file inside {root}; nothing was changed by it.")
+    return path
+
+
+def tree_limit(memory):
+    """A command prefix that limits the memory of a whole tree of processes,
+    where the machine offers one. The limit on each process is set as well."""
+    systemd_run = shutil.which("systemd-run")
+    scope = [systemd_run, "--user", "--scope", "--quiet", "-p", f"MemoryMax={memory}", "-p", "MemorySwapMax=0", "--"]
+    if systemd_run and subprocess.run(scope + ["true"], capture_output=True, check=False).returncode == 0:
+        return scope
+    return []
 
 
 def limited(memory):
@@ -70,13 +110,15 @@ def limited(memory):
 
 
 def run_tests(root, command, memory, seconds):
-    """`passed`, `failed`, `hang` or `nocompile` for one run of the tests."""
+    """`passed`, `failed`, `memory`, `hang` or `nocompile` for one run of
+    the tests."""
+    environment = dict(os.environ, CARGO_TARGET_DIR=str(root / "target"))
     process = subprocess.Popen(
-        command, cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-        text=True, preexec_fn=limited(memory),
+        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, preexec_fn=limited(memory), env=environment,
     )
     try:
-        _, errors = process.communicate(timeout=seconds)
+        errors, _ = process.communicate(timeout=seconds)
     except subprocess.TimeoutExpired:
         os.killpg(process.pid, signal.SIGKILL)
         process.communicate()
@@ -86,14 +128,31 @@ def run_tests(root, command, memory, seconds):
             os.killpg(process.pid, signal.SIGKILL)
     if "could not compile" in errors:
         return "nocompile"
-    return "passed" if process.returncode == 0 else "failed"
+    if process.returncode == 0:
+        return "passed"
+    out_of_memory = "memory allocation of" in errors or "SIGKILL" in errors or process.returncode < 0
+    return "memory" if out_of_memory else "failed"
+
+
+STOPPING = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+
+
+def listen_for_stops():
+    """A signal ends the run through the `finally` that restores the files."""
+    def stop(*_):
+        raise SystemExit(1)
+    for number in STOPPING:
+        signal.signal(number, stop)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Mutation check in a scratch worktree, with limits.")
     parser.add_argument("--list", required=True, help="JSON file of mutations")
     parser.add_argument("--filter", default="", help="test name filter given to cargo test")
-    parser.add_argument("--package", default="vertex-compiler")
+    parser.add_argument(
+        "--tests", default="-p vertex-compiler --lib",
+        help="which tests cargo runs, as cargo test arguments (default: the compiler's unit tests)",
+    )
     parser.add_argument("--only", default="", help="run only mutations whose name contains this")
     parser.add_argument("--memory-gib", type=int, default=6)
     parser.add_argument("--seconds", type=int, default=240, help="limit for one run of the tests")
@@ -101,26 +160,26 @@ def main():
 
     root = refuse_unless_scratch()
     mutations = json.loads(pathlib.Path(arguments.list).read_text(encoding="utf-8"))
-    command = ["cargo", "test", "-j", "4", "--locked", "-p", arguments.package, "--lib", "--quiet"]
+    mutations = [mutation for mutation in mutations if arguments.only in mutation["name"]]
+    paths = [file_to_mutate(root, mutation["file"]) for mutation in mutations]
+    memory = arguments.memory_gib * 1024 ** 3
+    command = tree_limit(memory) + ["cargo", "test", "-j", "4", "--locked", *arguments.tests.split(), "--quiet"]
     command += [arguments.filter] if arguments.filter else []
     command += ["--", "--test-threads=4"]
-    memory = arguments.memory_gib * 1024 ** 3
-
-    def stop(*_):
-        raise SystemExit(1)
-    for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-        signal.signal(number, stop)
 
     counts = {"caught": 0, "survived": 0, "broken": 0}
     try:
-        if run_tests(root, command, memory, arguments.seconds) != "passed":
+        listen_for_stops()
+        started = time.monotonic()
+        if run_tests(root, command, memory, 4 * arguments.seconds) != "passed":
             sys.exit("mutate.py: the tests do not pass before any mutation; nothing was run.")
-        for mutation in mutations:
+        # Later runs only rebuild what a mutation changed, so they are quicker than this one.
+        if time.monotonic() - started > arguments.seconds:
+            sys.exit("mutate.py: the tests alone take longer than --seconds; a slow run would count as caught.")
+        for mutation, path in zip(mutations, paths):
             name = mutation["name"]
-            if arguments.only not in name:
-                continue
             restore(root)
-            path = root / mutation["file"]
+            listen_for_stops()
             original = path.read_text(encoding="utf-8")
             if original.count(mutation["old"]) != 1 or mutation["old"] == mutation["new"]:
                 print(f"NOAPPLY   {name}", flush=True)
@@ -135,7 +194,8 @@ def main():
                 print(f"SURVIVED  {name}", flush=True)
                 counts["survived"] += 1
             else:
-                print(f"caught    {name}" + (" (hit the time limit)" if outcome == "hang" else ""), flush=True)
+                limit = {"hang": " (hit the time limit)", "memory": " (hit the memory limit)"}.get(outcome, "")
+                print(f"caught    {name}{limit}", flush=True)
                 counts["caught"] += 1
     finally:
         restore(root)

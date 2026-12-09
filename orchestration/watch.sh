@@ -14,15 +14,16 @@ state=${1:?usage: orchestration/watch.sh STATE_DIRECTORY}
 mkdir -p "$state"
 repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 git fetch -q --all --prune
-{
-    git for-each-ref --format='branch %(refname:short) %(objectname:short)' refs/remotes/origin | grep -v HEAD
-    gh pr list --repo "$repository" --state all --limit 100 \
-        --json number,state,headRefName,comments,reviews,updatedAt \
-        --jq '.[] | "pr #\(.number) \(.state) \(.headRefName) comments:\(.comments|length) reviews:\(.reviews|length) updated:\(.updatedAt)"'
-    gh issue list --repo "$repository" --state all --limit 100 \
-        --json number,state,comments,updatedAt \
-        --jq '.[] | "issue #\(.number) \(.state) comments:\(.comments|length) updated:\(.updatedAt)"'
-} | sort > "$state/now.txt"
+# Each list goes to its own file first: under `set -e` a call that fails
+# ends the script here, before anything is taken for the new state.
+git for-each-ref --format='branch %(refname:short) %(objectname:short)' refs/remotes/origin > "$state/branches.txt"
+gh pr list --repo "$repository" --state all --limit 100 \
+    --json number,state,headRefName,comments,reviews,updatedAt \
+    --jq '.[] | "pr #\(.number) \(.state) \(.headRefName) comments:\(.comments|length) reviews:\(.reviews|length) updated:\(.updatedAt)"' > "$state/pulls.txt"
+gh issue list --repo "$repository" --state all --limit 100 \
+    --json number,state,comments,updatedAt \
+    --jq '.[] | "issue #\(.number) \(.state) comments:\(.comments|length) updated:\(.updatedAt)"' > "$state/issues.txt"
+grep -v HEAD "$state/branches.txt" | cat - "$state/pulls.txt" "$state/issues.txt" | sort > "$state/now.txt"
 if [ -f "$state/last.txt" ] && diff "$state/last.txt" "$state/now.txt" > "$state/diff.txt"; then
     echo NO_CHANGE
 else

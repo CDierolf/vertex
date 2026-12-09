@@ -26,7 +26,9 @@ When it returns, do not take its report as the result: read the diff yourself, a
 
 ## 3. Evidence, in parallel, on the exact head SHA
 - `vertex-mutator`: always, for code.
-- `vertex-prober`: whenever the output has a meaning that can be computed a second way.
+- `vertex-prober`: whenever the output has a meaning that can be computed a second way. When it has none, the handoff says why.
+
+Both are part of the merge gate for code (`GOVERNANCE.md`, "Review and merge").
 - `vertex-spec-guardian`: when the diff touches `docs/specification/`, `docs/decisions/`, `docs/architecture/` or governance, or the implementer reported a gap.
 
 Verify each thing they report before acting on it: an agent's finding is evidence, not a fact. Confirmed gaps go back to the implementer (continue the same agent, so it keeps its context), test first. The handoff records every finding with its disposition, including the ones declined and why.

@@ -1,12 +1,14 @@
 """Stops a shell command that breaks one of this repository's standing rules.
 
-Claude Code runs this before every Bash command (see .claude/settings.json),
-with the call as JSON on standard input. Exit status 2 refuses the command
-and gives the reason on standard error; status 0 lets it through.
+Claude Code runs this before every Bash command, in the main session and
+inside agents (see .claude/settings.json), with the call as JSON on standard
+input. Exit status 2 refuses the command and gives the reason on standard
+error; status 0 lets it through.
 
 It reads the command as text, so it is a guard against mistakes and not a
 security boundary: the rules of record are GOVERNANCE.md and the rulesets
-of the repository.
+of the repository. Where it cannot tell, it lets the command through, and
+if it fails itself it lets the command through and says so.
 
     python3 -I .claude/hooks/guard.py --self-test
 """
@@ -17,21 +19,19 @@ import re
 import subprocess
 import sys
 
-FORCE = (
-    "Refused: a forced push. AGENTS.md: no force-pushing; add a commit instead."
-)
+FORCE = "Refused: a forced push. AGENTS.md: no force-pushing; add a commit instead."
 MAIN_PUSH = (
     "Refused: a push to main. Work reaches main only through a reviewed pull "
     "request (GOVERNANCE.md)."
 )
 MAIN_COMMIT = (
-    "Refused: a commit on main. Make a branch or a worktree first "
-    "(orchestration/PLAYBOOK.md)."
+    "Refused: this adds commits to main in a checkout. Make a branch or a "
+    "worktree first (orchestration/PLAYBOOK.md). Updating main is "
+    "`git merge --ff-only` or `git pull --ff-only`."
 )
 MERGE = (
     "Refused: `gh pr merge` needs both --squash and --match-head-commit <the "
-    "reviewed SHA>. A merge is of the exact revision the review approved "
-    "(.claude/skills/vertex-merge/SKILL.md)."
+    "head SHA the review covers>. See .claude/skills/vertex-merge/SKILL.md."
 )
 RULESET = (
     "Refused: a change to the repository's rulesets or branch protection. "
@@ -39,31 +39,83 @@ RULESET = (
 )
 UNCAPPED = (
     "Refused: this runs code the repository builds, without limits. Put "
-    "`orchestration/capped` in front of it (or use orchestration/checks.sh). "
-    "An uncapped run has exhausted this machine's memory before."
+    "`orchestration/capped` in front of that command (or use "
+    "orchestration/checks.sh). An uncapped run has exhausted this machine's "
+    "memory before."
+)
+AGENT = (
+    "Refused: only the coordinator session pushes, opens or comments on pull "
+    "requests and issues, and merges. Commit locally and report back."
 )
 
-HEAVY = re.compile(r"\bcargo\s+(\+\S+\s+)?(test|bench|run|nextest|miri)\b")
-BUILT = re.compile(r"(^|[\s/])target/(debug|release)/\S")
-CAPPED = re.compile(r"orchestration/(capped|checks\.sh|mutate\.py)\b")
+HEAVY = {"test", "t", "bench", "run", "r", "nextest", "miri", "llvm-cov", "mutants", "fuzz"}
+CARGO_OPTIONS_WITH_A_VALUE = {"--manifest-path", "--color", "--config", "-Z", "-C", "--target-dir"}
+BUILT = re.compile(r"(target[^/\s]*|\$\{?CARGO_TARGET_DIR\}?)/(debug|release)/\S")
+CAPPED = re.compile(r"orchestration/(capped|checks\.sh|mutate\.py)(?=\s|$)")
+WRAPPERS = {"env", "nice", "time", "timeout", "command", "exec", "nohup", "stdbuf", "setsid"}
+SHELLS = {"sh", "bash", "zsh", "dash"}
 WRITE_METHOD = re.compile(
-    r"(-X|--method)[ =]*(POST|PUT|PATCH|DELETE)\b|\s(-f|-F|--field|--raw-field|--input)\b",
+    r"(-X|--method)[ =]*(POST|PUT|PATCH|DELETE)(?=\s|$)|\s(-f|-F|--field|--raw-field|--input)(?=\s|=|$)",
     re.IGNORECASE,
 )
+OUTWARD_GH = re.compile(
+    r"^gh\s+(pr\s+(merge|create|comment|close|reopen|edit|review|ready)|"
+    r"issue\s+(create|comment|close|reopen|edit|delete)|release\s|repo\s+(edit|delete|rename|create))"
+)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1([^\n]*)\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
+QUOTED = re.compile(r"'([^']*)'|\"((?:[^\"\\]|\\.)*)\"")
+
+
+def without_text(command):
+    """The command without the text it only carries: the bodies of here
+    documents, and quoted strings of several words. A quoted string that a
+    shell is told to run (`sh -c '...'`, `eval '...'`), or that holds a
+    command substitution, is kept."""
+    command = HEREDOC.sub(lambda found: found.group(3), command)
+
+    def replace(found):
+        inner = found.group(1) if found.group(1) is not None else found.group(2)
+        before = command[: found.start()].rstrip()
+        runs = re.search(r"(^|\s)(-\w*c|eval)$", before) is not None
+        substitutes = found.group(2) is not None and re.search(r"\$\(|`", inner) is not None
+        if runs or substitutes:
+            return " " + inner + " "
+        return inner if not re.search(r"\s", inner) else "TEXT"
+
+    return QUOTED.sub(replace, command)
 
 
 def segments(command):
     """The simple commands of a command line, split where the shell would."""
-    return [part.strip() for part in re.split(r"&&|\|\||[;|\n]", command) if part.strip()]
+    parts = re.split(r"&&|\|\||[;|\n]|\$\(|`", command)
+    return [part.strip(" \t(){}!") for part in parts if part.strip(" \t(){}!")]
 
 
-def directory_after(segment, directory):
+def command_words(segment):
+    """The words of a simple command from the program on: variable
+    assignments and the commands that only run another are left off."""
+    words = segment.split()
+    while words:
+        word = words[0]
+        if re.fullmatch(r"[A-Za-z_]\w*=\S*", word):
+            words = words[1:]
+        elif os.path.basename(word) in SHELLS and len(words) > 1 and re.fullmatch(r"-\w*c", words[1]):
+            words = words[2:]
+        elif os.path.basename(word) in WRAPPERS:
+            words = words[1:]
+            while words and (words[0].startswith("-") or re.fullmatch(r"[\d.]+[smhd]?", words[0])
+                             or re.fullmatch(r"[A-Za-z_]\w*=\S*", words[0])):
+                words = words[1:]
+        else:
+            break
+    return words
+
+
+def directory_after(words, directory):
     """Where the shell is after a `cd`, when that can be read off the text."""
-    moved = re.match(r"cd\s+(\"[^\"$]+\"|'[^']+'|[^\s\"'$]+)\s*$", segment)
-    if not moved:
-        return directory
-    target = moved.group(1).strip("\"'")
-    return os.path.normpath(os.path.join(directory, os.path.expanduser(target)))
+    if len(words) == 2 and words[0] == "cd" and "$" not in words[1]:
+        return os.path.normpath(os.path.join(directory, os.path.expanduser(words[1])))
+    return directory
 
 
 def branch_of(directory):
@@ -78,112 +130,208 @@ def branch_of(directory):
     return found.stdout.strip() or None if found.returncode == 0 else None
 
 
-def git_words(segment):
-    """The words after `git` and its own options, or None for another command."""
-    word = r"(?:[^\s'\"]|'[^']*'|\"[^\"]*\")+"
-    found = re.search(rf"(?:^|\s)git((?:\s+(?:-[cC]\s+{word}|--\S+))*)\s+(\S.*)$", " " + segment)
-    if not found:
+def git_parts(words, directory):
+    """For a git command: the directory it works in, its subcommand and the
+    words after it. None for another command."""
+    if not words or os.path.basename(words[0]) != "git":
         return None
-    return found.group(1), found.group(2)
+    rest = words[1:]
+    while rest and rest[0].startswith("-"):
+        if rest[0] == "-C" and len(rest) > 1:
+            directory = os.path.normpath(os.path.join(directory, rest[1]))
+        takes_value = rest[0] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
+        rest = rest[2:] if takes_value else rest[1:]
+    if not rest:
+        return None
+    return directory, rest[0], rest[1:]
 
 
-def git_refusal(segment, directory, branch_at):
-    parts = git_words(segment)
-    if parts is None:
-        return None
-    options, rest = parts
-    elsewhere = re.search(r"-C\s+(\S+)", options)
-    if elsewhere:
-        directory = os.path.normpath(os.path.join(directory, elsewhere.group(1)))
-    if re.match(r"commit\b", rest) and branch_at(directory) == "main":
-        return MAIN_COMMIT
-    if not re.match(r"push\b", rest):
-        return None
-    rest = " " + rest
-    if re.search(r"\s(--force\S*|-[a-zA-Z]*f[a-zA-Z]*|\+\S+)(?=\s|$)", rest):
+def push_refusal(arguments, on_main):
+    flags = [word for word in arguments if word.startswith("-")]
+    names = [word for word in arguments if not word.startswith("-")]
+    if any(re.fullmatch(r"--force\S*|-[a-zA-Z]*f[a-zA-Z]*", flag) for flag in flags):
         return FORCE
-    if re.search(r"[\s:](refs/heads/)?main(?=\s|$)", rest):
+    refs = names[1:]
+    if any(ref.startswith("+") for ref in refs):
+        return FORCE
+    if any(re.search(r"(^|:)(refs/heads/)?main$", ref) for ref in refs):
         return MAIN_PUSH
-    names_a_branch = len([word for word in rest.split()[1:] if not word.startswith("-")]) >= 2
-    if not names_a_branch and branch_at(directory) == "main":
+    current = [ref for ref in refs if re.fullmatch(r"HEAD|@", ref) or "$" in ref]
+    only_tags = not refs and any(flag in ("--tags", "--delete", "-d") for flag in flags)
+    if on_main() and (current or (not refs and not only_tags)):
         return MAIN_PUSH
     return None
 
 
-def refusal(command, directory=".", branch_at=branch_of):
-    """Why a command is refused, or None when it may run."""
-    capped = bool(CAPPED.search(command)) or (
-        "ulimit -v" in command and re.search(r"\btimeout\b", command) is not None
+def git_refusal(words, directory, branch_at, in_agent):
+    parts = git_parts(words, directory)
+    if parts is None:
+        return None
+    directory, subcommand, arguments = parts
+
+    def on_main():
+        return branch_at(directory) == "main"
+
+    if subcommand == "push":
+        return AGENT if in_agent else push_refusal(arguments, on_main)
+    adds_commits = subcommand in ("commit", "cherry-pick", "revert", "am", "rebase") or (
+        subcommand in ("merge", "pull") and "--ff-only" not in arguments
     )
+    if adds_commits and on_main():
+        return MAIN_COMMIT
+    return None
+
+
+def gh_refusal(segment, in_agent):
+    if in_agent and OUTWARD_GH.search(segment):
+        return AGENT
+    if re.match(r"gh\s+pr\s+merge(?=\s|$)", segment) and not (
+        "--squash" in segment and "--match-head-commit" in segment
+    ):
+        return MERGE
+    if re.match(r"gh\s+api(?=\s|$)", segment) and WRITE_METHOD.search(segment):
+        if re.search(r"rulesets|/protection", segment):
+            return RULESET
+        if in_agent:
+            return AGENT
+    return None
+
+
+def runs_built_code(words):
+    """Whether a simple command runs code this repository builds."""
+    if not words:
+        return False
+    if BUILT.search(words[0]):
+        return True
+    if os.path.basename(words[0]) != "cargo":
+        return False
+    rest = words[1:]
+    while rest and (rest[0].startswith("-") or rest[0].startswith("+")):
+        rest = rest[2:] if rest[0] in CARGO_OPTIONS_WITH_A_VALUE else rest[1:]
+    return bool(rest) and rest[0] in HEAVY
+
+
+def refusal(command, directory=".", branch_at=branch_of, in_agent=False):
+    """Why a command is refused, or None when it may run."""
+    command = without_text(command)
+    limited_before = False
     for segment in segments(command):
-        reason = git_refusal(segment, directory, branch_at)
+        words = command_words(segment)
+        reason = git_refusal(words, directory, branch_at, in_agent) or gh_refusal(
+            " ".join(words), in_agent
+        )
         if reason:
             return reason
-        directory = directory_after(segment, directory)
-        if re.search(r"\bgh\s+pr\s+merge\b", segment) and not (
-            "--squash" in segment and "--match-head-commit" in segment
-        ):
-            return MERGE
-        if re.search(r"\bgh\s+api\b", segment) and re.search(r"rulesets|/protection", segment):
-            if WRITE_METHOD.search(segment):
-                return RULESET
-        if not capped and (HEAVY.search(segment) or BUILT.search(segment)):
+        directory = directory_after(words, directory)
+        capped = bool(CAPPED.search(segment)) or (
+            limited_before and re.search(r"(^|\s)timeout\s", segment) is not None
+        )
+        if not capped and runs_built_code(words):
             return UNCAPPED
+        limited_before = limited_before or re.match(r"ulimit\s+(-\w+\s+)*-\w*v", segment) is not None
     return None
 
 
 CASES = [
-    # (command, branch of the directory, refused?)
+    # (command, branch of the directory, refused?, inside an agent?)
     ("git push -u origin feat/VTX-018-lowering", "feat/VTX-018-lowering", False),
     ("git push -q", "feat/VTX-018-lowering", False),
     ("git -c user.name='Claude Opcode' push --follow-tags origin fix/x", "fix/x", False),
     ("git push origin feat/main-loop", "feat/main-loop", False),
     ("git push 2>&1 | grep -v main", "fix/x", False),
+    ("git push -q -u origin chore/x 2>&1 | grep -v '^remote' | tail -2", "chore/x", False),
     ("git push --force origin feat/x", "feat/x", True),
     ("git push --force-with-lease", "feat/x", True),
     ("git push -uf origin feat/x", "feat/x", True),
     ("git push origin +feat/x", "feat/x", True),
     ("git push origin main", "feat/x", True),
+    ("git push origin \"main\"", "feat/x", True),
     ("git push origin HEAD:main", "feat/x", True),
     ("git push origin feat/x:refs/heads/main", "feat/x", True),
     ("git push", "main", True),
+    ("git push origin HEAD", "main", True),
+    ("git push -u origin @", "main", True),
+    ("git push origin $(git branch --show-current)", "main", True),
+    ("git push origin HEAD", "feat/x", False),
+    ("git push origin --tags", "main", False),
     ("cd /somewhere && git push -q", "main", True),
+    ("(cd /somewhere && git push)", "main", True),
     ("git commit -m 'fix: x'", "main", True),
     ("git -c user.name='Claude Opcode' commit -q -m 'docs: x'", "main", True),
+    ("git -c user.name=\"Claude Opcode\" commit -q -m \"docs: x\"", "main", True),
+    ("git cherry-pick abc123", "main", True),
+    ("git merge feat/x", "main", True),
+    ("git merge --ff-only origin/main", "main", False),
+    ("git pull --ff-only", "main", False),
+    ("git pull", "main", True),
     ("git commit -m 'fix: the main loop'", "fix/x", False),
+    ("git commit -m 'test: x\n\nRan cargo test --workspace and git push --force never'", "fix/x", False),
+    ("git commit -F - <<EOF\nfix: x\n\nRan cargo test --workspace\nEOF", "fix/x", False),
     ("git log --oneline main", "main", False),
     ("gh pr merge 9 --squash --admin --match-head-commit abc123", "x", False),
+    ("gh pr merge 9 --repo o/r --squash --admin --match-head-commit abc123 2>&1 | tail -2", "x", False),
     ("gh pr merge 9 --squash --admin", "x", True),
     ("gh pr merge 9 --merge --match-head-commit abc123", "x", True),
     ("gh pr view 9 --json state", "x", False),
+    ("gh pr comment 9 --body \"$(cat <<EOF\nI ran cargo test\nEOF\n)\"", "x", False),
     ("gh api repos/o/r/rulesets", "x", False),
     ("gh api -X DELETE repos/o/r/rulesets/7", "x", True),
     ("gh api repos/o/r/rulesets --input rules.json", "x", True),
     ("gh api --method PUT repos/o/r/branches/main/protection", "x", True),
     ("cargo test --workspace --locked", "x", True),
+    ("cargo -q test", "x", True),
+    ("cargo --locked test -p vertex-compiler", "x", True),
+    ("cargo t", "x", True),
+    ("cargo r -- examples/factorial.vtx", "x", True),
+    ("cargo llvm-cov --workspace", "x", True),
+    ("env X=1 cargo test", "x", True),
+    ("sh -c 'cargo test --workspace'", "x", True),
     ("cd compiler && cargo +nightly bench", "x", True),
     ("cargo run -p vertex-cli -- examples/factorial.vtx", "x", True),
     ("./target/release/vertex big.vtx", "x", True),
+    ("/tmp/s/vtx018-target/debug/deps/vertex_compiler-0a1b2c3d --test-threads=4", "x", True),
+    ("$CARGO_TARGET_DIR/release/vertex big.vtx", "x", True),
+    ("orchestration/capped cargo build --release && ./target/release/vertex big.vtx", "x", True),
+    ("orchestration/capped cargo test -p a; cargo test -p b", "x", True),
     ("orchestration/capped cargo test --workspace --locked", "x", False),
+    ("CARGO_TARGET_DIR=/tmp/t /abs/path/orchestration/capped cargo test -p vertex-compiler --lib codegen", "x", False),
     ("orchestration/capped ./target/release/vertex big.vtx", "x", False),
     ("(ulimit -v 8000000; timeout 300 cargo test -j 4 -- --test-threads=4)", "x", False),
+    ("cd /p && cargo fmt --all && (ulimit -v 8000000; timeout 300 cargo clippy -- -D warnings 2>&1 | grep -c x; timeout 300 cargo test -j 4 2>&1 | grep result)", "x", False),
+    ("(ulimit -v 8000000; cargo test)", "x", True),
     ("orchestration/checks.sh", "x", False),
     ("python3 -I orchestration/mutate.py --list m.json --filter ir::lower", "x", False),
     ("cargo fmt --all --check && cargo clippy --workspace -- -D warnings", "x", False),
     ("cargo build --release", "x", False),
-    ("grep -rn 'cargo test' docs/", "x", True),  # read as text: a false refusal, kept on purpose
+    ("grep -rn 'cargo test' docs/", "x", False),
+    ("grep -rn cargo test docs/", "x", False),
+    ("python3 - <<'EOF'\nprint('cargo test')\nEOF", "x", False),
+    ("cat > notes.md <<EOF\nNever git push --force\nEOF", "x", False),
     ("ls target/debug/", "x", False),
+    ("sha256sum target/release/vertex", "x", False),
+    ("readelf -h /tmp/x-target/debug/out", "x", False),
+    ("git commit -m 'feat: x'", "feat/x", False, True),
+    ("git push -u origin feat/x", "feat/x", True, True),
+    ("gh pr merge 9 --squash --admin --match-head-commit abc123", "x", True, True),
+    ("gh pr comment 9 --body-file review.md", "x", True, True),
+    ("gh pr create --base main --head feat/x --title t --body-file b.md", "x", True, True),
+    ("gh api -X POST repos/o/r/issues/1/comments -f body=x", "x", True, True),
+    ("gh pr view 9 --json headRefOid", "x", False, True),
+    ("gh pr checks 9", "x", False, True),
+    ("gh pr diff 9", "x", False, True),
 ]
 
 
 def self_test():
-    failures = [
-        (command, branch, expected)
-        for command, branch, expected in CASES
-        if (refusal(command, ".", lambda _directory, branch=branch: branch) is not None) != expected
-    ]
-    for command, branch, expected in failures:
-        print(f"wrong on {command!r} (branch {branch}): expected refused={expected}")
+    failures = []
+    for case in CASES:
+        command, branch, expected = case[:3]
+        in_agent = len(case) > 3 and case[3]
+        found = refusal(command, ".", lambda _directory, branch=branch: branch, in_agent)
+        if (found is not None) != expected:
+            failures.append((command, branch, expected, in_agent))
+    for command, branch, expected, in_agent in failures:
+        print(f"wrong on {command!r} (branch {branch}, agent {in_agent}): expected refused={expected}")
     print(f"guard: {len(CASES) - len(failures)} of {len(CASES)} cases right")
     return 1 if failures else 0
 
@@ -193,12 +341,13 @@ def main():
         return self_test()
     try:
         call = json.load(sys.stdin)
-    except ValueError:
+        if not isinstance(call, dict) or call.get("tool_name") != "Bash":
+            return 0
+        command = str((call.get("tool_input") or {}).get("command") or "")
+        reason = refusal(command, call.get("cwd") or ".", in_agent=bool(call.get("agent_id")))
+    except Exception as error:  # a broken guard must not stop every command
+        print(f"guard.py failed and let the command through: {error!r}", file=sys.stderr)
         return 0
-    if call.get("tool_name") != "Bash":
-        return 0
-    command = (call.get("tool_input") or {}).get("command") or ""
-    reason = refusal(command, call.get("cwd") or ".")
     if reason is None:
         return 0
     print(reason, file=sys.stderr)

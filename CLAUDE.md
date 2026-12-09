@@ -18,4 +18,4 @@ Vertex is built by Claude alone, under the owner. The repository is the shared m
 7. Never force-push, never push to `main`, never touch the rulesets, never delete somebody's work.
 8. Legal, financial, destructive, licence, governance and release decisions are the owner's.
 
-A hook (`.claude/hooks/guard.py`) refuses the commands that break rules 6 and 7 and a merge that names no reviewed SHA. It catches mistakes; it does not make the rules optional where it cannot see.
+A hook (`.claude/hooks/guard.py`) refuses the commonest ways of breaking these: built code run without `orchestration/capped`, a forced push, a push or commit to `main`, a change to the rulesets, a merge that names no SHA, and any push, comment or merge from inside an agent. It reads commands as text and misses what it cannot recognise: deleting work, a fourth agent, a limit spelled some new way. The rules hold where the hook does not look.

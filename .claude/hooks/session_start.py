@@ -69,7 +69,7 @@ def main():
             lines.append(f"  ({part.__name__} could not be read: {error})")
     lines.append(
         "Standing rules: run built code only through orchestration/capped; never "
-        "force-push, push to main, or merge what you wrote without a reviewer agent's approval."
+        "force-push or push to main; nothing merges without a reviewer agent's verdict on that SHA."
     )
     print("\n".join(lines))
     return 0

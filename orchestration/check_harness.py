@@ -81,6 +81,19 @@ def check_settings(problems):
             problems.append(f"{script}: not executable")
 
 
+def hook_status(command, agent=False):
+    """The exit status of the guard for one Bash call, given to it as
+    Claude Code gives it: JSON on standard input."""
+    call = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(ROOT)}
+    if agent:
+        call["agent_id"] = "check"
+    guard = subprocess.run(
+        [sys.executable, "-I", str(ROOT / ".claude/hooks/guard.py")],
+        input=json.dumps(call), capture_output=True, text=True, check=False,
+    )
+    return guard.returncode
+
+
 def check_guard(problems):
     guard = subprocess.run(
         [sys.executable, "-I", str(ROOT / ".claude/hooks/guard.py"), "--self-test"],
@@ -88,6 +101,22 @@ def check_guard(problems):
     )
     if guard.returncode != 0:
         problems.append("the command guard fails its own cases:\n" + guard.stdout)
+    through_the_hook = [
+        ("git status", False, 0),
+        ("git push --force origin feat/x", False, 2),
+        ("cargo test --workspace", False, 2),
+        ("gh pr merge 1 --squash --match-head-commit abc", True, 2),
+    ]
+    for command, agent, expected in through_the_hook:
+        if hook_status(command, agent) != expected:
+            problems.append(f"the guard, run as a hook, does not exit {expected} for: {command}")
+    settings = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
+    wired = any(
+        "Bash" in entry.get("matcher", "") and any("guard.py" in hook["command"] for hook in entry["hooks"])
+        for entry in settings.get("hooks", {}).get("PreToolUse", [])
+    )
+    if not wired:
+        problems.append(".claude/settings.json: no PreToolUse hook runs guard.py for Bash")
 
 
 def main():
