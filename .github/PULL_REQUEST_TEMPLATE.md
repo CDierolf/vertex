@@ -4,5 +4,5 @@
 ## Actual test commands / results
 ## Limitations and security considerations
 ## Handoff
-## Independent reviewer findings
+## Reviewer agent findings (same-vendor agent review)
 ## Approval
