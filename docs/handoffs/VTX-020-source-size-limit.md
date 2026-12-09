@@ -6,7 +6,7 @@ Reviewer: Claude specification guardian agent and Claude reviewer agent (same-ve
 Branch: `docs/adr-0009-source-size-limit`
 Base SHA: `e683f82` (`origin/main`)
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-020
-Status: `independent_review` (the state's name; the reviews are same-vendor agent reviews)
+Status: `done`. Merged as `1252f9f` (pull request #37).
 
 ## Scope and acceptance criteria
 Board: ADR-0009 answers what `check` and `build` do with a program too large for code generation, and is accepted the way GOVERNANCE.md requires of a foundational change. The specification gains its text and the compiler's list of diagnostic kinds gains `source-too-large` in the same change. No behaviour is implemented.
@@ -46,10 +46,10 @@ The limit bounds the size of the compiler's input before any stage runs. It does
 - `compiler/lexer/mod.rs` describes the decoding phase as reporting invalid UTF-8; that is still what the lexer does. Where the size check lives is VTX-010's choice.
 
 ## Review findings and resolution
-In the record, under "Review", and on pull request #37 in full: two passes by each agent, at `29f2ead` and at `ec4331b`.
+In the record, under "Review", and on pull request #37 in full: two passes by each agent, at `29f2ead` and at `ec4331b`. Both then confirmed the acceptance commit, `abe204f`: the guardian with no objection, the reviewer with an approval. CI passed both jobs on it (run 48365125529), and the coordinator session merged it, squashed, as `1252f9f`.
 
 ## Next ready tasks and blockers
-VTX-010 is ready when this merges. Its validation list is in the record.
+VTX-010 is ready. Its validation list is in the record.
 
 ## Owner approval if applicable
-None is required before acceptance: GOVERNANCE.md asks for a report to the owner, who may overrule the decision. The coordinator reports it when it is accepted.
+None is required before acceptance: GOVERNANCE.md asks for a report to the owner, who may overrule the decision. The coordinator told the owner in its session on 2026-12-09, after the merge.
