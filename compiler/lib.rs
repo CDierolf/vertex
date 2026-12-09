@@ -15,7 +15,7 @@
 //! | Decoding and lexing | [`lexer`] | source bytes | tokens | VTX-004 |
 //! | Parsing | [`parser`] | tokens | a syntax tree ([`ast`]) | VTX-006 |
 //! | Checking | [`semantic`], [`types`] | a syntax tree | a checked program | VTX-007 |
-//! | Lowering and verification | [`ir`] | a checked program | verified IR | VTX-008 |
+//! | Lowering and verification | [`ir`] | a checked program | verified IR | VTX-008, VTX-018 |
 //! | Code generation | [`codegen::x86_64`] | verified IR | machine code | VTX-005, VTX-009 |
 //! | Executable writing | [`codegen::elf`] | machine code | the bytes of an ELF64 file | VTX-005, VTX-009 |
 //!
