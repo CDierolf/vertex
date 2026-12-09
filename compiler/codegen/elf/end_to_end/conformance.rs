@@ -190,28 +190,21 @@ fn deep_recursion_beyond_what_the_interpreter_follows() {
     run(&built(source)).assert_exits(16, "", source);
 }
 
-/// Seven, eight and nine parameters: one, two and three on the stack. Each
-/// checks every argument it receives, so a wrong order or a lost argument
-/// gives the number of the first wrong one.
+/// Six parameters, none on the stack, then seven, eight and nine, and then
+/// 12, 13, 20, 41 and 64: up to 58 on the stack, in both parities. Each
+/// function checks every argument it receives, so a wrong order, a lost
+/// argument or one read from the wrong place gives the number of the first
+/// wrong one.
 #[test]
 #[cfg_attr(
     not(all(target_os = "linux", target_arch = "x86_64")),
     ignore = "requires Linux x86-64 to execute the emitted ELF"
 )]
 fn more_than_six_parameters() {
-    let names = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
-    for count in 6..=9 {
-        let parameters: Vec<String> = names[..count]
-            .iter()
-            .map(|name| format!("{name}: i64"))
-            .collect();
-        let checks: String = names[..count]
-            .iter()
-            .enumerate()
-            .map(|(index, name)| {
-                let value = 11 * (index + 1);
-                format!("if {name} != {value} {{ return {} }}\n", index + 1)
-            })
+    for count in [6, 7, 8, 9, 12, 13, 20, 41, 64] {
+        let parameters: Vec<String> = (1..=count).map(|n| format!("p{n}: i64")).collect();
+        let checks: String = (1..=count)
+            .map(|n| format!("if p{n} != {} {{ return {n} }}\n", 11 * n))
             .collect();
         let arguments: Vec<String> = (1..=count).map(|n| (11 * n).to_string()).collect();
         let source = format!(
