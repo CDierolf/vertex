@@ -77,11 +77,11 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
       "acceptance": "Tokenizes all accepted syntax with spans; malformed token/overflow tests; token interface agreed.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
-      "head_sha": null,
-      "review": null,
+      "status": "independent_review",
+      "base_sha": "835f644",
+      "branch": "feat/VTX-004-lexer",
+      "head_sha": "0b83778",
+      "review": "Pending: ChatGPT's independent review of the VTX-004 pull request.",
       "blocker": null
     },
     {
