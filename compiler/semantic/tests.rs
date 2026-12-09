@@ -359,3 +359,79 @@ fn flat_else_if_chain_and_locals_are_iterative() {
     source.push_str("return x2047 }");
     accept(&source);
 }
+
+#[test]
+fn independent_operand_errors_are_not_cascades() {
+    use Kind::*;
+    for (marked, kinds) in [
+        (
+            "fn main() -> i64 { return $true + $missing }",
+            [TypeMismatch, UnknownName],
+        ),
+        (
+            "fn main() -> i64 { return $missing + $true }",
+            [UnknownName, TypeMismatch],
+        ),
+        (
+            "fn main() -> i64 { return $true + (1 + $false) }",
+            [TypeMismatch, TypeMismatch],
+        ),
+        (
+            "fn main() -> i64 { if $1 && $missing { return 1 } return 0 }",
+            [TypeMismatch, UnknownName],
+        ),
+        (
+            "fn main() -> i64 { if $true < $missing { return 1 } return 0 }",
+            [TypeMismatch, UnknownName],
+        ),
+        (
+            "fn f(a: i64, b: i64) -> i64 { return a } fn main() -> i64 { return f($true, $missing) }",
+            [TypeMismatch, UnknownName],
+        ),
+        (
+            "fn f(a: i64, b: i64) -> i64 { return a } fn main() -> i64 { return f($missing, $true) }",
+            [UnknownName, TypeMismatch],
+        ),
+        (
+            "fn main() -> i64 { let x: Bool = $1; return $x }",
+            [TypeMismatch, TypeMismatch],
+        ),
+        (
+            "fn main() -> i64 { return $nope(1, $missing) }",
+            [UnknownName, UnknownName],
+        ),
+    ] {
+        let mut source = String::new();
+        let mut positions = Vec::new();
+        for character in marked.chars() {
+            if character == '$' {
+                positions.push(Position::new(1, source.len() + 1));
+            } else {
+                source.push(character);
+            }
+        }
+        let expected: Vec<_> = kinds.into_iter().zip(positions).collect();
+        let program = parse(&source);
+        let actual: Vec<_> = check(&program)
+            .unwrap_err()
+            .iter()
+            .map(|d| (d.kind, d.position))
+            .collect();
+        assert_eq!(actual, expected, "{marked}");
+    }
+    reject(
+        "fn main() -> i64 { let x = true == $missing; return 0 }",
+        UnknownName,
+    );
+    reject(
+        "fn main() -> i64 { let x = $missing != true; return 0 }",
+        UnknownName,
+    );
+    accept(
+        "fn f(b: Bool) -> i64 { if b { return 1 } return 0 } fn main() -> i64 { return f(true) }",
+    );
+    reject(
+        "fn f(x: i64) -> Bool { return true } fn main() -> i64 { return f($true) }",
+        TypeMismatch,
+    );
+}
