@@ -11,6 +11,7 @@
 
 mod builder;
 mod depth;
+mod limits;
 mod meaning;
 mod random;
 mod reference;
@@ -109,11 +110,7 @@ fn outcome(source: &str) -> Outcome {
         found, expected,
         "the IR and the source disagree\n{source}\n{program}"
     );
-    assert_ne!(
-        found,
-        Outcome::Unfinished,
-        "the run did not finish\n{source}"
-    );
+    assert!(found.is_finished(), "the run did not finish\n{source}");
     found
 }
 

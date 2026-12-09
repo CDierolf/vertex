@@ -6,6 +6,11 @@
 //! An `i64` and a `Bool` are both kept as an `i64`, a `Bool` as 0 or 1.
 //! Calls are followed on the stack of the thread, so their depth is
 //! bounded ([`MAX_CALL_DEPTH`]).
+//!
+//! A run can be stopped in two ways that say nothing about the program:
+//! [`Outcome::OutOfSteps`] and [`Outcome::TooDeep`]. Neither is a result to
+//! compare with what machine code does: the machine has neither limit, and
+//! a trap that lies beyond one of them is not seen here.
 
 use crate::ir::{
     BinaryOperator, FunctionId, Instruction, Operation, Program, Terminator, UnaryOperator,
@@ -21,8 +26,17 @@ pub(crate) enum Outcome {
     DivisionByZero,
     /// The trap of the least integer divided by `-1`.
     DivisionOverflow,
-    /// The run was stopped: too many steps, or calls too deep.
-    Unfinished,
+    /// The run was stopped after the steps it was given.
+    OutOfSteps,
+    /// The run was stopped at a call deeper than [`MAX_CALL_DEPTH`].
+    TooDeep,
+}
+
+impl Outcome {
+    /// Whether the program itself ended the run: it returned or trapped.
+    pub(crate) fn is_finished(self) -> bool {
+        !matches!(self, Outcome::OutOfSteps | Outcome::TooDeep)
+    }
 }
 
 /// Why a run stops before the entry function returns.
@@ -30,7 +44,8 @@ pub(crate) enum Outcome {
 pub(super) enum Stop {
     DivisionByZero,
     DivisionOverflow,
-    Unfinished,
+    OutOfSteps,
+    TooDeep,
 }
 
 impl From<Result<i64, Stop>> for Outcome {
@@ -39,13 +54,15 @@ impl From<Result<i64, Stop>> for Outcome {
             Ok(value) => Outcome::Returned(value),
             Err(Stop::DivisionByZero) => Outcome::DivisionByZero,
             Err(Stop::DivisionOverflow) => Outcome::DivisionOverflow,
-            Err(Stop::Unfinished) => Outcome::Unfinished,
+            Err(Stop::OutOfSteps) => Outcome::OutOfSteps,
+            Err(Stop::TooDeep) => Outcome::TooDeep,
         }
     }
 }
 
-/// The deepest chain of calls that is followed. A run that calls deeper
-/// is [`Outcome::Unfinished`].
+/// The deepest chain of calls that is followed, counted from the entry
+/// function at depth 0: the entry and this many calls inside one another.
+/// A run that calls deeper is [`Outcome::TooDeep`].
 pub(crate) const MAX_CALL_DEPTH: usize = 48;
 
 /// Division by the rules of specification sections 5.1 and 5.2.
@@ -81,13 +98,13 @@ struct Machine<'a> {
 
 impl Machine<'_> {
     fn step(&mut self) -> Result<(), Stop> {
-        self.steps = self.steps.checked_sub(1).ok_or(Stop::Unfinished)?;
+        self.steps = self.steps.checked_sub(1).ok_or(Stop::OutOfSteps)?;
         Ok(())
     }
 
     fn call(&mut self, function: FunctionId, arguments: &[i64], depth: usize) -> Result<i64, Stop> {
         if depth > MAX_CALL_DEPTH {
-            return Err(Stop::Unfinished);
+            return Err(Stop::TooDeep);
         }
         let function = &self.program.functions[function.0];
         let mut slots = vec![0; function.slots.len()];
@@ -100,28 +117,7 @@ impl Machine<'_> {
                 match instruction {
                     Instruction::Store { slot, value } => slots[slot.0] = values[value.0],
                     Instruction::Define { result, operation } => {
-                        values[result.0] = match operation {
-                            Operation::Integer(value) => *value,
-                            Operation::Boolean(value) => i64::from(*value),
-                            Operation::Load(slot) => slots[slot.0],
-                            Operation::Unary { operator, operand } => match operator {
-                                UnaryOperator::Negate => values[operand.0].wrapping_neg(),
-                                UnaryOperator::Not => i64::from(values[operand.0] == 0),
-                            },
-                            Operation::Binary {
-                                operator,
-                                left,
-                                right,
-                            } => binary(*operator, values[left.0], values[right.0])?,
-                            Operation::Call {
-                                function,
-                                arguments,
-                            } => {
-                                let arguments: Vec<i64> =
-                                    arguments.iter().map(|value| values[value.0]).collect();
-                                self.call(*function, &arguments, depth + 1)?
-                            }
-                        };
+                        values[result.0] = self.define(operation, &slots, &values, depth)?;
                     }
                 }
             }
@@ -143,6 +139,37 @@ impl Machine<'_> {
             };
             block = &function.blocks[next.0];
         }
+    }
+
+    /// The value an operation gives, in a call at this depth.
+    fn define(
+        &mut self,
+        operation: &Operation,
+        slots: &[i64],
+        values: &[i64],
+        depth: usize,
+    ) -> Result<i64, Stop> {
+        Ok(match operation {
+            Operation::Integer(value) => *value,
+            Operation::Boolean(value) => i64::from(*value),
+            Operation::Load(slot) => slots[slot.0],
+            Operation::Unary { operator, operand } => match operator {
+                UnaryOperator::Negate => values[operand.0].wrapping_neg(),
+                UnaryOperator::Not => i64::from(values[operand.0] == 0),
+            },
+            Operation::Binary {
+                operator,
+                left,
+                right,
+            } => binary(*operator, values[left.0], values[right.0])?,
+            Operation::Call {
+                function,
+                arguments,
+            } => {
+                let arguments: Vec<i64> = arguments.iter().map(|value| values[value.0]).collect();
+                self.call(*function, &arguments, depth + 1)?
+            }
+        })
     }
 }
 

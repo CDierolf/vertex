@@ -60,7 +60,7 @@ struct Reference<'a> {
 
 impl<'a> Reference<'a> {
     fn step(&mut self) -> Result<(), Stop> {
-        self.steps = self.steps.checked_sub(1).ok_or(Stop::Unfinished)?;
+        self.steps = self.steps.checked_sub(1).ok_or(Stop::OutOfSteps)?;
         Ok(())
     }
 
@@ -71,7 +71,7 @@ impl<'a> Reference<'a> {
         depth: usize,
     ) -> Result<Value, Stop> {
         if depth > MAX_CALL_DEPTH {
-            return Err(Stop::Unfinished);
+            return Err(Stop::TooDeep);
         }
         // The parameters are in the scope of the body.
         let names = function.parameters.iter().map(|p| p.name.name.as_str());

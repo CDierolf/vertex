@@ -394,7 +394,7 @@ fn random_programs_end_the_same_way_from_the_source_and_from_the_ir() {
         let found = run(&program, STEPS);
         match (expected, found) {
             // The two count steps differently, so one may stop early.
-            (Outcome::Unfinished, _) | (_, Outcome::Unfinished) => unfinished += 1,
+            _ if !expected.is_finished() || !found.is_finished() => unfinished += 1,
             _ => assert_eq!(
                 found, expected,
                 "the IR and the source disagree\n{source}\n{program}"
@@ -404,7 +404,7 @@ fn random_programs_end_the_same_way_from_the_source_and_from_the_ir() {
             Outcome::Returned(_) => returned += 1,
             Outcome::DivisionByZero => by_zero += 1,
             Outcome::DivisionOverflow => overflow += 1,
-            Outcome::Unfinished => {}
+            Outcome::OutOfSteps | Outcome::TooDeep => {}
         }
         let count: usize = program
             .functions
