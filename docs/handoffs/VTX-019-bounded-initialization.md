@@ -177,7 +177,7 @@ What it ran: a generator of its own, with 1 to 1,000 slots (among them 63, 64, 6
 | Severity | Finding | Disposition |
 | --- | --- | --- |
 | MEDIUM | Not clearing the stores, or what was reached, between groups of slots passes every test in the tree (its own generator catches both) | Confirmed, and found by my own mutation run at the same time. Fixed in `838991e` by the test `nothing_is_kept_from_one_group_of_slots_to_the_next`; both changes are now caught |
-| LOW | With as many slots that need the second step as blocks, time is slots times blocks over 64: 56 ms at 20,000 and 222 ms at 40,000 | Confirmed. It is limitation 1 below, stated in the module documentation, and the same order as the old check |
+| LOW | With as many slots that need the second step as blocks, time is slots times blocks over 64: 56 ms at 20,000 and 222 ms at 40,000 | Confirmed. It is limitation 1 above, stated in the module documentation, and the same order as the old check |
 
 It reported no wrong answer, no allocation that is not linear, no recursion, and nothing in the documentation that the code contradicts. The other changes of its own that survived give the same answers.
 
