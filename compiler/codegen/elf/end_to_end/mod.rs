@@ -221,39 +221,57 @@ fn spawn(path: &Path, stderr: Stderr) -> Child {
     panic!("the executable stayed busy");
 }
 
-/// Taken shared around every start of a process in the compiler's tests,
-/// and exclusively while [`reader_gone`] makes its pipe.
+/// Taken shared around every start of a process in the compiler's tests
+/// ([`forking`]), and exclusively while a descriptor is open that no child
+/// may have a copy of ([`without_forks`]).
 ///
-/// A child has a copy of every descriptor of this process from its fork to
-/// its exec, close-on-exec or not. If another test thread forked while a
-/// pipe's reading end was still open here, the pipe had a reader until that
-/// child's exec, and a program that wrote to it in that time was not sent
-/// SIGPIPE: the control test `without_the_mask_the_same_write_is_killed_by_
-/// sigpipe` failed in CI (run 48373907746), and the tests that expect
-/// status 70 could pass without testing anything. `Command::spawn` returns
-/// only after the child's exec, so while this is held exclusively no child
-/// of this process is between fork and exec, and none can be forked.
+/// A child gets a copy of every descriptor of this process when it is
+/// forked, close-on-exec or not, and keeps it until its exec. Two such
+/// copies have failed tests:
+/// - The reading end of a pipe. If another test thread forked while it was
+///   still open here, the pipe had a reader until that child's exec, and a
+///   program that wrote to it in that time was not sent SIGPIPE: the control
+///   test `without_the_mask_the_same_write_is_killed_by_sigpipe` failed in
+///   CI (run 48373907746), and the tests that expect status 70 could pass
+///   without testing anything. [`reader_gone`] makes that pipe.
+/// - A file open for writing. Until that child's exec, an exec of the file
+///   is refused with ETXTBSY: the native smoke test in `elf/mod.rs` failed
+///   so (VTX-022). [`spawn`] retries instead.
+///
+/// Every fork of this process is inside [`forking`], so while this is held
+/// exclusively none happens, and a descriptor opened and closed in that time
+/// is in no child's copy. That holds even if a child forked earlier has not
+/// finished its exec yet: its copy was made before the descriptor existed.
 ///
 /// Lock order: a [`Permit`] may be held when this is taken, never the other
 /// way round, and nothing else is taken while this is held.
 static FORKS: RwLock<()> = RwLock::new(());
 
 /// Runs `start`, which starts a process, so that it cannot fork while
-/// [`reader_gone`] has a reading end open. Every start of a process in the
-/// compiler's tests goes through here. `start` must not call
+/// [`without_forks`] runs. Every start of a process in the compiler's tests
+/// goes through here. `start` must not call [`without_forks`] or
 /// [`reader_gone`]: the lock is not reentrant, so make the pipe first.
 pub(super) fn forking<T>(start: impl FnOnce() -> T) -> T {
     let _shared = FORKS.read().unwrap_or_else(PoisonError::into_inner);
     start()
 }
 
+/// Runs `hold` while no thread of this process can fork, so that a
+/// descriptor `hold` opens and closes is in no child's copy. `hold` must not
+/// start a process or call this again: the lock is not reentrant.
+pub(super) fn without_forks<T>(hold: impl FnOnce() -> T) -> T {
+    let _exclusive = FORKS.write().unwrap_or_else(PoisonError::into_inner);
+    hold()
+}
+
 /// The writing end of a pipe whose reading end is closed, made while no
 /// child of this process can be holding a copy of the reading end.
 fn reader_gone() -> std::io::PipeWriter {
-    let _exclusive = FORKS.write().unwrap_or_else(PoisonError::into_inner);
-    let (reader, writer) = std::io::pipe().expect("a pipe");
-    drop(reader);
-    writer
+    without_forks(|| {
+        let (reader, writer) = std::io::pipe().expect("a pipe");
+        drop(reader);
+        writer
+    })
 }
 
 /// A child that is killed and waited for when it is dropped, unless it has
