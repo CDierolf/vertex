@@ -39,9 +39,10 @@
 //! as many passes as the check this replaced took rounds, or fewer. That
 //! check went over every slot in every round, so this one takes no more
 //! than a fixed multiple of its time on any function, and has the same
-//! worst case: a function with as many such slots as blocks, or with
-//! loops nested as deep as it is long, takes time in proportion to the
-//! square of its size.
+//! worst case. The slots can be as many as the blocks, and so can the
+//! passes (a chain of jumps back, each carrying a slot one block further
+//! in each pass), so the time can grow with the cube of the size of the
+//! function, as that check's did.
 
 mod dominators;
 mod graph;

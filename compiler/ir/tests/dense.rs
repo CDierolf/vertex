@@ -60,10 +60,6 @@ impl SlotSet {
     }
 }
 
-/// The loads that may come before every store to their slot, each as the
-/// block, the position of the instruction in it, and the slot; in the order
-/// of the function. Loads in blocks that cannot be reached are left out,
-/// and so are loads of slots the function does not have.
 /// How many times this check goes through a block, each time with every
 /// slot of the function: what its time is in proportion to, to compare
 /// with the same count of the check that replaced it.
@@ -71,6 +67,10 @@ pub(super) fn blocks_gone_through_densely(function: &Function) -> usize {
     slots_held_on_entry(function).1
 }
 
+/// The loads that may come before every store to their slot, each as the
+/// block, the position of the instruction in it, and the slot; in the order
+/// of the function. Loads in blocks that cannot be reached are left out,
+/// and so are loads of slots the function does not have.
 pub(super) fn loads_of_empty_slots_densely(function: &Function) -> Vec<(BlockId, usize, SlotId)> {
     let mut found = Vec::new();
     let (on_entry, _) = slots_held_on_entry(function);
