@@ -193,10 +193,10 @@ What it did not do: it did not rerun the 113-change mutation run or the earlier 
 ### Reviewer agent: same-vendor agent review of `2c5d4da`
 The same reviewer reviewed `5103ef6..2c5d4da`. Verdict: approved. It found the refactoring of `call` to change no behaviour (steps, order of evaluation and depth as before; its earlier probes give the same results with only the names of the stops changed), the random test to skip exactly what it skipped before, and the scope to be the lowering directory, this file and one field of the board. It ran the five checks (303 + 3 tests) and eight changes to the limits, all caught by `tests/limits.rs`. It asked for the paragraph above on what it did not verify and for the `base_sha` to be accounted for, and it pointed out that its approval is an engineering verdict, and that whether a same-vendor review is enough to merge on is the owner's rule to make.
 
-The author adds, and the reviewer did not say: the owner made that rule on 2026-12-09, and it is written down in `GOVERNANCE.md` by the pull request that follows this one.
+The author adds, and the reviewer did not say: the owner made that rule on 2026-12-09, and pull request #31, open when this was written, records it in `GOVERNANCE.md`.
 
 ### Merge
-The reviewer confirmed that `5b69fbd` adds only the review record and the board's reviewer field to `2c5d4da`. CI passed both jobs on `5b69fbd`. Merged by the coordinator session at that head, squashed, as `dd68faf` (pull request #29).
+The reviewer confirmed that `5b69fbd` changes no code and that its approval of `2c5d4da` extends to it; that commit adds only the review record and the board's reviewer field. CI passed both jobs on `5b69fbd`. Merged by the coordinator session at that head, squashed, as `dd68faf` (pull request #29).
 
 ## Next ready tasks and blockers
 - VTX-009 (code generation) can use the interpreter: this has merged.
