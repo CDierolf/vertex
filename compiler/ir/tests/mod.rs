@@ -129,8 +129,9 @@ fn main_only(locals: &[Type], blocks: Vec<Block>) -> Program {
     program(vec![function("main", &[], I64, locals, blocks)])
 }
 
-/// `main` calling the function under test, which is function 1. `main`
-/// passes it nothing, so this is for tests of what is inside that function.
+/// A `main` that returns 0, beside the function under test, which is
+/// function 1. `main` does not call it, so this is for tests of what is
+/// inside that function.
 fn beside_main(other: Function) -> Program {
     let main = function(
         "main",

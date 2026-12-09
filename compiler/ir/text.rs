@@ -4,6 +4,11 @@
 //! blocks, slots and values are written `f0`, `b0`, `s0` and `v0`. Printing
 //! never fails on IR that breaks the rules: a number that names nothing is
 //! printed as it is.
+//!
+//! The name of a function is printed as it is, without escapes. The names
+//! that lowering gives are identifiers of the source program, which are
+//! ASCII letters, digits and underscores. A name written by hand can hold
+//! anything, and the text does not make it safe to show.
 
 use super::{
     BinaryOperator, Block, BlockId, Function, FunctionId, Instruction, Operation, Program, SlotId,
