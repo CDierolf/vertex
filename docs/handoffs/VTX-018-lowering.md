@@ -6,7 +6,7 @@ Reviewer: Claude reviewer agent (same-vendor agent review; ChatGPT left the proj
 Branch: `feat/VTX-018-lowering`
 Base SHA: see `orchestration/tasks/board.json`, field `base_sha` of VTX-018
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-018 (the commit that holds the code; this file is committed after it)
-Status: `independent_review`
+Status: `done` (merged as `dd68faf`)
 
 ## Scope and acceptance criteria
 Board: "Checked programs lower to IR that the verifier accepts: typed locals, control flow, calls, short circuit and definite return."
@@ -191,10 +191,15 @@ What it did not do: it did not rerun the 113-change mutation run or the earlier 
 | Note | `Returned(i64)` is not the observable result; the exit status is its low 8 bits | Confirmed and recorded as limitation 5 for VTX-009 |
 
 ### Reviewer agent: same-vendor agent review of `2c5d4da`
-The same reviewer reviewed `5103ef6..2c5d4da`. Verdict: approved. It found the refactoring of `call` to change no behaviour (steps, order of evaluation and depth as before; its earlier probes give the same results with only the names of the stops changed), the random test to skip exactly what it skipped before, and the scope to be the lowering directory, this file and one field of the board. It ran the five checks (303 + 3 tests) and eight changes to the limits, all caught by `tests/limits.rs`. It asked for the paragraph above on what it did not verify and for the `base_sha` to be accounted for, and it pointed out that its approval is an engineering verdict: merging on a same-vendor review is the owner's rule to make, which the owner made on 2026-12-09.
+The same reviewer reviewed `5103ef6..2c5d4da`. Verdict: approved. It found the refactoring of `call` to change no behaviour (steps, order of evaluation and depth as before; its earlier probes give the same results with only the names of the stops changed), the random test to skip exactly what it skipped before, and the scope to be the lowering directory, this file and one field of the board. It ran the five checks (303 + 3 tests) and eight changes to the limits, all caught by `tests/limits.rs`. It asked for the paragraph above on what it did not verify and for the `base_sha` to be accounted for, and it pointed out that its approval is an engineering verdict, and that whether a same-vendor review is enough to merge on is the owner's rule to make.
+
+The author adds, and the reviewer did not say: the owner made that rule on 2026-12-09, and it is written down in `GOVERNANCE.md` by the pull request that follows this one.
+
+### Merge
+The reviewer confirmed that `5b69fbd` adds only the review record and the board's reviewer field to `2c5d4da`. CI passed both jobs on `5b69fbd`. Merged by the coordinator session at that head, squashed, as `dd68faf` (pull request #29).
 
 ## Next ready tasks and blockers
-- VTX-009 (code generation) can use the interpreter as soon as this merges.
+- VTX-009 (code generation) can use the interpreter: this has merged.
 - VTX-010 (command-line integration) waits for this, for VTX-009 and for VTX-019.
 
 ## Owner approval if applicable
