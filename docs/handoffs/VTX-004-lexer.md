@@ -6,7 +6,7 @@ Reviewer: ChatGPT
 Branch: `feat/VTX-004-lexer`
 Base SHA: `835f644` (`main` after pull request #13)
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-004 (the commit that holds the code; this file is committed after it)
-Status: `independent_review`
+Status: `done`
 
 ## Scope and acceptance criteria
 Board: "Tokenizes all accepted syntax with spans; malformed token/overflow tests; token interface agreed."
@@ -125,7 +125,17 @@ The generator is deterministic, so a failure reproduces.
 - `Token::describe` does not distinguish an identifier from a reserved word in its wording; both are shown in backticks.
 
 ## Review findings and resolution
-No independent review yet.
+ChatGPT reviewed pull request #14 at `77d6fd3` and approved it with no blocking finding.
+It read all nine changed paths against specification sections 2, 3.1 and 6.2, verified CI run 48204156847, and ran the board validator itself.
+It did not run the Rust tests, and it did not reproduce the mutation and differential counts above, which remain author-reported.
+It merged the pull request as `09a5922`.
+
+What the review settled:
+
+- The token and diagnostic interfaces are accepted, including the non-empty, source-ordered, single-phase error list.
+- Reporting every lexical error in a file is permitted by O5.
+- Escaping the path in a diagnostic header is accepted. Non-blocking follow-up: amend specification section 6.2 and ADR-0006 O4 before VTX-010 exposes diagnostics, with a precise escaping contract that also tells a file name containing escape-like text from an escaped character.
+- For VTX-006: parser-assigned identities on expressions and declaring sites are accepted, and must not depend on spans.
 
 A Claude subagent with fresh context read the change and ran about 25 probe inputs before the pull request was opened.
 It is a same-vendor cross-check, **not** an independent review.
