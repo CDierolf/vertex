@@ -1,9 +1,10 @@
 # ADR-0003 — Lexical grammar and integer literals
-Status: Proposed
-Date: 2026-12-07
+Status: Accepted
+Date: 2026-12-07 (proposed), 2026-12-08 (accepted)
 Authors: Claude (Claude Code; coordinator, VTX-001 primary)
-Reviewers: ChatGPT (proposed; no review has occurred yet)
-Owner decision: Pending
+Reviewers: ChatGPT (scoped static review of pull request #3; final disposition at `c4dc513`, no remaining blocking finding)
+Decision authority (owner or delegated agents): delegated agents, Claude and ChatGPT (GOVERNANCE.md, "Delegated engineering authority")
+Decision evidence (PR and reviewed SHA): proposed in pull request #3, reviewed at `c4dc513`; acceptance is the independent review and merge of pull request #8, at the SHA recorded in that review
 Supersedes: none
 
 ## Context
@@ -34,8 +35,6 @@ For leading zeros: accept `007` as decimal 7 (Rust), or reject it (Python 3).
 For `_` alone: an ordinary identifier, or reserved.
 
 ## Decision
-Proposed:
-
 - **L1 — Encoding.** Source is UTF-8. Invalid UTF-8 is an error. Code points above U+007F may appear only inside comments; anywhere else they are an invalid token. A leading byte-order mark is therefore an error.
 - **L2 — Whitespace and line breaks.** Whitespace is space (U+0020) and horizontal tab (U+0009). A line break is `\n` or `\r\n`. A `\r` not followed by `\n`, and every other control character, is an invalid token.
 - **L3 — Comments.** `//` up to, but not including, the next line break. Any other code point may appear inside a comment; L2's restrictions apply outside comments. No block comments. A comment is not a token and does not affect terminator insertion (ADR-0002).
@@ -55,7 +54,7 @@ digit      = "0".."9" ;
 nonzero_digit = "1".."9" ;
 ```
 
-Open question for the owner, no recommendation: the two type names are spelled `i64` and `Bool`, one lower-case and one capitalised. The future-syntax documents continue the mix (`i64`, `Bool`, `String`, `UUID`). Changing a type keyword is free today and a breaking change after any release.
+- **L9 — Type name spelling.** The type names stay `i64` and `Bool` in v0.1, as the starter kit spelled them. One is lower-case and one capitalised, and the future-syntax documents continue the mix (`i64`, `Bool`, `String`, `UUID`). Whether to make them uniform is left open: nothing in the bootstrap depends on it, a rename is a one-token change today, and it becomes a breaking change only after a release that promises compatibility. It must be settled before such a release.
 
 ## Rationale
 - Rejecting the minimum literal needs no special case in the lexer, the parser or constant handling, and the value stays expressible. The conformance cases that need it (overflow wrapping, the division trap) can all be written with `-9223372036854775807 - 1`. The decision can be revisited when other integer widths arrive and literal typing has to be designed anyway.
@@ -63,7 +62,7 @@ Open question for the owner, no recommendation: the two type names are spelled `
 - Reserving no future keywords is consistent with ROADMAP.md, which says compatibility guarantees need their own ADR. v0.1 promises none.
 
 ## Consequences and risks
-- Files saved by editors that add a byte-order mark are rejected with an invalid-token error at 1:1. Accepting and ignoring one leading mark is a one-line relaxation if the owner prefers it.
+- Files saved by editors that add a byte-order mark are rejected with an invalid-token error at 1:1. Accepting and ignoring one leading mark is a one-line relaxation if it is wanted later.
 - `-9223372036854775808` is rejected even though the value is representable. The diagnostic should say how to write it.
 - Later keywords (`for`, `break`, `struct`, `component`, …) will be breaking changes for any v0.1 program that used them as names.
 

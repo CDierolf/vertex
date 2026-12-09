@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""Throwaway check of the statement grammar proposed in ADR-0002 / ADR-0003.
+"""Throwaway check of the statement grammar decided in ADR-0002.
 
 NOT compiler source and not a reference implementation. It is a small
 recogniser (accept / reject plus error position) written only so that the
-corner-case table in ADR-0002 is observed rather than asserted, and so that
-the claim "the draft grammar rejects examples/factorial.vtx" can be reproduced.
+corner-case table in ADR-0002 and the error positions in
+docs/specification/language-v0.1.md sections 2.4 and 3.1 are observed rather
+than asserted, and so that the claim "the starter kit's draft grammar rejects
+examples/factorial.vtx" can be reproduced.
+
+It does not implement the ADR-0003 token rules: identifiers and digit runs are
+matched loosely, and non-ASCII text, `_` alone and malformed numbers are not
+checked.
 
 Two modes:
-  draft     grammar.ebnf read literally: every line break is a NEWLINE token
-            and NEWLINE is legal only where the grammar says `terminator`.
-  proposed  ADR-0002 D1-D5 with the ADR-0003 token rules.
+  draft     the starter kit's grammar.ebnf read literally: every line break is
+            a NEWLINE token and NEWLINE is legal only where that grammar says
+            `terminator`.
+  proposed  ADR-0002 D1-D5, as now written in docs/specification/.
 
 Usage: VTX-001-grammar-check.py <path to examples/factorial.vtx>
 """
@@ -34,7 +41,7 @@ def lex(source, mode):
     while i < len(source):
         ch = source[i]
         if ch == "\n":
-            raw.append(("NL", line, col, depth))
+            raw.append(("NL", line, col, depth, 1))
             i, line, col = i + 1, line + 1, 1
         elif ch in " \t":
             i, col = i + 1, col + 1
@@ -54,18 +61,18 @@ def lex(source, mode):
                     raise Reject(f"{line}:{col}: invalid token")
                 kind = text
             depth += (kind == "(") - (kind == ")" and depth > 0)
-            raw.append((kind, line, col, depth))
+            raw.append((kind, line, col, depth, len(text)))
             i, col = i + len(text), col + len(text)
     if mode == "draft":
-        return [(k, ln, c) for k, ln, c, _ in raw] + [("EOF", line, col)]
+        return [(k, ln, c) for k, ln, c, _, _ in raw] + [("EOF", line, col)]
     real = [t for t in raw if t[0] != "NL"]
     out = []
-    for index, (kind, ln, c, depth_after) in enumerate(real):
+    for index, (kind, ln, c, depth_after, length) in enumerate(real):
         out.append(("TERM" if kind == ";" else kind, ln, c))
         last = index + 1 == len(real)
         if (kind in ENDS_STATEMENT and depth_after == 0
                 and (last or real[index + 1][1] > ln)):
-            out.append(("TERM", ln, c + 1))        # D1
+            out.append(("TERM", ln, c + length))   # D1; the byte after T
     return out + [("EOF", line, col)]
 
 
@@ -120,6 +127,8 @@ class Parser:
 
     def statement(self):
         kind = self.peek()
+        if kind == "EOF":
+            self.fail("expected `}`, found end of file")
         if kind == "let":
             self.eat("let")
             if self.peek() == "mut":
@@ -136,15 +145,14 @@ class Parser:
             self.eat("while"); self.expression(); self.block()
         elif kind == "id" and self.peek(1) == "=":
             self.eat("id"); self.eat("="); self.expression(); self.end()
+        elif self.mode == "draft":
+            self.expression(); self.end()
         elif kind == "TERM":
             self.fail("empty statement")              # D3
-        else:
-            start = self.pos
-            is_call = self.expression()
-            if self.mode == "proposed" and not is_call:
-                self.pos = start
-                self.fail("only a call may be used as a statement")   # D4
-            self.end()
+        elif kind == "id" and self.peek(1) == "(":
+            self.primary(); self.end()                # call statement
+        else:                                         # D4; spec section 3.1
+            self.fail("only a call may be used as a statement")
 
     def if_statement(self):
         self.eat("if"); self.expression(); self.block()
@@ -156,45 +164,40 @@ class Parser:
                 self.block()
 
     def expression(self, level=0):
-        """Parse one expression; return True if it is exactly a call."""
         levels = [("||",), ("&&",), ("==", "!="), ("<", "<=", ">", ">="),
                   ("+", "-"), ("*", "/", "%")]
         if level == len(levels):
-            return self.unary()
-        is_call = self.expression(level + 1)
+            self.unary()
+            return
+        self.expression(level + 1)
         while self.peek() in levels[level]:
             self.pos += 1
             self.expression(level + 1)
-            is_call = False
-        return is_call
 
     def unary(self):
         if self.peek() in ("-", "!"):
             self.pos += 1
             self.unary()
-            return False
-        return self.primary()
+        else:
+            self.primary()
 
     def primary(self):
         kind = self.peek()
         if kind in ("int", "true", "false"):
             self.pos += 1
-            return False
-        if kind == "id":
+        elif kind == "id":
             self.pos += 1
-            if self.peek() != "(":
-                return False
-            self.eat("(")
-            if self.peek() != ")":
-                self.expression()
-                while self.peek() == ",":
-                    self.eat(","); self.expression()
-            self.eat(")")
-            return True
-        if kind == "(":
+            if self.peek() == "(":
+                self.eat("(")
+                if self.peek() != ")":
+                    self.expression()
+                    while self.peek() == ",":
+                        self.eat(","); self.expression()
+                self.eat(")")
+        elif kind == "(":
             self.eat("("); self.expression(); self.eat(")")
-            return False
-        self.fail(f"expected an expression, found `{kind}`")
+        else:
+            self.fail(f"expected an expression, found `{kind}`")
 
 
 def check(source, mode):
@@ -233,6 +236,12 @@ CASES = [
     ("f(1) as a statement", body("f(1)")),
     ("multi-line parameter list", "fn f(\na: i64,\nb: i64\n) -> i64 { return a }\n"),
     ("if c { } return 2", "fn main() -> i64 { if c { } return 2 }\n"),
+    # Error positions fixed in language-v0.1.md sections 2.4 and 3.1.
+    ("x == 1 as a statement", body("x == 1")),
+    ("f(1) + 2 as a statement", body("f(1) + 2")),
+    ("let x: i64 / = 5", body("let x: i64", "= 5")),
+    ("no closing brace, final \\n", "fn main() -> i64 {\nreturn 1\n"),
+    ("no closing brace, no \\n", "fn main() -> i64 {\nreturn 1"),
 ]
 
 

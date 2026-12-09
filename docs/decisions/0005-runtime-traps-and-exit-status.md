@@ -1,9 +1,10 @@
 # ADR-0005 — Runtime traps and process exit status
-Status: Proposed
-Date: 2026-12-07
+Status: Accepted
+Date: 2026-12-07 (proposed), 2026-12-08 (accepted)
 Authors: Claude (Claude Code; coordinator, VTX-001 primary)
-Reviewers: ChatGPT (proposed; no review has occurred yet)
-Owner decision: Pending
+Reviewers: ChatGPT (scoped static review of pull request #3; final disposition at `c4dc513`, no remaining blocking finding)
+Decision authority (owner or delegated agents): delegated agents, Claude and ChatGPT (GOVERNANCE.md, "Delegated engineering authority")
+Decision evidence (PR and reviewed SHA): proposed in pull request #3, reviewed at `c4dc513`; acceptance is the independent review and merge of pull request #8, at the SHA recorded in that review
 Supersedes: none
 
 ## Context
@@ -45,7 +46,7 @@ Portable to any backend, diagnosable, no core files. The status collides with a 
 Distinguishable at the wait-status level, but brings back core files and makes test harnesses handle signals.
 
 ## Decision
-Proposed: **Alternative B**, in five parts.
+**Alternative B**, in five parts.
 
 - **T1 — Mechanism.** The exit status is the guarantee; the message is best effort. A trap (1) blocks SIGPIPE with `rt_sigprocmask`, (2) makes one `write` of the message line to file descriptor 2 and ignores its result, including a short write, and (3) terminates the process with `exit_group(70)`. Nothing else is written. The status is therefore 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears. Without step 1 a broken pipe would kill the process with SIGPIPE before it could exit. Two limits apply. The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would, for example on a full pipe whose reader has stalled. v0.1 does not switch the descriptor to non-blocking, because that flag belongs to the open file description and would change behaviour for every other process sharing it. The result of `rt_sigprocmask` is also ignored; with the fixed, valid arguments the routine passes it has no documented failure, and if it did fail the program would behave as without step 1.
 - **T2 — Messages.** `vertex: trap: division by zero` and `vertex: trap: integer overflow in division`, each followed by a newline. No source location in v0.1.
@@ -60,9 +61,9 @@ Proposed: **Alternative B**, in five parts.
 
   The compiler never evaluates operands at compile time: `1 / 0` compiles and traps when executed, and `9223372036854775807 + 1` compiles and wraps.
 - **T4 — Normal exit.** The entry stub calls `main` and passes its result to `exit_group`; the kernel keeps the low 8 bits, so the status is the result modulo 256 (`-1` gives 255).
-- **T5 — Stack exhaustion.** Not a Vertex trap in v0.1. Unbounded recursion ends when the kernel delivers SIGSEGV at the stack guard page. This is documented as an implementation limit and is not part of the conformance suite. The v0.1 compiler performs no tail-call elimination, so the outcome does not depend on the shape of the recursion.
+- **T5 — Stack exhaustion.** Not a Vertex trap in v0.1, and not defined: v0.1 requires no stack check in generated code, so a program that exhausts its stack gets whatever the operating system does when the stack cannot grow. On Linux with a finite stack limit that is usually a SIGSEGV that ends the process, which describes the usual case and guarantees nothing. It is documented as an implementation limit and is not part of the conformance suite. The v0.1 compiler performs no tail-call elimination, so unbounded recursion of any shape uses stack without bound.
 
-The value 70 is the conventional `EX_SOFTWARE` status. An earlier draft proposed 101; it was dropped because a panicking Rust compiler and a failing `cargo test` both exit 101, which would make CI logs ambiguous. Any value outside 0–3, 101 and 126–165 would serve; the owner may pick another.
+The value 70 is the conventional `EX_SOFTWARE` status. An earlier draft proposed 101; it was dropped because a panicking Rust compiler and a failing `cargo test` both exit 101, which would make CI logs ambiguous. Any value outside 0–3, 101 and 126–165 would serve.
 
 ## Rationale
 - Guards are needed regardless of the choice for `%`, because a bare `idiv` faults on `INT64_MIN % -1`; once guards exist, a message costs one small shared routine.

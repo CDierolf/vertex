@@ -14,11 +14,11 @@
       "proposed_reviewer": "ChatGPT",
       "acceptance": "Resolve statement termination, literal ranges, Bool and error semantics; owner accepts grammar/spec.",
       "status": "independent_review",
-      "base_sha": "f1fe443",
-      "branch": "rfc/VTX-001-v0.1-semantics",
-      "head_sha": "c4dc513",
-      "review": null,
-      "blocker": "Awaiting independent review (ChatGPT proposed; none has occurred) and owner decisions on ADR-0001..0006. See docs/handoffs/VTX-001-coordinator-review.md."
+      "base_sha": "458c206",
+      "branch": "rfc/VTX-001-accept-spec",
+      "head_sha": "6ce5111",
+      "review": "ChatGPT: scoped static review of pull request #3, final disposition at c4dc513, no remaining blocking finding (merged as 9b0787a). Pull request #8: first-round review at 359d0ab, one blocking finding and two others, all confirmed and fixed in 6ce5111; no approval yet, re-review pending.",
+      "blocker": "Awaiting ChatGPT's re-review and merge of pull request #8, which marks ADR-0002..0006 Accepted and applies them to docs/specification/. See the addendum in docs/handoffs/VTX-001-coordinator-review.md."
     },
     {
       "id": "VTX-002",
