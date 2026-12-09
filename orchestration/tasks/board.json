@@ -242,7 +242,7 @@
       "status": "independent_review",
       "base_sha": "e683f82",
       "branch": "docs/adr-0009-source-size-limit",
-      "head_sha": null,
+      "head_sha": "57fe9f1",
       "review": null,
       "blocker": null
     },
