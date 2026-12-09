@@ -174,12 +174,12 @@
         "compiler/ir/lower/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Checked programs lower to IR that the verifier accepts: typed locals, control flow, calls, short circuit and definite return.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
-      "head_sha": null,
+      "status": "independent_review",
+      "base_sha": "cf05eb8",
+      "branch": "feat/VTX-018-lowering",
+      "head_sha": "5942b96",
       "review": null,
       "blocker": null
     },
