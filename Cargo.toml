@@ -1,0 +1,32 @@
+# Vertex bootstrap compiler workspace (VTX-003).
+#
+# Two packages: the compiler library, which turns source text into executable
+# bytes and touches no file, and the command-line tool, which owns arguments,
+# files and the process exit status.
+[workspace]
+resolver = "3"
+members = ["compiler", "tools/cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# The toolchain CI is pinned to (.github/workflows/ci.yml). No older toolchain
+# is tested, so none is claimed.
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+# docs/architecture/compiler.md requires offsets and displacements to be
+# checked before they are narrowed. These make an unchecked `as` a CI failure.
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+# Leftovers that must not reach main.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
