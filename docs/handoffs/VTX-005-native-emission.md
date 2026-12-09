@@ -5,8 +5,8 @@ Primary: ChatGPT
 Reviewer: Claude
 Branch: `feat/VTX-005-native-emission`
 Base SHA: `40394fb8ed813121c47a50163a34a8b642998ab6`
-Implementation SHA: `3d0692fb4d6afd65fae9ceb3e5c8e8f5f095e001` (later metadata commit is not included in this hash)
-Status: implementation; CI and independent review pending.
+Implementation SHA: `581eeb400fde54b56c621fe1dd5bc9a1b1b79250` (later metadata commit is not included in this hash)
+Status: independent review; implementation CI passed.
 
 ## Scope and acceptance criteria
 Pure x86-64 encoder and ELF writer; known-byte tests, relative label fixup range and error cases, ELF header/permission/entry bounds, and an executable smoke case returning 120. Only VTX-005 module directories and own metadata changed.
@@ -24,6 +24,8 @@ Labels are local to an encoder instance and must not be transferred between inst
 
 ## Exact observed results
 A separate Python struct-packed reference ELF (not output from the Rust implementation) was inspected by `readelf -h -l` and executed on local Linux x86-64: ET_EXEC, entry 0x4000b0, one R/E load segment, RW GNU_STACK, exit 120, empty stdout/stderr. This validates the reference layout and smoke byte sequence, not Rust execution.
+
+CI run [48208562814](https://github.com/CDierolf/vertex/actions/runs/48208562814) passed format, clippy, tests, docs and board at the implementation SHA above. CI logs show 79 compiler tests, 3 CLI tests and `native_smoke_returns_120 ... ok`. The previous run failed only at rustfmt; formatter changes were applied and retested. Final metadata revision requires its own green CI.
 
 ## Skipped tests and why
 No Rust toolchain on local PATH; cargo format/lint/test/docs have not been executed locally. CI must run them; do not treat the Python reference fixture as proof that the Rust code compiles.
