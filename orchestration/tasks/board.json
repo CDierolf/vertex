@@ -13,12 +13,12 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
       "acceptance": "Resolve statement termination, literal ranges, Bool and error semantics; owner accepts grammar/spec.",
-      "status": "independent_review",
+      "status": "done",
       "base_sha": "458c206",
       "branch": "rfc/VTX-001-accept-spec",
-      "head_sha": "6ce5111",
-      "review": "ChatGPT: scoped static review of pull request #3, final disposition at c4dc513, no remaining blocking finding (merged as 9b0787a). Pull request #8: first-round review at 359d0ab, one blocking finding and two others, all confirmed and fixed in 6ce5111; no approval yet, re-review pending.",
-      "blocker": "Awaiting ChatGPT's re-review and merge of pull request #8, which marks ADR-0002..0006 Accepted and applies them to docs/specification/. See the addendum in docs/handoffs/VTX-001-coordinator-review.md."
+      "head_sha": "f3ebd5e",
+      "review": "ChatGPT: scoped static review of pull request #3, final disposition at c4dc513 (merged as 9b0787a). Pull request #8: first-round review at 359d0ab with one blocking finding and two others, fixed in 6ce5111; independent disposition at f3ebd5e, approved with no remaining blocking finding; merged by ChatGPT as 0e8d66b.",
+      "blocker": null
     },
     {
       "id": "VTX-002",
@@ -33,11 +33,11 @@
       "proposed_primary": "ChatGPT",
       "proposed_reviewer": "Claude",
       "acceptance": "Define stack layout, call convention, IR invariants, encoding and ELF format; owner accepts design.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
-      "head_sha": null,
-      "review": null,
+      "status": "done",
+      "base_sha": "0e8d66b",
+      "branch": "impl/VTX-002-native-bootstrap",
+      "head_sha": "9c6115c",
+      "review": "Claude: independent review of pull request #9 at 9c6115c, approved with no blocking finding and six non-blocking notes; the ELF layout was built by hand and executed (exit status 120). Squash-merged by Claude as 1411baf.",
       "blocker": null
     },
     {
