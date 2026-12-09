@@ -293,6 +293,54 @@ fn f0 main() -> i64 {  // fn main() -> i64 { ...
 }
 
 #[test]
+fn each_of_several_carried_operands_keeps_its_own_range() {
+    // `10` and `20` are both carried from b0 to b2, in s2 and s3.
+    assert_ranges(
+        "\
+fn pick(x: i64, y: i64, c: Bool) -> i64 { return x }
+fn main() -> i64 {
+    let a = true
+    return pick(10, 20, a && a)
+}
+",
+        "\
+fn f0 pick(s0: i64, s1: i64, s2: Bool) -> i64 {  // fn pick(x: i64, y: i64, c: Bool) -> i64 { return x }
+  b0:
+    v0 = load s0  // x
+    return v0  // return x
+}
+
+fn f1 main() -> i64 {  // fn main() -> i64 { ...
+    slot s0: Bool
+    slot s1: Bool
+    slot s2: i64
+    slot s3: i64
+  b0:
+    v0 = boolean true  // true
+    store s0, v0  // let a = true
+    v1 = integer 10  // 10
+    v2 = integer 20  // 20
+    v3 = load s0  // a
+    store s1, v3  // a && a
+    store s2, v1  // 10
+    store s3, v2  // 20
+    branch v3, b1, b2  // a && a
+  b1:
+    v4 = load s0  // a
+    store s1, v4  // a && a
+    jump b2  // a && a
+  b2:
+    v5 = load s1  // a && a
+    v6 = load s2  // 10
+    v7 = load s3  // 20
+    v8 = call f0(v6, v7, v5)  // pick(10, 20, a && a)
+    return v8  // return pick(10, 20, a && a)
+}
+",
+    );
+}
+
+#[test]
 fn there_is_no_range_for_the_program_or_for_a_place_it_does_not_have() {
     let source = include_str!("../../../../examples/factorial.vtx");
     let sources = lowered_tree(&parsed(source), source).sources;
