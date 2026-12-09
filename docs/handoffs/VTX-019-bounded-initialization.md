@@ -8,9 +8,6 @@ Base SHA: see `orchestration/tasks/board.json`, field `base_sha` of VTX-019
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-019 (the commit that holds the code; this file is committed after it)
 Status: `independent_review`
 
-## Board
-This branch does not change `orchestration/tasks/board.json` yet. VTX-019 is added to the board by pull request #28, which is still open. When #28 has merged I will merge `main` into this branch and add the board entry in a commit that touches nothing else.
-
 ## Scope and acceptance criteria
 Issue #27, which the board entry repeats: an exact definite-initialisation analysis whose peak auxiliary allocation is bounded linearly in the function; the same answers for loops, unreachable blocks, several stores and joins, and invalid IDs; deterministic errors; no recursion; no limit on the source; the differential oracle kept and extended; large independent slot and block counts; a source-shaped regression; measured peak memory and time.
 
@@ -89,7 +86,7 @@ Host: Linux 7.0.0-43, x86-64, Rust 1.100.1.
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | clean |
 | `cargo test --workspace --locked` | 265 compiler tests and 3 command-line tests pass (248 before this task) |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | clean |
-| `python3 -I orchestration/check_board.py` | 18 tasks valid; see "Board" below |
+| `python3 -I orchestration/check_board.py` | 19 tasks valid |
 
 ### Tests
 All 68 tests of VTX-008 pass unchanged, among them its own differential test: 20,000 random functions against a walk for each slot (`the_verifier_agrees_with_a_walk_of_the_ways_for_each_slot`).
