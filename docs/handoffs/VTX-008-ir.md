@@ -28,6 +28,7 @@ Out of scope: lowering from a checked program (VTX-018, in `compiler/ir/lower/`)
 | `compiler/ir/initialization.rs` | Which loads may come before every store to their slot |
 | `compiler/ir/text.rs` | `Display` for a program and for the four kinds of name |
 | `compiler/ir/tests/` | 68 tests in five files, with helpers that build IR one line for each instruction |
+| `compiler/ir/lower/mod.rs` | A stub with documentation only, so that VTX-018 can work inside its own path; `mod.rs` declares it |
 
 ### The interface
 ```rust
