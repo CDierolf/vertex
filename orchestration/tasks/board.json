@@ -243,7 +243,7 @@
       "base_sha": "e683f82",
       "branch": "docs/adr-0009-source-size-limit",
       "head_sha": "57fe9f1",
-      "review": "Claude specification guardian agent and Claude reviewer agent: same-vendor agent reviews of pull request #37, not independent ones. At 29f2ead, when the pull request held the record alone: the guardian reported what changes for a user of the language and had no objection once eight corrections were made (the row of acceptance; the specification text and the kind in the same change as the record; Z4 narrowed to code generation; the amendments to ADR-0006 named; Z3 worded so that O5 holds; what the length is; the specification's line on decision authority; the question, the priorities of PILLARS.md and what would change the decision). The reviewer agreed with the decision and the number and requested changes: P2, the memory at the limit was understated, since the program that needs the most memory is not the densest (about 9 GiB by its estimate, not 6); P3, the argument for the bound left out kept operands and calls, and it supplied a bound read off the code generator (at most 63.5 bytes of code and 2 slots and values for each byte of source); P3, the validation did not cover those; P3, Z4 made no exception for running out of memory; P4, four inaccuracies. It reran both tables of measurements with the same results and found no denser program than 44.65 bytes of code for each byte of source. All taken in 57fe9f1. At ec4331b: the guardian had no objection once two more corrections were made (a range in the specification's header that took in ADR-0007; a section of GOVERNANCE.md cited by a wrong name); the reviewer approved with suggestions that did not block (P3, an attribution; P4, the start of a function missing from the table of the bound; P4, a wording), reran orchestration/checks.sh (384 compiler tests, 1 ignored; 3 command-line) and the three deliberate changes of the handoff. All taken in abe204f, which also set ADR-0009 to Accepted, by the coordinator. At abe204f, the merged head: the guardian had no objection and the reviewer approved. CI passed both jobs on it (run 48365125529). Merged by the coordinator session as 1252f9f under the owner's rule of 2026-12-09. The owner was told of the accepted decision in the coordinator's session on 2026-12-09 and may overrule it.",
+      "review": "Claude specification guardian agent and Claude reviewer agent: same-vendor agent reviews of pull request #37, not independent ones. At 29f2ead, when the pull request held the record alone: the guardian reported what changes for a user of the language and had no objection once eight corrections were made (the row of acceptance; the specification text and the kind in the same change as the record; Z4 narrowed to code generation; the amendments to ADR-0006 named; Z3 worded so that O5 holds; what the length is; the specification's line on decision authority; the question, the priorities of PILLARS.md and what would change the decision). The reviewer agreed with the decision and the number and requested changes: P2, the memory at the limit was understated, since the program that needs the most memory is not the densest (about 9 GiB by its estimate, not 6); P3, the argument for the bound left out kept operands and calls, and it supplied a bound read off the code generator (at most 63.5 bytes of code and 2 slots and values for each byte of source); P3, the validation did not cover those; P3, Z4 made no exception for running out of memory; P4, four inaccuracies. It reran both tables of measurements with the same results and found no denser program than 44.65 bytes of code for each byte of source. All taken in 57fe9f1. At ec4331b: the guardian had no objection once two more corrections were made (a range in the specification's header that took in ADR-0007; a section of GOVERNANCE.md cited by a wrong name); the reviewer approved with suggestions that did not block (P3, an attribution; P4, the start of a function missing from the table of the bound; P4, a wording; P4, the pull request's description), reran orchestration/checks.sh (384 compiler tests, 1 ignored; 3 command-line) and the three deliberate changes of the handoff. All taken in abe204f, which also set ADR-0009 to Accepted, by the coordinator. At abe204f, the merged head: the guardian had no objection and the reviewer approved. CI passed both jobs on it (run 48365125529). Merged by the coordinator session as 1252f9f under the owner's rule of 2026-12-09. The coordinator reports that it told the owner of the accepted decision in its session on 2026-12-09; the owner may overrule it.",
       "blocker": null
     },
     {
@@ -262,10 +262,30 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "vertex check and build; diagnostic failures leave no new artifact; direct ELF output.",
-      "status": "independent_review",
+      "status": "done",
       "base_sha": "1252f9f",
       "branch": "feat/VTX-010-cli",
-      "head_sha": "0e67d5b",
+      "head_sha": "176dbef",
+      "review": "Claude reviewer agent: a same-vendor agent review of pull request #39, not an independent one. Before the review: a separate mutation run on 6018ab4 (115 single-line changes, 89 caught, 26 survived, no defect of the code), whose real gaps the implementer closed with tests; a probe by a prober agent that wrote its expectations from the specification before reading the code, on 6018ab4 (1,134 cases, all agree after it corrected three of its own expectations and a fault of its harness; no finding; three more gaps of the specification named); and CI run 48373907746 on 6018ab4, which failed in a test of VTX-009: a race in that task's harness, where another test thread could fork between the making of a pipe and the closing of its reading end. Fixed in 78cbb4c, and the same window in the command's own tests in 62aa584. At 176dbef, the merged head, the reviewer approved with suggestions that did not block. It reran orchestration/checks.sh (26 unit tests of the command, 65 integration tests with 1 ignored, 395 compiler tests with 1 ignored), reran the tests-first commit 633e08e with the handoff's results, ran 64 cases of its own written from the specification before reading the command's code (all agree), made 12 deliberate changes of its own (all caught), reran the eleven surviving mutations and found each argument right, and compared its own escaper and its own exit statuses with the command's. Its rulings: each of the ten proposed decisions and the five gaps of the specification may merge as an implementation choice and none changes what the language means; the three lines of Cargo.lock are cargo's record of the command's dependency on the compiler crate and no breach of scope; the argument for the fix of the race is right, from reading the code (it did not rerun the stress test, which only the implementer ran: 17 wrong exits in 100,000 with the old harness, 0 in 100,000 with the new). Findings: F1, P3, the ten proposed decisions are recorded only in the handoff and need a Proposed ADR before VTX-011 relies on any of them: accepted, and VTX-021 is that task, on which VTX-011 now depends. F2, a note for that record: an existing output that is not a regular file is replaced, as O1 says: accepted as a question for VTX-021. Not run by anyone: the build of the densest program at the limit (over the memory cap), the command as root, a file system that reports write errors late, a build killed while it writes. CI passed both jobs on 176dbef (run 48404201881). Merged by the coordinator session as c683e7d under the owner's rule of 2026-12-09. After the merge the coordinator built the command from main and examples/factorial.vtx with it: the executable exits 120.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-021",
+      "title": "Command behaviour the specification does not decide: decision record",
+      "depends_on": [
+        "VTX-010"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0010-command-behaviour.md",
+        "docs/specification/language-v0.1.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "ADR-0010 proposes an answer to each of the ten decisions and five gaps of the specification that the handoff of VTX-010 lists, and to the question of an existing output that is not a regular file (finding F2 of the review of pull request #39), saying for each what a user sees. It follows .claude/skills/vertex-rfc/SKILL.md: a specification guardian's report of what changes for a user, a reviewer agent's approval of the record, and a report to the owner, who may overrule it. Specification text is added only for answers that are accepted, in the same change as the acceptance. No behaviour of the command changes in this task: an answer that differs from what VTX-010 implemented names the task that changes the command.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
       "review": null,
       "blocker": null
     },
@@ -273,7 +293,8 @@
       "id": "VTX-011",
       "title": "End-to-end conformance and review",
       "depends_on": [
-        "VTX-010"
+        "VTX-010",
+        "VTX-021"
       ],
       "allowed_paths": [
         "tests/conformance/",
