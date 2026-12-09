@@ -34,7 +34,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::sync::{Condvar, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 /// The most generated programs that run at the same time.
@@ -204,16 +204,14 @@ fn spawn(path: &Path, stderr: Stderr) -> Child {
             command.stderr(Stdio::null());
         }
         Stderr::BrokenPipe => {
-            let (reader, writer) = std::io::pipe().expect("a pipe");
-            drop(reader);
-            command.stderr(writer);
+            command.stderr(reader_gone());
         }
     }
     // Another test thread may fork while this one still has the file open
     // for writing; the copy closes at that child's exec, until then this
-    // exec is refused with ETXTBSY.
+    // exec is refused with ETXTBSY. The lock is not held while waiting.
     for _ in 0..200 {
-        match command.spawn() {
+        match forking(|| command.spawn()) {
             Err(error) if error.kind() == ErrorKind::ExecutableFileBusy => {
                 std::thread::sleep(Duration::from_millis(5));
             }
@@ -221,6 +219,40 @@ fn spawn(path: &Path, stderr: Stderr) -> Child {
         }
     }
     panic!("the executable stayed busy");
+}
+
+/// Taken shared around every start of a process in the compiler's tests,
+/// and exclusively while [`reader_gone`] makes its pipe.
+///
+/// A child has a copy of every descriptor of this process from its fork to
+/// its exec, close-on-exec or not. If another test thread forked while a
+/// pipe's reading end was still open here, the pipe had a reader until that
+/// child's exec, and a program that wrote to it in that time was not sent
+/// SIGPIPE: the control test `without_the_mask_the_same_write_is_killed_by_
+/// sigpipe` failed in CI (run 48373907746), and the tests that expect
+/// status 70 could pass without testing anything. `Command::spawn` returns
+/// only after the child's exec, so while this is held exclusively no child
+/// of this process is between fork and exec, and none can be forked.
+///
+/// Lock order: a [`Permit`] may be held when this is taken, never the other
+/// way round, and nothing else is taken while this is held.
+static FORKS: RwLock<()> = RwLock::new(());
+
+/// Runs `start`, which starts a process, so that it cannot fork while
+/// [`reader_gone`] has a reading end open. Every start of a process in the
+/// compiler's tests goes through here.
+pub(super) fn forking<T>(start: impl FnOnce() -> T) -> T {
+    let _shared = FORKS.read().unwrap_or_else(PoisonError::into_inner);
+    start()
+}
+
+/// The writing end of a pipe whose reading end is closed, made while no
+/// child of this process can be holding a copy of the reading end.
+fn reader_gone() -> std::io::PipeWriter {
+    let _exclusive = FORKS.write().unwrap_or_else(PoisonError::into_inner);
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    writer
 }
 
 /// A child that is killed and waited for when it is dropped, unless it has
