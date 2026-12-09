@@ -205,7 +205,7 @@ Its third surviving mutation is limitation 2 (`CodeTooLarge` is never produced b
 The same reviewer confirmed `69dfd80`: its two mutations are caught by the extended test (2 caught, 0 survived), limitation 1 matches its measurement, this record is faithful, the six checks pass and CI passed both jobs on that head (run 48331865973). It asked for two corrections to this file, both made after the merge: the reviewer line at the top, and that its seven mutations were five of its own and two of the author's survivors run again. Merged by the coordinator session at `69dfd80`, squashed, as `c29119b`.
 
 ## Next ready tasks and blockers
-- VTX-010 (command-line integration) can call `elf::executable` when this and VTX-019 are merged. It must choose the exit status for `ExecutableError` (limitation 1).
+- VTX-010 (command-line integration) can call `elf::executable`: this, VTX-018 and VTX-019 are merged. The exit status for `ExecutableError` (limitation 1) is decided by ADR-0009: status 3, with a limit on the size of the source that keeps the case from arising.
 
 ## Owner approval if applicable
 Not required for the code: no foundational semantics are changed. Limitation 1, if answered by changing section 6.3, goes through the specification's change procedure.
