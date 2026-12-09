@@ -61,10 +61,48 @@ impl Random {
     }
 }
 
-/// A seed with one to three random edits: an insertion, a deletion of one
-/// to three bytes, or a byte replaced by an insertion.
+/// Whole lines that are wrong only to the checker, put at the start of a
+/// line: a second declaration, an assignment to a parameter or a function,
+/// a function used as a value, a call of a variable or with the wrong
+/// arguments, a second `main`, a `main` with a parameter, a function that
+/// does not return.
+const LINES: [&[u8]; 9] = [
+    b"    let q = 1\n    let q = 2\n",
+    b"    n = 0\n",
+    b"    main = 1\n",
+    b"    let v = main\n",
+    b"    let w = 1\n    let u = w(1)\n",
+    b"    let t = main(1)\n",
+    b"fn main() -> i64 {\n    return 0\n}\n",
+    b"fn main(a: i64) -> i64 {\n    return a\n}\n",
+    b"fn e() -> i64 {\n    let k = 1\n}\n",
+];
+
+/// Puts one of [`LINES`] at the start of a random line of `source`.
+fn insert_line(random: &mut Random, source: &mut Vec<u8>) {
+    let starts: Vec<usize> = std::iter::once(0)
+        .chain(
+            source
+                .iter()
+                .enumerate()
+                .filter(|(_, byte)| **byte == b'\n')
+                .map(|(at, _)| at + 1),
+        )
+        .collect();
+    let at = starts[random.below(starts.len())];
+    let line = LINES[random.below(LINES.len())];
+    drop(source.splice(at..at, line.iter().copied()));
+}
+
+/// A seed with a line of [`LINES`] put in, or with one to three random
+/// edits: an insertion, a deletion of one to three bytes, or a byte
+/// replaced by an insertion.
 fn mutated(random: &mut Random) -> Vec<u8> {
     let mut source = SEEDS[random.below(SEEDS.len())].as_bytes().to_vec();
+    if random.below(3) == 0 {
+        insert_line(random, &mut source);
+        return source;
+    }
     for _ in 0..1 + random.below(3) {
         let at = random.below(source.len());
         let piece = INSERTIONS[random.below(INSERTIONS.len())];
@@ -130,9 +168,11 @@ fn check_and_build_agree_on_generated_sources() {
         assert_eq!(scratch.listing(), [("a.vtx".into(), 'f')], "{what}");
     }
     println!("check and build: {kinds:?}");
-    assert!(kinds.len() >= 8, "{kinds:?}");
+    // This seed gives 30 accepted and 13 kinds of diagnostic; the floors
+    // are below, so that a change that empties the test is noticed.
+    assert!(kinds.len() >= 12, "{kinds:?}");
     assert!(
-        kinds.get("accepted").copied().unwrap_or(0) >= 30,
+        kinds.get("accepted").copied().unwrap_or(0) >= 20,
         "{kinds:?}"
     );
 }

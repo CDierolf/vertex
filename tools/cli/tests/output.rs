@@ -136,3 +136,35 @@ fn an_unwritable_output_is_reported_after_a_missing_source() {
     run.assert_io_error("missing.vtx", "a missing source and a missing directory");
     assert!(scratch.listing().is_empty());
 }
+
+#[test]
+fn the_temporary_file_is_made_in_the_directory_of_the_output() {
+    // `locked` may not be written; `locked/work` may. An output named
+    // without a directory is in the current directory, and one named
+    // `work/out` is in `work`: the temporary file must be made there, next
+    // to the output, and nowhere else.
+    let scratch = Scratch::new();
+    if !permissions_are_enforced(&scratch) {
+        return;
+    }
+    let locked = scratch.directory("locked");
+    let work = scratch.directory("locked/work");
+    fs::write(work.join("a.vtx"), RETURNS_7).expect("the source");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("chmod");
+
+    let in_work = run_in(&work, ["build", "a.vtx", "-o", "out"]);
+    let from_locked = run_in(&locked, ["build", "work/a.vtx", "-o", "work/other"]);
+
+    in_work.assert_success("an output in the current directory");
+    from_locked.assert_success("an output in a directory below the current one");
+    assert_eq!(
+        scratch.listing(),
+        [
+            ("locked".into(), 'd'),
+            ("locked/work".into(), 'd'),
+            ("locked/work/a.vtx".into(), 'f'),
+            ("locked/work/other".into(), 'f'),
+            ("locked/work/out".into(), 'f'),
+        ]
+    );
+}
