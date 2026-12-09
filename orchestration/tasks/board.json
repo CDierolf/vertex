@@ -146,9 +146,8 @@
     },
     {
       "id": "VTX-008",
-      "title": "Typed IR and lowering",
+      "title": "Typed IR and verifier",
       "depends_on": [
-        "VTX-007",
         "VTX-002"
       ],
       "allowed_paths": [
@@ -156,7 +155,27 @@
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
-      "acceptance": "Verified basic blocks, operations, branches, calls, short circuit and typed locals.",
+      "acceptance": "IR data structures with a closed operation set, a deterministic textual dump and the verifier: basic blocks, operations, branches, calls and typed slots; a negative test for every verifier rule.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-018",
+      "title": "Lowering to IR",
+      "depends_on": [
+        "VTX-007",
+        "VTX-008"
+      ],
+      "allowed_paths": [
+        "compiler/ir/lower/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Checked programs lower to IR that the verifier accepts: typed locals, control flow, calls, short circuit and definite return.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
@@ -189,7 +208,8 @@
       "id": "VTX-010",
       "title": "Compiler CLI integration",
       "depends_on": [
-        "VTX-009"
+        "VTX-009",
+        "VTX-018"
       ],
       "allowed_paths": [
         "tools/cli/",
