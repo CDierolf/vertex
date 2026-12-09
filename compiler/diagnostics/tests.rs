@@ -1,6 +1,7 @@
 //! Tests of positions, kinds and header lines.
 
 use super::{Diagnostic, Kind, Position, is_escaped_in_a_path, is_unsafe_on_a_terminal};
+use std::ops::RangeInclusive;
 use std::path::Path;
 
 /// The kind identifiers of specification section 6.2, in table order.
@@ -127,9 +128,28 @@ fn a_header_escapes_separators_and_invisible_or_bidirectional_characters() {
     );
 }
 
+/// One entry of the table: `U+005C`, or `U+0000 to U+001F`. Anything else
+/// is refused, so that a row cannot be misread or passed over.
+fn specified_range(entry: &str) -> RangeInclusive<u32> {
+    let point = |text: &str| {
+        let digits = text.strip_prefix("U+").unwrap_or_default();
+        assert!(
+            digits.len() >= 4
+                && digits
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'A'..=b'F')),
+            "cannot read {entry:?}"
+        );
+        u32::from_str_radix(digits, 16).expect("hexadecimal digits")
+    };
+    let (first, last) = entry.split_once(" to ").unwrap_or((entry, entry));
+    assert!(point(first) <= point(last), "cannot read {entry:?}");
+    point(first)..=point(last)
+}
+
 /// The characters that the table of "Escapes in a diagnostic" in the
 /// specification lists, as ranges of code points.
-fn specified_escapes() -> Vec<std::ops::RangeInclusive<u32>> {
+fn specified_escapes() -> Vec<RangeInclusive<u32>> {
     let specification = include_str!("../../docs/specification/language-v0.1.md");
     let section = specification
         .split("#### Escapes in a diagnostic")
@@ -141,19 +161,7 @@ fn specified_escapes() -> Vec<std::ops::RangeInclusive<u32>> {
         .skip(2)
         .take_while(|line| line.starts_with('|'))
         .flat_map(|row| row.split('|').nth(1).expect("a first cell").split(','))
-        .filter_map(|item| {
-            let points: Vec<u32> = item
-                .split_whitespace()
-                .filter_map(|word| word.strip_prefix("U+"))
-                .map(|digits| u32::from_str_radix(digits, 16).expect("a code point"))
-                .collect();
-            match points.as_slice() {
-                [] => None,
-                [only] => Some(*only..=*only),
-                [first, last] => Some(*first..=*last),
-                _ => panic!("cannot read {item:?}"),
-            }
-        })
+        .map(|entry| specified_range(entry.trim()))
         .collect()
 }
 
@@ -192,7 +200,10 @@ fn a_header_is_one_line_and_carries_no_hostile_character() {
 
     let header = diagnostic.header(Path::new(&hostile));
 
-    assert_eq!(hostile.chars().count(), 32 + 1 + 33 + 1 + 5 + 7 + 5 + 4 + 1);
+    assert_eq!(
+        hostile.chars().count(),
+        1 + 32 + 33 + 2 + (1 + 2 + 5 + 10) + (3 + 5 + 1)
+    );
     assert!(header.is_ascii(), "{header:?}");
     assert!(!header.chars().any(char::is_control), "{header:?}");
     assert_eq!(header.lines().count(), 1);
@@ -255,6 +266,14 @@ fn escapes_are_lowercase_and_have_no_leading_zeros() {
 }
 
 #[test]
+fn the_deprecated_formatting_characters_are_escaped() {
+    assert_eq!(
+        escaped_path(Path::new("a\u{206a}b\u{206f}c")),
+        r"a\u{206a}b\u{206f}c"
+    );
+}
+
+#[test]
 fn ordinary_punctuation_and_spaces_in_a_path_are_kept() {
     let path = "my dir/a:b{c}'d\"e`f~é.vtx";
 
@@ -265,8 +284,9 @@ fn ordinary_punctuation_and_spaces_in_a_path_are_kept() {
 mod raw_paths {
     //! Paths that are not UTF-8, which only a Unix `OsStr` can hold.
 
-    use super::escaped_path;
+    use super::{escaped_path, specified_escapes};
     use std::ffi::OsStr;
+    use std::ops::RangeInclusive;
     use std::os::unix::ffi::OsStrExt;
     use std::path::Path;
 
@@ -289,8 +309,12 @@ mod raw_paths {
         assert_eq!(escaped(b"\xed\xa0\x80"), r"\x{ed}\x{a0}\x{80}");
     }
 
-    /// Reads an escaped path back, by the rules of section 6.2.
-    fn unescaped(escaped: &str) -> Vec<u8> {
+    /// Reads an escaped path back, by the rules of section 6.2, and refuses
+    /// every form that those rules do not produce: digits that are not
+    /// lowercase hexadecimal, a byte escape that is not two digits of a byte
+    /// from 0x80, a character escape with leading zeros or for a character
+    /// that `listed` does not hold.
+    fn unescaped(escaped: &str, listed: &[RangeInclusive<u32>]) -> Vec<u8> {
         let mut bytes = Vec::new();
         let mut rest = escaped;
         while let Some(at) = rest.find('\\') {
@@ -298,14 +322,29 @@ mod raw_paths {
             let form = rest.as_bytes()[at + 1];
             let digits_and_more = rest[at + 2..].strip_prefix('{').expect("an opening brace");
             let close = digits_and_more.find('}').expect("a closing brace");
-            let value = u32::from_str_radix(&digits_and_more[..close], 16).expect("digits");
+            let digits = &digits_and_more[..close];
+            assert!(
+                digits
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+                "{escaped:?}"
+            );
+            let value = u32::from_str_radix(digits, 16).expect("digits");
             match form {
-                b'x' => bytes.push(u8::try_from(value).expect("one byte")),
+                b'x' => {
+                    assert!(digits.len() == 2 && value >= 0x80, "{escaped:?}");
+                    bytes.push(u8::try_from(value).expect("one byte"));
+                }
                 b'u' => {
+                    assert!(digits == "0" || !digits.starts_with('0'), "{escaped:?}");
+                    assert!(
+                        listed.iter().any(|range| range.contains(&value)),
+                        "{escaped:?}"
+                    );
                     let character = char::from_u32(value).expect("a code point");
                     bytes.extend_from_slice(character.encode_utf8(&mut [0; 4]).as_bytes());
                 }
-                other => panic!("unknown escape form {other}"),
+                other => panic!("unknown escape form {other} in {escaped:?}"),
             }
             rest = &digits_and_more[close + 1..];
         }
@@ -313,10 +352,36 @@ mod raw_paths {
         bytes
     }
 
+    #[test]
+    fn the_reader_refuses_forms_that_the_rules_do_not_produce() {
+        let listed = specified_escapes();
+        for wrong in [
+            r"\u{1B}",
+            r"\u{001b}",
+            r"\u{61}",
+            r"\x{41}",
+            r"\x{0ff}",
+            r"\x{FF}",
+            r"\n",
+        ] {
+            let refused = std::panic::catch_unwind(|| unescaped(wrong, &listed)).is_err();
+
+            assert!(refused, "{wrong:?}");
+        }
+        assert_eq!(unescaped(r"a\u{1b}\x{ff}\u{5c}", &listed), b"a\x1b\xff\\");
+    }
+
     /// Pieces that reach every rule: text that looks like escapes, complete
     /// and broken UTF-8, bytes that are never valid, and characters on the
     /// list of section 6.2.
-    const PIECES: [&[u8]; 24] = [
+    const PIECES: [&[u8]; 31] = [
+        b"\xc0\xaf",
+        b"\xed\xa0\x80",
+        b"\xf4\x90\x80\x80",
+        b"\xf5",
+        b"\xfe",
+        b"\xc2",
+        b"\xe2\x81\xaa",
         b"a",
         b":",
         b" ",
@@ -353,6 +418,7 @@ mod raw_paths {
 
     #[test]
     fn an_escaped_path_is_one_safe_line_that_reads_back_to_the_same_bytes() {
+        let listed = specified_escapes();
         let mut state = 0x2545_F491_4F6C_DD1D_u64;
         for _ in 0..20_000 {
             let pieces = next(&mut state) % 9;
@@ -362,11 +428,11 @@ mod raw_paths {
 
             let written = escaped(&bytes);
 
-            assert_eq!(unescaped(&written), bytes, "{written:?}");
+            assert_eq!(unescaped(&written, &listed), bytes, "{written:?}");
             assert!(
-                written
-                    .chars()
-                    .all(|c| !super::super::is_unsafe_on_a_terminal(c)),
+                written.chars().all(|c| {
+                    c == '\\' || !listed.iter().any(|range| range.contains(&u32::from(c)))
+                }),
                 "{written:?}"
             );
         }

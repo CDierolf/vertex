@@ -227,8 +227,8 @@ fn is_escaped_in_a_path(character: char) -> bool {
 /// Whether `character` could split a line of a diagnostic, hide text or
 /// reorder it: the control characters (C0, DEL and C1), the line and
 /// paragraph separators, the zero-width and invisible formatting
-/// characters, and the bidirectional marks, embeddings, overrides and
-/// isolates.
+/// characters, the bidirectional marks, embeddings, overrides and isolates,
+/// and the deprecated formatting characters next to them.
 fn is_unsafe_on_a_terminal(character: char) -> bool {
     character.is_control()
         || matches!(
@@ -237,7 +237,7 @@ fn is_unsafe_on_a_terminal(character: char) -> bool {
                 | '\u{200b}'..='\u{200f}'
                 | '\u{2028}'..='\u{202e}'
                 | '\u{2060}'..='\u{2064}'
-                | '\u{2066}'..='\u{2069}'
+                | '\u{2066}'..='\u{206f}'
                 | '\u{feff}'
         )
 }

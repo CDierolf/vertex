@@ -283,29 +283,33 @@ Each diagnostic starts with one header line on standard error (O4, O8):
 `<line>` and `<column>` are 1-based and locate the first byte of the diagnostic's span.
 `<column>` counts bytes from the start of the line.
 `<kind>` is one of the identifiers below.
-`<message>` is free text, and so are any lines after the header; neither is normative.
+`<message>` is free text, and so are any lines after the header.
+Their wording is not normative; the way they are escaped is.
 
 #### Escapes in a diagnostic
 A source path and a source file are untrusted text, and a diagnostic is read on a terminal.
-So the compiler writes `<path>` as the bytes of the path, with three exceptions (O4):
+On Linux, the only target of this version, a path is a sequence of bytes and need not be UTF-8.
+The compiler writes `<path>` from the bytes of the path by three rules (O4):
 
 1. A byte that is not part of a well-formed UTF-8 sequence is written `\x{hh}`, where `hh` is the byte as two lowercase hexadecimal digits.
+   Each such byte is written on its own: the cut-off sequence `E2 82` is written `\x{e2}\x{82}`.
 2. Each of the characters in the table below is written `\u{h}`, where `h` is its code point in lowercase hexadecimal without leading zeros.
 3. Every other character is written unchanged, spaces and characters outside ASCII included.
 
 | Characters | Why |
 | --- | --- |
-| U+005C, the backslash | so that a backslash in the output always begins an escape |
+| U+005C | the backslash, so that a backslash in the written path always begins an escape |
 | U+0000 to U+001F, U+007F to U+009F | control characters: line breaks and terminal escape sequences |
 | U+2028, U+2029 | line and paragraph separators |
-| U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069 | bidirectional marks, embeddings, overrides and isolates, which reorder displayed text |
+| U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+206F | bidirectional marks, embeddings, overrides and isolates, which reorder displayed text, and the deprecated formatting characters that change mirroring and shaping |
 | U+200B to U+200D, U+2060 to U+2064, U+FEFF | zero-width and invisible characters |
 
 The written form determines the path: reading every `\x{hh}` as that byte and every `\u{h}` as that character gives back the bytes of the path, and no two paths are written alike.
 A file whose name contains the six characters `\u{1b}` is written `\u{5c}u{1b}`; a file whose name contains the escape character U+001B is written `\u{1b}`.
 
-Rule 2 applies to `<message>` and to every further line of a diagnostic as well, with two differences: the line breaks that end those lines are written, and a backslash is written unchanged.
-That text is not normative and is not read back, so a message that quotes a backslash from the source shows it as it was typed.
+Rule 2 also applies to the text of `<message>` and of every further line of a diagnostic, with one difference: a backslash is written unchanged there.
+That text is not read back, so a message that quotes a backslash from the source shows it as it was typed.
+The line feed that ends a line of a diagnostic is not part of the text of that line.
 A header is therefore always exactly one line.
 A path that is well-formed UTF-8 and contains no character of the table is written as given.
 

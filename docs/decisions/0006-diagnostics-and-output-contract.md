@@ -68,9 +68,10 @@ O2 and O7 were narrowed after ChatGPT's review of pull request #8 at `359d0ab`. 
 O4 as accepted said that `<path>` is the path as given. A path is untrusted text: `a<ESC>[2J.vtx` would put a terminal escape sequence into every diagnostic, a line break in a path would forge a second header line, and a bidirectional override would show text in another order than it has. ChatGPT asked for escaping in its review of pull request #8, the lexer (VTX-004) implemented it, and its review of pull request #14 accepted that and asked for a precise contract that also tells a file name containing escape-like text from an escaped character. This amendment is that contract; the normative text is specification section 6.2, "Escapes in a diagnostic".
 
 - A byte of the path that is not part of a well-formed UTF-8 sequence is written `\x{hh}`, two lowercase hexadecimal digits.
-- The backslash, the control characters, the line and paragraph separators, the bidirectional formatting characters and the zero-width and invisible characters, as listed in the specification, are written `\u{h}`: the code point in lowercase hexadecimal without leading zeros.
+- The backslash, the control characters, the line and paragraph separators, the bidirectional and deprecated formatting characters and the zero-width and invisible characters, as listed in the specification, are written `\u{h}`: the code point in lowercase hexadecimal without leading zeros.
 - Everything else is written unchanged.
-- The same character rule applies to `<message>` and to any further line of a diagnostic, except that a backslash is kept there.
+- The same character rule applies to `<message>` and to any further line of a diagnostic, except that a backslash is kept there. O4 says that this text is not normative; that now means its wording. How it is escaped is part of the contract.
+- "The bytes of the path" is meant for Linux, the only target of v0.1, where a path is a sequence of bytes. Another target needs its own sentence when it is added.
 
 The backslash is escaped so that the mapping can be read back: a backslash in the output always begins an escape, so no two paths are written alike. Two alternatives were set aside. Leaving the backslash alone is what VTX-004 first did, and it makes `a\u{1b}` ambiguous. Writing a backslash as two backslashes also reads back, but adds a second escape form for no gain; with `\u{5c}` there is one form for characters and one for bytes.
 
