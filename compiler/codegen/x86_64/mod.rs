@@ -60,6 +60,10 @@ pub(crate) use generate::generate_checking_alignment;
 pub use generate::{Code, CodegenError, generate};
 
 #[cfg(test)]
+pub(crate) mod bound;
+#[cfg(test)]
+mod density;
+#[cfg(test)]
 mod golden;
 #[cfg(test)]
 mod limits;

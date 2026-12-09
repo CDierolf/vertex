@@ -6,10 +6,13 @@
 //! stops (out of steps, or deeper than it follows calls) is counted and
 //! not compared. Every fourth program is also built with the alignment
 //! check of `alignment.rs` and must end the same way that way too.
+//! Every program's code is also held to the bound of ADR-0009 on code and
+//! cells for each byte of source (`codegen/x86_64/bound.rs`).
 
 use super::random::Generator;
 use super::{AT_ONCE, Run, expected_of, interpreted, lowered, run};
 use crate::codegen::elf::write_executable;
+use crate::codegen::x86_64::bound::within_bound;
 use crate::codegen::x86_64::{Code, generate, generate_checking_alignment};
 use crate::ir::lower::interpreter::Outcome;
 use crate::ir::{Instruction, Operation, Program, verify};
@@ -104,6 +107,8 @@ fn one(index: usize, source: &str, tally: &mut Tally) -> Result<(), String> {
     }
     let code = generate(verified).map_err(|error| error.to_string())?;
     check_frames(&code)?;
+    // ADR-0009: the bound on code and cells for each byte of source.
+    within_bound(source.len(), &program, &code)?;
     let image = write_executable(&code.bytes, code.entry).map_err(|error| format!("{error:?}"))?;
     let machine = run(&image);
     let Some(expected) = expected_of(outcome) else {

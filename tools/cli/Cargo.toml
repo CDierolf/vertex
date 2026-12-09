@@ -7,9 +7,16 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+name = "vertex_cli"
+path = "src/lib.rs"
+
 [[bin]]
 name = "vertex"
 path = "src/main.rs"
 
 [lints]
 workspace = true
+
+[dependencies]
+vertex-compiler = { path = "../../compiler" }

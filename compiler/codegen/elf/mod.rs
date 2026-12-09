@@ -261,7 +261,8 @@ mod tests {
             file.set_permissions(fs::Permissions::from_mode(0o700))
                 .unwrap();
             drop(file);
-            let output = Command::new(&path).output().unwrap();
+            // Not while another test makes a pipe without a reader.
+            let output = super::end_to_end::forking(|| Command::new(&path).output()).unwrap();
             assert_eq!(output.status.code(), Some(120));
             assert!(output.stdout.is_empty());
             assert!(output.stderr.is_empty());
