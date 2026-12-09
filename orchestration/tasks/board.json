@@ -174,7 +174,7 @@
         "compiler/ir/lower/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Checked programs lower to IR that the verifier accepts: typed locals, control flow, calls, short circuit and definite return.",
       "status": "independent_review",
       "base_sha": "cf05eb8",

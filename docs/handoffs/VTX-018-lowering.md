@@ -179,16 +179,19 @@ A Claude reviewer agent (Opus) with a fresh context that wrote none of this revi
 
 What it ran: the five checks (all pass, 299 + 3 tests at that revision); a check of 1,207,712 places in 6,000 generated programs, half of them spread over many lines, that each range is exactly the span of a syntax node of the right kind; nine programs read line by line (`else if` with no `else`, an `if` whose arms all return, the nestings of `&&` and `||`, carried arguments of calls, a `while` that returns, `!` of a short circuit, expressions over several lines); 75,901 loads of slots that lowering adds, each with a store in a dominating block; the stack sizes of the depth tests; the interpreter at its edges; the counts of the random test, which it reproduced exactly.
 
+What it did not do: it did not rerun the 113-change mutation run or the earlier cross-check, and did not see CI. Its range check confirms each range is the span of a syntax node of the right kind; only the nine programs were checked against the exact node.
+
 | Severity | Finding | Disposition |
 | --- | --- | --- |
 | Should fix | The handoff said a place from another program gives `None`. It gives `None` only when out of range | Confirmed. The sentence is corrected above; the code and its documentation were right |
 | Should fix | Nothing tested the interpreter's depth limit (changing `>` to `>=` passed), the mutation run left the interpreter out while the handoff said "the five implementation files" of six, and `Unfinished` meant both limits so a test of code generation could not tell them apart | Confirmed. Fixed in `5942b96`: `OutOfSteps` and `TooDeep`, `is_finished`, four tests in `tests/limits.rs`, and four changes to the limits all caught. The handoff now says which files the mutation run covered |
 | Note | Not every test lowers through the front end: the five of the builder do not | Confirmed. Sentence corrected |
 | Note | `Machine::call` was 59 lines | Fixed in `5942b96`: evaluating an operation is its own function |
-| Note | The board's `head_sha` was older than the merge of `main` | Fixed: it now names `5942b96` |
+| Note | The board's `head_sha` and `base_sha` were older than the merge of `main` | `head_sha` now names `5942b96`. `base_sha` stays `cf05eb8`, where the branch started; `main` at `39ec0b4` was merged in as `a82faf2` |
 | Note | `Returned(i64)` is not the observable result; the exit status is its low 8 bits | Confirmed and recorded as limitation 5 for VTX-009 |
 
-The changes after `5103ef6` go back to the same reviewer before merge.
+### Reviewer agent: same-vendor agent review of `2c5d4da`
+The same reviewer reviewed `5103ef6..2c5d4da`. Verdict: approved. It found the refactoring of `call` to change no behaviour (steps, order of evaluation and depth as before; its earlier probes give the same results with only the names of the stops changed), the random test to skip exactly what it skipped before, and the scope to be the lowering directory, this file and one field of the board. It ran the five checks (303 + 3 tests) and eight changes to the limits, all caught by `tests/limits.rs`. It asked for the paragraph above on what it did not verify and for the `base_sha` to be accounted for, and it pointed out that its approval is an engineering verdict: merging on a same-vendor review is the owner's rule to make, which the owner made on 2026-12-09.
 
 ## Next ready tasks and blockers
 - VTX-009 (code generation) can use the interpreter as soon as this merges.
