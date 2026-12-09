@@ -97,11 +97,11 @@
       "proposed_primary": "ChatGPT",
       "proposed_reviewer": "Claude",
       "acceptance": "Emit known instruction bytes and minimal runnable ELF; validate permissions, bounds and fixups.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
-      "head_sha": null,
-      "review": null,
+      "status": "in_progress",
+      "base_sha": "40394fb8ed813121c47a50163a34a8b642998ab6",
+      "branch": "feat/VTX-005-native-emission",
+      "head_sha": "3d0692fb4d6afd65fae9ceb3e5c8e8f5f095e001",
+      "review": "ChatGPT implementation committed; CI and Claude independent review pending.",
       "blocker": null
     },
     {
