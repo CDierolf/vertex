@@ -4,12 +4,12 @@
 
 Vertex is an open-source, general-purpose programming language and integrated application platform being developed by [Null Vertex LLC](https://nullvertex.dev).
 
-The goal is one language and type system for native executables, backend services, database access and reactive web applications — from source code to machine code, with fewer layers of glue.
+Vertex is being built as a complete, production-capable language and application ecosystem — not a demonstration, transpiler experiment or framework wrapper. One language and type system will span native executables, backend services, database access and reactive web applications, from source code to machine code.
 
 [![CI](https://github.com/CDierolf/vertex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CDierolf/vertex/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Development status:** Pre-alpha · v0.1 compiler bootstrap · Not production-ready
+**Development status:** Active development · v0.1 native compiler bootstrap
 
 ## Why Vertex?
 
@@ -20,7 +20,7 @@ The goal is one language and type system for native executables, backend service
 - **Accessible metaprogramming.** A proposed first-class compile-time syntax model inspired by Elixir, with typed AST access, hygienic macros, structural matching and controlled compile-time execution.
 - **Independence.** A Rust bootstrap compiler today, with eventual self-hosting in Vertex.
 
-These are engineering priorities and design goals, not claims of proven memory safety, benchmark superiority or released platform features.
+Every milestone is an implementation milestone. Features become part of Vertex through specified semantics, actual code, conformance tests and independent review. Production readiness and performance will be established by evidence as the platform matures.
 
 ## What works today?
 
@@ -67,7 +67,7 @@ echo $?
 # Expected: 120
 ```
 
-**These commands describe the v0.1 acceptance target.** The CLI currently exists but the complete compiler pipeline is not yet connected. The expected result is not a claim that source compilation already works.
+**This is the first v0.1 end-to-end acceptance test.** The CLI exists; its complete compiler pipeline is still being integrated.
 
 ## Compiler architecture
 
