@@ -21,6 +21,7 @@
 mod tests;
 
 use std::fmt;
+use std::path::Path;
 
 /// A place in a source file.
 ///
@@ -157,31 +158,53 @@ impl Diagnostic {
     /// The header line of specification section 6.2, without a line break:
     /// `<path>:<line>:<column>: error[<kind>]: <message>`.
     ///
-    /// `path` is the source path as the user gave it. Characters of the path
-    /// and of the message that could break the line or mislead the reader
-    /// are written as `\u{..}` escapes: control characters, the line and
-    /// paragraph separators, and invisible or bidirectional formatting
-    /// characters. The result is therefore always one line, and cannot carry
-    /// a terminal escape sequence or reordered text taken from a file name
-    /// or from source text.
+    /// `path` is the source path as the user gave it. The path and the
+    /// message are escaped as section 6.2 lays down, so the result is always
+    /// one line, cannot carry a terminal escape sequence or reordered text
+    /// taken from a file name or from source text, and still determines the
+    /// path exactly:
+    ///
+    /// - a byte of the path that is not part of well-formed UTF-8 is written
+    ///   `\x{hh}`, with two hexadecimal digits;
+    /// - a backslash, a control character, a line or paragraph separator,
+    ///   and an invisible or bidirectional formatting character are written
+    ///   `\u{h}`, the code point in hexadecimal without leading zeros;
+    /// - everything else is written as it is.
+    ///
+    /// A backslash in the result therefore always begins an escape.
     #[must_use]
-    pub fn header(&self, path: &str) -> String {
+    pub fn header(&self, path: &Path) -> String {
         format!(
             "{}:{}: error[{}]: {}",
-            escape_unsafe(path),
+            escape_path(path),
             self.position,
             self.kind,
-            escape_unsafe(&self.message),
+            escape_text(&self.message),
         )
     }
 }
 
-/// Replaces every character of `text` that [`is_unsafe_in_a_header`] by a
+/// The bytes of `path`, escaped for a header.
+///
+/// On Linux these are the bytes of the path exactly as the operating system
+/// has them, whether or not they are UTF-8.
+fn escape_path(path: &Path) -> String {
+    let mut escaped = String::new();
+    for chunk in path.as_os_str().as_encoded_bytes().utf8_chunks() {
+        escaped.push_str(&escape_text(chunk.valid()));
+        for byte in chunk.invalid() {
+            escaped.push_str(&format!("\\x{{{byte:02x}}}"));
+        }
+    }
+    escaped
+}
+
+/// Replaces every character of `text` that [`is_escaped_in_a_header`] by a
 /// `\u{..}` escape.
-fn escape_unsafe(text: &str) -> String {
+fn escape_text(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {
-        if is_unsafe_in_a_header(character) {
+        if is_escaped_in_a_header(character) {
             escaped.push_str(&format!("\\u{{{:x}}}", u32::from(character)));
         } else {
             escaped.push(character);
@@ -190,16 +213,21 @@ fn escape_unsafe(text: &str) -> String {
     escaped
 }
 
-/// Whether `character` could split a header line, hide text or reorder it.
+/// Whether `character` is written as an escape in a header: the list of
+/// specification section 6.2.
 ///
-/// Covers the control characters (C0, DEL and C1), the line and paragraph
-/// separators, the zero-width and invisible formatting characters, and the
-/// bidirectional marks, embeddings, overrides and isolates.
-fn is_unsafe_in_a_header(character: char) -> bool {
+/// The backslash is on the list so that the escaped text can be read back
+/// without ambiguity. The others could split a header line, hide text or
+/// reorder it: the control characters (C0, DEL and C1), the line and
+/// paragraph separators, the zero-width and invisible formatting
+/// characters, and the bidirectional marks, embeddings, overrides and
+/// isolates.
+fn is_escaped_in_a_header(character: char) -> bool {
     character.is_control()
         || matches!(
             character,
-            '\u{061c}'
+            '\\'
+                | '\u{061c}'
                 | '\u{200b}'..='\u{200f}'
                 | '\u{2028}'..='\u{202e}'
                 | '\u{2060}'..='\u{2064}'

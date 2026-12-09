@@ -146,6 +146,14 @@ Its findings, all applied:
 - Low: missing test cases for a comment that starts right after a token, a malformed number that also overflows, reserved words inside longer runs, and parenthesis depth across braces. Added.
 - Low: the parser had to compare `len` with zero to recognise an inserted terminator. `Token::is_inserted_terminator` and `Token::end` were added.
 
+### Follow-up: the escaping contract
+The follow-up above is done in its own pull request (branch `fix/VTX-004-header-escaping`).
+
+- Specification section 6.2 has a new part, "Escapes in a diagnostic", and ADR-0006 O4 has an amendment that records why.
+- `Diagnostic::header` now takes the path as `&Path`, not `&str`, because a path on Linux need not be UTF-8. A byte that is not well-formed UTF-8 is written `\x{hh}`.
+- The backslash is escaped too, as `\u{5c}`, so a backslash in a header always begins an escape and the written form reads back to exactly one path.
+- Tests: the set of escaped characters is read from the table in the specification and compared with the code for every code point; 20,000 hostile byte strings are escaped and read back to the same bytes; eight deliberate bugs are each caught.
+
 ## Next ready tasks and blockers
 VTX-006 (syntax tree and parser, Claude) starts when this is merged.
 It will carry the four points taken from the review of ADR-0007: spans with a start and an end on every node, one variant per syntactic form, identifiers kept apart from resolved symbols, and a parser-assigned identity on every expression and declaring site.

@@ -279,11 +279,34 @@ Each diagnostic starts with one header line on standard error (O4, O8):
 <path>:<line>:<column>: error[<kind>]: <message>
 ```
 
-`<path>` is the source path as given on the command line.
+`<path>` is the source path as given on the command line, with the escapes described below.
 `<line>` and `<column>` are 1-based and locate the first byte of the diagnostic's span.
 `<column>` counts bytes from the start of the line.
 `<kind>` is one of the identifiers below.
 `<message>` is free text, and so are any lines after the header; neither is normative.
+
+#### Escapes in a diagnostic
+A source path and a source file are untrusted text, and a diagnostic is read on a terminal.
+So the compiler writes `<path>` as the bytes of the path, with three exceptions (O4):
+
+1. A byte that is not part of a well-formed UTF-8 sequence is written `\x{hh}`, where `hh` is the byte as two lowercase hexadecimal digits.
+2. Each of the characters listed below is written `\u{h}`, where `h` is its code point in lowercase hexadecimal without leading zeros.
+3. Every other character is written unchanged, spaces and characters outside ASCII included.
+
+| Characters | Why |
+| --- | --- |
+| U+005C, the backslash | so that a backslash in the output always begins an escape |
+| U+0000 to U+001F, U+007F to U+009F | control characters: line breaks and terminal escape sequences |
+| U+2028, U+2029 | line and paragraph separators |
+| U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069 | bidirectional marks, embeddings, overrides and isolates, which reorder displayed text |
+| U+200B to U+200D, U+2060 to U+2064, U+FEFF | zero-width and invisible characters |
+
+The written form determines the path: reading every `\x{hh}` as that byte and every `\u{h}` as that character gives back the bytes of the path, and no two paths are written alike.
+A file whose name contains the six characters `\u{1b}` is written `\u{5c}u{1b}`; a file whose name contains the escape character U+001B is written `\u{1b}`.
+
+Rule 2 applies to `<message>` and to every further line of a diagnostic as well, except the line breaks that end those lines.
+A header is therefore always exactly one line.
+A path that needs no escape, which is every path made of printable characters without a backslash, is written as given.
 
 | Kind | Reported for | Position |
 | --- | --- | --- |
