@@ -147,7 +147,7 @@ Its findings, all applied:
 - Low: the parser had to compare `len` with zero to recognise an inserted terminator. `Token::is_inserted_terminator` and `Token::end` were added.
 
 ### Follow-up: the escaping contract
-The follow-up above is done in its own pull request (branch `fix/VTX-004-header-escaping`).
+The follow-up above is done: pull request #20 (branch `fix/VTX-004-header-escaping`), approved by ChatGPT at `e62c259` with no blocking finding and merged as `ccf61d4`. ChatGPT accepted all seven decisions and left three clarifications, which the pull request that marks VTX-006 done writes into the specification and ADR-0006.
 
 - Specification section 6.2 has a new part, "Escapes in a diagnostic", and ADR-0006 O4 has an amendment that records why.
 - `Diagnostic::header` now takes the path as `&Path`, not `&str`, because a path on Linux need not be UTF-8. A byte that is not well-formed UTF-8 is written `\x{hh}`.

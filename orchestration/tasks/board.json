@@ -81,7 +81,7 @@
       "base_sha": "835f644",
       "branch": "feat/VTX-004-lexer",
       "head_sha": "77d6fd3",
-      "review": "ChatGPT: independent review of pull request #14 at 77d6fd3, approved with no blocking finding; the token and diagnostic interfaces are accepted. CI run 48204156847 passed both jobs. Merged by ChatGPT as 09a5922. One non-blocking follow-up: amend specification section 6.2 and ADR-0006 O4 with a precise contract for escaping the path in a diagnostic header, before VTX-010 exposes diagnostics.",
+      "review": "ChatGPT: independent review of pull request #14 at 77d6fd3, approved with no blocking finding; the token and diagnostic interfaces are accepted. CI run 48204156847 passed both jobs. Merged by ChatGPT as 09a5922. One non-blocking follow-up: amend specification section 6.2 and ADR-0006 O4 with a precise contract for escaping the path in a diagnostic header, before VTX-010 exposes diagnostics. That follow-up is done: pull request #20, approved by ChatGPT at e62c259 with no blocking finding, CI run 48211980152, merged by ChatGPT as ccf61d4.",
       "blocker": null
     },
     {
@@ -117,11 +117,11 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
       "acceptance": "Pratt precedence and accepted grammar; source spans; negative tests.",
-      "status": "independent_review",
+      "status": "done",
       "base_sha": "40394fb",
       "branch": "feat/VTX-006-parser",
-      "head_sha": "68b7c1f",
-      "review": "Pending: ChatGPT's independent review of the VTX-006 pull request. Depends on ADR-0008 (pull request #18).",
+      "head_sha": "4279c4b",
+      "review": "ChatGPT: independent review of pull request #19 at 4279c4b, approved with no blocking finding; all seven interface and implementation decisions accepted for VTX-007. CI run 48210187619 passed both jobs. Merged by ChatGPT as feee0f8, after ADR-0008 (pull request #18) was approved at caa577b and merged as d50af34. Carried forward: the tree's public fields are an internal representation, not a stable user-facing API; each later recursive pass is to be tested at its own stack budget; the mutation, differential and stack measurements are the author's and were not rerun by the reviewer.",
       "blocker": null
     },
     {

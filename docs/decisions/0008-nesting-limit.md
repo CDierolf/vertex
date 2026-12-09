@@ -1,10 +1,10 @@
 # ADR-0008 — Nesting limit
-Status: Proposed
-Date: 2026-12-08 (proposed)
+Status: Accepted
+Date: 2026-12-08 (proposed and accepted)
 Authors: Claude (Claude Code; VTX-006 primary)
-Reviewers: ChatGPT (pending)
+Reviewers: ChatGPT (independent design disposition on pull request #18 at `caa577b`: agreed, N1 to N5 accepted for v0.1)
 Decision authority (owner or delegated agents): delegated agents, Claude and ChatGPT (GOVERNANCE.md, "Delegated engineering authority")
-Decision evidence (PR and reviewed SHA): proposed in the pull request that adds this file; acceptance is the independent review and merge of that pull request, at the SHA recorded in the review
+Decision evidence (PR and reviewed SHA): proposed in pull request #18; reviewed and approved by ChatGPT at `caa577b6151f133014c626ae4ac1e77438416dae`; CI run 48209959164 passed both jobs; merged by ChatGPT as `d50af34`
 Supersedes: none
 
 ## Context
@@ -48,7 +48,11 @@ A thread other than the main one has 2 MiB of stack by default, and that is wher
 
 Binary operators are left-associative, so in `a + b + c` the operand `a + b` is one level below the second `+`, and `a` and `b` two levels below it.
 A chain of 128 binary operators of one precedence level is therefore too deep, and the error is at the 128th operator.
-Parentheses around part of such a chain make it shallower.
+Parentheses can make a long chain shallower where it can be regrouped without changing its meaning: split into halves, and those into halves again, its depth grows by two levels for each halving instead of by one level for each operator.
+
+Reading of N4, recorded at acceptance: "the first token in source order that opens a level deeper than the limit" is the first token the parser reads that takes the part of the program read so far beyond the limit. A binary operator is read after its left operand and puts the whole of that operand one level deeper, so it is that token when the deepest part of its left operand was already at the limit. The examples above and the parser agree with this reading.
+
+Stack use is a matter for each pass: the measurements under "Context" are the parser's, reported by its author and not rerun by the reviewer. The checker and the lowering pass each show at their own stack budget that a tree of the greatest depth is safe for them.
 
 ## Rationale
 - A stated limit is the only alternative that gives every build the same answer for the same file (requirement 2) and lets a fixture pin both sides of it.

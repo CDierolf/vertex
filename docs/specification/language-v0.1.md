@@ -124,10 +124,12 @@ In `if a { } else if b { } else { }` the three blocks have the same depth, and s
 
 A source file in which a block or an expression is deeper than 128 is a syntax error (N3, N4).
 A level is opened by a token: the `{` of a block, a unary operator, the `(` of a parenthesised expression or of an argument list, and a binary operator, which opens the level of both its operands.
-The error is reported at the first token in source order that opens a level deeper than 128.
+The error is reported at the first token in source order that opens a level deeper than 128: the first token read that takes the part of the program read so far beyond the limit.
+A binary operator comes after its left operand and puts the whole of that operand one level deeper, so it is that token when the deepest part of its left operand was already at 128.
 
 Binary operators are left-associative, so `a + b + c` has `a + b` one level below the second `+`.
-A chain of 128 binary operators of one precedence level is therefore too deep, with the error at the 128th operator; parentheses around part of the chain make it shallower.
+A chain of 128 binary operators of one precedence level is therefore too deep, with the error at the 128th operator.
+Parentheses can make a long chain shallower where it can be regrouped without changing its meaning.
 
 ## 4. Static semantics
 
@@ -323,6 +325,7 @@ The compiler writes `<path>` from the bytes of the path by three rules (O4):
 | U+200B to U+200D, U+2060 to U+2064, U+FEFF | zero-width and invisible characters |
 
 The written form determines the path: reading every `\x{hh}` as that byte and every `\u{h}` as that character gives back the bytes of the path, and no two paths are written alike.
+That is a property of the path on its own. A header as a whole is text for a reader and not a format to parse: a path or a message may itself contain `: `.
 A file whose name contains the six characters `\u{1b}` is written `\u{5c}u{1b}`; a file whose name contains the escape character U+001B is written `\u{1b}`.
 
 Rule 2 also applies to the text of `<message>` and of every further line of a diagnostic, with one difference: a backslash is written unchanged there.
@@ -332,7 +335,8 @@ A header is therefore always exactly one line.
 A path that is well-formed UTF-8 and contains no character of the table is written as given.
 
 The table does not try to make different paths look different, which no list can do: letters of different scripts look alike, and Unicode has more invisible characters than these.
-It keeps a diagnostic on the lines the compiler meant, keeps terminal control sequences and reordering out of it, and lets the written path be read back.
+It keeps a diagnostic on the lines the compiler meant, keeps terminal control sequences and the characters that explicitly direct reordering out of it, and lets the written path be read back.
+Text in a right-to-left script is still laid out by the terminal's own bidirectional rules.
 
 | Kind | Reported for | Position |
 | --- | --- | --- |
