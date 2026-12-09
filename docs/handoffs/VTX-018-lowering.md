@@ -2,7 +2,7 @@
 
 Task ID: VTX-018
 Primary: Claude (Claude Code)
-Reviewer: ChatGPT
+Reviewer: Claude reviewer agent (same-vendor agent review; ChatGPT left the project on 2026-12-09 before reviewing this)
 Branch: `feat/VTX-018-lowering`
 Base SHA: see `orchestration/tasks/board.json`, field `base_sha` of VTX-018
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-018 (the commit that holds the code; this file is committed after it)
@@ -33,7 +33,7 @@ Out of scope: the IR and its verifier (VTX-008), code generation (VTX-009), and 
 | `compiler/ir/lower/statements.rs` | `let`, assignment, `return`, `if`, `while`, call statements |
 | `compiler/ir/lower/expressions.rs` | Expressions, calls, `&&` and `\|\|`, and operands that outlive their block |
 | `compiler/ir/lower/interpreter.rs` | An interpreter of the IR, compiled only for tests and visible to the whole crate |
-| `compiler/ir/lower/tests/` | 51 tests in six files, and an interpreter of the syntax tree used only by them |
+| `compiler/ir/lower/tests/` | 55 tests in seven files, and an interpreter of the syntax tree used only by them |
 
 ### The interface
 ```rust
@@ -47,7 +47,8 @@ impl SourceMap {
 
 // Only under cfg(test):
 pub(crate) mod interpreter {
-    pub(crate) enum Outcome { Returned(i64), DivisionByZero, DivisionOverflow, Unfinished }
+    pub(crate) enum Outcome { Returned(i64), DivisionByZero, DivisionOverflow, OutOfSteps, TooDeep }
+    impl Outcome { pub(crate) fn is_finished(self) -> bool; }  // returned or trapped
     pub(crate) const MAX_CALL_DEPTH: usize = 48;
     pub(crate) fn run(program: Verified<'_>, steps: u64) -> Outcome;
 }
@@ -102,11 +103,11 @@ Host: Linux 7.0.0-43, x86-64, Rust 1.100.1.
 | --- | --- |
 | `cargo fmt --all --check` | clean |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | clean |
-| `cargo test --workspace --locked` | 299 compiler tests and 3 command-line tests pass (248 before this task) |
+| `cargo test --workspace --locked` | 303 compiler tests and 3 command-line tests pass (248 before this task) |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | clean |
 | `python3 -I orchestration/check_board.py` | 19 tasks valid |
 
-Every test lowers through `lexer`, `parser` and `semantic::check`, requires `ir::verify` to accept the result, and requires the side table to fit: a range for each function, equal to that of its definition; a range for each instruction and terminator, not empty and inside the function's; and none for anything the program does not have.
+Every test but the five of the builder, which call it directly, lowers through `lexer`, `parser` and `semantic::check`, requires `ir::verify` to accept the result, and requires the side table to fit: a range for each function, equal to that of its definition; a range for each instruction and terminator, not empty and inside the function's; and none for anything the program does not have.
 
 - **Text** (20): the IR of each construct compared with literal text that was written before the implementation: the factorial example, `let` and assignment, parameters, two declarations of one name, the shapes of `if`, the two shapes of `while`, `&&`, `||`, a `&&` whose left operand is a `&&`, a variable initialised by a `&&`, an operand that goes through a slot and one that does not, dead statements, a call statement, every operator, the entry.
 - **Source ranges** (7): the same kind of text with, after each line, the source text of the range recorded for it; and the places that have no range.
@@ -125,7 +126,7 @@ For 4,000 programs the IR is verified, the side table is checked, and both inter
 The test fails if those counts fall below floors.
 
 ### Mutation check
-113 single changes to the five implementation files, each run against the tests of `ir::lower`. 46 of them change only a source range: which range a part gets, where the builder keeps it, or what `range` looks up.
+113 single changes to the five files of lowering itself (`mod.rs`, `sources.rs`, `builder.rs`, `statements.rs`, `expressions.rs`), each run against the tests of `ir::lower`. The interpreter is test code and was not in that run; after the review found its depth limit untested, four changes to its two limits were run the same way and all four are caught. 46 of them change only a source range: which range a part gets, where the builder keeps it, or what `range` looks up.
 
 112 are caught. The one that is not changes only time: forgetting where the operands that are still values start makes a later change of block look at the stored ones again, and it skips them.
 
@@ -149,13 +150,14 @@ Nothing is skipped. Nothing here runs generated machine code; the meaning of the
 - Lowering reads the checker's tables through `CheckedProgram`'s three accessors and indexes nothing with a number from the tree.
 - The panics are the broken-contract cases of decision 1 and the builder's own assertions (a block ended twice, an instruction added to an ended block, a block never ended). No test can reach them through `check`.
 - Work is linear in the size of the function. Operands waiting for the others are stored at most once each.
-- The side table is four machine words for each instruction and terminator. `range` uses `get` at every level, so a place from another program gives `None` and cannot panic.
+- The side table is four machine words for each instruction and terminator. `range` uses `get` at every level, so a place the program does not have gives `None` and nothing panics. The table knows places only by their numbers: a place taken from another program that happens to be in range gets a range of this one.
 
 ## Known limitations and outstanding questions
 1. **More slots than a human would use.** Each `&&`, `||` and each value that outlives its block has a slot of its own. Every one of them is stored in a block that dominates its loads, which is the case VTX-019 (issue #27) makes cheap for the verifier.
 2. **Blocks are numbered in the order they are made**, so the block after an `if` comes before the blocks of its later arms. Code generation that emits blocks in order will emit a jump that a different order would save.
 3. **Nothing reads the side table yet.** VTX-010 is its first user: a `VerifyError` or a failure in code generation can name a line and column. The tests here are what keeps it right until then.
-4. **The interpreter follows calls on the stack of the thread**, at most 48 deep, and reports a deeper run as `Unfinished`. A test of code generation that needs deeper recursion needs a larger bound and a thread with more stack.
+4. **The interpreter follows calls on the stack of the thread**, the entry and at most 48 calls inside one another, and reports a deeper run as `TooDeep`; a run that uses up its steps is `OutOfSteps`. Neither says anything about the program, and a trap that lies beyond either limit is not seen: a test of code generation compares only runs for which `is_finished` holds. One that needs deeper recursion needs a larger bound and a thread with more stack.
+5. **`Returned(i64)` is not what a process shows.** The exit status is the low 8 bits (specification 5.3), so a `main` that returns 70 and a trap can have the same status; only the message tells them apart. Code generation tests must compare both.
 
 ## Review findings and resolution
 ### Cross-check before this pull request (same vendor, not the independent review)
@@ -172,12 +174,25 @@ What it ran: its own generator, source interpreter and IR interpreter, written f
 
 The side table, the move of the interpreter and the tests for both were written after that cross-check and have been checked only by the tests and the mutation run above.
 
-### Independent review
-Pending: ChatGPT.
+### Reviewer agent: same-vendor agent review of `5103ef6`
+A Claude reviewer agent (Opus) with a fresh context that wrote none of this reviewed `5103ef6` in its own copy. It is a same-vendor agent review, not an independent one. Verdict: approved, with two things to fix and four notes.
+
+What it ran: the five checks (all pass, 299 + 3 tests at that revision); a check of 1,207,712 places in 6,000 generated programs, half of them spread over many lines, that each range is exactly the span of a syntax node of the right kind; nine programs read line by line (`else if` with no `else`, an `if` whose arms all return, the nestings of `&&` and `||`, carried arguments of calls, a `while` that returns, `!` of a short circuit, expressions over several lines); 75,901 loads of slots that lowering adds, each with a store in a dominating block; the stack sizes of the depth tests; the interpreter at its edges; the counts of the random test, which it reproduced exactly.
+
+| Severity | Finding | Disposition |
+| --- | --- | --- |
+| Should fix | The handoff said a place from another program gives `None`. It gives `None` only when out of range | Confirmed. The sentence is corrected above; the code and its documentation were right |
+| Should fix | Nothing tested the interpreter's depth limit (changing `>` to `>=` passed), the mutation run left the interpreter out while the handoff said "the five implementation files" of six, and `Unfinished` meant both limits so a test of code generation could not tell them apart | Confirmed. Fixed in `5942b96`: `OutOfSteps` and `TooDeep`, `is_finished`, four tests in `tests/limits.rs`, and four changes to the limits all caught. The handoff now says which files the mutation run covered |
+| Note | Not every test lowers through the front end: the five of the builder do not | Confirmed. Sentence corrected |
+| Note | `Machine::call` was 59 lines | Fixed in `5942b96`: evaluating an operation is its own function |
+| Note | The board's `head_sha` was older than the merge of `main` | Fixed: it now names `5942b96` |
+| Note | `Returned(i64)` is not the observable result; the exit status is its low 8 bits | Confirmed and recorded as limitation 5 for VTX-009 |
+
+The changes after `5103ef6` go back to the same reviewer before merge.
 
 ## Next ready tasks and blockers
-- VTX-009 (code generation, ChatGPT) can use the interpreter as soon as this merges.
-- VTX-010 (command-line integration, Claude) waits for this, for VTX-009 and for VTX-019.
+- VTX-009 (code generation) can use the interpreter as soon as this merges.
+- VTX-010 (command-line integration) waits for this, for VTX-009 and for VTX-019.
 
 ## Owner approval if applicable
 Not required: no decision reserved to the owner is touched.
