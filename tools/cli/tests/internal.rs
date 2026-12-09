@@ -113,6 +113,23 @@ fn assert_internal(found: &(Option<i32>, String), what: &str) {
     assert!(!found.1.contains('\u{1b}'), "{what}: {lines:?}");
 }
 
+/// Requires the one line of a panic: `vertex: internal error: <message>
+/// (<file>:<line>)`, the place being in this file. The words of the line
+/// are the present wording, not a requirement of the specification.
+fn assert_panic_line(found: &(Option<i32>, String), message: &str) {
+    assert_internal(found, message);
+    let line = found.1.trim_end_matches('\n');
+    let place = line
+        .strip_prefix(&format!("vertex: internal error: {message} ("))
+        .and_then(|rest| rest.strip_suffix(')'))
+        .unwrap_or_else(|| panic!("not the line of a panic with {message:?}: {line:?}"));
+    let (file, number) = place
+        .rsplit_once(':')
+        .unwrap_or_else(|| panic!("no line number: {line:?}"));
+    assert!(file.ends_with("tests/internal.rs"), "{line:?}");
+    assert!(number.parse::<u32>().is_ok_and(|n| n > 0), "{line:?}");
+}
+
 #[test]
 fn a_panic_in_build_is_status_3_with_one_line_and_no_file() {
     let scratch = Scratch::new();
@@ -140,12 +157,7 @@ fn a_panic_in_check_is_status_3_with_one_line() {
 
     let found = in_child(scratch.path(), "check panics", &["check", "a.vtx"]);
 
-    assert_internal(&found, "a panic in check");
-    assert!(
-        found.1.contains("a deliberate panic in checking"),
-        "{}",
-        found.1
-    );
+    assert_panic_line(&found, "a deliberate panic in checking");
 }
 
 #[test]
@@ -164,15 +176,8 @@ fn panics_with_other_payloads_are_status_3_with_one_line() {
         &["build", "a.vtx", "-o", "out"],
     );
 
-    assert_internal(&string, "a String payload");
-    assert!(
-        string
-            .1
-            .contains("a deliberate panic with a String payload"),
-        "{}",
-        string.1
-    );
-    assert_internal(&other, "a payload that is not text");
+    assert_panic_line(&string, "a deliberate panic with a String payload");
+    assert_panic_line(&other, "a panic without a message");
     assert_eq!(scratch.listing(), [("a.vtx".into(), 'f')]);
 }
 

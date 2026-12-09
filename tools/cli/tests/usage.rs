@@ -121,6 +121,40 @@ fn a_usage_error_comes_before_reading_the_source() {
 }
 
 #[test]
+fn each_usage_error_says_what_is_wrong() {
+    // The present wording, pinned so that a message cannot be given to the
+    // wrong mistake; the words are not a requirement of the specification.
+    let scratch = Scratch::new();
+    let dash_ff = OsStr::from_bytes(b"-\xff");
+    let cases: [(Vec<&OsStr>, &str); 6] = [
+        (vec![], "vertex: no command given"),
+        (vec![OsStr::new("run")], "vertex: unknown command `run`"),
+        (
+            vec![OsStr::new("check")],
+            "vertex: `check` takes one source path",
+        ),
+        (
+            vec![OsStr::new("build"), OsStr::new("ok.vtx")],
+            "vertex: `build` takes a source path, then `-o` and an output path",
+        ),
+        (
+            vec![OsStr::new("check"), OsStr::new("-x.vtx")],
+            "vertex: `-x.vtx` is not a path here: write `./-x.vtx` for a file whose name begins with `-`",
+        ),
+        (
+            vec![OsStr::new("check"), dash_ff],
+            "vertex: `-\\x{ff}` is not a path here: write `./-\\x{ff}` for a file whose name begins with `-`",
+        ),
+    ];
+    for (arguments, first) in cases {
+        let run = run_in(scratch.path(), &arguments);
+
+        run.assert_usage_error(first);
+        assert_eq!(run.lines()[0], first);
+    }
+}
+
+#[test]
 fn an_argument_that_is_not_utf8_is_escaped_in_the_usage_error() {
     let scratch = Scratch::new();
     let command = OsStr::from_bytes(b"ch\xffeck");

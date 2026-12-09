@@ -137,7 +137,7 @@ fn a_missing_source_is_an_io_error() {
 
     let run = run_in(scratch.path(), ["check", "missing.vtx"]);
 
-    run.assert_io_error("missing.vtx", "a missing source");
+    run.assert_unreadable("missing.vtx", "a missing source");
     assert!(scratch.listing().is_empty());
 }
 
@@ -146,7 +146,7 @@ fn a_source_that_has_disappeared_behind_a_link_is_an_io_error() {
     let scratch = Scratch::new();
     symlink("gone.vtx", scratch.join("a.vtx")).expect("a dangling link");
 
-    run_in(scratch.path(), ["check", "a.vtx"]).assert_io_error("a.vtx", "a dangling link");
+    run_in(scratch.path(), ["check", "a.vtx"]).assert_unreadable("a.vtx", "a dangling link");
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn a_directory_as_the_source_is_an_io_error() {
     let scratch = Scratch::new();
     scratch.directory("a.vtx");
 
-    run_in(scratch.path(), ["check", "a.vtx"]).assert_io_error("a.vtx", "a directory");
+    run_in(scratch.path(), ["check", "a.vtx"]).assert_unreadable("a.vtx", "a directory");
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn an_unreadable_source_is_an_io_error() {
     let source = scratch.write("a.vtx", RETURNS_7);
     fs::set_permissions(&source, fs::Permissions::from_mode(0o000)).expect("chmod");
 
-    run_in(scratch.path(), ["check", "a.vtx"]).assert_io_error("a.vtx", "mode 000");
+    run_in(scratch.path(), ["check", "a.vtx"]).assert_unreadable("a.vtx", "mode 000");
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn a_missing_source_path_that_is_not_utf8_is_escaped_in_the_io_error() {
 
     let run = run_in(scratch.path(), [OsStr::new("check"), name]);
 
-    run.assert_io_error("\\x{ff}\\u{a}\\u{1b}.vtx", "a missing path of odd bytes");
+    run.assert_unreadable("\\x{ff}\\u{a}\\u{1b}.vtx", "a missing path of odd bytes");
 }
 
 #[test]

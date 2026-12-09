@@ -108,9 +108,11 @@ fn unverified(lowered: &Lowered, errors: &[vertex_compiler::ir::VerifyError]) ->
 
 #[cfg(test)]
 mod tests {
-    use super::{Failure, build, check, front_end, generate, lower};
+    use super::{Failure, Lowered, Place, build, check, front_end, generate, lower, unverified};
     use vertex_compiler::diagnostics::Kind;
-    use vertex_compiler::ir::{Instruction, Operation, SlotId, Type};
+    use vertex_compiler::ir::{
+        FunctionId, Instruction, Operation, Problem, SlotId, Type, VerifyError,
+    };
 
     const FACTORIAL: &[u8] = b"fn f(n: i64) -> i64 {\n    if n <= 1 {\n        return 1\n    }\n    return n * f(n - 1)\n}\nfn main() -> i64 {\n    return f(5)\n}\n";
 
@@ -166,6 +168,67 @@ mod tests {
         );
         assert!(text.contains("(source 3:12)"), "{text}");
         assert!(!text.contains('\n'), "{text}");
+    }
+
+    /// Two functions, whose source ranges start at different places.
+    fn two_functions() -> Lowered {
+        let source = b"fn f() -> i64 {\n    return 1\n}\nfn main() -> i64 {\n    return f()\n}\n";
+        front_end(source, lower).expect("checked")
+    }
+
+    fn broken(place: Place) -> VerifyError {
+        VerifyError {
+            place,
+            problem: Problem::DuplicateName,
+        }
+    }
+
+    #[test]
+    fn a_verification_failure_names_the_first_problem_and_counts_them_all() {
+        let lowered = two_functions();
+        let at = |function| {
+            let place = Place::Function(FunctionId(function));
+            lowered.sources.range(place).expect("a range").start
+        };
+        assert_ne!(at(0), at(1));
+        let errors = [
+            broken(Place::Function(FunctionId(1))),
+            broken(Place::Function(FunctionId(0))),
+        ];
+
+        let text = unverified(&lowered, &errors);
+
+        let expected = format!(
+            "the IR of the program does not verify (source {}): {}; 2 problem(s) in all",
+            at(1),
+            errors[0]
+        );
+        assert_eq!(text, expected);
+    }
+
+    #[test]
+    fn a_problem_without_a_source_position_says_so_unless_it_is_the_program() {
+        let lowered = two_functions();
+        let program = [broken(Place::Program)];
+        let nowhere = [broken(Place::Function(FunctionId(7)))];
+
+        let of_the_program = unverified(&lowered, &program);
+        let without = unverified(&lowered, &nowhere);
+
+        assert_eq!(
+            of_the_program,
+            format!(
+                "the IR of the program does not verify: {}; 1 problem(s) in all",
+                program[0]
+            )
+        );
+        assert_eq!(
+            without,
+            format!(
+                "the IR of the program does not verify (no source position): {}; 1 problem(s) in all",
+                nowhere[0]
+            )
+        );
     }
 
     #[test]

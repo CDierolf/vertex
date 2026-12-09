@@ -123,21 +123,43 @@ impl Run {
         assert!(lines[0].contains(path), "{what}: {path:?} in {lines:?}");
     }
 
-    /// Requires status 2 and the usage text after one line that says what
-    /// is wrong.
+    /// [`Run::assert_io_error`] for a source that cannot be read: the line
+    /// is `vertex: <path>: cannot read the source: <reason>`. The words are
+    /// the present wording, pinned so that the two texts cannot be given to
+    /// the wrong path; they are not a requirement of the specification.
+    pub fn assert_unreadable(&self, path: &str, what: &str) {
+        self.assert_io_error(path, what);
+        let prefix = format!("vertex: {path}: cannot read the source: ");
+        assert!(
+            self.lines()[0].starts_with(&prefix),
+            "{what}: {:?}",
+            self.lines()
+        );
+    }
+
+    /// [`Run::assert_io_error`] for an output that cannot be written: the
+    /// line is `vertex: <path>: cannot write the output: <reason>`, in the
+    /// present wording.
+    pub fn assert_unwritable(&self, path: &str, what: &str) {
+        self.assert_io_error(path, what);
+        let prefix = format!("vertex: {path}: cannot write the output: ");
+        assert!(
+            self.lines()[0].starts_with(&prefix),
+            "{what}: {:?}",
+            self.lines()
+        );
+    }
+
+    /// Requires status 2 and three lines: one that says what is wrong, then
+    /// the two forms of section 6.1 in its order. The word `usage:` and the
+    /// indentation are the present wording, not a requirement.
     pub fn assert_usage_error(&self, what: &str) {
         self.assert_status(USAGE_OR_IO, what);
         let lines = self.lines();
-        assert!(lines.len() >= 3, "{what}: {lines:?}");
+        assert_eq!(lines.len(), 3, "{what}: {lines:?}");
         assert!(lines[0].starts_with("vertex: "), "{what}: {lines:?}");
-        assert!(
-            lines.iter().any(|line| line.ends_with(USAGE_BUILD)),
-            "{what}: {lines:?}"
-        );
-        assert!(
-            lines.iter().any(|line| line.ends_with(USAGE_CHECK)),
-            "{what}: {lines:?}"
-        );
+        assert_eq!(lines[1], format!("usage: {USAGE_BUILD}"), "{what}");
+        assert_eq!(lines[2], format!("       {USAGE_CHECK}"), "{what}");
     }
 }
 

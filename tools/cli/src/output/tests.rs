@@ -1,7 +1,7 @@
 //! The temporary file: its name, what it does with a name that exists, and
 //! that it goes away on every way out but a successful rename.
 
-use super::{ATTEMPTS, Temporary, random_names, write};
+use super::{Temporary, random_names, write};
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -78,6 +78,11 @@ fn when_every_name_exists_nothing_is_created() {
         .expect("no free name");
 
     assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+    // The present wording, with the number it names.
+    assert_eq!(
+        error.to_string(),
+        "no free name for a temporary file after 64 attempts"
+    );
     assert_eq!(scratch.names(), ["taken"]);
     assert_eq!(
         fs::read(scratch.0.join("taken")).expect("taken"),
@@ -97,7 +102,33 @@ fn a_bounded_number_of_names_is_tried() {
 
     let _ = Temporary::create(&scratch.0, names);
 
-    assert_eq!(tried.get(), ATTEMPTS);
+    assert_eq!(tried.get(), 64);
+}
+
+#[test]
+fn an_error_other_than_a_name_that_exists_ends_the_attempts_at_once() {
+    let scratch = Scratch::new();
+    let locked = scratch.0.join("locked");
+    fs::create_dir(&locked).expect("a directory");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("chmod");
+    if fs::write(locked.join("probe"), b"").is_ok() {
+        return; // permissions are not enforced, as for root
+    }
+    let tried = std::cell::Cell::new(0);
+    let names = std::iter::repeat_with(|| {
+        tried.set(tried.get() + 1);
+        OsString::from(format!("name-{}", tried.get()))
+    });
+
+    let error = Temporary::create(&locked, names).err().expect("refused");
+
+    assert_eq!(
+        error.kind(),
+        std::io::ErrorKind::PermissionDenied,
+        "{error}"
+    );
+    assert_eq!(tried.get(), 1);
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("chmod");
 }
 
 #[test]
@@ -167,11 +198,21 @@ fn random_names_are_hidden_and_differ() {
     sorted.dedup();
 
     assert_eq!(sorted.len(), names.len());
-    let first = names[0].to_str().expect("ASCII");
+    // Every name, not only the first: about one in sixteen has a leading
+    // zero digit, which must still be written.
     let prefix = format!(".vertex-{}-", std::process::id());
-    assert!(
-        first.starts_with(&prefix) && first.ends_with(".tmp"),
-        "{first}"
-    );
-    assert_eq!(first.len(), prefix.len() + 16 + 4, "{first}");
+    for name in &names {
+        let name = name.to_str().expect("ASCII");
+        let digits = name
+            .strip_prefix(&prefix)
+            .and_then(|rest| rest.strip_suffix(".tmp"))
+            .unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(digits.len(), 16, "{name}");
+        assert!(
+            digits
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')),
+            "{name}"
+        );
+    }
 }

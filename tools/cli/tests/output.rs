@@ -17,7 +17,7 @@ fn an_output_in_a_missing_directory_is_an_io_error_for_a_valid_program() {
     let built = run_in(scratch.path(), ["build", "a.vtx", "-o", "missing/out"]);
     let checked = run_in(scratch.path(), ["check", "a.vtx"]);
 
-    built.assert_io_error("missing/out", "a missing directory");
+    built.assert_unwritable("missing/out", "a missing directory");
     checked.assert_success("check of the same source");
     assert_eq!(scratch.listing(), [("a.vtx".into(), 'f')]);
 }
@@ -52,7 +52,7 @@ fn an_output_in_a_read_only_directory_is_an_io_error() {
 
     let run = run_in(scratch.path(), ["build", "a.vtx", "-o", "locked/out"]);
 
-    run.assert_io_error("locked/out", "a read-only directory");
+    run.assert_unwritable("locked/out", "a read-only directory");
     assert_eq!(scratch.listing(), before);
     assert_eq!(
         fs::read(locked.join("out")).expect("out"),
@@ -70,7 +70,7 @@ fn an_output_path_that_is_a_directory_is_an_io_error() {
 
     let run = run_in(scratch.path(), ["build", "a.vtx", "-o", "out"]);
 
-    run.assert_io_error("out", "a directory as the output");
+    run.assert_unwritable("out", "a directory as the output");
     assert_eq!(scratch.listing(), before);
 }
 
@@ -96,7 +96,7 @@ fn an_output_path_with_a_trailing_slash_is_not_created() {
 
     let run = run_in(scratch.path(), ["build", "a.vtx", "-o", "out/"]);
 
-    run.assert_io_error("out/", "a trailing slash");
+    run.assert_unwritable("out/", "a trailing slash");
     assert_eq!(scratch.listing(), [("a.vtx".into(), 'f')]);
 }
 
@@ -114,7 +114,7 @@ fn a_write_that_fails_leaves_the_old_output_and_no_temporary_file() {
         "trap '' XFSZ; ulimit -f 0; exec \"$VERTEX\" build a.vtx -o out",
     );
 
-    run.assert_io_error("out", "a write beyond the file size limit");
+    run.assert_unwritable("out", "a write beyond the file size limit");
     assert_eq!(scratch.listing(), before);
     assert_eq!(
         fs::read(scratch.join("out")).expect("out"),
@@ -133,7 +133,7 @@ fn an_unwritable_output_is_reported_after_a_missing_source() {
         ["build", "missing.vtx", "-o", "missing/out"],
     );
 
-    run.assert_io_error("missing.vtx", "a missing source and a missing directory");
+    run.assert_unreadable("missing.vtx", "a missing source and a missing directory");
     assert!(scratch.listing().is_empty());
 }
 
