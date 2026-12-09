@@ -313,6 +313,36 @@ fn f1 main() -> i64 {
 }
 
 #[test]
+fn a_variable_takes_its_slot_after_the_slots_its_initialiser_needs() {
+    // The `&&` has s1 and `b`, which it initialises, s2.
+    assert_text(
+        "fn main() -> i64 { let a = true; let b = a && a; return 0 }",
+        "\
+fn f0 main() -> i64 {
+    slot s0: Bool
+    slot s1: Bool
+    slot s2: Bool
+  b0:
+    v0 = boolean true
+    store s0, v0
+    v1 = load s0
+    store s1, v1
+    branch v1, b1, b2
+  b1:
+    v2 = load s0
+    store s1, v2
+    jump b2
+  b2:
+    v3 = load s1
+    store s2, v3
+    v4 = integer 0
+    return v4
+}
+",
+    );
+}
+
+#[test]
 fn a_short_circuit_takes_its_slot_before_its_left_operand_takes_one() {
     // The outer `&&` has s3 and the inner one, its left operand, s4.
     assert_text(
