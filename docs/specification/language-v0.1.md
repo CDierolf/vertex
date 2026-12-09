@@ -180,6 +180,10 @@ A type mismatch is reported at the first byte of the expression that has the wro
 An expression starts at the first byte of its first token, and a parenthesised expression starts at its `(`.
 An expression in which an error was reported has no type, and causes no further diagnostic in the constructs that contain it.
 So `return !5` in a function that returns `i64` has one error, at `5`.
+Only what depends on the missing type is left out.
+An operand or an argument that has a type is checked against what its place requires, whatever is wrong beside it.
+So `true + missing` has two errors, a type mismatch at `true` and an unknown name after it, and the mismatch is the first.
+Nothing is required of the other operand of `==` or `!=` when one of them has no type, and the arguments of a call with the wrong number of arguments need not be checked against the parameters.
 Which expression a mismatch points at:
 
 | Construct | Expression reported |
