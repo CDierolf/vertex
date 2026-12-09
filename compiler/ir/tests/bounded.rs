@@ -296,3 +296,29 @@ fn a_slot_that_reaches_a_block_only_by_many_jumps_back_is_still_found() {
     assert_eq!(loads_of_empty_slots(&function), expected);
     assert_eq!(loads_of_empty_slots_densely(&function), expected);
 }
+
+#[test]
+fn a_row_of_300_000_blocks_is_checked_on_a_small_stack() {
+    // s0 is stored in the first block and s1 never; both are loaded in
+    // the last. Each block dominates the next, so the dominator tree is
+    // as deep as the row is long, and following s1 passes every block.
+    let count = 300_000;
+    let mut blocks = vec![block(vec![store(0, 0)], jump(1))];
+    blocks.extend((2..count).map(|next| block(Vec::new(), jump(next))));
+    blocks.push(block(vec![load(0, 0), load(0, 1)], ret(0)));
+    let function = Function {
+        name: "row".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; 2],
+        blocks,
+    };
+    let on_a_small_stack = move || loads_of_empty_slots(&function);
+    let thread = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(on_a_small_stack);
+
+    let found = thread.expect("a thread").join().expect("no overflow");
+
+    assert_eq!(found, [(BlockId(count - 1), 1, SlotId(1))]);
+}
