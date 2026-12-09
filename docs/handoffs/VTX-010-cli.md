@@ -5,7 +5,7 @@ Primary: Claude (implementer agent)
 Reviewer: Claude reviewer agent (a same-vendor agent review, not an independent one)
 Branch: `feat/VTX-010-cli`
 Base SHA: `1252f9f` (`origin/main` when the task started)
-Head SHA: the commit that adds this revision of the file; the last commit of code and tests is `0e67d5b`
+Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-010 (`176dbef`, the reviewed and merged head); the last commit of code and tests is `0e67d5b`
 Tests-first SHA: `633e08e`
 Status: done, merged as `c683e7d`. What follows in this line is the state at review. The coordinator merged `main` into the branch (`a838ef6`) and set the board object (`6018ab4`). This revision adds the follow-up: the gaps of a second mutation run, and a race in VTX-009's harness that CI found on this branch. A later revision adds the coordinator's run of the mutation list and a probe written from the specification.
 
@@ -377,7 +377,8 @@ Survivors that remain, argued as equivalent:
 On pull request #39 in full, and in the board's record of this task. A Claude reviewer agent that did not write the change reviewed `176dbef`: a same-vendor agent review, not an independent one. It approved with suggestions that did not block.
 - **F1, P3: the ten proposed decisions are recorded only in this file.** The procedure for a case the specification does not decide asks for an ADR that proposes the answer, and `docs/decisions/` is outside this task's paths. Accepted: VTX-021 is the task for that record, and VTX-011 depends on it, so no conformance fixture relies on a decision without one.
 - **F2, a note: an existing output that is not a regular file is replaced.** The reviewer built to a FIFO and found a regular executable in its place. It is what O1 and O2 say. Accepted as a question for VTX-021.
-- **Its rulings.** Each of the ten proposed decisions and the five gaps may merge as an implementation choice. The three lines of `Cargo.lock` are no breach of scope. The argument for the fix of the race is right, from reading the code. Each of the eleven surviving mutations is argued rightly.
+- **Its rulings.** Each of the ten proposed decisions may merge as an implementation choice, and none of the ten changes what the language means. Of the five gaps: a standard error that cannot be written is decision 10; the command's other lines are all escaped, the conservative choice; the position of an invalid encoding is the lexer's existing behaviour (VTX-004), not changed here; the specification decides the umask case, and the command conforms; status 2 for `build` without `-o` on a rejected source is acceptable. The three lines of `Cargo.lock`, outside the task's paths, are "acceptable, not a blocking breach of scope". The argument for the fix of the race is right, from reading the code. Each of the eleven surviving mutations is argued rightly.
+- **Not run at `176dbef`:** the ignored test `the_densest_line_builds_at_the_limit`. Its workload was run once by the implementer, through the release binary at `f4d536d` with the memory cap raised (the measurements above); neither the reviewer nor the prober ran it. Not run by anyone: the command as root, a file system that reports write errors late, a build killed while it writes.
 - CI passed both jobs on `176dbef` (run 48404201881). The coordinator session merged it, squashed, as `c683e7d`, and then built the command from `main`: `examples/factorial.vtx` gives an executable that exits 120.
 
 ## Next ready tasks and blockers
