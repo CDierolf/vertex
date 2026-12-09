@@ -5,8 +5,8 @@ Primary: Claude implementer agent (Opus)
 Reviewer: Claude reviewer agent (same-vendor agent review); not yet done
 Branch: `feat/VTX-009-codegen`
 Base SHA: `dd68faf` (`origin/main`)
-Head SHA: the commit that adds this file. The code and tests are at `f324b35`, the commit before it.
-Status: implemented, awaiting review. The board entry is the coordinator's and is not part of this branch.
+Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-009 (the commit that holds the code and tests; this file is committed after it). The implementer's work ends at `b8ea232`; what follows it is the coordinator's.
+Status: `independent_review` (the state's name; the review is a same-vendor agent review). The board entry was added by the coordinator.
 
 ## Scope and acceptance criteria
 Board: "Verified IR emits machine code; calling convention and recursive factorial correct."
@@ -84,7 +84,7 @@ Host: Linux 7.0.0-43, x86-64, 22 cores, Rust 1.100.1. Every command ran through 
 | --- | --- |
 | `cargo fmt --all --check` | exit 0 |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0 |
-| `cargo test --workspace --locked` | compiler: `365 passed; 0 failed; 1 ignored` in 5.59 s; command line: `3 passed` (303 + 3 before this task) |
+| `cargo test --workspace --locked` | compiler: `365 passed; 0 failed; 1 ignored` in 5.59 s; command line: `3 passed` (303 + 3 before this task). After `main` with VTX-019 was merged in: see the pull request for the count at its head |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | exit 0 |
 | `/usr/bin/python3 -I orchestration/check_board.py` | `Validated 19 tasks; dependency graph is acyclic.` |
 
@@ -123,6 +123,27 @@ The test fails if these fall below floors (7,000 compared, 4,000 returned, 2,000
 | The caller does not take back what it pushed | Missed by every executing test: frames restore RSP on return, and the area is a multiple of 16. `053f509` adds the four-million-call loop, which then fails; `golden.rs` also catches it |
 
 Caught: frame rounded to 8; padding missing or added for the wrong parity; seventh argument at `rbp + 8`; values overlapping slots; arguments pushed in the wrong order; stack parameter read 8 too high; RSP not restored; remainder by -1 giving 1 or dividing anyway; overflow guard comparing with MAX; zero guard inverted; the two traps swapped; `!`, `<=`, `>=`, `-` and the branch inverted or wrong; a comparison not widened; start code not aligning; SIGPIPE missing from the set; SIG_UNBLOCK; status 71; message to standard output or without its newline; the alignment check testing 8 bytes; the entry taken as function 0.
+
+### A second mutation run, by a separate agent
+A mutation agent (Sonnet) that did not write the code read the implementation files and wrote 68 changes of its own, aimed past the 29 above: the prefix and register fields of each new encoding, each condition code, the cells at the edges of a frame, each argument register, the offsets of stack parameters, the guards of division, the terminators, each system call number and argument, and the entry point. Run with `orchestration/mutate.py` at `8a31500` against the tests of `codegen::`: 64 caught, 4 survived, none failing to apply or compile.
+
+| Survivor | Judgement |
+| --- | --- |
+| `padding() != 0` as `> 0` | Equivalent: the padding is 0 or 8 |
+| `call_area() != 0` as `> 0` | Equivalent: the area is never negative |
+| `set_if` gives the prefix from register 5 on, not from 4 | A real gap in the encoder's test, which had RDI and none of RSP, RBP, RSI. No generated program could see it: the generator uses `set_if` on RAX only. `c142e10` adds the three registers, and the change is then caught (checked by the coordinator) |
+| `executable` passes entry 0 to the ELF writer | Equivalent as the code stands: the start code is emitted first, so `Code::entry` is always 0, and `golden.rs` asserts that. It would matter only if the start code moved; no test was added |
+
+The agent also named three things it did not check and that looked worth a look to it: the documented claim about where incoming stack arguments lie relative to the frame for a function with many parameters and few values; whether a very large call area could overflow the 32-bit immediate (the coordinator's reading: no, the stack arguments are at most the cells of the callee's frame, which is checked, and 8 more still fits); and that a failed `rt_sigprocmask` is silent, which is ADR-0005 T1 as written.
+
+### A second computation from the specification, by a separate agent
+A prober agent (Sonnet) that read the specification, the decision records, the conformance list and the examples, and no file under `compiler/codegen/` or `compiler/ir/` and no test, wrote 155 source programs with the exit status and standard error each must give, computed by hand and saved before anything was built. A driver outside the tree then built each through the public pipeline at `8a31500` and ran it. **155 of 155 agree; none was rejected by the front end.**
+
+It changed one expectation after the run, an error in its own arithmetic (a nested call computed as 209 where the specification gives 195), and added a retry for "text file busy" to its driver, which the harness in this tree already has.
+
+Covered: the low byte of results (255, 256, 257, negatives, the greatest and least integers); wrapping arithmetic, with loops that wrap to 0 after exactly 64 doublings; division and remainder with every combination of signs; the least integer divided by -1 (trap) and its remainder by -1 (0); division and remainder by zero; which of two trapping operands or arguments traps first, up to a call with 8 arguments; short circuit with traps on either side; a trap in code that must not run, and in the third turn of a loop; comparisons of negative numbers and at the boundaries; immediates around 2^31 and 2^32; functions of 0, 1, 6, 7, 8, 9, 10 and 12 parameters with Bool and Int mixed on the stack; recursion (factorial, Fibonacci, Ackermann, mutual, 5,000 and 20,000 deep); loops with early returns; shadowing; every arm of `else if` chains.
+
+Not covered by it: stack exhaustion; a closed or broken standard error (the tests here cover both); nesting near the limit of 128; more than 12 parameters; frames of hundreds of locals; anything through the command-line tool.
 
 ### Disassembler cross-check (manual, not a committed test)
 GNU objdump decodes all 36 hand-derived byte sequences of the encoder tests as the intended instructions, and the factorial executable as the intended program. `readelf -h -l` agrees with the layout test: EXEC, x86-64, entry `0x4000b0`, one R E LOAD of the whole file, GNU_STACK RW, no PT_INTERP, no sections.
