@@ -322,3 +322,61 @@ fn a_row_of_300_000_blocks_is_checked_on_a_small_stack() {
 
     assert_eq!(found, [(BlockId(count - 1), 1, SlotId(1))]);
 }
+
+/// Two groups of sixty-four slots that need following, made so that what
+/// is kept for the first group would give wrong answers for the second.
+///
+/// With `stored_first`, a block that stores a slot of the first group is
+/// the only way to a load of the slot with the same bit in the second,
+/// which nothing stores: forgetting to clear the stores hides that load.
+/// Without it, the slots of the first group are never stored and those of
+/// the second are stored on both ways: forgetting to clear what was
+/// reached reports the second.
+fn two_groups(stored_first: bool) -> Function {
+    let mut blocks = Vec::new();
+    for unit in 0..64 {
+        let (head, next) = (3 * unit, 3 * unit + 3);
+        if stored_first {
+            // The head leads to a block that stores `unit` and on to one
+            // that loads `64 + unit`, or straight to the next head.
+            blocks.push(block(Vec::new(), branch(0, head + 1, next)));
+            blocks.push(block(vec![store(unit, 0)], jump(head + 2)));
+            blocks.push(block(vec![load(0, 64 + unit)], jump(next)));
+        } else {
+            blocks.push(block(Vec::new(), branch(0, head + 1, head + 2)));
+            blocks.push(block(vec![store(64 + unit, 0)], jump(next)));
+            blocks.push(block(vec![store(64 + unit, 0)], jump(next)));
+        }
+    }
+    let loaded = if stored_first { 64 } else { 128 };
+    let loads = (0..loaded).map(|slot| load(0, slot)).collect();
+    blocks.push(block(loads, ret(0)));
+    Function {
+        name: "groups".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; 128],
+        blocks,
+    }
+}
+
+#[test]
+fn nothing_is_kept_from_one_group_of_slots_to_the_next() {
+    let last = BlockId(3 * 64);
+
+    // Each load of a slot of the second group, in the third block of its
+    // unit, and then the 64 loads of the first group in the last block.
+    let function = two_groups(true);
+    let mut expected: Vec<_> = (0..64)
+        .map(|unit| (BlockId(3 * unit + 2), 0, SlotId(64 + unit)))
+        .collect();
+    expected.extend((0..64).map(|slot| (last, slot, SlotId(slot))));
+    assert_eq!(loads_of_empty_slots(&function), expected);
+    assert_eq!(loads_of_empty_slots_densely(&function), expected);
+
+    // Only the loads of the first group.
+    let function = two_groups(false);
+    let expected: Vec<_> = (0..64).map(|slot| (last, slot, SlotId(slot))).collect();
+    assert_eq!(loads_of_empty_slots(&function), expected);
+    assert_eq!(loads_of_empty_slots_densely(&function), expected);
+}
