@@ -77,8 +77,14 @@ pub fn check(source: &[u8]) -> Result<(), Vec<Diagnostic>> {
 /// refuses the program.
 pub fn build(source: &[u8]) -> Result<Vec<u8>, Failure> {
     let lowered = front_end(source, lower).map_err(Failure::Rejected)?;
+    generate(&lowered)
+}
+
+/// Verification and code generation of lowered IR: what `build` does after
+/// checking, every failure of which is internal.
+fn generate(lowered: &Lowered) -> Result<Vec<u8>, Failure> {
     let verified = verify(&lowered.program)
-        .map_err(|errors| Failure::Internal(unverified(&lowered, &errors)))?;
+        .map_err(|errors| Failure::Internal(unverified(lowered, &errors)))?;
     executable(verified)
         .map_err(|error| Failure::Internal(format!("code generation failed: {error}")))
 }
@@ -102,9 +108,9 @@ fn unverified(lowered: &Lowered, errors: &[vertex_compiler::ir::VerifyError]) ->
 
 #[cfg(test)]
 mod tests {
-    use super::{Failure, build, check, front_end, lower, unverified};
+    use super::{Failure, build, check, front_end, generate, lower};
     use vertex_compiler::diagnostics::Kind;
-    use vertex_compiler::ir::{Instruction, Operation, SlotId, Type, verify};
+    use vertex_compiler::ir::{Instruction, Operation, SlotId, Type};
 
     const FACTORIAL: &[u8] = b"fn f(n: i64) -> i64 {\n    if n <= 1 {\n        return 1\n    }\n    return n * f(n - 1)\n}\nfn main() -> i64 {\n    return f(5)\n}\n";
 
@@ -148,10 +154,16 @@ mod tests {
                 *slot = empty;
             }
         }
-        let errors = verify(&lowered.program).expect_err("an empty slot is loaded");
 
-        let text = unverified(&lowered, &errors);
+        let failure = generate(&lowered);
 
+        let Err(Failure::Internal(text)) = failure else {
+            panic!("not an internal error: {failure:?}");
+        };
+        assert!(
+            text.starts_with("the IR of the program does not verify"),
+            "{text}"
+        );
         assert!(text.contains("(source 3:12)"), "{text}");
         assert!(!text.contains('\n'), "{text}");
     }
