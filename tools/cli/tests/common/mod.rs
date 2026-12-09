@@ -11,11 +11,13 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
+use std::io::PipeWriter;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Status 1 of section 6.3: the source program was rejected.
@@ -163,6 +165,52 @@ impl Run {
     }
 }
 
+/// Taken shared around every start of a process in these tests, and
+/// exclusively while [`reader_gone`] makes its pipe.
+///
+/// A child has a copy of every descriptor of this process from its fork to
+/// its exec, close-on-exec or not. If another test thread forked while a
+/// pipe's reading end was still open here, that pipe would have a reader
+/// until the child's exec, and a test of a reader that has gone would test
+/// nothing (the same race failed VTX-009's harness in CI, run
+/// 48373907746). `Command::spawn` returns only after the child's exec, so
+/// while this is held exclusively no child is between fork and exec, and
+/// none can be forked. Nothing else is taken while it is held.
+static FORKS: RwLock<()> = RwLock::new(());
+
+/// Starts a process with `start` so that it cannot fork while
+/// [`reader_gone`] has a reading end open. Every start of a process in
+/// these tests goes through here. `start` must not call [`reader_gone`]:
+/// the lock is not reentrant, so make the pipe first.
+pub fn forking<T>(start: impl FnOnce() -> T) -> T {
+    let _shared = FORKS.read().unwrap_or_else(PoisonError::into_inner);
+    start()
+}
+
+/// The writing end of a pipe whose reading end is closed before anything
+/// can be written to it, and of which no child holds a copy.
+pub fn reader_gone() -> PipeWriter {
+    let _exclusive = FORKS.write().unwrap_or_else(PoisonError::into_inner);
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    writer
+}
+
+/// Starts `command` with its standard output and error captured, through
+/// [`forking`], and waits for it.
+pub fn output_of(command: &mut Command) -> Output {
+    let child = forking(|| {
+        command
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    });
+    child
+        .expect("the process starts")
+        .wait_with_output()
+        .expect("the process is waited for")
+}
+
 /// The `vertex` command, not yet started.
 pub fn vertex() -> Command {
     Command::new(env!("CARGO_BIN_EXE_vertex"))
@@ -174,12 +222,12 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let output = vertex()
-        .args(arguments)
-        .current_dir(directory)
-        .stdin(Stdio::null())
-        .output()
-        .expect("the vertex binary starts");
+    let output = output_of(
+        vertex()
+            .args(arguments)
+            .current_dir(directory)
+            .stdin(Stdio::null()),
+    );
     Run::of(output)
 }
 
@@ -187,14 +235,14 @@ where
 /// command, for what a test cannot set up without `unsafe`: a closed
 /// descriptor, a umask, a file size limit.
 pub fn shell_in(directory: &Path, script: &str) -> Run {
-    let output = Command::new("/bin/sh")
-        .arg("-c")
-        .arg(script)
-        .env("VERTEX", env!("CARGO_BIN_EXE_vertex"))
-        .current_dir(directory)
-        .stdin(Stdio::null())
-        .output()
-        .expect("/bin/sh starts");
+    let output = output_of(
+        Command::new("/bin/sh")
+            .arg("-c")
+            .arg(script)
+            .env("VERTEX", env!("CARGO_BIN_EXE_vertex"))
+            .current_dir(directory)
+            .stdin(Stdio::null()),
+    );
     Run::of(output)
 }
 
@@ -356,12 +404,14 @@ pub fn padded_valid(length: usize) -> Vec<u8> {
 pub fn execute(path: &Path) -> Option<i32> {
     let mut attempts = 0;
     let mut child = loop {
-        match Command::new(path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-        {
+        let started = forking(|| {
+            Command::new(path)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+        });
+        match started {
             Ok(child) => break child,
             // Another thread of this test process may hold the file open
             // for writing for a moment after a fork ("text file busy").

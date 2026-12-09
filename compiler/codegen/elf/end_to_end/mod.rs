@@ -240,7 +240,8 @@ static FORKS: RwLock<()> = RwLock::new(());
 
 /// Runs `start`, which starts a process, so that it cannot fork while
 /// [`reader_gone`] has a reading end open. Every start of a process in the
-/// compiler's tests goes through here.
+/// compiler's tests goes through here. `start` must not call
+/// [`reader_gone`]: the lock is not reentrant, so make the pipe first.
 pub(super) fn forking<T>(start: impl FnOnce() -> T) -> T {
     let _shared = FORKS.read().unwrap_or_else(PoisonError::into_inner);
     start()

@@ -179,13 +179,10 @@ fn a_control_character_in_an_argument_is_escaped_in_the_usage_error() {
 
 #[test]
 fn a_reader_of_standard_error_that_has_gone_does_not_change_the_status() {
-    let mut child = common::vertex()
-        .stderr(std::process::Stdio::piped())
-        .spawn()
+    // The reading end is closed before the child can write its usage text.
+    let stderr = common::reader_gone();
+    let mut child = common::forking(|| common::vertex().stderr(stderr).spawn())
         .expect("the vertex binary starts");
-    // Closed before the child writes its usage text, or after: the status
-    // is 2 either way.
-    drop(child.stderr.take());
 
     let status = child.wait().expect("the child exits");
 

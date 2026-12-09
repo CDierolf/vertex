@@ -37,14 +37,16 @@ fn a_closed_standard_error_does_not_change_any_status() {
 /// Starts `vertex` with standard error a pipe whose reading end is closed
 /// before anything can be written to it, and gives its status.
 fn status_with_the_reader_gone(directory: &std::path::Path, arguments: &[&str]) -> Option<i32> {
-    let mut child = common::vertex()
-        .args(arguments)
-        .current_dir(directory)
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("vertex starts");
-    drop(child.stderr.take());
+    let stderr = common::reader_gone();
+    let mut child = common::forking(|| {
+        common::vertex()
+            .args(arguments)
+            .current_dir(directory)
+            .stdout(Stdio::null())
+            .stderr(stderr)
+            .spawn()
+    })
+    .expect("vertex starts");
     wait_at_most(&mut child, Duration::from_secs(60), "the reader gone")
 }
 
@@ -74,13 +76,15 @@ fn a_full_pipe_holds_the_command_back_and_loses_nothing() {
     // starts late, so the command waits on a full pipe first.
     let scratch = Scratch::new();
     scratch.write("many.vtx", "@\n".repeat(50_000));
-    let mut child = common::vertex()
-        .args(["check", "many.vtx"])
-        .current_dir(scratch.path())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("vertex starts");
+    let mut child = common::forking(|| {
+        common::vertex()
+            .args(["check", "many.vtx"])
+            .current_dir(scratch.path())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+    })
+    .expect("vertex starts");
     std::thread::sleep(Duration::from_millis(300));
     assert!(
         child.try_wait().expect("try_wait").is_none(),

@@ -82,20 +82,20 @@ fn child() {
 
 /// Runs the child in `directory` and gives its status and standard error.
 fn in_child(directory: &std::path::Path, mode: &str, arguments: &[&str]) -> (Option<i32>, String) {
-    let output = Command::new(std::env::current_exe().expect("this test binary"))
-        .args([
-            "--exact",
-            "child",
-            "--nocapture",
-            "--test-threads=1",
-            "--quiet",
-        ])
-        .env(MODE, mode)
-        .env(ARGUMENTS, arguments.join("\n"))
-        .current_dir(directory)
-        .stdin(Stdio::null())
-        .output()
-        .expect("the child starts");
+    let output = common::output_of(
+        Command::new(std::env::current_exe().expect("this test binary"))
+            .args([
+                "--exact",
+                "child",
+                "--nocapture",
+                "--test-threads=1",
+                "--quiet",
+            ])
+            .env(MODE, mode)
+            .env(ARGUMENTS, arguments.join("\n"))
+            .current_dir(directory)
+            .stdin(Stdio::null()),
+    );
     let stderr = String::from_utf8(output.stderr).expect("standard error is UTF-8");
     (output.status.code(), stderr)
 }

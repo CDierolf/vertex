@@ -113,14 +113,16 @@ fn a_source_that_never_ends_is_rejected_after_one_byte_more_than_the_limit() {
     // reads it. The command must stop reading after LIMIT + 1 bytes: if it
     // waited for the end of the file it would never finish.
     let scratch = Scratch::new();
-    let mut child = common::vertex()
-        .args(["check", "/dev/stdin"])
-        .current_dir(scratch.path())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("vertex starts");
+    let mut child = common::forking(|| {
+        common::vertex()
+            .args(["check", "/dev/stdin"])
+            .current_dir(scratch.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    })
+    .expect("vertex starts");
     let mut input = child.stdin.take().expect("a pipe");
     let writer = std::thread::spawn(move || {
         let chunk = vec![b' '; 1 << 16];
