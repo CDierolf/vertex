@@ -59,10 +59,13 @@ fn instructions(program: &Program) -> usize {
     blocks.map(|block| block.instructions.len() + 1).sum()
 }
 
+/// The name of a shape and the source of a program of that shape.
+type Shape = (&'static str, fn(usize) -> String);
+
 #[test]
 #[ignore = "a measurement: run with --ignored --nocapture, preferably with --release"]
 fn measure_generation() {
-    let shapes: [(&str, fn(usize) -> String); 3] = [
+    let shapes: [Shape; 3] = [
         ("straight", straight),
         ("calls", calls),
         ("branches", branches),
