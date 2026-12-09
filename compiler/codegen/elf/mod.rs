@@ -1,6 +1,7 @@
 //! ELF64 writer.
 //!
-//! Owner: VTX-005. `docs/architecture/compiler.md`: "x86-64 and ELF", and the
+//! Owners: VTX-005 for the writer; VTX-009 may extend it when it connects code
+//! generation. `docs/architecture/compiler.md`: "x86-64 and ELF", and the
 //! fourth item of "Bootstrap implementation contract".
 //!
 //! Input: the machine code of a program and the location of its entry code.

@@ -7,6 +7,7 @@
 //! diagnostics.
 //!
 //! This stage is the first two phases of specification section 6.2: decoding,
-//! which rejects invalid UTF-8, and lexing, which reports `invalid-token` and
-//! `integer-out-of-range`. It also inserts the statement terminators of
-//! section 2.4, so the parser never sees a line break.
+//! which reports invalid UTF-8 as `invalid-token`, and lexing, which reports
+//! every other `invalid-token` and `integer-out-of-range`. It also inserts
+//! the statement terminators of section 2.4, so the parser never sees a line
+//! break.
