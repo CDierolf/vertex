@@ -248,6 +248,20 @@ mod tests {
             bytes(|e| e.set_if(Condition::LessEqual, Reg::Rbx)),
             [0x0f, 0x9e, 0xc3]
         );
+        // Each of the four that need the prefix, the first above all: a
+        // boundary one register too high would leave SPL as AH.
+        assert_eq!(
+            bytes(|e| e.set_if(Condition::Equal, Reg::Rsp)),
+            [0x40, 0x0f, 0x94, 0xc4]
+        );
+        assert_eq!(
+            bytes(|e| e.set_if(Condition::Equal, Reg::Rbp)),
+            [0x40, 0x0f, 0x94, 0xc5]
+        );
+        assert_eq!(
+            bytes(|e| e.set_if(Condition::Equal, Reg::Rsi)),
+            [0x40, 0x0f, 0x94, 0xc6]
+        );
         assert_eq!(
             bytes(|e| e.set_if(Condition::NotEqual, Reg::Rdi)),
             [0x40, 0x0f, 0x95, 0xc7]
