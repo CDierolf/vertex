@@ -64,9 +64,16 @@ impl SlotSet {
 /// block, the position of the instruction in it, and the slot; in the order
 /// of the function. Loads in blocks that cannot be reached are left out,
 /// and so are loads of slots the function does not have.
+/// How many times this check goes through a block, each time with every
+/// slot of the function: what its time is in proportion to, to compare
+/// with the same count of the check that replaced it.
+pub(super) fn blocks_gone_through_densely(function: &Function) -> usize {
+    slots_held_on_entry(function).1
+}
+
 pub(super) fn loads_of_empty_slots_densely(function: &Function) -> Vec<(BlockId, usize, SlotId)> {
     let mut found = Vec::new();
-    let on_entry = slots_held_on_entry(function);
+    let (on_entry, _) = slots_held_on_entry(function);
     for (index, block) in function.blocks.iter().enumerate() {
         let Some(mut held) = on_entry[index].clone() else {
             continue;
@@ -98,18 +105,23 @@ pub(super) fn loads_of_empty_slots_densely(function: &Function) -> Vec<(BlockId,
 /// loops, which has a second only to find that out, when ways with
 /// different sets met. A jump back to a block already gone through, if it
 /// takes a slot away there, needs a further round to carry that forward.
-fn slots_held_on_entry(function: &Function) -> Vec<Option<SlotSet>> {
+///
+/// Also gives the work done: for each round, one for each block gone
+/// through, which is every block that can be reached.
+fn slots_held_on_entry(function: &Function) -> (Vec<Option<SlotSet>>, usize) {
     let mut on_entry: Vec<Option<SlotSet>> = vec![None; function.blocks.len()];
     let Some(first) = on_entry.first_mut() else {
-        return on_entry;
+        return (on_entry, 0);
     };
     let start = SlotSet::starting(function.parameter_count, function.slots.len());
     let mut held = start.clone();
     *first = Some(start);
     let order = reachable_blocks_in_order(function);
     let mut changed = true;
+    let mut gone_through = 0;
     while changed {
         changed = false;
+        gone_through += order.len();
         for &index in &order {
             let Some(entered_with) = &on_entry[index] else {
                 continue;
@@ -129,7 +141,7 @@ fn slots_held_on_entry(function: &Function) -> Vec<Option<SlotSet>> {
             }
         }
     }
-    on_entry
+    (on_entry, gone_through)
 }
 
 /// The blocks that can be reached from the first, each after the block it

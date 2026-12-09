@@ -5,9 +5,9 @@
 //! may name slots and blocks that do not exist without the verifier's
 //! other rules getting in the way.
 
-use super::dense::loads_of_empty_slots_densely;
+use super::dense::{blocks_gone_through_densely, loads_of_empty_slots_densely};
 use super::*;
-use crate::ir::initialization::loads_of_empty_slots;
+use crate::ir::initialization::{blocks_gone_through, loads_of_empty_slots};
 
 /// A function of random stores, loads and jumps, larger than
 /// `random_function` makes them, and with numbers of slots and blocks that
@@ -66,6 +66,7 @@ fn the_check_agrees_with_the_one_it_replaced_on_random_functions() {
         let found = loads_of_empty_slots(&function);
 
         assert_eq!(found, expected, "{function:?}");
+        assert_no_more_work_than_before(&function);
         clean += usize::from(expected.is_empty());
         faulty += usize::from(!expected.is_empty());
         reports += expected.len();
@@ -79,6 +80,22 @@ fn the_check_agrees_with_the_one_it_replaced_on_random_functions() {
         "only {faulty} functions had a load to report"
     );
     assert!(reports >= 100_000, "only {reports} loads were reported");
+}
+
+/// The check goes through blocks 64 slots at a time and the one it
+/// replaced with all the slots at once, so it may go through a block as
+/// often as that one did for each 64 slots the function has, and no
+/// oftener. That keeps its time within a fixed multiple of the other's.
+fn assert_no_more_work_than_before(function: &Function) {
+    let groups = function.slots.len().div_ceil(64);
+    let (now, before) = (
+        blocks_gone_through(function),
+        blocks_gone_through_densely(function),
+    );
+    assert!(
+        now <= groups * before,
+        "{now} blocks gone through, {before} before, {groups} groups of slots\n{function:?}"
+    );
 }
 
 /// Where the functions of [`diamonds`] store to their slots.
@@ -379,4 +396,108 @@ fn nothing_is_kept_from_one_group_of_slots_to_the_next() {
     let expected: Vec<_> = (0..64).map(|slot| (last, slot, SlotId(slot))).collect();
     assert_eq!(loads_of_empty_slots(&function), expected);
     assert_eq!(loads_of_empty_slots_densely(&function), expected);
+}
+
+/// A loop that the slots of a group reach one at a time.
+///
+/// `b0` branches to a block that stores to every slot and to a stair of
+/// 64 steps down. Step `k` leads, through a block that stores to every
+/// slot but those whose number is `k` more than a multiple of 64, to
+/// landing `k`; each landing leads to the next and to the head of the
+/// loop, whose `body` blocks end with a load of every slot. So slot `k`
+/// of a group is empty at landing `k` and at none before it, and every
+/// landing carries one more slot into the loop than the one before.
+fn staircase(slots: usize, body: usize) -> Function {
+    const STEPS: usize = 64;
+    let head = 2;
+    let landing = |step: usize| head + body + step;
+    let stair = |step: usize| head + body + STEPS + 2 * step;
+    let mut blocks = vec![
+        block(Vec::new(), branch(0, 1, stair(0))),
+        block((0..slots).map(|slot| store(slot, 0)).collect(), jump(head)),
+    ];
+    for position in 0..body {
+        let last = position + 1 == body;
+        let loads = if last {
+            (0..slots).map(|slot| load(0, slot)).collect()
+        } else {
+            Vec::new()
+        };
+        blocks.push(block(
+            loads,
+            jump(if last {
+                landing(0)
+            } else {
+                head + position + 1
+            }),
+        ));
+    }
+    for step in 0..STEPS {
+        let last = step + 1 == STEPS;
+        blocks.push(block(
+            Vec::new(),
+            if last {
+                jump(head)
+            } else {
+                branch(0, landing(step + 1), head)
+            },
+        ));
+    }
+    for step in 0..STEPS {
+        let last = step + 1 == STEPS;
+        let down = if last {
+            jump(stair(step) + 1)
+        } else {
+            branch(0, stair(step + 1), stair(step) + 1)
+        };
+        blocks.push(block(Vec::new(), down));
+        let others = (0..slots).filter(|slot| slot % STEPS != step);
+        blocks.push(block(
+            others.map(|slot| store(slot, 0)).collect(),
+            jump(landing(step)),
+        ));
+    }
+    Function {
+        name: "staircase".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; slots],
+        blocks,
+    }
+}
+
+#[test]
+fn slots_that_reach_a_loop_one_at_a_time_do_not_each_cost_a_pass_over_it() {
+    let (slots, body) = (256, 2_000);
+    let function = staircase(slots, body);
+
+    // Every slot is empty at its load, at the end of the loop's body.
+    let load_at = BlockId(2 + body - 1);
+    let expected: Vec<_> = (0..slots)
+        .map(|slot| (load_at, slot, SlotId(slot)))
+        .collect();
+    assert_eq!(loads_of_empty_slots(&function), expected);
+    assert_eq!(loads_of_empty_slots_densely(&function), expected);
+
+    // The check this replaced takes three rounds over the blocks here. A
+    // pass over the body for each slot would be 64 for each group.
+    assert_no_more_work_than_before(&function);
+    let groups = slots / 64;
+    let gone_through = blocks_gone_through(&function);
+    assert!(
+        gone_through <= 4 * groups * function.blocks.len(),
+        "{gone_through} blocks gone through for {groups} groups of slots in {} blocks",
+        function.blocks.len()
+    );
+}
+
+#[test]
+fn a_function_without_loops_has_each_block_gone_through_once_for_each_group() {
+    // 2,000 slots, each stored on one way of its own diamond: 32 groups.
+    let function = diamonds(2_000, Stores::OnOneWay);
+    let groups = 2_000_usize.div_ceil(64);
+    assert_eq!(
+        blocks_gone_through(&function),
+        groups * function.blocks.len()
+    );
 }
