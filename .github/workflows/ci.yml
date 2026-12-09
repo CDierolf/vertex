@@ -59,3 +59,5 @@ jobs:
           persist-credentials: false
       - name: Validate the task board
         run: python3 -I orchestration/check_board.py
+      - name: Validate the agent harness
+        run: python3 -I orchestration/check_harness.py

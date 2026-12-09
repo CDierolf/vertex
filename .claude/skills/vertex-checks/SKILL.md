@@ -1,0 +1,36 @@
+---
+name: vertex-checks
+description: The checks every Vertex revision must pass and how to run them with limits on memory, time and threads. Use it before every commit that is called finished, when reproducing a revision for review, and whenever tests, benchmarks or built binaries are run.
+---
+# Running the checks
+
+```
+orchestration/checks.sh
+```
+runs, each with limits, and prints one line for each plus the revision:
+
+| Check | Command |
+| --- | --- |
+| format | `cargo fmt --all --check` |
+| lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| test | `cargo test --workspace --locked` |
+| documentation | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS="-D warnings"` |
+| task board | `python3 -I orchestration/check_board.py` |
+| harness | `python3 -I orchestration/check_harness.py` |
+
+CI runs the same commands (`.github/workflows/ci.yml`). A revision is reported with what this printed, including the test counts and the SHA, never with "the tests pass".
+
+## Limits are not optional
+Everything that runs code this repository builds goes through `orchestration/capped`: tests, a single test, a benchmark, a measurement, the compiler on a large input, any binary under `target/`.
+
+```
+orchestration/capped cargo test -p vertex-compiler --lib ir::lower
+VERTEX_SECONDS=120 VERTEX_MEMORY_KB=4000000 orchestration/capped ./target/release/vertex big.vtx
+```
+
+Defaults: about 8 GiB of address space, 600 seconds, 4 build jobs, 4 test threads, low priority. The reason is an event, not a principle: a test run over a checkout that still had a deliberate defect in it looped, allocated on every thread and took the owner's workstation down. The command guard (`.claude/hooks/guard.py`) refuses an uncapped `cargo test`, `cargo run`, `cargo bench` or a binary under `target/`.
+
+- One heavy command at a time in a session; at most three agents running at once.
+- A separate `CARGO_TARGET_DIR` for each worktree that builds at the same time as another.
+- Measuring memory: `/usr/bin/time -v` inside the cap, and report "maximum resident set size".
+- A run that hits a limit is a result. Report it as one; do not raise the limit to get past it without saying so.

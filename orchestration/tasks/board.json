@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Proposed assignments only; coordinator must confirm availability and owner gates. Later planning tasks are not authorization to implement future releases.",
+  "note": "Assignments from 2026-12-09: Claude implements and a Claude reviewer agent that did not write the change reviews (GOVERNANCE.md); earlier entries record the Claude and ChatGPT arrangement as it was. Later planning tasks are not authorization to implement future releases.",
   "tasks": [
     {
       "id": "VTX-001",
@@ -174,7 +174,7 @@
         "compiler/ir/lower/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Checked programs lower to IR that the verifier accepts: typed locals, control flow, calls, short circuit and definite return.",
       "status": "backlog",
       "base_sha": null,
@@ -195,7 +195,7 @@
         "compiler/ir/tests/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Issue #27: the verifier's definite-initialisation check stays exact, and its peak auxiliary allocation is bounded linearly in the function, for malformed IR too. Loops, unreachable blocks, joins, invalid numbers, error order and the absence of recursion are as before. The differential test is kept and extended with large, independent slot and block counts and a source-shaped case; measured peak memory and time are reported.",
       "status": "backlog",
       "base_sha": null,
@@ -215,8 +215,8 @@
         "compiler/codegen/x86_64/",
         "compiler/codegen/elf/"
       ],
-      "proposed_primary": "ChatGPT",
-      "proposed_reviewer": "Claude",
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Verified IR emits machine code; calling convention and recursive factorial correct.",
       "status": "backlog",
       "base_sha": null,
@@ -238,7 +238,7 @@
         "compiler/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "vertex check and build; diagnostic failures leave no new artifact; direct ELF output.",
       "status": "backlog",
       "base_sha": null,
@@ -249,7 +249,7 @@
     },
     {
       "id": "VTX-011",
-      "title": "End-to-end conformance and independent review",
+      "title": "End-to-end conformance and review",
       "depends_on": [
         "VTX-010"
       ],
@@ -257,8 +257,8 @@
         "tests/conformance/",
         "examples/"
       ],
-      "proposed_primary": "ChatGPT",
-      "proposed_reviewer": "Claude",
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Factorial exit 120, all required valid/invalid tests, ELF inspection, deterministic rebuild; evidence for owner release gate.",
       "status": "backlog",
       "base_sha": null,
@@ -278,7 +278,7 @@
         "docs/specification/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Evaluate ownership, GC/reference counting, errors, generics and aggregates; approved roadmap for v0.2.",
       "status": "backlog",
       "base_sha": null,
@@ -297,8 +297,8 @@
         "docs/architecture/",
         "docs/rfcs/"
       ],
-      "proposed_primary": "ChatGPT",
-      "proposed_reviewer": "Claude",
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Accepted memory, cancellation, task scheduling and platform interface decisions before runtime work.",
       "status": "backlog",
       "base_sha": null,
@@ -318,7 +318,7 @@
         "docs/rfcs/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Define HTTP, routing, TLS boundary and SSR acceptance before implementation.",
       "status": "backlog",
       "base_sha": null,
@@ -337,8 +337,8 @@
         "docs/architecture/data.md",
         "docs/rfcs/"
       ],
-      "proposed_primary": "ChatGPT",
-      "proposed_reviewer": "Claude",
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Typed schema/query IR, PostgreSQL integration, migrations and reactive invalidation contracts.",
       "status": "backlog",
       "base_sha": null,
@@ -358,7 +358,7 @@
         "docs/rfcs/"
       ],
       "proposed_primary": "Claude",
-      "proposed_reviewer": "ChatGPT",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Define component state, event protocol, incremental DOM, Wasm and isolation tests.",
       "status": "backlog",
       "base_sha": null,
@@ -377,8 +377,8 @@
         "docs/architecture/platform.md",
         "docs/rfcs/"
       ],
-      "proposed_primary": "ChatGPT",
-      "proposed_reviewer": "Claude",
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Scope auth/jobs/cache/observe/tooling/self-host work into independent release-specific tasks.",
       "status": "backlog",
       "base_sha": null,

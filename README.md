@@ -138,7 +138,7 @@ Release numbers are targets, not promises. The [release roadmap](ROADMAP.md) def
 
 ## Engineering and contributing
 
-Vertex uses an evidence-driven development process. Claude and ChatGPT collaborate through GitHub branches, pull requests and engineering handoffs, with independent review, passing CI and explicit design decisions.
+Vertex uses an evidence-driven development process. It is built by Claude agents under the owner's direction: an implementer, a reviewer that did not write the change, and agents that test the tests and compute each answer a second way, working through GitHub branches, pull requests and engineering handoffs, with passing CI and explicit design decisions. The agents themselves are in [.claude/](.claude/README.md). Work merged before 2026-12-09 was cross-reviewed by Claude and ChatGPT.
 
 Start with [PROJECT.md](PROJECT.md), [PILLARS.md](PILLARS.md), [AGENTS.md](AGENTS.md), [CODE_REVIEW.md](CODE_REVIEW.md) and [GOVERNANCE.md](GOVERNANCE.md).
 

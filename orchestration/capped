@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs one command with limits on memory, time, build jobs and test threads.
+#
+#   orchestration/capped cargo test --workspace --locked
+#
+# Every run of code this repository builds goes through here: tests,
+# benchmarks, measurements and anything under target/. A defect that loops
+# and allocates then ends at the limit and not with the machine.
+#
+# VERTEX_MEMORY_KB   address space in KiB       (default 8000000, about 8 GiB)
+# VERTEX_SECONDS     wall-clock limit           (default 600)
+# CARGO_BUILD_JOBS   build jobs                 (default 4)
+# RUST_TEST_THREADS  test threads               (default 4)
+set -eu
+if [ "$#" -eq 0 ]; then
+    echo "usage: orchestration/capped COMMAND [ARGUMENT]..." >&2
+    exit 64
+fi
+: "${CARGO_BUILD_JOBS:=4}" "${RUST_TEST_THREADS:=4}"
+export CARGO_BUILD_JOBS RUST_TEST_THREADS
+ulimit -v "${VERTEX_MEMORY_KB:-8000000}"
+exec nice -n 10 timeout --kill-after=10 "${VERTEX_SECONDS:-600}" "$@"

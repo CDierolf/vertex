@@ -2,8 +2,8 @@
 
 ## Roles
 Owner: ultimate authority and reserved decisions; delegated engineering authority follows GOVERNANCE.md.
-Coordinator: maintains task dependency graph, claims and interface contracts; proposes review assignments. Initially Claude Code, interchangeable later.
-Primary: implementation and evidence; reviewer: independent verification and adversarial review. ChatGPT/Claude alternate roles. No assumption that either can launch or message the other. If unavailable, human relays the handoff or reviews. Do not mislabel a self-review as independent.
+Coordinator: maintains task dependency graph, claims and interface contracts; dispatches agents; is the only one that pushes, opens pull requests, posts and merges. The main Claude Code session.
+Primary: implementation and evidence (the vertex-implementer agent, or the coordinator itself). Reviewer: adversarial verification of the exact revision by a vertex-reviewer agent that did not write it. Supporting agents: vertex-mutator tests the tests, vertex-prober computes the answer a second way from the specification, vertex-spec-guardian watches for changes of meaning. Definitions and models: .claude/README.md. A review by an agent of the same vendor is recorded as that and never as independent.
 
 ## Task state machine
 backlog -> spec_required -> ready -> in_progress -> independent_review -> validation -> awaiting_approval -> done
@@ -12,10 +12,10 @@ Any blocked task records blocker and prerequisite; review rejection returns to i
 ## Dispatch
 1. Read registry, git status and accepted ADRs. Select earliest unblocked task (priority and dependencies).
 2. Reserve task, primary, reviewer, allowed paths, base SHA and acceptance tests. Use feat/VTX-NNN-slug or fix/... or rfc/... branch.
-3. Create isolated worktree from accepted base (example commands below). Don't reset a dirty branch.
+3. Create isolated worktree from accepted base (example commands below). Don't reset a dirty branch. The primary checkout stays on main and nobody works in it.
 4. Primary commits focused changes and creates a handoff from template.
 5. Reviewer checks out exact commit, inspects specs/diff, reproduces checks, reports findings with severity and file/line references.
-6. Resolve findings, run CI again on updated SHA; review evidence must match final SHA. Independent reviewer authorizes and performs merge under GOVERNANCE.md; update task status only after integration.
+6. Resolve findings, run CI again on updated SHA; review evidence must match final SHA. The reviewer agent's approval authorizes the merge and the coordinator performs it under GOVERNANCE.md, through the gate in .claude/skills/vertex-merge/SKILL.md; update task status only after integration.
 7. Sync ready dependencies with new main; resolve conflicts normally; never discard someone else's changes.
 
 Example (replace task number/base with actual assignment):
@@ -26,7 +26,7 @@ git worktree add -b feat/VTX-003-lexer ../vertex-vtx-003 main
 ```
 
 ## Parallelism boundaries
-One writer per module/interface. Lexer and ELF encoding can proceed concurrently after shared contracts; parser waits for tokens, semantic waits for AST, lowerer waits for typed AST and IR contract, native lowering waits for verified IR and encoding. Parallel review/test development is encouraged. Do not fork both agents onto shared foundational files without ownership agreements.
+One writer per module/interface. Lexer and ELF encoding can proceed concurrently after shared contracts; parser waits for tokens, semantic waits for AST, lowerer waits for typed AST and IR contract, native lowering waits for verified IR and encoding. Parallel review/test development is encouraged. Do not put two agents onto the same files. At most three agents run at once.
 
 ## Review checklist
 Specification compliance, diagnostic quality, malformed inputs, overflow, ABI alignment, register lifetime, branch fixups, integer semantics, security, tests that actually exercise behavior, backwards compatibility, unnecessary dependencies and scope. Block merge on correctness/security or failed acceptance tests. Suggestions distinguished from blockers.
@@ -35,4 +35,4 @@ Specification compliance, diagnostic quality, malformed inputs, overflow, ABI al
 Initially cargo fmt --check, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace, native end-to-end conformance on Linux x86-64. Adapt actual commands to repo structure and document them. CI should pin supported toolchain, fail on regression, retain diagnostics and test failures, and never execute untrusted changes with privileged secrets.
 
 ## Live coordination
-Use a GitHub issue per task, PR references, and handoffs. Coordinator posts a concise status at each completed assignment: completed, next ready, blocked (with owner), and approval request. Do not silently auto-merge or start indefinite background agents. No external messages or service provisioning without owner authorization.
+Use a GitHub issue per task, PR references, and handoffs. Coordinator posts a concise status at each completed assignment: completed, next ready, blocked (with owner), and approval request. Do not merge outside the merge gate. Background agents are bounded: each has one task, runs built code only through orchestration/capped, and reports to the coordinator. No external messages or service provisioning without owner authorization.

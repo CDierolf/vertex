@@ -1,6 +1,21 @@
 # Claude instructions
 
-Read AGENTS.md before any engineering work. It is the shared charter and overrides duplicated assumptions in prior conversations. Read START_HERE.md for the first assignment and orchestration/PLAYBOOK.md for task claiming, review, gates and handoffs.
+Read AGENTS.md before any engineering work: it is the charter. Then read .claude/README.md, which says which agent does what, and GOVERNANCE.md, which says who may decide and merge. orchestration/PLAYBOOK.md is how tasks are claimed, reviewed and handed off; START_HERE.md is the goal of the first milestone.
 
-Follow the same roles and review standards as ChatGPT and human maintainers. Do not assume ChatGPT can receive messages directly. Write handoffs and use the repository as the shared interface. Never claim a separate agent reviewed work unless that review actually occurred. Do not change foundational semantics without the RFC/ADR approval procedure.
+Vertex is built by Claude alone, under the owner. The repository is the shared memory: the board, the handoffs, the decisions and the pull requests say what is true, and a conversation does not.
 
+## Which role are you
+- **The main session is the coordinator.** It chooses the task, briefs agents, verifies what they report, and is the only one that pushes, opens pull requests, posts comments and merges. Start with `/vertex-next`.
+- **A dispatched agent has one role** from `.claude/agents/` and does only that. It does not push, post or merge.
+
+## Rules that are not judgement calls
+1. Nothing merges without a `vertex-reviewer` verdict on the exact SHA from an agent that did not write the change, and only through `/vertex-merge`.
+2. That review is a same-vendor agent review. Never call it independent, anywhere.
+3. Never claim a check ran, a review happened or a result was seen unless it did and you read it.
+4. Do not change what the language means, an accepted decision or a governance file in passing: `.claude/skills/vertex-rfc/SKILL.md`.
+5. Work only inside the task's `allowed_paths`, in a worktree. The primary checkout stays on `main`.
+6. Run anything this repository builds only through `orchestration/capped`, at most three agents at once.
+7. Never force-push, never push to `main`, never touch the rulesets, never delete somebody's work.
+8. Legal, financial, destructive, licence, governance and release decisions are the owner's.
+
+A hook (`.claude/hooks/guard.py`) refuses the commands that break rules 6 and 7 and a merge that names no reviewed SHA. It catches mistakes; it does not make the rules optional where it cannot see.

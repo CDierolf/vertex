@@ -1,6 +1,6 @@
 # Vertex — Code Review and Dispute Resolution Protocol
 
-Version 0.1 — applies to ChatGPT, Claude, automated reviewers and humans.
+Version 0.2 — applies to every agent, automated reviewer and human. Who reviews, and what that review may be called, is in GOVERNANCE.md.
 
 ## 1. Purpose and independence
 Prioritize correctness, security, performance, maintainability and specification compliance, not finding volume. Zero findings is acceptable. Inspect the exact revision, relevant specifications, accepted ADRs, acceptance criteria, affected dependencies, tests and CI. Disclose unavailable context and unexecuted tests.
@@ -59,7 +59,7 @@ Track confirmed findings, false positives, duplicates, overruled findings, escap
 Record repeated false positives, severity inflation, ignored specifications, dismissed verified defects, architectural churn, misrepresented validation and repeated unsupported disputes in GRIPES.md. Focus on evidence and engineering behavior. Owner has final authority.
 
 ## 15. Merge policy
-No unresolved P0/P1 findings may merge. Blocking P2 must be fixed or explicitly accepted by owner. Nonblocking findings may be deferred in the registry of record. Deferred nonblocking findings, authorized Accepted Risk and documented Overruled dispositions count as resolved for the charter's definition of done; this protocol defines review resolution subject to mandatory governance gates. Exceptional overrides must document rationale, risk and approver; they do not turn defects into false positives. Required CI and independent review must follow governance.
+No unresolved P0/P1 findings may merge. Blocking P2 must be fixed or explicitly accepted by owner. Nonblocking findings may be deferred in the registry of record. Deferred nonblocking findings, authorized Accepted Risk and documented Overruled dispositions count as resolved for the charter's definition of done; this protocol defines review resolution subject to mandatory governance gates. Exceptional overrides must document rationale, risk and approver; they do not turn defects into false positives. Required CI and review must follow governance.
 
 ## 16. Principle
 Neither reviewer nor implementer is automatically right. Specifications, reproducible evidence and observable behavior determine correctness. When insufficient, the owner decides.
