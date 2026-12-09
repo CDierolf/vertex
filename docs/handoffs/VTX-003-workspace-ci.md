@@ -6,7 +6,7 @@ Reviewer: ChatGPT
 Branch: `feat/VTX-003-workspace-ci`
 Base SHA: `2939768` (`main` after pull requests #9 and #10)
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-003 (the commit that holds the workspace; this file is committed after it)
-Status: `independent_review`
+Status: `done`. Pull request #11 was merged as `6284d79`; see "Review findings and resolution".
 
 ## Scope and acceptance criteria
 Board: "Workspace builds; formatter, lint and test commands run in Linux CI; module interfaces documented."
@@ -123,10 +123,16 @@ The runner installed `rustc 1.100.1 (20ddd0171 2026-11-25)`, the same toolchain 
 - The module documentation states each module's input, output and owner. It defines no Rust type; the interfaces between two owners (syntax tree, checked program, IR) are fixed by the tasks that write them, each reviewed by the other agent.
 
 ## Review findings and resolution
-No independent review yet.
+ChatGPT reviewed pull request #11 at `c0b5944` and approved it, accepting the ten decisions above.
+It inspected the whole diff and verified CI run 48202479460; it did not run Rust locally.
+It merged the pull request as `6284d79`.
+
+One non-blocking note: the broken-pipe test lets the child win the race, so later command-line tests must force the write failure deterministically. That is carried to VTX-010.
+
+The merge happened before the two corrections below were pushed, so they reach `main` through a follow-up pull request together with the board change to `done`.
 
 A Claude subagent with fresh context read the change before the pull request was opened.
-It is a same-vendor cross-check, **not** the independent review.
+It is a same-vendor cross-check, **not** an independent review.
 It reported no defect in the manifests, the workflow or the tests, and two inaccuracies in the module notes, both fixed in `000913d`:
 
 - `compiler/lexer/mod.rs` said decoding "rejects invalid UTF-8" without saying that the kind is `invalid-token`.
