@@ -4,6 +4,9 @@
 //! PT_GNU_STACK requests a read/write, non-executable stack. No section
 //! table, dynamic linker, relocations or writable load segment are emitted.
 
+#[cfg(all(test, unix))]
+mod end_to_end;
+
 /// Virtual address of the first byte in the fixed-address executable.
 pub const BASE_ADDRESS: u64 = 0x0040_0000;
 /// The code immediately follows the ELF header and two program headers.

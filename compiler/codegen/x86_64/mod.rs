@@ -4,6 +4,14 @@
 //! callers must not transfer labels between encoders. No assembler, linker,
 //! filesystem access, or unsafe Rust is required.
 
+mod frame;
+mod instructions;
+
+#[cfg(test)]
+mod golden;
+#[cfg(test)]
+mod limits;
+
 /// A label allocated by an encoder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Label(usize);
