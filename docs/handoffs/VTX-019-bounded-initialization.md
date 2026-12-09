@@ -6,7 +6,7 @@ Reviewer: Claude reviewer agent (same-vendor agent review; ChatGPT left the proj
 Branch: `feat/VTX-019-bounded-init`
 Base SHA: see `orchestration/tasks/board.json`, field `base_sha` of VTX-019
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-019 (the commit that holds the code; this file is committed after it)
-Status: `independent_review`
+Status: `done` (merged as `82245de`)
 
 ## Scope and acceptance criteria
 Issue #27, which the board entry repeats: an exact definite-initialisation analysis whose peak auxiliary allocation is bounded linearly in the function; the same answers for loops, unreachable blocks, several stores and joins, and invalid IDs; deterministic errors; no recursion; no limit on the source; the differential oracle kept and extended; large independent slot and block counts; a source-shaped regression; measured peak memory and time.
@@ -235,8 +235,11 @@ The commit that makes these corrections, `284bacf`, changes two comments in the 
 ### Reviewer agent: confirmation of `6401f4f`
 The same reviewer confirmed `a2fe056..6401f4f`: approved, with one correction that does not block. `284bacf` changes comments only (the two files are identical with comment lines removed), each of the four points is dealt with as claimed, the scope is the two code files, this file and the board object, the five checks pass (322 + 3 tests), and CI passed both jobs on `6401f4f`. Its correction was to its own number: the old check on the 80,000-block chain takes 289 s, not more than 300 s. That, and two attributions it asked for (its estimate of the flags looked at; the check alone being 7 times slower at 5,000 slots, unoptimised), are in the commit after `6401f4f`, which changes this file only.
 
+### Merge
+The same reviewer confirmed that `139b693` changes only this file and that its approval of `6401f4f` extends to it. CI passed both jobs on `139b693`. Merged by the coordinator session at that head, squashed, as `82245de` (pull request #30).
+
 ## Next ready tasks and blockers
-- VTX-010 (command-line integration) depends on this task and on VTX-009; VTX-018 has merged.
+- VTX-010 (command-line integration) depends on VTX-009, which is in review as pull request #33; this task and VTX-018 have merged. The gate of issue #27 for VTX-010 is met.
 
 ## Owner approval if applicable
 Not required: no decision reserved to the owner is touched.
