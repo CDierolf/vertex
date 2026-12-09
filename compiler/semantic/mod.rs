@@ -349,15 +349,22 @@ impl<'a> Checker<'a> {
             } => {
                 let lhs = self.expression(left);
                 let rhs = self.expression(right);
-                match (lhs, rhs) {
-                    (Some(lhs), Some(rhs)) => {
-                        let (expected, result) = binary_signature(*operator, lhs);
-                        // Only the leftmost mismatched operand is diagnosed.
-                        (self.require_type(left, Some(lhs), expected)
-                            && self.require_type(right, Some(rhs), expected))
-                        .then_some(result)
-                    }
-                    _ => None,
+                // Equality needs both operand types; other signatures are
+                // independent of the type of either operand.
+                if matches!(
+                    operator,
+                    crate::ast::BinaryOperator::Equal | crate::ast::BinaryOperator::NotEqual
+                ) && (lhs.is_none() || rhs.is_none())
+                {
+                    None
+                } else {
+                    let (expected, result) = binary_signature(*operator, lhs.unwrap_or(Type::I64));
+                    let left_ok = self.require_type(left, lhs, expected);
+                    // Diagnose the leftmost known mismatch even when its
+                    // sibling has failed. Do not diagnose two mismatches.
+                    let right_ok =
+                        (lhs.is_none() || left_ok) && self.require_type(right, rhs, expected);
+                    (left_ok && right_ok).then_some(result)
                 }
             }
         };
@@ -406,13 +413,10 @@ impl<'a> Checker<'a> {
             );
             return None;
         }
-        if !valid {
-            return None;
-        }
         if let Some((argument, actual, expected)) = mismatch {
             self.require_type(argument, Some(actual), expected);
             return None;
         }
-        Some(function.return_type.name.into())
+        valid.then(|| function.return_type.name.into())
     }
 }
