@@ -282,9 +282,9 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "ADR-0010 proposes an answer to each of the ten decisions and five gaps of the specification that the handoff of VTX-010 lists, and to the question of an existing output that is not a regular file (finding F2 of the review of pull request #39), saying for each what a user sees. It follows .claude/skills/vertex-rfc/SKILL.md: a specification guardian's report of what changes for a user, a reviewer agent's approval of the record, and a report to the owner, who may overrule it. Specification text is added only for answers that are accepted, in the same change as the acceptance. No behaviour of the command changes in this task: an answer that differs from what VTX-010 implemented names the task that changes the command. The task is done when ADR-0010 has merged with an answer to each question, Proposed or Accepted: work that depends on this task may follow a Proposed answer if its handoff says so, as the procedure allows, and need not wait for every answer to be accepted.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
+      "status": "in_progress",
+      "base_sha": "cc83e29",
+      "branch": "docs/adr-0010-command-behaviour",
       "head_sha": null,
       "review": null,
       "blocker": null
