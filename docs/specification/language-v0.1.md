@@ -2,7 +2,7 @@
 
 Status: Accepted for the v0.1 bootstrap compiler.
 Decision authority: Claude and ChatGPT under the delegation in GOVERNANCE.md.
-Decision records: ADR-0002 to ADR-0006, ADR-0008 and ADR-0009 in `docs/decisions/`.
+Decision records: ADR-0002 to ADR-0006 and ADR-0008 in `docs/decisions/`.
 
 This document and `grammar.ebnf` are normative.
 Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
@@ -20,11 +20,6 @@ There are no globals, closures, heap allocation, strings, arrays, floating point
 Source is UTF-8, and invalid UTF-8 is an error (L1).
 Code points above U+007F may appear only inside comments; anywhere else they are an invalid token (L1).
 A leading byte-order mark is therefore an error.
-
-A source file is at most 16,777,216 bytes long, which is 16 MiB (Z1).
-The length is that of the file as given: comments, white space and line breaks count.
-A longer file is not a v0.1 program, whatever it contains (Z2); section 6.2 says how it is reported.
-A later version may raise this limit and does not lower it (Z5).
 
 ### 2.2 Whitespace, line breaks and comments
 Whitespace is space (U+0020) and horizontal tab (U+0009) (L2).
@@ -349,7 +344,6 @@ Text in a right-to-left script is still laid out by the terminal's own bidirecti
 
 | Kind | Reported for | Position |
 | --- | --- | --- |
-| `source-too-large` | a source file longer than the limit of section 2.1 (Z3) | 1:1 |
 | `invalid-token` | invalid UTF-8; outside a comment, a code point above U+007F, a `\r` without `\n` or another control character; `&`, `\|` or `_` alone; a malformed number such as `007` or `123abc`; any other character that begins no token | first byte of the token; for invalid UTF-8, the first byte at which the source stops being valid UTF-8 |
 | `integer-out-of-range` | a literal greater than `9223372036854775807` | first byte of the literal |
 | `syntax` | every other violation of the grammar; nesting deeper than the limit of section 3.2 | section 3.1; for the nesting limit, section 3.2 |
@@ -367,12 +361,11 @@ Text in a right-to-left script is still laid out by the terminal's own bidirecti
 The compiler must report the first error in source order within the first phase that fails; it may report more (O5).
 The phases, in order, each over the whole file:
 
-1. decoding: a source file longer than the limit of section 2.1, and in a file within the limit, invalid UTF-8;
+1. decoding: invalid UTF-8;
 2. lexing: every other `invalid-token`, and `integer-out-of-range`;
 3. parsing: `syntax`;
 4. checking: every other kind.
 
-A file longer than the limit has that one error and no other: the compiler reports `source-too-large` and need not read or examine the rest of the file (Z3).
 So a stray `@` on the last line is reported before a syntax error on the first, and an absent `main` (1:1) is reported before any other checking error.
 Each negative conformance fixture contains exactly one error, and tests assert only the path, position and kind of the first header line.
 
@@ -385,9 +378,6 @@ Each negative conformance fixture contains exactly one error, and tests assert o
 | 3 | internal compiler error; for `build` this includes an IR verification failure, which `check` cannot report because it does not build IR |
 
 The compiler turns a Rust panic into status 3; left alone a panic exits 101 (O6).
-
-A compiler of v0.1 must build every program that passes the four phases: the limit of section 2.1 is there so that no limit of code generation can be met (Z4).
-A code generator that finds such a program too large has met a compiler defect, and `build` exits with status 3.
 
 ## 7. Future features (non-normative)
 Ownership/borrowing or alternative memory management; structured async concurrency; Result and Option; aggregates and generics; entity, component, state, render, server/client action, reactive and sql blocks.
