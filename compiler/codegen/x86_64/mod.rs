@@ -63,6 +63,8 @@ pub use generate::{Code, CodegenError, generate};
 mod golden;
 #[cfg(test)]
 mod limits;
+#[cfg(test)]
+mod measure;
 
 /// A label allocated by an encoder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

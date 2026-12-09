@@ -388,3 +388,23 @@ fn local_shadowing() {
         fn main() -> i64 { let n = f(4); return n }";
     assert_program(shadows, 5, "");
 }
+
+/// A caller takes back what it pushed for a call. Four million calls with
+/// a stack argument in one activation would otherwise hold 64 MiB of
+/// stack, far beyond the usual limit of 8 MiB.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn calls_with_stack_arguments_in_a_loop_do_not_grow_the_stack() {
+    let source =
+        "fn seventh(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64) -> i64 { return g }
+        fn main() -> i64 {
+            let mut i = 0
+            let mut total = 0
+            while i < 4000000 { total = total + seventh(0, 0, 0, 0, 0, 0, 1); i = i + 1 }
+            return total - 3999900
+        }";
+    run(&built(source)).assert_exits(100, "", source);
+}
