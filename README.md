@@ -1,23 +1,144 @@
-# Vertex orchestration starter kit
+# Vertex
 
-**Owner:** Null Vertex LLC | **Status:** Design / pre-alpha | **Version:** 0.1-draft
+**Secure by design. Fast by nature. Simple by intention.**
 
-Vertex is a proposed general-purpose native language with a web-native application platform: direct x86-64 executable generation, browser WebAssembly, reactive components, compiler-integrated typed SQL and ORM, and eventually a self-hosted compiler.
+Vertex is an open-source, general-purpose programming language and integrated application platform being developed by [Null Vertex LLC](https://nullvertex.dev).
 
-This is a planning and coordination repository starter, not an implemented compiler. All syntax beyond the proposed v0.1 subset is illustrative. No performance, safety, or production-readiness claims are established.
+The goal is one language and type system for native executables, backend services, database access and reactive web applications — from source code to machine code, with fewer layers of glue.
 
-## Start here
+[![CI](https://github.com/CDierolf/vertex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CDierolf/vertex/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-1. Put this folder at the root of a new Git repository (or carefully merge into an existing repository).
-2. Read AGENTS.md, PROJECT.md, ROADMAP.md, and orchestration/PLAYBOOK.md.
-3. Give Claude Code START_HERE.md as its initial assignment.
-4. Use orchestration/tasks/board.json to track dependencies and roles. Import into GitHub Issues if desired; the local board is sufficient initially.
-5. Resolve open design choices and record approved ADRs before implementing dependent features.
+**Development status:** Pre-alpha · v0.1 compiler bootstrap · Not production-ready
 
-ChatGPT and Claude coordinate through the repository, issue records, branches, pull requests and handoffs. Neither is assumed to have access to the other's session. No external services, credentials, or agent APIs are required by this starter kit.
+## Why Vertex?
 
-If an existing repository has work in progress, preserve it; reconcile the charter and task registry before starting. Do not overwrite existing work.
+- **Security and correctness first.** Explicit semantics, typed interfaces, verified compiler stages, secure defaults and independent review.
+- **Native performance.** A direct x86-64 machine-code backend and ELF writer, targeting Linux initially. No mandatory LLVM, external assembler or linker in the bootstrap executable-generation path.
+- **Developer experience.** Expressive syntax, useful diagnostics, integrated tooling and less boilerplate without hiding important behavior.
+- **One full-stack language.** The long-term platform includes typed database queries and migrations, server-side rendering, reactive components, browser WebAssembly and typed client/server communication.
+- **Accessible metaprogramming.** A proposed first-class compile-time syntax model inspired by Elixir, with typed AST access, hygienic macros, structural matching and controlled compile-time execution.
+- **Independence.** A Rust bootstrap compiler today, with eventual self-hosting in Vertex.
+
+These are engineering priorities and design goals, not claims of proven memory safety, benchmark superiority or released platform features.
+
+## What works today?
+
+| Component | Status |
+| --- | --- |
+| v0.1 language specification and compiler architecture | Accepted |
+| Rust workspace and continuous integration | Merged |
+| Lexer, token spans and source diagnostics | Merged |
+| Initial native instruction encoder and ELF64 writer | [Implemented; passing CI; independent review pending](https://github.com/CDierolf/vertex/pull/16) |
+| Abstract syntax tree and parser | Next frontend milestone |
+| Name resolution, type checking and verified IR | Planned |
+| Full source-to-native executable compilation | Planned for v0.1 |
+| Web runtime, typed ORM, reactive UI and WebAssembly | Future milestones |
+| Public compile-time AST and macro APIs | [Proposed design](docs/decisions/0007-first-class-ast.md) |
+
+The native emitter's independent-review PR demonstrates generation and execution of a Linux x86-64 ELF executable returning 120, without an external assembler or linker. Its [CI evidence](https://github.com/CDierolf/vertex/actions/runs/48208669191) covers formatting, lint, tests, documentation and the task board. This is an emitter smoke test, not yet compilation of Vertex source.
+
+## A first look at the language
+
+The accepted v0.1 grammar supports functions, signed 64-bit integers, booleans, local bindings, control flow and recursion. The first end-to-end milestone is this program:
+
+```text
+fn factorial(n: i64) -> i64 {
+    if n <= 1 {
+        return 1
+    }
+    return n * factorial(n - 1)
+}
+
+fn main() -> i64 {
+    return factorial(5)
+}
+```
+
+See [examples/factorial.vtx](examples/factorial.vtx).
+
+The planned command-line interface is:
+
+```sh
+vertex check examples/factorial.vtx
+vertex build examples/factorial.vtx -o factorial
+./factorial
+echo $?
+# Expected: 120
+```
+
+**These commands describe the v0.1 acceptance target.** The CLI currently exists but the complete compiler pipeline is not yet connected. The expected result is not a claim that source compilation already works.
+
+## Compiler architecture
+
+```mermaid
+flowchart TD
+    A[Vertex source] --> B[Lexer and diagnostics]
+    B --> C[Parser and AST]
+    C --> D[Name resolution and type checking]
+    D --> E[Typed IR and verification]
+    E --> F[x86-64 encoder]
+    F --> G[Linux ELF executable]
+    E -. Future .-> H[WebAssembly backend]
+    H --> I[Browser host bridge]
+```
+
+The bootstrap compiler writes machine-code bytes and executable headers directly. The browser target will use WebAssembly and an explicit host bridge, since browsers do not execute native x86-64 application code directly.
+
+See the [compiler architecture](docs/architecture/compiler.md) and [v0.1 specification](docs/specification/language-v0.1.md) for the normative design.
+
+## Building and testing the bootstrap
+
+Prerequisites: Git and Rustup. CI targets Linux x86-64 and pins Rust 1.100.1.
+
+```sh
+git clone https://github.com/CDierolf/vertex.git
+cd vertex
+
+rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+cargo +1.100.1 build --workspace --locked
+cargo +1.100.1 test --workspace --locked
+cargo +1.100.1 fmt --all --check
+cargo +1.100.1 clippy --workspace --all-targets --locked -- -D warnings
+```
+
+Python 3 is needed to validate the engineering task board:
+
+```sh
+python3 -I orchestration/check_board.py
+```
+
+## Roadmap
+
+| Target | Planned scope |
+| --- | --- |
+| v0.1 | Native bootstrap compiler and executable conformance |
+| v0.2–0.3 | Richer types, memory model, modules, standard library, concurrency |
+| v0.4–0.5 | HTTP, server rendering, PostgreSQL-first typed ORM and migrations |
+| v0.6–0.7 | Reactive UI, browser WebAssembly and typed client/server communication |
+| v0.8–0.9 | Platform services, observability, package tooling, LSP and self-hosting |
+| v1.0 | Stable semantics, compatibility, security review and reproducible benchmarks |
+
+Release numbers are targets, not promises. The [release roadmap](ROADMAP.md) defines the full milestone criteria.
+
+## Repository guide
+
+| Path | Purpose |
+| --- | --- |
+| [compiler/](compiler/) | Rust bootstrap compiler |
+| [tools/cli/](tools/cli/) | Vertex command-line tool |
+| [examples/](examples/) | Language examples |
+| [docs/specification/](docs/specification/) | Language specification and accepted grammar |
+| [docs/architecture/](docs/architecture/) | Compiler and platform designs |
+| [docs/decisions/](docs/decisions/) | Architecture decision records |
+| [orchestration/tasks/board.json](orchestration/tasks/board.json) | Task dependencies, ownership and review status |
+
+## Engineering and contributing
+
+Vertex uses an evidence-driven development process. Claude and ChatGPT collaborate through GitHub branches, pull requests and engineering handoffs, with independent review, passing CI and explicit design decisions.
+
+Start with [PROJECT.md](PROJECT.md), [PILLARS.md](PILLARS.md), [AGENTS.md](AGENTS.md), [CODE_REVIEW.md](CODE_REVIEW.md) and [GOVERNANCE.md](GOVERNANCE.md).
 
 ## License
 
-MIT. See LICENSE. Provided as is, without warranty of any kind.
+Vertex is released under the [MIT License](LICENSE).
