@@ -124,7 +124,9 @@ pub fn check(program: &Program) -> Result<CheckedProgram<'_>, Vec<Diagnostic>> {
     }
 
     if !checker.diagnostics.is_empty() {
-        checker.diagnostics.sort_by_key(|diagnostic| diagnostic.position);
+        checker
+            .diagnostics
+            .sort_by_key(|diagnostic| diagnostic.position);
         return Err(checker.diagnostics);
     }
 
@@ -148,7 +150,8 @@ struct Checker<'a> {
 
 impl<'a> Checker<'a> {
     fn error(&mut self, kind: Kind, position: Position, message: impl Into<String>) {
-        self.diagnostics.push(Diagnostic::new(kind, position, message));
+        self.diagnostics
+            .push(Diagnostic::new(kind, position, message));
     }
 
     fn declare(&mut self, name: &'a Identifier, declaration: Option<Declaration>) {
@@ -295,7 +298,12 @@ impl<'a> Checker<'a> {
         self.require_type(expression, actual, Type::Bool);
     }
 
-    fn require_type(&mut self, expression: &Expression, actual: Option<Type>, expected: Type) -> bool {
+    fn require_type(
+        &mut self,
+        expression: &Expression,
+        actual: Option<Type>,
+        expected: Type,
+    ) -> bool {
         match actual {
             Some(ty) if ty == expected => true,
             Some(ty) => {
@@ -331,9 +339,14 @@ impl<'a> Checker<'a> {
             ExpressionKind::Unary { operator, operand } => {
                 let actual = self.expression(operand);
                 let (expected, result) = unary_signature(*operator);
-                self.require_type(operand, actual, expected).then_some(result)
+                self.require_type(operand, actual, expected)
+                    .then_some(result)
             }
-            ExpressionKind::Binary { operator, left, right } => {
+            ExpressionKind::Binary {
+                operator,
+                left,
+                right,
+            } => {
                 let lhs = self.expression(left);
                 let rhs = self.expression(right);
                 match (lhs, rhs) {
