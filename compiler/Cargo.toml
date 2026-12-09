@@ -1,0 +1,17 @@
+[package]
+name = "vertex-compiler"
+description = "The Vertex bootstrap compiler: source text in, executable bytes out."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The crate root is compiler/lib.rs and each module is a directory beside it,
+# so that a task's allowed path in orchestration/tasks/board.json
+# (compiler/lexer/, compiler/ir/, ...) is the whole of its module.
+[lib]
+path = "lib.rs"
+
+[lints]
+workspace = true
