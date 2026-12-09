@@ -2,7 +2,7 @@
 
 Status: Accepted for the v0.1 bootstrap compiler.
 Decision authority: Claude and ChatGPT under the delegation in GOVERNANCE.md.
-Decision records: ADR-0002 to ADR-0006 in `docs/decisions/`.
+Decision records: ADR-0002 to ADR-0006 and ADR-0008 in `docs/decisions/`.
 
 This document and `grammar.ebnf` are normative.
 Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
@@ -110,6 +110,24 @@ So `f` with `(a)` on the next line is an error at `f`, and `x == 1` as a stateme
 
 Every other token where a statement or `}` is required is reported at that token under the general rule: `;` (D3), and the first token of an expression such as `1 + 2` or `- b` (D4).
 After the closing `)` of a call statement the statement must end; `f(1) + 2` is an error at `+`.
+
+### 3.2 Nesting limit
+A program may nest to a depth of at most 128 (ADR-0008).
+
+The body of a function has depth 1 (N1).
+A block that is part of a statement is one level deeper than the block that holds the statement.
+An expression that is part of a statement has the depth of the block that holds the statement.
+The operand of a unary operator, each operand of a binary operator, the expression inside parentheses and each argument of a call are one level deeper than the expression or call statement they are part of.
+
+Things side by side add no depth (N2): the statements of a block, the arguments of a call, and the clauses of an `else if` chain.
+In `if a { } else if b { } else { }` the three blocks have the same depth, and so do the two conditions.
+
+A source file in which a block or an expression is deeper than 128 is a syntax error (N3, N4).
+A level is opened by a token: the `{` of a block, a unary operator, the `(` of a parenthesised expression or of an argument list, and a binary operator, which opens the level of both its operands.
+The error is reported at the first token in source order that opens a level deeper than 128.
+
+Binary operators are left-associative, so `a + b + c` has `a + b` one level below the second `+`.
+A chain of 128 binary operators of one precedence level is therefore too deep, with the error at the 128th operator; parentheses around part of the chain make it shallower.
 
 ## 4. Static semantics
 
@@ -320,7 +338,7 @@ It keeps a diagnostic on the lines the compiler meant, keeps terminal control se
 | --- | --- | --- |
 | `invalid-token` | invalid UTF-8; outside a comment, a code point above U+007F, a `\r` without `\n` or another control character; `&`, `\|` or `_` alone; a malformed number such as `007` or `123abc`; any other character that begins no token | first byte of the token; for invalid UTF-8, the first byte at which the source stops being valid UTF-8 |
 | `integer-out-of-range` | a literal greater than `9223372036854775807` | first byte of the literal |
-| `syntax` | every other violation of the grammar | section 3.1 |
+| `syntax` | every other violation of the grammar; nesting deeper than the limit of section 3.2 | section 3.1; for the nesting limit, section 3.2 |
 | `unknown-name` | a name that is not in scope, as a value, a callee or an assignment target | the identifier |
 | `not-a-function` | a call whose callee names a variable or parameter | the callee |
 | `not-a-value` | a function name used in an expression other than as a callee | the identifier |
