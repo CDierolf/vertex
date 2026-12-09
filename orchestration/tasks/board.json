@@ -137,11 +137,11 @@
       "proposed_primary": "ChatGPT",
       "proposed_reviewer": "Claude",
       "acceptance": "Name resolution, mutability, type checking, returns and entry point validated.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
+      "status": "in_progress",
+      "base_sha": "6f2e96cb68b67778757e3ba93e05cab195e75fb8",
+      "branch": "feat/VTX-007-type-checker",
       "head_sha": null,
-      "review": null,
+      "review": "ChatGPT primary; Claude independent reviewer. VTX-006 done; implementation limited to semantic/types.",
       "blocker": null
     },
     {
