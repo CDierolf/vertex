@@ -1,17 +1,31 @@
-# ADR-0010 — Command behaviour the specification does not decide
-Status: Proposed
-Date: 2026-12-09 (proposed)
+# ADR-0010 — Command behaviour: what the specification does not decide, and four changes to what it does
+Status: Proposed. Each answer also has its own status line, so that answers can be accepted one by one.
+Date: 2026-12-09 (proposed; revised the same day after the first reviews)
 Authors: Claude (Claude Code; implementer agent; task VTX-021)
-Reviewers: none yet. The record needs a specification guardian agent's report of what changes for a user and a reviewer agent's approval. Both are same-vendor agent reviews, not independent ones.
-Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`. The answers that add specification text change what a user of the compiler sees. I read them as the first row of that skill's table, as ADR-0009 was. The answers that add no text are implementation choices, the second row. The specification guardian says which row each answer is in. Answers may be accepted one by one. The owner is told of each accepted answer and may overrule it.
-Decision evidence (PR and reviewed SHA): none yet.
-Supersedes: none. If accepted, it amends these records without editing them: ADR-0006 O1, O2, O6, O7 and its amendment on escapes; the last sentence of ADR-0009 Z4; and one cell of the table in section 6.2 that O8 refers to. "Amendments" at the end says which answer amends what.
+Reviewers: at `9e47f0e`, a Claude specification guardian agent (no objection to merging as Proposed once corrections are made; RFC needed, by first-row acceptance, for C2, C3, C8 and C9) and a Claude reviewer agent (changes requested, R1 to R7). Both are same-vendor agent reviews, not independent ones. "Review" at the end says what this revision changed for each finding.
+Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
+- C2, C3, C8 and C9 change accepted text. They need the first row of that skill's table: a specification guardian's report of what changes for a user, a reviewer agent's approval, and a report to the owner, who may overrule them.
+- Every other answer that adds specification text (C1, C4, C5, C12, C13, C14) is accepted the same way.
+- The answers that add none (C6, C7, C10, C11, C15, C16) are implementation choices, the second row.
+- The four that change accepted text stay in this record by the coordinator's decision. The procedure is the same as for a separate RFC.
+
+Decision evidence (PR and reviewed SHA): pull request #41. Reports on `9e47f0e`; none yet on this revision.
+Supersedes: none. If accepted, it amends these records without editing them:
+- ADR-0006 O1, O2, O6, O7, its rationale ("status 1 whatever `-o` names") and its amendment on escapes;
+- the last sentence of ADR-0009 Z4;
+- one cell of the table in section 6.2 that ADR-0006 O8 refers to.
+
+"Amendments" at the end says which answer amends what.
 
 ## Question
-What does the `vertex` command do in the sixteen cases that the specification does not decide? They were found by VTX-010 and by the review of pull request #39.
+What should the `vertex` command do in the cases that VTX-010 and the review of pull request #39 found? The question has two halves:
+- Twelve of the sixteen questions are cases that the accepted specification does not decide, or decides already.
+- Four are cases it does decide, where this record proposes to change the accepted text: C2 (`--help`), C3 (operands beginning with `-`), C8 (an output that is the source) and C9 (an output that is not a regular file).
+
+Two of those four are already departures. Today's command departs from the accepted text in C3's case: it refuses an operand that begins with `-`, which section 6.1 read literally allows. It also departs in the case that C4 is about: `vertex build bad.vtx -o -out` exits 2 while `vertex check bad.vtx` exits 1, against O7 as written ("one exits with status 1 exactly when the other does"). Only C3 and C4 accepted together make today's command conform. If they are not accepted, the command has to change instead (see "Follow-up").
 
 ## Context
-VTX-010 merged `vertex check` and `vertex build` as `c683e7d`. Its handoff, `docs/handoffs/VTX-010-cli.md`, lists where the specification is silent:
+VTX-010 merged `vertex check` and `vertex build` as `c683e7d`. Its handoff, `docs/handoffs/VTX-010-cli.md`, lists where it found the specification silent:
 - ten proposed decisions under "Decisions (accepted vs proposed)". This record calls them decision 1 to decision 10, in the handoff's order;
 - five gaps under "Gaps in the specification". This record calls them gap 1 to gap 5:
   - gap 1: a standard error that cannot be written;
@@ -20,43 +34,59 @@ VTX-010 merged `vertex check` and `vertex build` as `c683e7d`. Its handoff, `doc
   - gap 4: the umask;
   - gap 5: `build` without `-o` on a rejected source.
 
-The reviewer of that change added finding F2: `build -o` replaces an existing output that is not a regular file. It also remarked that `--help` exiting with status 2 is a developer-experience choice that this record should look at again.
+The reviewer of that change added finding F2: `build -o` replaces an existing output that is not a regular file. The coordinator's brief for this task added that `--help` exiting with status 2 should be looked at again.
 
-VTX-010 implemented the conservative reading of each of the sixteen cases, and its reviewer ruled that each may merge as an implementation choice. This record proposes an answer to each case. For each case it gives what a user sees today and what another compiler does.
+That reviewer ruled each proposed decision acceptable as an implementation choice. Read against the accepted text, decisions 2 and 6 and F2 are not choices in a silence: they are what the text says or a departure from it. The guardian of this record said so, and this revision says so under each answer.
 
-**How it was observed.** The command was built in the task's worktree at `3d02aeb`, whose code is the code merged in `c683e7d`. The build was `orchestration/capped cargo build --locked -p vertex-cli` (debug profile, Rust 1.100.1), on Linux 7.0.0-43, x86-64, running as an ordinary user (uid 1000). Every case was run through `orchestration/capped`, from small shell scripts in a scratch directory. The output quoted below is what those runs printed.
+**How it was observed.** The command was built in the task's worktree at `3d02aeb`, whose code is the code merged in `c683e7d`. The build was `orchestration/capped cargo build --locked -p vertex-cli` (debug profile, Rust 1.100.1), on Linux 7.0.0-43, x86-64, running as an ordinary user (uid 1000). Every case was run through `orchestration/capped`, from shell scripts in a scratch directory. The output quoted below is what those runs printed.
 
 The same cases were run on two other compilers on the same host:
 - gcc 15.2.0, which links with GNU ld 2.46;
-- rustc 1.100.1. A trace shows that it links through `cc -fuse-ld=lld` with its own `rust-lld`.
+- rustc 1.100.1, the toolchain's binary. A trace shows that it links through `cc -fuse-ld=lld` with its own `rust-lld`.
 
-Go, Zig, Clang and javac are not installed here. What this record says about them comes from memory. It is marked so, and it is not evidence of the same weight.
+Go, Zig, Clang and javac are not installed here. What this record says about them comes from memory, is marked so, and is not evidence of the same weight.
 
-### The sixteen questions and the answers
+### The questions and the answers
+The "Kind" column says what an answer does to the accepted text:
+- **fills a gap**: the text does not decide the case;
+- **decided**: the text already decides it;
+- **changes the text**: the answer changes accepted text.
 
-| # | Question | From | Answer | Same as VTX-010 | Specification text |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Other spellings and orders of the command line | decision 1 | C1: none; exactly the two forms | yes | yes |
-| 2 | `--help`, `-h`, `--version` | decision 1, the reviewer's remark | C2: `--help` and `-h` give the usage on standard output and status 0; `--version` stays a usage error | no, for `--help` and `-h` | yes |
-| 3 | An operand that begins with `-` | decision 2 | C3: never a path, and `-` is not standard input | yes | yes |
-| 4 | A usage error and a rejection: which comes first | gap 5 | C4: the command line is judged first, and no source is read | yes | yes |
-| 5 | The lines that are not diagnostics | decision 3 | C5: their wording is not normative | yes | yes, with 6 |
-| 6 | Escapes in those lines | gap 2 | C5: escaped as a diagnostic is | yes | yes |
-| 7 | A cap on the number of diagnostics | decision 4 | C6: 100 headers, then one line with the number left out; the specification is unchanged | no | none |
-| 8 | An output path that names no file | decision 5 | C7: status 2 after the phases; O7 already decides it | yes | none |
-| 9 | An output path that is the source | decision 6 | C8: refused, status 2 after the phases | no | yes |
-| 10 | An existing output that is not a regular file | F2 | C9: refused unless it is a regular file or a symbolic link; status 2 after the phases | no | yes |
-| 11 | The temporary file's name | decision 7 | C10: not normative; kept | yes | none |
-| 12 | `sync_all` before the rename | decision 8 | C11: kept; 6.3 already needs it | yes | none |
-| 13 | A thread that cannot start | decision 9 | C12: unspecified, as running out of memory is; status 3 kept | yes | yes |
-| 14 | A standard error that cannot be written | decision 10 | C13: the status is unchanged | yes | yes, with 15 |
-| 15 | The same, as a gap | gap 1 | C13 | yes | yes |
-| 16 | The position of invalid UTF-8 | gap 3 | C14: the first byte after the longest valid prefix | yes (the lexer, VTX-004) | yes |
-| — | The umask | gap 4 | C15: the specification decides it; no new text | yes | none |
+The last column applies the board's acceptance for this task at `3aab317`. A proposed answer may be followed before it is accepted only where it fills a case the accepted text does not decide and is what the command already does.
 
-The rows with a number make the sixteen questions. The umask row is gap 4. Its reviewer ruled it already decided, and C15 agrees, so it has no number of its own. Gaps 1 and 2 are the same questions as decisions 10 and 3, as the handoff of VTX-010 says. So C13 and C5 each answer two rows.
+| # | Question | From | Answer | Kind | Same as VTX-010 | Specification text | May be followed before acceptance |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Other spellings and orders of the command line | decision 1 | C1: none; the forms' words in their order | fills a gap | yes | yes | yes |
+| 2 | `--help`, `-h`, `--version` | decision 1, the brief | C2: `--help` and `-h` alone give the usage on standard output, status 0, or 2 if it cannot be written; `--version` stays a usage error | changes the text (6.3 row 0, O6) | no | yes | **no** |
+| 3 | An operand that begins with `-` | decision 2 | C3: never a path; `-` is not standard input | changes the text (6.1 read literally) | yes | yes | **no** |
+| 4 | A usage error and a rejection: which comes first | gap 5 | C4: the command line is judged first; on a usage error no source is read; O7 is said of the two forms | fills a gap; with C3, reconciles O7 | yes | yes | yes, except where it rests on C3 |
+| 5 | The lines that are not diagnostics | decision 3 | C5: their wording is not normative | fills a gap | yes | yes, with 6 | yes |
+| 6 | Escapes in those lines | gap 2 | C5: escaped as a diagnostic is | fills a gap | yes | yes | yes |
+| 7 | A cap on the number of diagnostics | decision 4 | C6: 100 headers, then one line with the number left out | fills a gap (inside O5) | no | none | **no** (see C6) |
+| 8 | An output path that names no file | decision 5 | C7: status 2 after the phases | decided (O7) | yes | none | yes |
+| 9 | An output path that is the source | decision 6 | C8: refused, status 2 after the phases | changes the text (O1, O2, O6) | no | yes | **no** |
+| 10 | An existing output that is not a regular file | F2 | C9: refused when it is not a regular file or a symbolic link, or is a symbolic link to an existing file that is not a regular file | changes the text (O1, O2, O6) | no | yes | **no** |
+| 11 | The temporary file's name | decision 7 | C10: not normative; kept | fills a gap | yes | none | yes |
+| 12 | `sync_all` before the rename | decision 8 | C11: kept | decided (6.3 row 0) | yes | none | yes |
+| 13 | A thread that cannot start | decision 9 | C12: unspecified with memory, time and processes, but never status 0 or 1; status 3 kept | fills a gap | yes | yes | yes |
+| 14 | A standard error that cannot be written | decision 10 | C13: the status is unchanged | fills a gap | yes | yes, with 15 | yes |
+| 15 | The same, as a gap | gap 1 | C13 | fills a gap | yes | yes | yes |
+| 16 | The position of invalid UTF-8 | gap 3 | C14: the first byte after the longest valid prefix | fills a gap (wording) | yes (the lexer, VTX-004) | yes | yes |
+| — | The umask | gap 4 | C15: decided by O3; no new text | decided | yes | none | yes |
+| — | Status 3 from code generation and C8's or C9's status 2: which comes first | the guardian | C16: 3, as today | decided by 6.1's order of steps | yes | none | yes |
+| — | A limit on file size (SIGXFSZ) | the guardian and the reviewer | open; not decided here | open | — | — | — |
 
-Four answers differ from what VTX-010 implemented: C2, C6, C8 and C9. None of them changes the command in this task. All four go to one follow-up task, described under "Follow-up". Each answer says what a user would see change.
+Notes on the table:
+- **Rows 1 to 16 are the task's sixteen questions.** Gaps 1 and 2 are the same questions as decisions 10 and 3, as the handoff of VTX-010 says, so C13 and C5 each answer two rows.
+- **The last three rows came later.** Gap 4 was ruled decided by VTX-010's reviewer. The order of statuses was asked by the guardian of this record. The file-size limit was found by the guardian and the reviewer of this record. It is recorded under "Open question" with its own follow-up.
+- **Differences from VTX-010.** C2, C6, C8 and C9 differ from what VTX-010 implemented. None of them changes the command in this task.
+- **Accepted together, or worded for each case.** Answers may be accepted one by one, with these dependencies:
+  - **C3 and C4** must be accepted together. C3 alone leaves `build bad.vtx -o -out` against O7 as written, and C4's sentence on O7 has nothing to reconcile without C3.
+  - **C4's text** comes in two wordings, one if C2 is accepted and one if it is not.
+  - **C1's text** holds with or without C2.
+  - **C5's list** is an example, so it holds whichever of C6, C8 and C9 are accepted.
+  - **C8 and C9** share four pieces of text, applied once if either is accepted.
+  - **C2 and C8/C9** each change row 2 of section 6.3, in different words that do not overlap.
 
 ## Requirements
 1. Each case has one outcome where conformance can test it. Where the specification leaves a case open, it says so.
@@ -77,6 +107,8 @@ Each answer is weighed against the ordered priorities of `PILLARS.md`:
 The specification text of each answer is quoted exactly, as it would be applied in the commit that accepts the answer. Where a text is placed after the text of another answer that is not accepted, it goes where that other text would have gone.
 
 ### C1 — The forms of the command line (question 1)
+**Status:** Proposed. Fills a case the accepted text does not decide, and is what the command does. Accepted by the first row, since it adds text. It may be followed before acceptance.
+
 **Question.** May a v0.1 compiler accept other spellings or orders of the two command lines of section 6.1?
 
 **Today.** These all exit 2. Each writes `vertex: <problem>` and then the two usage lines of 6.1:
@@ -89,10 +121,10 @@ The specification text of each answer is quoted exactly, as it would be applied 
 - `check` alone
 - no command, an empty command, or an unknown one (`frob`)
 
-For example, `vertex build -o out ok.vtx` writes ``vertex: `build` takes a source path, then `-o` and an output path``.
+For example, `vertex build -o out ok.vtx` writes ``vertex: `build` takes a source path, then `-o` and an output path``. None of them creates a file.
 
 **Options.**
-- **(a) Exactly the two forms, everything else status 2.** This is implemented.
+- **(a) Exactly the two forms; every other spelling is status 2.** This is implemented.
   - Security: no word can be taken for something it is not.
   - Developer experience: someone who types `-o` first sees the usage and retries.
   - Maintainability: one sentence of specification, and conformance can test the refusals.
@@ -100,21 +132,25 @@ For example, `vertex build -o out ok.vtx` writes ``vertex: `build` takes a sourc
   - Developer experience: familiar from cc and rustc.
   - Maintainability: every new spelling needs text and tests.
   - A second implementation would have to choose the same set.
-- **(c) Leave it open.** Each implementation chooses its own set, and no conformance test can say what `vertex build -o out a.vtx` does.
+- **(c) Leave it open.** No conformance test could say what `vertex build -o out a.vtx` does.
 
-**Evidence.** Section 6.1 shows the two forms and nothing else, and it does not say whether another command line is an error. gcc and rustc accept `-o` before the input; that is what option (b) would copy. `docs/architecture/compiler.md` mentions an "optional `--emit-ir`". It is not normative, but it is a sign that options will come.
+**Evidence.** Section 6.1 shows the two forms and does not say whether another spelling is an error. gcc and rustc accept `-o` before the input; that is what option (b) would copy. `docs/architecture/compiler.md` mentions an "optional `--emit-ir`". It is not normative, but it is a sign that options will come.
 
-**Answer: (a).** Accepting a form later breaks nothing that works, but refusing a form later would. That is requirement 5. The cost of (a) is one retry, with the usage in front of the user.
+**Answer: (a).** Accepting a spelling later breaks nothing that works, but refusing one later would. That is requirement 5. The cost is one retry, with the usage in front of the user.
 
 Same as implemented.
 
 **What would change it:** a decision to add options such as `--emit-ir`. That decision would also have to say how options and operands are told apart (see C3).
 
-**Specification text.** This goes in section 6.1, as a new first bullet under the code block, before "`-o` is required for `build`":
+**Specification text.** Section 6.1, a new first bullet under the code block, before "`-o` is required for `build`":
 
-> - These two forms are the whole command line: the words in this order, `-o` the only option and only where it is shown, and nothing else. `-o` before the source, `-o` joined to its path as in `-oout`, `--output`, a second `-o` and an extra operand are not of either form (C1).
+> - In each form the words come in the order shown, and `-o` is the only option and appears only where it is shown: `-o` before the source, `-o` joined to its path as in `-oout`, `--output`, a second `-o` and an extra operand are not of either form (C1).
+
+The bullet says what each form contains and does not call the two forms the whole command line, so it holds with or without C2.
 
 ### C2 — `--help`, `-h` and `--version` (question 2)
+**Status:** Proposed. **Changes accepted text**: row 0 of 6.3, which restates ADR-0006 O6. Under the accepted text `vertex --help` is of neither form, and status 0 means "the source passed the four phases", so status 2 is the only reading. It also changes the command. Accepted by the first row, with a report to the owner. Before acceptance it is not implemented, and no conformance fixture relies on it.
+
 **Question.** Should `--help`, `-h` and `--version` stay usage errors with status 2 in v0.1?
 
 **Today.** `vertex --help`, `vertex -h`, `vertex --version` and `vertex help` each exit 2. Standard output is empty, and standard error has three lines:
@@ -138,42 +174,54 @@ usage: vertex build <source> -o <output>
   - Security and correctness: no effect.
   - Performance: no effect.
 - **(c) As (b), and `--version` writes a version line, status 0.**
-  - The version line needs a version to print. What a version of Vertex is, and when it changes, is a release decision, and releases are the owner's (CLAUDE.md, rule 8; GOVERNANCE.md).
-  - The workspace's `0.1.0` in `Cargo.toml` has never been decided as a release number.
+  - ROADMAP.md says "Versioning and compatibility guarantees require their own accepted ADR", and there is none.
+  - A version line states a version, and what a version of Vertex is has not been decided. The workspace's `0.1.0` in `Cargo.toml` was never decided as one.
   - Printing the language version, "v0.1", identifies no build.
   - Printing the git revision needs a build script that runs `git`, which affects reproducible builds.
 - **(d) Also `vertex help` and `--help` after a command word.** More forms for no need that has been shown.
 
-**Evidence.** Observed here:
-- `gcc --help` and `gcc --version` exit 0 and write to standard output, 62 lines and 5 lines.
-- `rustc --help`, `rustc -h`, `rustc --version` and `rustc -V` exit 0 on standard output. `rustc` with no argument also prints its help and exits 0.
-- `gcc` alone exits 1 with "no input files". `gcc -h` exits 1 with "missing argument to '-h'".
+**What help does when the usage cannot be written** (the reviewer's R5). The usage is the whole product of `vertex --help`: there is no source and no executable for the status to report on. So C13's reason, that the status describes the source and not the terminal, does not carry over. There are two choices:
+- status 0 whatever happens to the text;
+- status 2, as an I/O error, when it cannot be written.
 
-From memory, not checked here: the GNU Coding Standards ask every program for `--help` and `--version` on standard output, exiting successfully.
+Observed here, with `>/dev/full`:
+- `gcc --help` exits 0;
+- rustc's `--help` exits 1;
+- `ls --help` and `cat --help` exit 1 with "No space left on device". These are the system's `ls` and `cat`, whose messages, "(os error 28)", look like the Rust rewrite of coreutils rather than GNU's; which one they are was not checked.
 
-The specification's status 0 means "the source passed the four phases", so status 0 for help needs a line in 6.3.
+With `| head -1` all of them exit 0 even under `pipefail`, because two lines fit in a pipe's buffer before the reader goes. So a reader that leaves early is no reason to ignore the failure: in practice it does not cause one.
 
-**Answer: (b).**
-- Developer experience is the only priority that tells the options apart, and it favours (b).
-- The cost is three sentences and a few tests.
-- `--version` waits for the owner's decision on how releases are numbered, because a version line without one would state something nobody has decided.
+**Answer: (b), with status 2 when the usage cannot be written.**
+- Developer experience is the only priority that tells (a) and (b) apart, and it favours (b). The cost is three sentences and a few tests.
+- The status for a failed write follows the majority observed here and puts the failure under row 2's meaning, an I/O error.
+- `--version` waits for the versioning ADR that ROADMAP.md requires.
 - `-h` is accepted because nothing else in the command could claim it (C3 reserves every word that begins with `-`).
 
-Different from VTX-010 for `--help` and `-h`. **What a user would see change:** `vertex --help` and `vertex -h` would exit 0 and write the usage to standard output, with no `vertex: unknown command` line. `--version` and `vertex check --help` would stay as they are today. Follow-up: see "Follow-up".
+Different from VTX-010. **What a user would see change:**
+- `vertex --help` and `vertex -h` would exit 0 and write the usage to standard output, with no `vertex: unknown command` line.
+- `vertex --help >/dev/full` would exit 2.
+- `--version` and `vertex check --help` would stay as they are today.
+
+Follow-up: see "Follow-up", once accepted.
 
 **What would change it:**
-- The owner deciding how releases are numbered. `--version` then joins `--help`, with one line on standard output and status 0.
+- An accepted ADR on versioning. `--version` then joins `--help`, with one line on standard output.
 - A decision that the command writes nothing to standard output, ever. Then the question is reopened.
 
 **Specification text.**
 - Section 6.1, a new bullet after C1's:
 
-  > - `vertex --help` and `vertex -h`, each as the only argument, write a usage that shows the two forms to standard output and exit with status 0. Its wording is not normative (C2).
+  > - `vertex --help` and `vertex -h`, each as the only argument, write a usage that shows the two forms to standard output and exit with status 0, or with status 2 if the usage cannot be written. Its wording is not normative (C2).
 - Section 6.3, row 0. The old words "success: the source passed the four phases and, for `build`, the output was written" become:
 
-  > success: the source passed the four phases and, for `build`, the output was written; or `--help` or `-h` was given (section 6.1)
+  > success: the source passed the four phases and, for `build`, the output was written; or the command line was `vertex --help` or `vertex -h` and the usage was written
+- Section 6.3, row 2. The old words "bad arguments or unreadable input and," become:
+
+  > bad arguments or unreadable input, the usage of `--help` or `-h` when it cannot be written, and,
 
 ### C3 — Operands that begin with `-` (question 3)
+**Status:** Proposed. **Changes accepted text**: section 6.1 read literally. `check -x.vtx` is an instance of `check <source>`, and `check -` checks a file named `-`. **Today's command already departs from that text** by refusing them. Accepted by the first row, with a report to the owner, and **together with C4**. Before acceptance no conformance fixture relies on it. Nothing is to be implemented, since the command already does this.
+
 **Question.** Should an operand that begins with `-` be a usage error, a path, or, for `-`, standard input or standard output?
 
 **Today.** These all exit 2 with ``vertex: `<arg>` is not a path here: write `./<arg>` for a file whose name begins with `-` `` and the usage:
@@ -195,7 +243,7 @@ Different from VTX-010 for `--help` and `-h`. **What a user would see change:** 
   - On Linux, the only target, `/dev/stdin` already gives the first.
   - Standard output as the output cannot follow O1 and O2: a stream cannot be renamed over, so the atomic replacement and the guarantee about the output path would not hold.
   - A diagnostic's `<path>` would need a name for standard input.
-- **(c) Any operand is a path, since in v0.1 the positions are fixed.**
+- **(c) Any operand is a path, as the accepted text says.**
   - Correct today.
   - When the first option arrives, `vertex check -x.vtx` changes meaning, which breaks requirement 5.
 - **(d) Accept `--` to end the options.** It needs (b) or (c) to have something to end, and it adds a form.
@@ -207,9 +255,11 @@ Different from VTX-010 for `--help` and `-h`. **What a user would see change:** 
 
 From memory, not checked here: the POSIX utility syntax guidelines let `-` mean standard input, or standard output when the context makes it clear (guideline 13), and make `--` end the options (guideline 10). Both are "should", not "shall".
 
-**Should the rule be in the specification?** Yes. Without it, `vertex check -x.vtx` is an instance of `vertex check <source>`, since `-x.vtx` is a path. The refusal VTX-010 implemented is then a departure from 6.1, not a reading of it. A second implementation could accept the line, and conformance could not say which one is right. The `./` advice is wording and stays out.
+**Answer: (a)**, made part of the specification. Same as implemented.
 
-**Answer: (a)**, stated in the specification. Same as implemented.
+The text's last sentence, on naming such a file with a directory part, states a consequence for the reader. The command's own advice line ("write `./<arg>` …") is wording and is not specified.
+
+If C3 is not accepted, the command departs from the accepted text and must change to (c). That would be a follow-up of its own (see "Follow-up").
 
 **What would change it:** a need to compile from a pipe on a system without `/dev/stdin`, which v0.1 does not target. That would give `-` the meaning of standard input as the source only.
 
@@ -218,6 +268,8 @@ From memory, not checked here: the POSIX utility syntax guidelines let `-` mean 
 > - An operand that begins with `-` is not a path, so a command line with one is of neither form, and `-` does not stand for standard input or standard output. A file whose name begins with `-` is named with a directory part, as in `./-x.vtx` (C3).
 
 ### C4 — A usage error comes before everything else (question 4)
+**Status:** Proposed. Fills a case the accepted text does not decide (gap 5), and is what the command does. With C3, it reconciles today's command with O7. Accepted by the first row, **together with C3**. Before acceptance, work may follow it except where it rests on C3. For example, a fixture may expect `build bad.vtx` without `-o` to give 2, but not `build bad.vtx -o -out`.
+
 **Question.** When a command line is of neither form and names a source that would be rejected, is the status 2 or 1? Should the order "usage error before reading the source" be stated?
 
 **Today.** No source is read, and `vertex check bad.vtx` exits 1. The command line is judged first:
@@ -233,21 +285,29 @@ From memory, not checked here: the POSIX utility syntax guidelines let `-` mean 
   - It needs rules for which malformed lines still name a source.
 - **(c) Leave the order open.** Two conforming compilers could then give 1 and 2 for `vertex build bad.vtx`.
 
-**Evidence.** Section 6.1 says "Both commands first run the four phases", which presupposes a command. O7 says that `build` "reports no error about the output path" until the phases pass. Read alone, that sentence seems to forbid C3's refusal of `-o -out` before the phases. It does not, once the specification says that O7 speaks of command lines of the two forms.
+**Evidence.** Section 6.1 says "Both commands first run the four phases", which presupposes a command.
+
+O7 says that "one exits with status 1 exactly when the other does", and ADR-0006's rationale says "a rejected program gives status 1 whatever `-o` names". `build bad.vtx -o -out` against `check bad.vtx`, 2 against 1, breaks both as written. Only the scope sentence below, with C3, makes that pair conform.
 
 Observed here: `gcc --bogus missing.c` reports only the unrecognized option, and `rustc --bogus missing.rs` reports only "Unrecognized option". Neither looks at the input.
 
-**Should it be stated?** Yes. The order decides a status that conformance can test (`vertex build bad.vtx` gives 2). The scope sentence is needed anyway to reconcile C3 with O7.
+**Should it be stated?** Yes. The order decides a status that conformance can test (`vertex build bad.vtx` gives 2), and the scope sentence is needed anyway to reconcile C3 with O7.
 
 **Answer: (a)**, stated. Same as implemented.
 
 **What would change it:** an option whose value can only be judged with the source in hand. No such option exists.
 
-**Specification text.** Section 6.1, a new bullet after C3's:
+**Specification text.** Section 6.1, a new bullet after C3's. If C2 is accepted:
 
-> - Any other command line is a usage error, with status 2 of section 6.3. The compiler judges the command line before anything else and then reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
+> - Every command line that is neither of the two forms nor `vertex --help` or `vertex -h` is a usage error, with status 2 of section 6.3. On a usage error the compiler reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
+
+If C2 is not accepted:
+
+> - Every command line of neither form is a usage error, with status 2 of section 6.3. On a usage error the compiler reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
 
 ### C5 — The lines that are not diagnostics (questions 5 and 6)
+**Status:** Proposed. Fills a case the accepted text does not decide, and is what the command does. Accepted by the first row, since it adds text. It may be followed before acceptance.
+
 **Question.** Is the form of the command's other lines normative? Should the escapes of section 6.2 be specified for them? The other lines are those for a usage error, an unreadable source, an unwritable output and an internal error.
 
 **Today.** Every line goes to standard error, in these forms:
@@ -275,31 +335,38 @@ The tests of VTX-010 cover line feeds, ESC, U+202E and invalid UTF-8 in paths, a
 - The specification's own reason for escaping, in 6.2: "A source path and a source file are untrusted text, and a diagnostic is read on a terminal." This holds for every line that quotes a path, an argument or an operating system's message.
 - ADR-0006's amendment on escapes: "Diagnostics for programs to read would be a separate, structured output." The other lines are no more for programs to parse than headers are.
 
-**Answer: (a).** Same as implemented, since every line is already escaped this way.
+**Answer: (a).** The list in the text is an example, not a closed list, so it also covers C6's closing line and the lines of C8 and C9, whichever of those are accepted. Usage-error lines come from a command line of neither form, which is neither `check` nor `build`, so the text speaks of "the compiler", not of the two commands.
+
+Same as implemented, since every line is already escaped this way.
 
 **What would change it:** a structured output for tools, which would have its own rules.
 
 **Specification text.** Section 6.2, "Escapes in a diagnostic". A new paragraph goes after "Text in a right-to-left script is still laid out by the terminal's own bidirectional rules." and before the table of kinds:
 
-> The compiler's other lines are escaped the same way (C5). Everything `check` and `build` write goes to standard error: the diagnostics, and the lines that report a usage error, a source that cannot be read, an output that cannot be written or replaced, and an internal error. The wording of those other lines is not normative. A path or other command-line argument that one of them quotes is written by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
+> The compiler's other lines are escaped the same way (C5). `check` and `build` write nothing to standard output. Every line the compiler writes to standard error that is not part of a diagnostic, such as one that reports a usage error, a source that cannot be read, an output that cannot be written or an internal error, has wording that is not normative, and is escaped: a path or other command-line argument that it quotes by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
 
 The paragraph adds no table row beginning with `` | ` ``. The test that holds the table of kinds equal to the compiler's list (`compiler/diagnostics/tests.rs`, `kinds_match_the_table_in_the_specification_file`) reads exactly those rows, so it is unaffected. No kind is added.
 
 ### C6 — The number of diagnostics (question 7)
+**Status:** Proposed. Fills a case inside O5 ("it may report more"), and changes the command. Accepted by the second row; it adds no text.
+
+Before acceptance it is **not implemented**, under the board's acceptance for this task at `3aab317`: "An answer that changes accepted text or the command's behaviour is neither implemented nor relied on by a conformance fixture until it is accepted". The guardian's report and the coordinator's brief for this revision would allow implementing it as proposed. The board's text does not, and the coordinator decides which governs.
+
 **Question.** Should the number of diagnostics the command writes be capped?
 
 **Today.** Every diagnostic of the failing phase is written.
 - `vertex check` on 1,048,576 bytes of `@`, at `3d02aeb`, debug build: status 1, 1,048,576 header lines, 69,143,488 bytes of standard error, 1.11 s, 117,844 KiB peak (GNU `time`). That is 65.9 bytes of standard error for each byte of source, with the 8-byte path `at1m.vtx`. Each header also repeats the path, so a longer path gives more.
-- At the 16 MiB limit, the handoff of VTX-010 measured 16,777,216 lines, 5.29 s and 1.85 GB peak with the release build. By scaling the bytes above, that is about 1.1 GB of standard error. That figure is not measured.
+- At the 16 MiB limit, the handoff of VTX-010 measured 16,777,216 lines, 5.29 s and 1,852,844 KiB (1.77 GiB) peak with the release build. By scaling the bytes above, that is about 1.1 GB of standard error. That figure is not measured.
 
 **Options.**
 - **(a) No cap.** This is implemented.
   - Security: a hostile source of 16 MiB makes about 1.1 GB of log, bounded only by Z1 and the length of the path.
   - Developer experience: on a terminal the first error, the one O5 requires and the one to fix first, scrolls away under the rest.
 - **(b) A cap in the command:** at most 100 header lines, then one line saying how many more the phase found, for example `vertex: 1048476 more errors not shown`.
-  - Security: standard error is bounded to about 100 lines whatever the source.
+  - Security: the number of lines is bounded whatever the source.
+  - The bytes are not bounded the same way. A message quotes an unknown name whole: 200 headers of a 1,000-byte name made 210,784 bytes, measured. So 100 headers carry about the length of the names they quote plus a constant for each.
   - Correctness: O5 requires only the first error, so a cap is within "it may report more". O7 still holds, since both commands write through the same function.
-  - Performance: less writing. Memory is unchanged, since the phases still collect every diagnostic. That is not the problem: 1.85 GB is below what ADR-0009 accepts for a build.
+  - Performance: less writing. Memory is unchanged, since the phases still collect every diagnostic: 1.77 GiB at the limit, below what ADR-0009 accepts for a build.
   - Developer experience: a user who wants every error cannot have them. A later option could give them.
 - **(c) A cap in the specification.** Every implementation would write the same number of headers. Nothing needs that, since tests read only the first header.
 - **(d) Report only the first error.** O5's minimum. It throws away the help a second error gives, for example in a file with two misspelt names.
@@ -313,7 +380,7 @@ The paragraph adds no table row beginning with `` | ` ``. The test that holds th
 - The number is a judgment between Clang's and Go's small caps and no cap at all. It is not normative, and nothing in the specification changes.
 - The closing line is a line of C5: escaped, with wording that is not normative.
 
-Different from VTX-010. **What a user would see change:** a source whose failing phase finds more than 100 errors would give 100 header lines and one more line with the number left out. The first header and the status would be the same, and so would every source with 100 errors or fewer. The tests of VTX-010 that count 16,777,216 lines would change with it. Follow-up: see "Follow-up".
+Different from VTX-010. **What a user would see change:** a source whose failing phase finds more than 100 errors would give 100 header lines and one more line with the number left out. The first header and the status would be the same, and so would every source with 100 errors or fewer.
 
 **What would change it:**
 - Users who need every error, which would argue for an option rather than no cap.
@@ -322,6 +389,8 @@ Different from VTX-010. **What a user would see change:** a source whose failing
 **Specification text.** None. O5 already allows any number from one to all.
 
 ### C7 — An output path that names no file (question 8)
+**Status:** Proposed. The accepted text already decides the case (O7), and the command does what it says. Second row; no text. It may be followed before acceptance.
+
 **Question.** Is an output path that names no file a usage error ("bad arguments") or "an output that cannot be written"? Such paths are `""`, `.`, `x/..`, `x/.` and `out/`. The status is 2 either way; only the time of the report differs.
 
 **Today.** Status 2, after the phases, and nothing is created. Observed:
@@ -344,15 +413,19 @@ Same as implemented.
 **Specification text.** None.
 
 ### C8 — An output path that is the source (question 9)
+**Status:** Proposed. **Changes accepted text**: O1, "An existing file is replaced", and with it O2 and row 2 of 6.3, which restates O6. It also changes the command. Accepted by the first row, with a report to the owner. Before acceptance it is not implemented, and no conformance fixture relies on it.
+
 **Question.** Should `build` refuse an output path that names the source file?
 
-**Today.** `vertex build same.vtx -o same.vtx` exits 0. The source has been replaced by the executable (`file same.vtx`: "ELF 64-bit LSB executable"). The source was read first, and the rename then replaced it. With a rejected source, the exit is 1 and nothing is touched (O7).
+**Today.** O1 allows it. Observed:
+- `vertex build same.vtx -o same.vtx` exits 0, and the source has been replaced by the executable (`file same.vtx`: "ELF 64-bit LSB executable"). The source was read first, and the rename then replaced it.
+- With a rejected source, the exit is 1 and nothing is touched (O7).
 
 **Options.**
-- **(a) Allow it.** This is implemented. A typing mistake destroys the user's source whenever the source is valid. That is a loss of data the user did not ask for, and requirement 4 forbids it.
+- **(a) Allow it.** This is implemented, and it is what O1 says. A typing mistake destroys the user's source whenever the source is valid. That is a loss of data the user did not ask for, and requirement 4 forbids it.
 - **(b) Refuse it, with status 2 after the phases**, when the output path names the file the source was read from: the same device and inode, after symbolic links are followed, as `test -ef` compares two files.
   - This covers `a.vtx` and `./a.vtx`, a symbolic link in either direction, and `/dev/stdin` when standard input is the source file.
-  - It also refuses a hard link to the source. Replacing that name would not lose the source, because its other name keeps it. Refusing it is the conservative side, and it keeps the rule the one that `test -ef` states.
+  - It also refuses a hard link to the source and an output that is a symbolic link to the source. Replacing either would not lose the source: the rename replaces only that name or that link, and the source keeps its own name. Refusing them is the conservative side, and it keeps the rule the one that `test -ef` states.
 - **(c) Compare the paths as text.** This misses `./a.vtx` and symbolic links.
 - **(d) Refuse it before the phases, as a usage error.** It is an error about the output path, which O7 places after the phases.
 
@@ -363,49 +436,66 @@ Same as implemented.
 - Both check before compiling. Vertex cannot, by O7, and nothing is lost by checking after.
 
 **Cost of the check.**
-- One `fstat` of the open source, through `File::metadata`, and one `stat` of the output path, through `fs::metadata`. Both are in the standard library. The device and inode come from `std::os::unix::fs::MetadataExt`, without `unsafe` (requirement 6).
+- One `fstat` of the open source, through `File::metadata`, kept from when it is read, and one `stat` of the output path, through `fs::metadata`, just before the rename. Both are in the standard library. The device and inode come from `std::os::unix::fs::MetadataExt`, without `unsafe` (requirement 6).
 - The `stat` and the rename are two steps. Between them another process can change what the output path names. C9 discusses that window; the same reasoning holds here.
+- The same `stat` gives C9 what (b′) needs.
 
-**Answer: (b).** Different from VTX-010. **What a user would see change:** `vertex build a.vtx -o a.vtx`, and the same through `./` or a link, would exit 2 with a line such as `vertex: a.vtx: cannot write the output: it is the source file` (wording not normative). The source would be kept. A rejected source would still exit 1. Follow-up: see "Follow-up".
+**Answer: (b).** Different from VTX-010. **What a user would see change:**
+- `vertex build a.vtx -o a.vtx`, the same through `./`, a hard link or a symbolic link either way, would exit 2 with a line such as `vertex: a.vtx: cannot write the output: it is the source file` (wording not normative).
+- The source would be kept.
+- A rejected source would still exit 1.
+
+Follow-up: see "Follow-up", once accepted.
 
 **What would change it:** a use for compiling a file over itself. None is known.
 
-**Specification text.** Section 6.1, a new bullet after "The output file is created executable, subject to the process umask (O3).":
+**Specification text.** The changes in the following list are shared with C9. Apply each **once if C8 or C9 is accepted**:
+- Section 6.1, the O1 bullet. The old words "An existing file is replaced (O1)." become:
 
-> - `build` does not replace the source: when the output path names the file the source was read from, the same device and inode after symbolic links are followed, it exits with status 2 after the four phases, and the source is as it was (C8).
+  > An existing file is replaced, except where this section says otherwise below (O1).
+- Section 6.1, the O2 bullet. The old words "`build` performs no operation on the output path other than that rename." become:
 
-Section 6.1, the O2 bullet. Apply this once if C8 or C9 is accepted. The old words "`build` performs no operation on the output path other than that rename." become:
+  > `build` performs no operation on the output path other than looking at what it names and that rename.
+- Section 6.1, a new line directly after "It does not cover a system crash or a power failure.", which ends the paragraph on the guarantee about the output path:
 
-> `build` performs no operation on the output path other than looking at what it names and that rename.
+  > Looking and renaming are two steps, and nothing makes them one: if another process changes what the output path names between them, the rename replaces whatever is there then. C8 and C9 guard against a mistake on the command line, not against a process that can write the destination directory, which could replace or remove the output path itself.
+- Section 6.3, row 2. The old words "an output that cannot be written" become "an output that cannot be written or that section 6.1 does not let it replace".
 
-Section 6.1, a new line directly after "It does not cover a system crash or a power failure.", which ends the paragraph on the guarantee about the output path. Also once for C8 or C9:
+C8's own text goes in section 6.1, as a new bullet after "The output file is created executable, subject to the process umask (O3).":
 
-> Looking and renaming are two steps, and nothing makes them one: if another process changes what the output path names between them, the rename replaces whatever is there then. C8 and C9 guard against a mistake on the command line, not against a process that can write the destination directory, which could replace or remove the output path itself.
-
-Section 6.3, row 2. Also once for C8 or C9. The old words "an output that cannot be written" become "an output that cannot be written or that section 6.1 does not let it replace".
+> - `build` does not replace the source. If, when it looks just before the rename, the output path names the file the source was read from, the same device and inode after symbolic links are followed, it exits with status 2 after the four phases, and the source is as it was. This includes a hard link or a symbolic link to the source (C8).
 
 ### C9 — An existing output that is not a regular file (question 10)
-**Question.** Should `build` refuse to replace an existing output that is not a regular file, such as a FIFO, a socket or a device node? What does that cost in a race between the check and the rename?
+**Status:** Proposed. **Changes accepted text**: O1, "An existing file is replaced", which the reviewer of VTX-010 read as covering a FIFO ("It is what O1 and O2 say"), and with it O2 and row 2 of 6.3 (O6). It also changes the command. Accepted by the first row, with a report to the owner. Before acceptance it is not implemented, and no conformance fixture relies on it.
+
+**Question.** Should `build` refuse to replace an existing output that is not a regular file, such as a FIFO, a socket, a device node, or a symbolic link to one? What does that cost in a race between the check and the rename?
 
 **Today.** O1 says "An existing file is replaced". Observed:
-- `build ok.vtx -o out.fifo` on a FIFO: exit 0, and `out.fifo` is now a regular executable that exits 120.
-- `-o link` on a symbolic link: the link itself is replaced, and the file it named is kept.
-- `-o d` on a directory: exit 2, `Is a directory (os error 21)`, from `rename`.
-- `-o /dev/null` as an ordinary user: exit 2, `Permission denied (os error 13)`, because the temporary file cannot be made in `/dev`.
+- **A FIFO:** `build ok.vtx -o out.fifo` exits 0, and `out.fifo` is now a regular executable that exits 120.
+- **Links:** with symbolic links `lf` to a FIFO, `ln` to `/dev/null`, `lr` to a regular file and `ld` to nothing, each `build -o <link>` exits 0. Each link is replaced by a regular executable, the FIFO and the regular file are kept, and nothing is created where `ld` pointed.
+- **A link to standard output:** a link to `/proc/self/fd/1` (which is what `/dev/stdout` is here) with standard output redirected to a regular file is also replaced by a regular file.
+- **A directory:** `-o d` exits 2 with `Is a directory (os error 21)`, from `rename`.
+- **`/dev/null` itself:** as an ordinary user, `-o /dev/null` exits 2 with `Permission denied (os error 13)`, because the temporary file cannot be made in `/dev`.
 
-As root the temporary file can be made: `/dev` here is a `devtmpfs` owned by root with mode 755. The rename would then replace the device node `/dev/null` with a regular file, for every process on the machine, until `/dev` is repopulated. **Not run**: nothing here runs as root. This follows from the trace of a build, which makes the temporary file with `O_CREAT|O_EXCL` in the destination directory, `fsync`s it and calls `rename`, and from the permissions of `/dev`.
+As root the temporary file can be made: `/dev` here is a `devtmpfs` owned by root with mode 755. The rename would then replace the device node `/dev/null` with a regular file, for every process on the machine, until `/dev` is repopulated. The same holds for a link in `/dev` such as `/dev/stdout` or `/dev/stderr`.
+
+**Not run**: nothing here runs as root. This follows from the trace of a build, which makes the temporary file with `O_CREAT|O_EXCL` in the destination directory, `fsync`s it and calls `rename`, and from the permissions of `/dev`.
 
 **Options.**
-- **(a) Replace whatever is there except a directory.** This is implemented.
+- **(a) Replace whatever is there except a directory.** This is implemented, and it is what O1 says.
   - Simple, and O2's guarantee is exactly as written.
-  - Security and correctness: as root, `-o /dev/null`, a common way to throw output away, breaks the machine's `/dev/null`. A FIFO or socket someone made on purpose disappears.
+  - Security and correctness: as root, `-o /dev/null`, a common way to throw output away, breaks the machine's `/dev/null`, and `-o /dev/stdout` breaks that link. A FIFO or socket someone made on purpose disappears.
 - **(b) Refuse, with status 2 after the phases, an existing output that is neither a regular file nor a symbolic link.**
-  - The check is an `lstat` (`fs::symlink_metadata`) just before the rename, in the standard library.
-  - A symbolic link is still replaced, the link and not its target. That is what every compiler observed here does, and it never touches the target.
-  - Security and correctness: a device, a FIFO or a socket is never replaced by mistake.
+  - The check is an `lstat` (`fs::symlink_metadata`) just before the rename.
+  - Every symbolic link is still replaced, the link and not its target.
+  - This was the first revision's answer. It judges a link by the link, while both compilers judge it by what it names (below). It still lets root replace `/dev/stdout`, `/dev/stderr` or any other link in `/dev`.
+- **(b′) As (b), and also refuse a symbolic link to an existing file that is not a regular file.**
+  - The `stat` that C8 already makes, which follows links, answers this with no other system call. Without C8 it is one `stat`.
+  - A symbolic link to a regular file is replaced, the link itself and not its target, and so is a link to nothing.
+  - Security and correctness: a device, a FIFO or a socket, directly or through a link, is never replaced or written by mistake.
   - Developer experience: `-o /dev/null` gives status 2 for everyone. It gives 2 today for every user but root, so only root sees a change.
-  - Cost: the check and the rename are two steps (below).
-- **(c) Write into a non-regular output instead of replacing it**, as GNU ld and LLVM's lld do.
+  - **What (b′) still misses:** a link whose target is a regular file at that moment. The case that matters is `/dev/stdout`, a link to `/proc/self/fd/1`, when the command's standard output is redirected to a regular file, and `/dev/stderr` in the same way. Observed with such a link in the scratch directory: `stat -L` then sees a regular file, so (b′) would replace the link, as the command does today. As root, `vertex build a.vtx -o /dev/stdout >file` would replace the machine's `/dev/stdout` link with a regular file.
+- **(c) Write into a non-regular output instead of replacing it**, as GNU ld and LLVM's lld do (below).
   - `-o /dev/null` would work as a way to throw output away.
   - It gives up O1 and O2 for those outputs.
   - Opening a FIFO for writing blocks until a reader comes. rustc hung that way here (below).
@@ -414,53 +504,63 @@ As root the temporary file can be made: `/dev` here is a `devtmpfs` owned by roo
   - `RENAME_NOREPLACE` refuses every existing file, regular ones too, which O1 must replace. `rename` has no flag for "only if regular".
   - `RENAME_EXCHANGE` followed by a swap back if what came out was not regular leaves the old node under the temporary name for a moment. If the process dies then, or the cleanup of O2 runs, it is lost.
   - The standard library offers neither flag, and calling one needs `unsafe` or a crate (requirement 6).
+- **(e) Refuse every symbolic link.**
+  - It closes the `/dev/stdout` case that (b′) misses.
+  - It also refuses a link to a regular file, a common way to point a stable name at a build's output. Neither compiler refuses that, and VTX-010's test `build.rs::an_output_path_that_is_a_link_is_replaced_and_its_target_is_left_alone` pins today's behaviour for it.
 
-**Evidence.** Observed here:
-- **GNU ld 2.46** (through gcc 15.2.0):
-  - for an existing regular file or symbolic link, it calls `unlink` and then `open` with `O_RDWR|O_CREAT|O_TRUNC` (trace). It does not use a temporary file, so a killed link leaves a partial output, which is what O2 prevents;
-  - for a FIFO, it does not unlink. It opened the FIFO for writing and failed with "final link failed: Illegal seek", exit 1, and the FIFO stayed;
-  - `gcc ok.c -o /dev/null` exits 0 and leaves the device alone.
-  - From memory: ld's `unlink_if_ordinary` from libiberty unlinks only regular files and symbolic links, and was written so that root does not delete `/dev/null`.
-- **rust-lld**, the linker of rustc 1.100.1 here:
-  - for a missing or regular output, it makes `r.reg.tmp<hex>` with `O_EXCL` and renames it over the output (trace);
-  - for a FIFO, it opened the FIFO itself with `O_WRONLY|O_CREAT|O_TRUNC` and wrote the whole executable into it (a reader got 4,486,448 bytes);
-  - rustc then opened the FIFO for reading and blocked until `timeout` killed it at 20 s, leaving its intermediate files;
+**Evidence.** Observed here, with traces:
+- **GNU ld 2.46**, through gcc 15.2.0. It first calls `newfstatat` on the output, following links, and decides by what that finds:
+  - **A device**, directly or through a link: it opens the path with `O_RDWR|O_CREAT|O_TRUNC` and writes into it. `gcc ok.c -o /dev/null` and `-o ln` (a link to `/dev/null`) exit 0, and the device and the link are kept.
+  - **A FIFO**, directly or through a link: it opens it the same way and fails with "final link failed: Illegal seek", exit 1, and the FIFO is kept. For the link `lf`, and only on that failure path, it then calls `lstat` and `unlink("lf")`, so the link is gone afterwards.
+  - **A regular file or a link to one:** it unlinks the name and creates a regular file there, so the link is replaced and its target kept. ld writes in place, not through a temporary file, so a killed link leaves a partial output, which is what O2 prevents.
+  - **A dangling link:** ld wrote through it and created its target, `nothing`, as a regular file, and the link stayed.
+- **rust-lld**, the linker of rustc 1.100.1 here. It calls `statx` on the output, following links:
+  - **A device or a FIFO**, directly or through a link: it opens the path with `O_WRONLY|O_CREAT|O_TRUNC` and writes into it, and the link is kept. Through `lf`, a reader of the FIFO got 4,486,448 bytes. rustc then opened the output for reading and blocked until `timeout` ended it at 20 s (124), leaving its intermediate files.
+  - **A regular file, a link to one, or a dangling link:** it writes `<output>.tmp<hex>` with `O_EXCL` and renames it over the output, so the link is replaced and the target kept.
   - `rustc ok.rs -o /dev/null` as an ordinary user exits 1, "couldn't create a temp dir ... at path /dev/rmeta…".
-  - From memory: LLVM's `FileOutputBuffer` writes a non-regular output in place on purpose, with a comment that it does not want to replace `/dev/null` with a regular file.
+- **The link to standard output, with standard output redirected to a regular file.**
+  - Through gcc, ld's own standard output is collect2's pipe, not the file. ld found a pipe through the link, wrote the executable through it, and collect2 copied it to the file (15,768 bytes), keeping the link.
+  - rust-lld likewise wrote into rustc's pipe, and rustc printed the executable as a "linker stdout" warning.
+  - The reviewer of this record wrote that GNU ld also replaces the link in that case. That was not what happened here through gcc. Whether ld run on its own, with its standard output a regular file, replaces the link was not tried.
+- **From memory**, consistent with these traces but not checked: LLVM's `FileOutputBuffer` writes a non-regular output in place on purpose, with a comment that it does not want to replace `/dev/null` with a regular file.
 
-So neither compiler replaces a FIFO or a device with a regular file. Vertex does.
+So both compilers judge an existing output by what it names, links followed. Neither replaces a FIFO, a device, or a link to either with a regular file. Both replace a link to a regular file. On a dangling link they differ: lld replaces the link, and ld writes through it. Vertex today replaces all of these. (b′) matches both on every case observed except the dangling link, where it matches lld and does not create a file at a place the user did not name.
 
-**The race, which is the cost of (b).**
-- The `lstat` and the `rename` are two system calls. If something replaces the output's directory entry between them, the rename replaces what is there then.
-- To do that, a process must be able to write the destination directory. Such a process can already unlink or rename the output itself, so the window gives it nothing it lacked.
-- In a sticky directory such as `/tmp`, another user can make an entry under the output's name only while none exists. If one makes a FIFO there in the window, the rename replaces that FIFO with the executable, which is what happens today with no check at all.
+**The race, which is the cost of (b) and (b′).**
+- The `lstat` and `stat` and the `rename` are separate system calls. If something replaces the output's directory entry, or what a link names, between them, the rename replaces what is there then.
+- To replace the entry, a process must be able to write the destination directory. Such a process can already unlink or rename the output itself, so the window gives it nothing it lacked.
+- In a sticky directory such as `/tmp`, another user can make an entry under the output's name only while none exists. If that user makes a FIFO there in the window, an ordinary user's rename over it fails with `EPERM`, since the entry belongs to someone else: the build exits 2 and the FIFO stays. Only root or the directory's owner would replace it, which is what happens today with no check. That `EPERM` is the kernel's rule for sticky directories, from memory. It was not reproduced, because it needs a second user.
 - Making a device node needs `CAP_MKNOD`.
-- So the window cannot be used to damage anything the attacker could not damage anyway. What it costs is the strength of the statement. The check protects against a mistake on the command line, such as root typing `-o /dev/null`, and is not a security boundary. The specification text says so in those words.
-- The window can be made short: check just before the rename, after the executable has been written and flushed. It cannot be closed (option (d)).
+- So the window cannot be used to damage anything the attacker could not damage anyway. What it costs is the strength of the statement: the check protects against a mistake on the command line, such as root typing `-o /dev/null`, and is not a security boundary. The specification text says so in those words.
+- The window can be made short by looking just before the rename, after the executable has been written and flushed. It cannot be closed (option (d)).
 
-**Answer: (b).** Different from VTX-010. **What a user would see change:**
-- `build -o <fifo>`, `<socket>` or `<device>` would exit 2 with a line such as `vertex: out.fifo: cannot write the output: it is not a regular file` (wording not normative), and the FIFO, socket or device would stay.
-- As root, `-o /dev/null` would exit 2 instead of replacing `/dev/null`.
+**Answer: (b′).** The evidence supports it:
+- it is what both compilers do for every non-regular output and every link to one;
+- it closes the cases that (b) leaves open in `/dev` (`/dev/stderr`, a link to a socket, `/dev/stdout` to a terminal or a pipe), at no extra cost when C8 is accepted.
+
+The `/dev/stdout`-to-a-regular-file case stays open, and this record accepts it in words. (e) would close it at the cost of a common, harmless case that both compilers allow.
+
+Different from VTX-010. **What a user would see change:**
+- `build -o <fifo>`, `<socket>` or `<device>`, or `-o <link>` where the link names one of those, would exit 2 with a line such as `vertex: out.fifo: cannot write the output: it is not a regular file` (wording not normative). The FIFO, socket, device and link would all stay.
+- As root, `-o /dev/null`, `-o /dev/stderr` and `-o /dev/stdout` would exit 2, except `/dev/stdout` or `/dev/stderr` while that stream is a regular file. Today they replace the node or the link.
+- A link to a regular file, and a dangling link, are replaced as today.
 - A directory gives 2 as today, perhaps with this reason instead of the operating system's.
 - A rejected source still gives 1 whatever the output is (O7).
 
-Follow-up: see "Follow-up".
+Follow-up: see "Follow-up", once accepted.
 
 **What would change it:**
 - A need to build into a pipe or a device. That would argue for (c) for FIFOs only, with a separate decision about blocking, and never for block devices.
 - A standard-library way to make the rename conditional, which would close the window.
+- Root builds that write into `/dev` by way of `/dev/stdout` turning out to matter. That would argue for (e), or for refusing a link that lies in a directory the user cannot write as an ordinary user.
 
-**Specification text.** Section 6.1, the O1 bullet. The old words "An existing file is replaced (O1)." become:
+**Specification text.** First the four changes shared with C8, listed under C8, applied once. Then C9's own bullet, new in section 6.1 after C8's (after "The output file is created executable, subject to the process umask (O3)." if C8 is not accepted):
 
-> An existing regular file is replaced, and so is a symbolic link: the link itself, not the file it names (O1, C9).
-
-Section 6.1, a new bullet after C8's (after the O3 bullet if C8 is not accepted):
-
-> - `build` does not replace an existing output that is neither a regular file nor a symbolic link, such as a directory, a FIFO, a socket or a device: it exits with status 2 after the four phases, and the output path names what it named before (C9).
-
-Then the three changes listed under C8 for "C8 or C9": the O2 bullet, the paragraph on the two steps, and row 2 of section 6.3.
+> - `build` does not replace an existing output that, when it looks just before the rename, is neither a regular file nor a symbolic link, such as a directory, a FIFO, a socket or a device, or is a symbolic link to an existing file that is not a regular file. It exits with status 2 after the four phases, and the output path names what it named before. A symbolic link to a regular file, or to nothing, is replaced: the link itself, not the file it names (C9).
 
 ### C10 — The temporary file's name (question 11)
+**Status:** Proposed. Fills a case the accepted text does not decide, and is what the command does. Second row; no text. It may be followed before acceptance.
+
 **Question.** Should the temporary file's name be specified?
 
 **Today.** The name is `.vertex-<pid>-<16 hex digits>.tmp`, made with `O_CREAT|O_EXCL` in the destination directory. Observed: `./.vertex-3098179-7d7b7c9772c32882.tmp`. The digits are a SipHash keyed by the standard library's OS-seeded `RandomState`. At most 64 names are tried; then the status is 2.
@@ -477,11 +577,13 @@ Then the three changes listed under C8 for "C8 or C9": the O2 bullet, the paragr
 
 **Answer: (a)**, with no specification text. Same as implemented.
 
-**What would change it:** reports of leftover files that users cannot attribute. That would be an argument for (c), with a fallback for long names.
+**What would change it:** reports of leftover files that users cannot attribute, including the file a SIGXFSZ leaves behind (see "Open question"). That would be an argument for (c), with a fallback for long names.
 
 **Specification text.** None.
 
 ### C11 — Flushing before the rename (question 12)
+**Status:** Proposed. The accepted text needs what this does (6.3 row 0, "the output was written"), and the command does it. Second row; no text. It may be followed before acceptance.
+
 **Question.** Is the cost of `sync_all` before the rename wanted?
 
 **Today.** The trace of a build shows `fsync` on the temporary file, then `rename`. Neither gcc 15.2.0 nor rustc 1.100.1 makes any `fsync`, `fdatasync`, `sync_file_range`, `syncfs`, `sync` or `msync` call when building to a regular file (traced here: none).
@@ -505,6 +607,8 @@ The cost was not measured on a disk. `/tmp` here is a `tmpfs`, where `fsync` doe
 **Specification text.** None.
 
 ### C12 — A thread that cannot start (question 13)
+**Status:** Proposed. Fills a case the accepted text does not decide, and is what the command does. Accepted by the first row, since it adds text. It may be followed before acceptance.
+
 **Question.** When the thread that does the work cannot be started, is that an internal error (3) or an I/O error (2)?
 
 **Today.** VTX-010 runs the work on a thread with a 16 MiB stack. Observed under `ulimit -p 1` (dash): `vertex check ok.vtx` exits 3 with `vertex: internal error: cannot start the compiler's thread: Resource temporarily unavailable (os error 11)`.
@@ -515,10 +619,11 @@ The cost was not measured on a disk. `/tmp` here is a `tmpfs`, where `fsync` doe
   - The line names the cause.
   - But nothing is defective, and ADR-0009 objected to calling something that is not a defect an internal error.
 - **(b) Status 2.** Status 2 means bad arguments or unreadable or unwritable files. Calling a refusal by the operating system "bad arguments" would mislead.
-- **(c) Unspecified, as running out of memory already is; the implementation keeps (a).**
+- **(c) Unspecified, as running out of memory already is, but never status 0 or 1; the implementation keeps (a).**
   - The thread fails for the same reasons as an allocation: memory for its stack, or a limit on processes.
   - Section 6.3 already leaves "what happens when it runs out of memory" open, and in this implementation that is an abort, outside the four statuses.
   - Specifying 3 for the thread while memory stays open would be uneven.
+  - Forbidding 0 and 1 keeps requirement 2: neither success nor a rejected program is claimed when the compiler could not do its work.
 
 **Evidence.** Observed here under the same limit:
 - gcc exits 1 with "cannot execute '.../cc1': posix_spawn: Resource temporarily unavailable". That is its status for any error.
@@ -527,15 +632,23 @@ The cost was not measured on a disk. `/tmp` here is a `tmpfs`, where `fsync` doe
 
 No compiler gives this a status of its own.
 
-**Answer: (c).** The specification says plainly that it does not decide this, and the command keeps status 3 and its line. Same as implemented.
+**How wide the text is** (the reviewer's R6, the guardian on C12). The first revision said "the other resources of the operating system". That also covered a full disk, a quota, the size of a file and open files, which row 2 makes status 2 and which C11's argument rests on. This revision names only memory, time, threads and processes. Every other failure that the operating system reports when the source is read or the output written stays status 2.
+
+A limit on open files could not be shown giving status 2 here. With 3 descriptors the dynamic loader fails before the command starts (exit 127, "libgcc_s.so.1 … Error 24"), and with 4 the build succeeds. The general sentence covers it when the command meets it.
+
+A limit on file size kills the command with SIGXFSZ rather than reporting an error, so it is outside this sentence. It is recorded as an open question below and not decided here.
+
+**Answer: (c).** The specification says plainly that it does not decide the case, except that the status is neither 0 nor 1, and the command keeps status 3 and its line. Same as implemented.
 
 **What would change it:** a decision to give resource exhaustion its own status, which would then cover memory too.
 
 **Specification text.** Section 6.3, the last sentence. The old words "The memory and the time a compiler needs are not specified, and neither is what happens when it runs out of memory." become:
 
-> The memory, the time and the other resources of the operating system that a compiler needs, such as a thread or a process, are not specified, and neither is what happens when the system does not grant them (C12).
+> The memory and the time a compiler needs, and the threads and processes it starts, are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that it does not then exit with status 0 or 1 (C12). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.
 
 ### C13 — A standard error that cannot be written (questions 14 and 15)
+**Status:** Proposed. Fills a case the accepted text does not decide, and is what the command does. Accepted by the first row, since it adds text. It may be followed before acceptance.
+
 **Question.** What status do `check` and `build` give when standard error cannot be written?
 
 **Today.** A failed write is ignored, writing stops at the first failure, and the status is the one the command was about to return. Rust ignores SIGPIPE, so a reader that has gone gives `EPIPE`, not a signal. A full pipe blocks like any write. Observed: `vertex check bad.vtx` exits 1 with standard error closed (`2>&-`) and also with standard error a pipe whose reader exited before the command started.
@@ -548,19 +661,20 @@ No compiler gives this a status of its own.
 - **(c) Die by SIGPIPE, as C programs do by default.** The shell sees 141, which is not one of the four statuses.
 
 **Evidence.**
-- ADR-0005 T1, for the generated program's traps: "The exit status is the guarantee and the message is best effort", with status 70 whether standard error is open, closed or a pipe whose reader has gone. The compiler has the same reasons.
+- ADR-0005 T1, for the generated program's traps: "The exit status is the guarantee; the message is best effort", with status 70 whether standard error is open, closed or a pipe whose reader has gone. The compiler has the same reasons.
 - Observed here: with standard error closed, gcc and rustc both exit 1. With a pipe whose reader has gone, gcc exits 2 instead of its usual 1, and rustc is killed by SIGPIPE (bash reports 141). Both change their status with the state of standard error; Vertex does not.
-- From memory: GNU coreutils programs report a failed write to standard output and exit non-zero. That concerns standard output, the program's product, which for `check` and `build` is the exit status and the executable, not the text.
 
-**Answer: (a)**, stated. Standard output is covered by the same sentence, since C2's help is the only thing written there. Same as implemented.
+**Answer: (a)**, for standard error only. Standard output carries only C2's usage, whose product is the text itself, so C2 gives it its own rule: status 2 when it cannot be written. Same as implemented.
 
 **What would change it:** a structured output for tools (C5), where losing the output might deserve a status of its own.
 
 **Specification text.** Section 6.3, a new paragraph directly after the table of statuses, before "The compiler turns a Rust panic into status 3":
 
-> The status does not depend on whether standard error or standard output can be written. When the stream is closed, or is a pipe whose reader has gone, the compiler exits with the status it would otherwise have exited with, and what it could not write is lost; a write that blocks makes the compiler wait, as any write would (C13). This is the rule of section 5.2 for a trap.
+> The status does not depend on whether standard error can be written. When it is closed, or is a pipe whose reader has gone, the compiler exits with the status it would otherwise have exited with, and what it could not write is lost; a write that blocks makes the compiler wait, as any write would (C13). This is the rule of section 5.2 for a trap.
 
 ### C14 — The position of invalid UTF-8 (question 16)
+**Status:** Proposed. Fills a case the accepted text does not decide (its wording allows two readings), and is what the lexer does. Accepted by the first row, since it adds text. It may be followed before acceptance.
+
 **Question.** When a sequence begins with a valid lead byte and a later byte is wrong, is the position "the first byte at which the source stops being valid UTF-8" the lead byte or the wrong byte?
 
 **Today.** The lexer of VTX-004 reports the lead byte. It is `std::str::from_utf8(...).valid_up_to()`, the first byte after the longest valid prefix (`compiler/lexer/mod.rs`, `decode`). Observed:
@@ -596,6 +710,8 @@ Section 6.2, a new sentence directly after the table, before "The compiler must 
 The table keeps its rows. Only the third cell of an existing row changes, and the test of the kinds reads the first. No kind is added.
 
 ### C15 — The umask (gap 4)
+**Status:** Proposed. The accepted text already decides the case (O3), and the command does what it says. Second row; no text. It may be followed before acceptance.
+
 **Question.** Is it acceptable that a umask masking the execute bits, such as 0177, gives an output that cannot be run?
 
 **Today.** The temporary file is created with mode 0777 and the umask applied. Observed:
@@ -606,47 +722,103 @@ gcc 15.2.0 gives the same two modes (`-rw-------` and `-rwxr-xr-x`, observed).
 
 **Answer.** I agree with the reviewer of VTX-010 that the specification decides this. Section 6.1 (O3) says "The output file is created executable, subject to the process umask". "Subject to the umask" means the umask may take bits away, the execute bits included. That is what every Unix tool that creates a file does, gcc included. No new text.
 
-One point is not settled by those words: whether "executable" means all three execute bits requested (0777) or only some. VTX-010, GNU ld and rust-lld all request 0777 here. I record this for the guardian and propose no text.
+One point is not settled by those words: whether "executable" means all three execute bits requested (0777) or only some. VTX-010, GNU ld and rust-lld all end with 0777 less the umask here. I record this for the guardian and propose no text.
 
 Same as implemented.
 
 **Specification text.** None.
 
+### C16 — Status 3 from code generation before the output's status 2 (asked by the guardian)
+**Status:** Proposed. The accepted text decides the order, once C8's and C9's texts say when `build` looks. The command does this. Second row; no text. It may be followed before acceptance.
+
+**Question.** When a valid program makes code generation or IR verification fail (status 3), and the output is also one that C8 or C9 refuses (status 2), which status does `build` give?
+
+**Today.** The order of work in `tools/cli/src/lib.rs` is:
+1. parse the command line;
+2. read the source;
+3. run the phases;
+4. lower, verify and generate the executable in memory;
+5. write it.
+
+A failure in step 4 returns status 3 before anything looks at the output, so 3 comes first. By ADR-0009 Z4, no program that passes the phases should make step 4 fail. VTX-010's tests reach that path with a stand-in pipeline (`Pipeline` in `tools/cli/src/pipeline.rs`).
+
+**Answer.** Section 6.1 lists the steps of `build` in order: "lower the program, verify the IR, generate code and write the output". C8's and C9's texts place the look "just before the rename", in the last step. So status 3 comes first, as today, and no further text is needed.
+
+Same as implemented.
+
+**Specification text.** None.
+
+## Open question: a limit on file size
+**Not decided here.** Found by the guardian (`ulimit -f 0`) and the reviewer (`ulimit -f 1`) of this record. It exists in the command as VTX-010 merged it, and this change does not cause it.
+
+**What happens.** Observed here under dash, whose `ulimit -f` counts 512-byte blocks:
+- `(ulimit -f 1; exec vertex build ok.vtx -o keep.out)` with SIGXFSZ at its default: the kernel stops the command with SIGXFSZ when the write passes 512 bytes. The shell reports 153 and "File size limit exceeded".
+  - A 512-byte `.vertex-<pid>-<hex>.tmp` is left in the directory.
+  - `keep.out` is unchanged, so O2 holds and the temporary file is the one O2 allows a signal to leave.
+- With SIGXFSZ ignored (`trap '' XFSZ` before `exec`): the write fails with `EFBIG`, the command exits 2 with `vertex: keep.out: cannot write the output: File too large (os error 27)`, and no temporary file is left.
+  - VTX-010's test `output.rs::a_write_that_fails_leaves_the_old_output_and_no_temporary_file` runs exactly that, with `ulimit -f 0`.
+- Under bash, whose `ulimit -f` counts 1,024-byte blocks, `ulimit -f 1` lets the 739-byte executable through and the build succeeds.
+
+**The question.** Should the command ignore SIGXFSZ, as the Rust runtime already ignores SIGPIPE, so that a write beyond the limit is an output that cannot be written (status 2, temporary file removed)? Or should the specification say that a file-size limit is among the limits whose outcome it leaves open, as C12 does for memory?
+
+The first matches row 2 and VTX-010's own test. It needs a way to set a signal's disposition without `unsafe`, and the standard library has none that I know of. That cost needs checking before it is chosen.
+
+**Follow-up.** A task of its own (see "Follow-up"). C12's text does not decide it: SIGXFSZ ends the process, so the operating system reports nothing to the compiler.
+
 ## Follow-up
-The four answers that differ from VTX-010, C2, C6, C8 and C9, change the command and nothing else. I propose one task for the coordinator to add, "Command behaviour of ADR-0010". It is VTX-022 if nothing else is added first; the number is the coordinator's to give.
+**Under the board's acceptance at `3aab317`**, an answer that changes accepted text or the command's behaviour is neither implemented nor relied on by a conformance fixture until it is accepted. So:
+- **C2, C6, C8 and C9 change the command.** None of them is implemented before it is accepted. For C6 the guardian and the coordinator's brief would allow implementing it as proposed, and the board does not; see C6.
+- **C3 changes accepted text** but not the command. No conformance fixture relies on it, or on C4's cases that rest on it (`build bad.vtx -o -out`), before it is accepted.
+- **Every other answer** fills a case the accepted text leaves open, or is decided by it, and is what the command does. Work may follow it while it is proposed, if its handoff says so.
+
+I propose these tasks for the coordinator to add. Their numbers are the coordinator's to give.
+
+**1. "Command behaviour of ADR-0010"**: C2, C6, C8 and C9, each only once accepted.
 - Allowed paths: `tools/cli/`.
-- Depends on: VTX-021.
-- Acceptance: the command implements C2, C6, C8 and C9, each as accepted, or as proposed if its handoff says so. Tests are written first, and each of these is shown by a test that fails without the change:
-  - `--help` and `-h` with status 0 and on standard output;
-  - `--version` still a usage error;
-  - 100 headers and one closing line for a source with 101 errors and for 16 MiB of `@`, with 100 errors written in full;
-  - the source refused under its own name, through `./`, through a symbolic link either way, and as a hard link, with a rejected source still giving 1;
-  - a FIFO, a socket and a directory refused, a symbolic link replaced and its target kept, and a rejected source still giving 1.
-- The tests of VTX-010 that pin today's behaviour (`usage.rs` for `--help`, `limit.rs` and the measurements for the line count, `output.rs` for the FIFO) change with it.
+- Depends on: VTX-021 and the acceptance of the answers it implements.
+- Tests are written first, and each is shown by a test that fails without the change:
+  - **C2:**
+    - `vertex --help` and `vertex -h`: status 0, the usage on standard output, nothing on standard error.
+    - `vertex --help >/dev/full`: status 2.
+    - `--version` and `check --help`: unchanged.
+    - This changes `usage.rs::a_command_that_does_not_exist_is_a_usage_error`, which lists `--help`, `-h` and `--version` as usage errors.
+  - **C6:**
+    - a source whose failing phase finds 101 errors: 100 headers, then one closing line;
+    - 100 errors: 100 headers and no closing line;
+    - the first header unchanged, and `check` and `build` writing the same.
+    - **`streams.rs::a_full_pipe_holds_the_command_back_and_loses_nothing` must change.** It writes 50,000 diagnostics and asserts 50,000 lines, and it is the only test that the command waits on a full pipe, the clause of C13. Under a cap of 100 headers of about 60 bytes it would no longer fill a 64 KiB pipe. Rewritten, it should use a source of 200 unknown names of 1,000 bytes each. Measured today, 200 such headers are 210,784 bytes, so the first 100 are about 105 KB, more than the pipe holds, and the command still waits. Then it asserts 101 lines.
+    - A case of 16 MiB of `@` would cost about 1.8 GB and roughly 17 s in a debug build, by the reviewer's scaling. If written, it is `#[ignore]`d, like `limit.rs::the_densest_line_builds_at_the_limit`, with its cost recorded.
+    - No existing test counts 16,777,216 lines. That count is a measurement in VTX-010's handoff, not a test.
+  - **C8:** the output under the source's own name, through `./`, as a symbolic link to the source, as the target of a source that is a symbolic link, and as a hard link: status 2, the source kept. A rejected source: status 1.
+  - **C9:** these tests are new, since no test builds to a FIFO today:
+    - a FIFO, a socket and a directory: status 2, each kept;
+    - a symbolic link to a FIFO: status 2, the link and the FIFO kept;
+    - a symbolic link to a regular file: replaced, its target kept. This is what `build.rs::an_output_path_that_is_a_link_is_replaced_and_its_target_is_left_alone` already asserts, and it stays;
+    - a dangling link: replaced, and nothing made where it pointed;
+    - a rejected source with each of these outputs: status 1.
+- If C2 is accepted and C6, C8 and C9 are not, the task is only C2, and so on.
 
-If C2 is accepted and C6, C8 and C9 are not, the task is only C2, and the other way round. The answers that are the same as VTX-010 change no code.
+**2. If C3 and C4 are not accepted:** the command departs from the accepted text, and a task must make an operand that begins with `-` a path (C3's option (c)). Then `vertex check -x.vtx` checks the file `-x.vtx` and `build bad.vtx -o -out` exits 1.
 
-VTX-011 (conformance) depends on this task. It may add fixtures for the accepted text:
-- C1 to C4: statuses of the command line;
-- C8 and C9: statuses of the output;
-- C13: the status with standard error closed;
-- C14: positions of invalid UTF-8.
+**3. "A limit on file size"**: the open question above, decided by a record of its own and then implemented. Paths `tools/cli/`, and a record under `docs/decisions/` if the specification needs words.
 
-Its paths are `tests/conformance/` and `examples/`.
+**VTX-011** (conformance) depends on this task. While the answers are proposed, it may add fixtures for C1, C5, C7, C13, C14 and C15, and for C4 where it does not rest on C3 (`build bad.vtx` without `-o` gives 2). Fixtures for C2, C3, C8 and C9, and for `build bad.vtx -o -out`, wait for acceptance. Its paths are `tests/conformance/` and `examples/`.
 
 ## Amendments
 If accepted, the answers amend these earlier records. None of them is edited by this task.
 
 | Answer | Amends | How |
 | --- | --- | --- |
-| C1, C3, C4 | ADR-0006 O3, O6, O7 | O6's "bad arguments" gets a definition: any command line of neither form. O7's guarantee is said of command lines of the two forms. |
-| C2 | ADR-0006 O6 | Status 0 gains a second meaning, `--help` or `-h`. The command writes standard output for that alone. |
-| C5 | ADR-0006, its amendment on escapes | The escapes extend from diagnostics to every line the compiler writes. |
-| C8, C9 | ADR-0006 O1, O2 | O1's "An existing file is replaced" becomes "an existing regular file or symbolic link", and not the source. O2's "no operation on the output path except the rename" gains a look at what the path names. |
-| C12 | ADR-0009 Z4 | Its last sentence, "what happens when it runs out of memory is not specified", extends to the other resources of the operating system. |
-| C13 | ADR-0006 O6 | The status does not depend on whether the streams can be written. |
+| C1, C3, C4 | ADR-0006 O6, O7 and its rationale | O6's "bad arguments" gets a definition: a command line of neither form, or one with an operand that begins with `-`. O7's guarantee, and the rationale's "a rejected program gives status 1 whatever `-o` names", are said of command lines of the two forms. `build bad.vtx -o -out` is not one, and exits 2. |
+| C2 | ADR-0006 O6 | Status 0 gains a second meaning, `vertex --help` or `vertex -h` with the usage written, and status 2 covers a usage that cannot be written. The command writes standard output for that alone. |
+| C5 | ADR-0006, its amendment on escapes | The escapes extend from diagnostics to every line the compiler writes to standard error. |
+| C8, C9 | ADR-0006 O1, O2, O6 | O1's "An existing file is replaced" gains exceptions: the source, and an output that is not a regular file or a link to one. O2's "no operation on the output path except the rename" gains a look at what the path names. O6's status 2 covers an output `build` may not replace (row 2 of 6.3 restates O6). |
+| C12 | ADR-0009 Z4 | Its last sentence, "what happens when it runs out of memory is not specified", extends to time, threads and processes, and gains "not status 0 or 1". |
+| C13 | ADR-0006 O6 | The status does not depend on whether standard error can be written. |
 | C14 | ADR-0006 O8 | A cell of the table O8 refers to is worded exactly. No record states the position in other words. |
-| C6, C7, C10, C11, C15 | nothing | |
+| C6, C7, C10, C11, C15, C16 | nothing | |
+
+ADR-0006 O3 is not amended. The first revision listed it, but no answer changes what it says (`-o` required, no default name, executable subject to the umask).
 
 If any answer with specification text is accepted, the specification's header changes in the same commit:
 - "the Claude coordinator for ADR-0009." becomes "the Claude coordinator for ADR-0009 and ADR-0010.";
@@ -655,19 +827,68 @@ If any answer with specification text is accepted, the specification's header ch
 This range does not take in ADR-0007, which is only proposed.
 
 ## Consequences and risks
-- If C1 to C4 are accepted, the command line is closed. Every new option, `--emit-ir` included, becomes a change of the specification. That is the price of conformance being able to test the command line.
-- C2 makes standard output part of the interface for the first time, for the usage alone.
-- C8 and C9 add a check whose window cannot be closed with the standard library. The specification says so, rather than promising more than a `rename` can give.
-- Running as root has not been tried, by VTX-010 or by this task. The damage to `/dev/null` under C9 is argued from the trace and the permissions of `/dev`, not seen.
-- C6's number, 100, is a judgment, not a measurement. Two of the five compilers named here were run and have no cap. The three that cap are named from memory.
-- Several answers rest on what gcc and rustc do. Those are two compilers on one host at one version each. Their behaviour is evidence of practice, not a requirement.
+- **The command line becomes closed** if C1, C3 and C4 are accepted. Every new option, `--emit-ir` included, becomes a change of the specification. That is the price of conformance being able to test the command line.
+- **C3 and C4 move together.** Until both are accepted, today's command departs from the accepted text in two cases: `check -x.vtx` is refused, and `build bad.vtx -o -out` exits 2. If they are rejected, the command changes (follow-up 2).
+- **C2** makes standard output part of the interface for the first time, for the usage alone.
+- **C8 and C9 add a check** whose window cannot be closed with the standard library. The specification says so, rather than promising more than a `rename` can give. C9 (b′) still lets root replace `/dev/stdout` while standard output is a regular file. This is accepted in words above.
+- **Nothing was run as root**, by VTX-010 or by this task. The damage to `/dev/null` and to `/dev` links under (a) is argued from traces and the permissions of `/dev`, not seen.
+- **C6's number, 100, is a judgment**, not a measurement. Two of the five compilers named here were run and have no cap. The three that cap are named from memory.
+- **The file-size limit** (SIGXFSZ) leaves a temporary file today and is not decided here.
+- **Several answers rest on what gcc and rustc do.** Those are two compilers on one host at one version each. Their behaviour is evidence of practice, not a requirement.
 
 ## Validation
 For this task: the record has an answer to each of the sixteen questions, and it changes no code and no specification text. `orchestration/checks.sh` passes, which includes the test that holds the table of kinds equal to the compiler's list.
 
 For the acceptance commit of any answer with specification text: the specification gains exactly the text quoted under that answer. After it, the test of the kinds still passes, since no row beginning with `` | ` `` is added and no first cell changes.
 
-For the follow-up task: the tests listed under "Follow-up", written first.
+For the follow-up tasks: the tests listed under "Follow-up", written first.
 
 ## Review
-None yet.
+At `9e47f0e` (pull request #41), with what this revision did about each point. The reports are on the pull request in full.
+
+**The specification guardian**: no objection to merging as Proposed once point 3 is fixed; first-row acceptance for C2, C3, C8 and C9.
+1. **Which row each answer belongs to.** Fixed as asked: the header, the Question and each answer's status line.
+2. **The Amendments table.**
+   - O6 is added for C8 and C9.
+   - O3 is dropped, and the reason is said.
+   - The effect of C3 and C4 on ADR-0006's rationale is named.
+   - The header's list agrees with the table.
+3. **Nothing implemented or relied on before acceptance.** Fixed. The Follow-up says that C2, C8 and C9 are not implemented, and that no fixture relies on C2, C3, C8 or C9, until accepted. On C6 this record follows the board at `3aab317`, which holds C6 back too, and says so; the guardian would allow it.
+4. **Dependencies and a status for each answer.** Fixed: the notes under the table of questions, and a status line on every answer.
+5. **The owner** is told of each first-row acceptance. This is now said in the header and in each status line.
+6. **Questions not asked.**
+   - SIGXFSZ: now the open question, with a follow-up of its own.
+   - Links in system directories as root: in C9.
+   - The order of status 3 and status 2: C16.
+7. **The old words** were confirmed by the guardian. This revision reran the check on its own texts: 20 quoted texts in five combinations of accepted answers, each old text and anchor found once, the 14 kinds unchanged.
+8. **Merging as Proposed** once point 3 is fixed. Nothing to change.
+
+The guardian's points on single answers:
+- **C1:** reworded so that it holds with C2.
+- **C2:** row 0's wording now matches the bullet. The reason for deferring `--version` is now ROADMAP's requirement of a versioning ADR.
+- **C3:** the advice line and the specification's sentence are reconciled in the answer.
+- **C4:** "on a usage error it reads no source and creates no file", with a wording for each case of C2.
+- **C5:** the list is an example, speaks of the compiler rather than the two commands, and no longer presumes C8 or C9.
+- **C8:** O1's new sentence defers to the bullets below. A link to the source, like a hard link, is said to be refused though nothing would be lost.
+- **C9:** "when it looks just before the rename", and the residual on links answered by (b′).
+- **C12:** narrowed as suggested, with "not status 0 or 1" kept and other reported failures kept as status 2. A limit on open files is dropped as an example, because a small one stops the loader before the command starts (127).
+
+**The reviewer**: changes requested.
+- **R1:** fixed as asked, with one correction to its evidence.
+  - (b′) is added and recommended.
+  - What (b′) misses is named.
+  - The statements about the two compilers are corrected from new traces.
+  - C9's text, "what a user would see change" and the follow-up's tests are corrected.
+  - The correction: through gcc, GNU ld did not replace a link to standard output when standard output was a regular file. ld's own standard output is collect2's pipe, so ld wrote through the link into the pipe. Also observed and now recorded: ld removes a link to a FIFO after its write fails, and writes through a dangling link, creating its target.
+- **R2:** fixed. C1 says what each form contains, and C4 has a wording with C2 and one without.
+- **R3:** fixed. C5's list is an example.
+- **R4:** fixed. The follow-up's tests are corrected, the full-pipe test is named and its rewrite under the cap given (measured: 200 headers of 1,000-byte names make 210,784 bytes), and the 16 MiB case is to be ignored by default.
+- **R5:** fixed. C2 gives `--help` status 2 when the usage cannot be written, from the majority of tools observed with `/dev/full`. C13 is for standard error only.
+- **R6:** fixed. C12 is narrowed, and SIGXFSZ is the open question, reproduced under dash: status 153, a 512-byte temporary file left, the output unchanged.
+- **R7:** fixed.
+  - The amended rules in the header and in the table now agree.
+  - T1 is quoted as it reads.
+  - 1,852,844 KiB is given as 1.77 GiB.
+  - The sentence on sticky directories is corrected; it is from memory, since it needs a second user.
+  - A link to the source is said to be refused though nothing would be lost.
+  - C4's sentence is limited to a usage error.
