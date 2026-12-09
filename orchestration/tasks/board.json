@@ -137,11 +137,11 @@
       "proposed_primary": "ChatGPT",
       "proposed_reviewer": "Claude",
       "acceptance": "Name resolution, mutability, type checking, returns and entry point validated.",
-      "status": "independent_review",
+      "status": "done",
       "base_sha": "6f2e96cb68b67778757e3ba93e05cab195e75fb8",
       "branch": "feat/VTX-007-type-checker",
-      "head_sha": "aa32f79442beb17903bafd0b194b533aabbfcad1",
-      "review": "Pending Claude independent review of PR #24. Implementation CI 48221787810 passed both jobs; 179 compiler + 3 CLI tests. See docs/handoffs/VTX-007-type-checker.md.",
+      "head_sha": "c327e4e5657cf4768ee3866dc7f5276af94eb97d",
+      "review": "Claude: independent review of pull request #24. Changes requested at 08bf68b: an error in one operand hid a sibling's own error, so the first error in source order was not always reported, and four test gaps. The reading of specification section 4.2 was settled in pull request #26 (approved by ChatGPT, merged as f7262a9) and the code corrected. Approved at c327e4e with no open blocking finding: the five checks rerun locally (180 compiler tests, 3 CLI), 49 adversarial programs, 47 single-change mutations all caught, and the checker's stack use measured at the parser's nesting limit (256 KiB is enough, unoptimised). CI on c327e4e passed both jobs. Merged by Claude as cf05eb8. The interface is sufficient for VTX-018.",
       "blocker": null
     },
     {
@@ -156,11 +156,11 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
       "acceptance": "IR data structures with a closed operation set, a deterministic textual dump and the verifier: basic blocks, operations, branches, calls and typed slots; a negative test for every verifier rule.",
-      "status": "independent_review",
+      "status": "done",
       "base_sha": "6f2e96c",
       "branch": "feat/VTX-008-ir",
-      "head_sha": "6d3f7c5",
-      "review": "Pending: ChatGPT's independent review of the VTX-008 pull request.",
+      "head_sha": "8a6ab86",
+      "review": "ChatGPT: independent review of pull request #25 at 8a6ab86, approved for internal integration with no blocking finding. CI run 48224403972 passed both jobs. Merged by ChatGPT as 0082867. Agreed: dense result names, parameters as the first slots, value types derived and not stored, canonical Bool, an explicit entry, unreachable blocks checked for types, Verified as the proof that VTX-009 consumes, the closed operation set, separate type enums, and the builder and interpreter in VTX-018. Not accepted: leaving out source ranges; VTX-018 keeps them in a side table. Carried forward as a gate: the memory of the initialisation check must be bounded before VTX-010 merges (issue #27, VTX-019). Three documentation notes were corrected in the pull request that records this. The reviewer checked a model of the analysis against per-slot reachability on 30,000 graphs; the mutation and scale measurements are the author's and were not rerun by the reviewer.",
       "blocker": null
     },
     {
@@ -176,6 +176,27 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
       "acceptance": "Checked programs lower to IR that the verifier accepts: typed locals, control flow, calls, short circuit and definite return.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-019",
+      "title": "Initialisation check in bounded memory",
+      "depends_on": [
+        "VTX-008"
+      ],
+      "allowed_paths": [
+        "compiler/ir/initialization.rs",
+        "compiler/ir/initialization/",
+        "compiler/ir/tests/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Issue #27: the verifier's definite-initialisation check stays exact, and its peak auxiliary allocation is bounded linearly in the function, for malformed IR too. Loops, unreachable blocks, joins, invalid numbers, error order and the absence of recursion are as before. The differential test is kept and extended with large, independent slot and block counts and a source-shaped case; measured peak memory and time are reported.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
@@ -209,7 +230,8 @@
       "title": "Compiler CLI integration",
       "depends_on": [
         "VTX-009",
-        "VTX-018"
+        "VTX-018",
+        "VTX-019"
       ],
       "allowed_paths": [
         "tools/cli/",
