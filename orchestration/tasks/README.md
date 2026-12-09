@@ -14,7 +14,7 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-006 | AST and parser | VTX-004 | Claude / ChatGPT | done |
 | VTX-007 | Semantic analysis and type checker | VTX-006 | ChatGPT / Claude | done |
 | VTX-008 | Typed IR and verifier | VTX-002 | Claude / ChatGPT | done |
-| VTX-018 | Lowering to IR | VTX-007, VTX-008 | Claude / Claude reviewer agent | backlog |
+| VTX-018 | Lowering to IR | VTX-007, VTX-008 | Claude / Claude reviewer agent | independent_review |
 | VTX-019 | Initialisation check in bounded memory | VTX-008 | Claude / Claude reviewer agent | backlog |
 | VTX-009 | Native code generation | VTX-005, VTX-008 | Claude / Claude reviewer agent | backlog |
 | VTX-010 | Compiler CLI integration | VTX-009, VTX-018, VTX-019 | Claude / Claude reviewer agent | backlog |
