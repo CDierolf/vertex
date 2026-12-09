@@ -5,9 +5,9 @@ Primary: Claude (implementer agent)
 Reviewer: Claude reviewer agent (a same-vendor agent review, not an independent one)
 Branch: `feat/VTX-010-cli`
 Base SHA: `1252f9f` (`origin/main` when the task started)
-Head SHA: the commit that adds this file; the last commit of code and tests is `ea51331`
+Head SHA: the commit that adds this revision of the file; the last commit of code and tests is `0e67d5b`
 Tests-first SHA: `633e08e`
-Status: ready for review. The board object is left to the coordinator: at this base VTX-020 is still `independent_review`, so `orchestration/check_board.py` would refuse VTX-010 in review until `main` is merged into the branch.
+Status: in review. The coordinator merged `main` into the branch (`a838ef6`) and set the board object (`6018ab4`). This revision adds the follow-up: the gaps of a second mutation run, and a race in VTX-009's harness that CI found on this branch.
 
 ## Scope and acceptance criteria
 Board: "vertex check and build; diagnostic failures leave no new artifact; direct ELF output."
@@ -42,7 +42,8 @@ Nothing touches the output path before step 5. A rejected program therefore exit
 - It installs a panic hook that writes exactly one line, `vertex: internal error: <message> (<file>:<line>)`, escaped.
 - It runs steps 1 to 5 on one worker thread with a 16 MiB stack and joins it. A panic unwinds the thread, so the temporary file's `Drop` removes it, and `join` gives `Err`, which becomes status 3.
 - Why a thread and not `catch_unwind`:
-  - It also gives the work a stack that does not depend on `ulimit -s`. `tests/depth.rs` builds the deepest accepted programs with `ulimit -s 256`. The same test fails with a 64 KiB worker stack (stack overflow, SIGABRT), so the stack size is tested.
+  - It also gives the work a stack that does not depend on `ulimit -s` or on `RUST_MIN_STACK`, the default stack of a new thread. `tests/depth.rs` builds the deepest accepted programs with `ulimit -s 256` and `RUST_MIN_STACK=65536`.
+  - What that test pins is "enough for the deepest accepted program, whatever the process limit and the default". By mutation at `7d9aff1`, a worker stack of 64, 256 or 512 KiB fails it, and so does setting no stack size at all; 1 MiB and 3 MiB pass. The 16 MiB is a margin above that and is not pinned: the parser accepts no deeper program.
   - `join` catches every unwinding panic without `UnwindSafe` bounds.
 - The boundary rests on unwinding, so `#[cfg(panic = "abort")] compile_error!` refuses an abort build. The workspace has no `[profile]` that sets abort.
 
@@ -105,7 +106,7 @@ Nothing touches the output path before step 5. A rejected program therefore exit
    - Question: none from the specification; recorded for review.
 8. **`sync_all` before the rename.** O2 excludes a system crash. The call is kept so that a write error reported late (NFS, quotas) fails the build before the old output is replaced. It costs the time of an fsync of the executable.
    - Question: is that cost wanted?
-9. **The work runs on a 16 MiB thread.** If that thread cannot be started, the status is 3 with one line. Running out of memory, or a stack overflow, aborts the process: 6.3 leaves out of memory unspecified, and the depth test shows that no accepted program overflows.
+9. **The work runs on a 16 MiB thread.** If that thread cannot be started, the status is 3 with one line; `depth.rs` tests this with `ulimit -p 1`. Running out of memory, or a stack overflow, aborts the process: 6.3 leaves out of memory unspecified, and the depth test shows that no accepted program overflows.
    - Question: is a failure to start the thread internal (3) or I/O (2)?
 10. **A write to standard error that fails is not an error.** Writing stops at the first failure and the status is the one the command was about to return. Rust ignores SIGPIPE, so a reader that has gone gives EPIPE, not a signal. A full pipe blocks like any write.
     - Question: 6.3 has no status for "the diagnostics could not be written". Is "unchanged" right?
@@ -135,27 +136,27 @@ If any proposed decision is accepted, it may belong in 6.1 or 6.3 through `.clau
 - `cargo test -p vertex-compiler` did not compile there: `unresolved import super::MAX_SOURCE_BYTES`, from the lexer's limit tests.
 - `bound.rs` and `density.rs` test code generation that already existed; they are premises, not new behaviour, and pass on it.
 
-**`orchestration/checks.sh` at `ea51331`, a clean tree:**
+**`orchestration/checks.sh` at `0e67d5b`, a clean tree:**
 ```
 pass  format
 pass  lint
 pass  test
-      test result: ok. 23 passed; ...            (vertex-cli unit tests)
-      test result: ok. 1 passed; ...  1.31s      (agreement)
+      test result: ok. 26 passed; ...            (vertex-cli unit tests)
+      test result: ok. 1 passed; ...  1.28s      (agreement)
       test result: ok. 10 passed; ...            (build)
       test result: ok. 14 passed; ...            (check)
-      test result: ok. 1 passed; ...  0.08s      (depth)
-      test result: ok. 2 passed; ...  0.41s      (escapes)
+      test result: ok. 2 passed; ...  0.07s      (depth)
+      test result: ok. 2 passed; ...  0.40s      (escapes)
       test result: ok. 7 passed; ...             (internal)
-      test result: ok. 6 passed; 0 failed; 1 ignored; ...  0.43s  (limit)
+      test result: ok. 6 passed; 0 failed; 1 ignored; ...  0.44s  (limit)
       test result: ok. 9 passed; ...             (output)
       test result: ok. 3 passed; ...  0.36s      (streams)
-      test result: ok. 10 passed; ...            (usage)
-      test result: ok. 395 passed; 0 failed; 1 ignored; ... 5.79s (compiler)
+      test result: ok. 11 passed; ...            (usage)
+      test result: ok. 395 passed; 0 failed; 1 ignored; ... 5.60s (compiler)
 pass  documentation
 pass  task board
 pass  harness
-revision ea51331d7c465ea6d167bc654237b36da5e9a466
+revision 0e67d5b2a43dcd58bbb1b5308dc4a040554ba758
 ```
 The labels in parentheses are mine; the script prints the lines in this order.
 
@@ -200,7 +201,7 @@ The labels in parentheses are mine; the script prints the lines in this order.
     The densest shape, `x=x/1/1…`, gives 44.37 code bytes per source byte. The most cells per source byte is 1.44, for a call of 200 literals and for `b&&b`.
 - `examples/factorial.vtx` is built, exits 120, and is byte-identical to the library's image. Two builds are identical.
 
-**Mutations: 52**, with `orchestration/mutate.py` in a detached scratch worktree, since removed.
+**Mutations, first run: 52**, by the implementer, with `orchestration/mutate.py` in a detached scratch worktree, since removed.
 
 Lists:
 
@@ -240,6 +241,71 @@ Survivors:
   - "the temporary file is not kept after the rename": after the rename the temporary name no longer exists, so the `Drop` fails with NotFound. It differs only if another process creates that random name between the rename and the drop. `keep()` is there so that the drop never removes a name it no longer owns.
   - "the file is not flushed before the rename": tmpfs and ext4 report write errors at `write`, which the `ulimit -f 0` test catches. No test filesystem here defers them. See proposed decision 8.
 
+**Mutations, second run: 115**, by a separate run on `6018ab4`, single-line mutations over `tools/cli/src/*.rs`, the lexer's size check and the two public escapes. 89 were caught and 26 survived.
+- Its lists and outputs are in the session's scratch directory, `mut2-010-tools/`, not in the repository.
+- Each survivor was run again from its list, unchanged, at `7d9aff1` with `orchestration/mutate.py --tests "-p vertex-cli"` in a detached scratch worktree. Two stack sizes were added, 256 and 512 KiB. Result: 19 caught, 9 survived, of 28.
+- Where a test pins wording that is my own choice, it pins the present wording, not a requirement of the specification. The test says so.
+
+Closed by a test, each caught at `7d9aff1`:
+
+| Survivor | The test that now catches it |
+| --- | --- |
+| the panic hook names the line before the file | `internal.rs`, `assert_panic_line`: the line ends ` (<…>tests/internal.rs:<n>)` |
+| a panic without a message says nothing | `internal.rs`: the line is exactly `… a panic without a message (…)` |
+| the dot-slash advice is not escaped | `usage.rs`, `each_usage_error_says_what_is_wrong`: operand bytes `-\xff` give `` `-\x{ff}` `` both times |
+| the build message is the check message | the same test: the exact problem line of each command |
+| the usage lines are exchanged | `common::assert_usage_error`: exactly three lines, `usage: vertex build …` then `       vertex check …` |
+| 63 attempts; 65 attempts | `output/tests.rs`: 64 names tried, and the error says "after 64 attempts" |
+| any open error goes on to the next name | `output/tests.rs`: in a directory without write permission, `PermissionDenied` after one name |
+| the digits are not padded | `output/tests.rs`: all 1,000 names have 16 lowercase hex digits |
+| an unreadable source says output; an unwritable output says read | `assert_unreadable` and `assert_unwritable`: `vertex: <path>: cannot read the source: ` and `… cannot write the output: ` with the right path |
+| the first verification problem is not the one named; the count is one short | `pipeline.rs`: two problems, the first one's position, "2 problem(s) in all" |
+| no source position is said when there is none; a program place is said to have no position | `pipeline.rs`: `Place::Program` has no position text, a function that does not exist says "(no source position)" |
+| no stack size for the worker | `depth.rs`: `RUST_MIN_STACK=65536`, so the default stack would overflow |
+| a thread that cannot start is a usage error | `depth.rs`: `ulimit -p 1` makes the thread fail to start; status 3, one line. It returns early where the limit is not enforced, as for root |
+
+Survivors that remain, argued as equivalent:
+- **The worker thread has no name.** The name appears only in the runtime's own message for a thread that overflows its stack. Our hook does not print it, and `depth.rs` shows that no accepted program overflows.
+- **The worker stack is 1 MiB or 3 MiB.** Both are enough for the deepest accepted program; what the test pins is said above. The 16 MiB is a margin.
+- **The buffer is reserved for the whole limit** (`Vec::with_capacity(READ_AT_MOST)`). The same bytes are read with the same results. Only the address space differs, 16 MiB reserved and mostly untouched.
+- **An empty parent is not replaced by `.`.** `Path::new("").join(name)` is `name`, the same file in the current directory as `./name`. The guard is there for clarity.
+- **`sync_data` for `sync_all`.** Both flush the data and the size needed to read it, and both report the same deferred errors. `sync_all` also flushes timestamps, which nothing here needs.
+- **The process id is not mixed into the hash.** The hash is keyed by random keys, so the pid adds nothing unpredictable, and it is in the name already.
+- **The buffer is not flushed explicitly.** `BufWriter`'s drop flushes and ignores the error, which is what the explicit flush does.
+- **The usage problem is not escaped a second time.** Every argument in a problem is escaped already by `quoted`, and the rest is fixed ASCII text. `escape_message` keeps backslashes, so on that text it changes nothing. The second escape is a guard for a future problem text.
+
+**A race in the test harness, inherited from VTX-009, found by CI on this branch.**
+- **What failed.** CI run 48373907746 on `6018ab4`, in `codegen::elf::end_to_end::traps::without_the_mask_the_same_write_is_killed_by_sigpipe`. It expected `(None, Some(13))` and got `(Some(70), None)`: the program's write to a pipe whose reader was closed did not raise SIGPIPE.
+- **The cause.** The coordinator diagnosed it from the code, and I confirmed it by reading the code and reproducing it under stress.
+  - `spawn` in `compiler/codegen/elf/end_to_end/mod.rs` made the pipe with `std::io::pipe()` and then dropped the reader.
+  - Another test thread could fork in between. Its child holds a copy of every descriptor until its own `exec`, close-on-exec or not.
+  - If the program under test wrote in that time, the pipe still had a reader, and the program exited 70.
+  - The same window let the two tests that expect 70 with a broken pipe pass without testing anything.
+- **The fix** (`78cbb4c`). A process-wide `RwLock`, `FORKS`:
+  - It is taken shared around every start of a process in the compiler's tests: the harness's `spawn`, and the VTX-005 smoke test in `elf/mod.rs`, the only other process started in that test binary.
+  - It is taken exclusively in `reader_gone`, which makes the pipe and drops the reader.
+  - `Command::spawn` returns only after the child's `exec`, so while the lock is held exclusively no child of the process is between fork and exec, and none can be forked.
+  - The `ETXTBSY` retry takes the lock for each attempt only, not while it sleeps.
+  - A `Permit` may be held when the lock is taken, never the other way round, and nothing is taken under the lock, so there is no cycle.
+  - The lock is not reentrant, so the pipe must be made before entering `forking`. The doc comments say so.
+- **The stress test.**
+  - One thread ran the control test's program with a reader-less pipe; three other threads meanwhile ran the same program through the harness with standard error captured.
+  - The test was temporary and is not committed. It is kept in the scratch directory as `mut-010-lists/stress.rs`.
+  - The run was under `orchestration/capped`, with the old harness in a detached worktree at `7d9aff1` and the new one at `78cbb4c`:
+
+    | Harness | Runs | Killed by SIGPIPE | Exited 70 | Other | Runs started meanwhile by the other threads |
+    | --- | --- | --- | --- | --- | --- |
+    | old | 5,000 | 5,000 | 0 | 0 | 14,459 |
+    | old | 100,000 | 99,983 | 17 | 0 | 293,368 |
+    | new | 100,000 | 100,000 | 0 | 0 | 239,014 |
+
+  - At the old rate of 17 in 100,000, the chance of none in 100,000 is about e^-17.
+- **The same window in this task's own harness** (`62aa584`).
+  - The tests of a reader that has gone, in `streams.rs` and `usage.rs`, took the reading end from the started child and closed it after `spawn`. The command could write while the pipe still had a reader, even without another thread.
+  - Those tests now use `common::reader_gone()`, which makes the pipe without a reader before the start, under the same kind of lock.
+  - Every start of a process in the command's tests goes through `common::forking`: `run_in`, `shell_in`, `execute`, the internal-error child, and the stdin, full-pipe and reader-gone tests.
+  - There the expected status is the same either way, so the race could not fail a test; it could only make the test check nothing.
+
 **Measurements.** The release binary at `f4d536d`, under `orchestration/capped`, `/usr/bin/time` for wall time and peak RSS.
 
 | Run | Wall time | Peak RSS | Result |
@@ -264,6 +330,7 @@ Survivors:
   VERTEX_MEMORY_KB=9000000 orchestration/capped cargo test --release -p vertex-cli --test limit -- --ignored --nocapture
   ```
 - **Tests that need permissions** (chmod 000, read-only directories) return early when permissions are not enforced. Here they are enforced (uid 1000), so they ran.
+- **`a_worker_thread_that_cannot_start_is_an_internal_error`** returns early if `ulimit -p 1` does not stop the thread, as for root. Here it is enforced.
 - **Not tested:**
   - a signal killing `build` mid-write, which O2 allows to leave a temporary file;
   - running out of memory;
@@ -281,7 +348,7 @@ Survivors:
 
 ## Known limitations and outstanding questions
 - The ten proposed decisions above.
-- The two survivors argued above.
+- The survivors argued above: two of the first mutation run and nine of the second.
 - The peak memory of a `build` at the limit is about 5.3 GiB, and of a `check` 3.5 GiB. Section 6.3 does not specify memory.
 - `Cargo.lock` is outside the allowed paths; see "Files".
 - `compiler/diagnostics` gained public functions, an addition to VTX-004's and VTX-020's module. The differential test of VTX-009 gained an assertion.
@@ -291,7 +358,7 @@ None yet.
 
 ## Next ready tasks and blockers
 - VTX-011 (conformance, `tests/conformance/` and `examples/`) depends on this.
-- The board object of VTX-010 is the coordinator's after `main` is merged into the branch.
+- The board object of VTX-010 is the coordinator's.
 
 ## Owner approval if applicable
 None is required for the code. Whether any proposed decision should become specification text is a specification change: an RFC.
