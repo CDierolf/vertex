@@ -185,16 +185,21 @@ impl Diagnostic {
             escape_path(path),
             self.position,
             self.kind,
-            escape(&self.message, is_unsafe_on_a_terminal),
+            escape_message(&self.message),
         )
     }
 }
 
-/// The bytes of `path`, escaped for a header.
+/// The bytes of `path`, escaped as the `<path>` of a header (section 6.2,
+/// rules 1 to 3): a byte that is not part of well-formed UTF-8 as
+/// `\x{hh}`, a backslash and every character of the section's table as
+/// `\u{h}`, everything else as it is.
 ///
 /// On Linux these are the bytes of the path exactly as the operating system
-/// has them, whether or not they are UTF-8.
-fn escape_path(path: &Path) -> String {
+/// has them, whether or not they are UTF-8. The command-line tool writes a
+/// path this way wherever it names one, in a header or not.
+#[must_use]
+pub fn escape_path(path: &Path) -> String {
     let mut escaped = String::new();
     for chunk in path.as_os_str().as_encoded_bytes().utf8_chunks() {
         escaped.push_str(&escape(chunk.valid(), is_escaped_in_a_path));
@@ -203,6 +208,15 @@ fn escape_path(path: &Path) -> String {
         }
     }
     escaped
+}
+
+/// `text` escaped as the `<message>` of a header (section 6.2, rule 2):
+/// every character of the section's table but the backslash as `\u{h}`,
+/// and everything else, the backslash included, as it is. The result holds
+/// no line break, so it stays on the line it is written on.
+#[must_use]
+pub fn escape_message(text: &str) -> String {
+    escape(text, is_unsafe_on_a_terminal)
 }
 
 /// Replaces every character of `text` that `is_escaped` accepts by a

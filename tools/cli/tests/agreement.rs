@@ -99,12 +99,9 @@ fn check_and_build_agree_on_generated_sources() {
     let scratch = Scratch::new();
     let mut random = Random(0x0010_A6EE_5EED_0001);
     let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
-    for index in 0..600 {
-        let source = if index < SEEDS.len() {
-            SEEDS[index].as_bytes().to_vec()
-        } else {
-            mutated(&mut random)
-        };
+    let mut sources: Vec<Vec<u8>> = SEEDS.iter().map(|seed| seed.as_bytes().to_vec()).collect();
+    sources.extend((SEEDS.len()..600).map(|_| mutated(&mut random)));
+    for source in sources {
         scratch.write("a.vtx", &source);
         let what = String::from_utf8_lossy(&source).into_owned();
 

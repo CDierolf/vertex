@@ -15,6 +15,10 @@ use crate::ir::lower::lower;
 use crate::ir::{Program, verify};
 use crate::{lexer, parser, semantic};
 
+// The bound these tests hold programs to may not be loosened past the
+// record's margin without this line changing too.
+const _: () = assert!(CODE_PER_BYTE <= 64 && CELLS_PER_BYTE <= 4 && CONSTANT <= 512);
+
 /// About how many bytes of source each shape is given.
 const SIZE: usize = 48 * 1024;
 
@@ -196,7 +200,6 @@ fn the_densest_lines_known_keep_the_bound() {
     // 44.65. A line far below what was measured means the shapes no
     // longer test what they were written for.
     assert!(densest.0 > 40.0, "the densest line makes only {densest:?}");
-    assert!(CODE_PER_BYTE <= 64 && CELLS_PER_BYTE <= 4 && CONSTANT <= 512);
 }
 
 #[test]

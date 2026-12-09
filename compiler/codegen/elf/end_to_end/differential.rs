@@ -6,6 +6,8 @@
 //! stops (out of steps, or deeper than it follows calls) is counted and
 //! not compared. Every fourth program is also built with the alignment
 //! check of `alignment.rs` and must end the same way that way too.
+//! Every program's code is also held to the bound of ADR-0009 on code and
+//! cells for each byte of source (`codegen/x86_64/bound.rs`).
 
 use super::random::Generator;
 use super::{AT_ONCE, Run, expected_of, interpreted, lowered, run};
