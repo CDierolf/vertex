@@ -1,18 +1,13 @@
-//! Whether a slot holds something wherever it is loaded.
+//! The check of initialisation as it was first written, kept as a second
+//! opinion for the tests.
 //!
-//! The first slots of a function hold its arguments from the start. Any
-//! other slot holds something at a point of the function when every way
-//! from the start to that point passes a store to it. For each block that
-//! can be reached, this file works out the slots that hold something on
-//! entry, as the slots that do at the end of every block that can be
-//! reached and leads there, and then follows the block's own stores.
-//!
-//! The cost in memory is one bit for each slot in each block that can be
-//! reached, which is the product of two numbers that both grow with the
-//! size of a function. The cost in time is that product for each round over
-//! the blocks; see `slots_held_on_entry` for the number of rounds.
+//! For each block that can be reached it works out the set of slots that
+//! hold something on entry, as the slots that do at the end of every block
+//! that can be reached and leads there. Its memory is one bit for each
+//! slot in each block, which is why the verifier no longer uses it
+//! (issue #27).
 
-use super::{BlockId, Function, Instruction, Operation, SlotId, Terminator};
+use crate::ir::{BlockId, Function, Instruction, Operation, SlotId, Terminator};
 
 /// A set of the slots of one function, one bit each.
 #[derive(Clone, PartialEq, Eq)]
@@ -65,13 +60,20 @@ impl SlotSet {
     }
 }
 
+/// How many times this check goes through a block, each time with every
+/// slot of the function: what its time is in proportion to, to compare
+/// with the same count of the check that replaced it.
+pub(super) fn blocks_gone_through_densely(function: &Function) -> usize {
+    slots_held_on_entry(function).1
+}
+
 /// The loads that may come before every store to their slot, each as the
 /// block, the position of the instruction in it, and the slot; in the order
 /// of the function. Loads in blocks that cannot be reached are left out,
 /// and so are loads of slots the function does not have.
-pub(super) fn loads_of_empty_slots(function: &Function) -> Vec<(BlockId, usize, SlotId)> {
+pub(super) fn loads_of_empty_slots_densely(function: &Function) -> Vec<(BlockId, usize, SlotId)> {
     let mut found = Vec::new();
-    let on_entry = slots_held_on_entry(function);
+    let (on_entry, _) = slots_held_on_entry(function);
     for (index, block) in function.blocks.iter().enumerate() {
         let Some(mut held) = on_entry[index].clone() else {
             continue;
@@ -103,18 +105,23 @@ pub(super) fn loads_of_empty_slots(function: &Function) -> Vec<(BlockId, usize, 
 /// loops, which has a second only to find that out, when ways with
 /// different sets met. A jump back to a block already gone through, if it
 /// takes a slot away there, needs a further round to carry that forward.
-fn slots_held_on_entry(function: &Function) -> Vec<Option<SlotSet>> {
+///
+/// Also gives the work done: for each round, one for each block gone
+/// through, which is every block that can be reached.
+fn slots_held_on_entry(function: &Function) -> (Vec<Option<SlotSet>>, usize) {
     let mut on_entry: Vec<Option<SlotSet>> = vec![None; function.blocks.len()];
     let Some(first) = on_entry.first_mut() else {
-        return on_entry;
+        return (on_entry, 0);
     };
     let start = SlotSet::starting(function.parameter_count, function.slots.len());
     let mut held = start.clone();
     *first = Some(start);
     let order = reachable_blocks_in_order(function);
     let mut changed = true;
+    let mut gone_through = 0;
     while changed {
         changed = false;
+        gone_through += order.len();
         for &index in &order {
             let Some(entered_with) = &on_entry[index] else {
                 continue;
@@ -134,7 +141,7 @@ fn slots_held_on_entry(function: &Function) -> Vec<Option<SlotSet>> {
             }
         }
     }
-    on_entry
+    (on_entry, gone_through)
 }
 
 /// The blocks that can be reached from the first, each after the block it

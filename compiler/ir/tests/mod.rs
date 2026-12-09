@@ -4,6 +4,8 @@
 //! that a test can also build IR that breaks a rule.
 
 mod accepted;
+mod bounded;
+mod dense;
 mod initialization;
 mod rejected;
 mod robustness;
