@@ -149,7 +149,10 @@ mod tests {
     #[test]
     fn entry_bounds_are_enforced() {
         assert_eq!(write_executable(&[], 0), Err(ElfError::EntryOutsideCode));
-        assert_eq!(write_executable(&[0xc3], 1), Err(ElfError::EntryOutsideCode));
+        assert_eq!(
+            write_executable(&[0xc3], 1),
+            Err(ElfError::EntryOutsideCode)
+        );
         assert_eq!(
             write_executable(&[0xc3], usize::MAX),
             Err(ElfError::EntryOutsideCode)
@@ -190,10 +193,8 @@ mod tests {
 
             // create_new refuses an existing file or symlink. Remove only
             // the file that this test created, even when execution fails.
-            let path = std::env::temp_dir().join(format!(
-                "vertex-vtx005-smoke-{}",
-                std::process::id()
-            ));
+            let path =
+                std::env::temp_dir().join(format!("vertex-vtx005-smoke-{}", std::process::id()));
             let mut file = OpenOptions::new()
                 .write(true)
                 .create_new(true)
