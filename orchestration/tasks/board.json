@@ -200,7 +200,7 @@
       "status": "independent_review",
       "base_sha": "cf05eb8",
       "branch": "feat/VTX-019-bounded-init",
-      "head_sha": "01e43ab",
+      "head_sha": "284bacf",
       "review": null,
       "blocker": null
     },

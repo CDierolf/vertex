@@ -66,7 +66,7 @@ Nothing is sized by a product of two of these.
 - Second step: for each sixty-four slots that have a load no store dominates, passes over the blocks in the order of the graph, going through only the blocks a slot was added to. One pass where there are no loops; one more each time a jump back carries a slot to a block already passed. That is the order and the rule of the check this replaced, which went through every block with every slot in each round, so a group needs no more passes than that check needed rounds.
 
 IR lowered from a source program has no slot for the second step. A variable is stored by its declaration, which every use comes after; the slot of `&&` or `||` is stored in the block that branches; a carried operand is stored at the end of the block it was evaluated in. All three dominate their loads.
-IR written by hand can have many such slots. The time is then the number of such slots, divided by sixty-four, times the blocks, times the passes: on every function at most a fixed multiple of the time of the check it replaces, without its memory. Tests hold it to that by counting blocks gone through, not by a clock (below). The worst case is the same as before: as many such slots as blocks, or loops nested as deep as the function is long, cost the square of its size.
+IR written by hand can have many such slots. The time is then the number of such slots, divided by sixty-four, times the blocks, times the passes: on every function at most a fixed multiple of the time of the check it replaces, without its memory. Tests hold it to that by counting blocks gone through, not by a clock (below). The worst case is the same as before, and it is the cube of the size, not the square: the slots can be as many as the blocks, and so can the passes, when a chain of jumps back carries a slot one block further in each pass. The reviewer measured that shape (below).
 
 The first version of the second step did not have this property, and the review found it: see "Review findings".
 
@@ -77,7 +77,7 @@ Proposed here, for the reviewer to rule on:
 
 1. **The old check stays in the tree as test code** (`compiler/ir/tests/dense.rs`). It is the only other complete implementation of the rule that takes invalid IDs, and it is the one already reviewed. It is compiled only for tests.
 2. **Sixty-four slots at a time in the second step.** One slot at a time is simpler and was the first version here. It was measured at 145 s for 20,000 hand-written diamonds in an unoptimised build, against 2 s now. The memory is the same order either way: one word for each block.
-3. **The second step is quadratic in time on IR written by hand.** See "Known limitations". The issue asks for bounded allocation; I did not find an exact method that also bounds this time without the machinery of SSA construction, and no compiler input reaches it.
+3. **The second step is not linear in time on IR written by hand: the square of the size without loops, up to the cube with them, as the old check was.** See "Known limitations". The issue asks for bounded allocation; I did not find an exact method that also bounds this time without the machinery of SSA construction, and no compiler input reaches it.
 
 ## Exact test commands and observed results
 Host: Linux 7.0.0-43, x86-64, Rust 1.100.1.
@@ -122,7 +122,7 @@ Unoptimised build, same order of rows: 108 ms to 38 ms; 4.91 s to 222 ms; 161 ms
 Read with care:
 
 - The first two rows are the shape of lowered source. They are what a user of the compiler can cause.
-- Rows three and four are the shape that needs the second step for every slot. No source program lowers to it. Optimised, the new check takes the same time as the old there. Unoptimised it is nine to twelve times slower: it goes through the blocks once for each 64 slots with a call for each block, where the old check ran one tight loop over words. That is a fixed factor of the unoptimised build, not growth: the count of blocks gone through is the same in both builds.
+- Rows three and four are the shape that needs the second step for every slot. No source program lowers to it. Optimised, the new check takes the same time as the old there. Unoptimised it is slower by a factor that rose with size in every measurement: 4, 9 and 12 times at 5,000, 20,000 and 100,000 slots here, and 12, 16 and 18 times in the reviewer's measurement of a wide shape without loops (3.14 s against 0.20 s at 6,400 slots and 200,001 blocks). The work counted is the same as the old check's there (80,000,200 blocks gone through on both sides, in the reviewer's count), so the difference is the cost of each step: a call for each block and each target, where the old check ran one tight loop over words and had a fixed cost for each block that weighs less as the slots grow. The reviewer's judgement is that the ratio approaches a constant for each operation; no measurement shows where it stops.
 - The last row has nothing to check. The 12 MiB and 10 ms are the graph and the dominators, which are now always built.
 
 The shapes from the review, timed with the reviewer's own program (the check alone, optimised unless marked):
@@ -170,7 +170,7 @@ So 82 changes that apply, 72 caught. The 10 that are not give the same answers:
 | All 64 bits start empty whatever the size of the group | The bits beyond the group belong to no load |
 | The way up in the forest is not shortened | The lowest block above is still found, by a longer way. Time only |
 | A target with the same turn as the block counts as later | Only a block that jumps to itself has such a target, and it gains nothing from itself |
-| Every target that grows is left for the next pass | Each pass then takes one step; the same answers in more passes. Time only, and no test measures passes |
+| Every target that grows is left for the next pass | The same answers in more passes: a target inside the range of the pass is still gone through in it, one beyond it waits for the next. Time only, and no test measures passes; the reviewer built this one and measured it linear |
 | A block gone through stays marked | It is gone through again in later passes and groups, which adds nothing. Time only, within the bound the tests hold |
 | Every block in a pass is gone through, grown or not | The same, which is what the old check did in each round. Time only, within the bound |
 
@@ -188,10 +188,11 @@ Nothing is skipped.
 - **Arithmetic.** `u64::MAX >> (64 - slots)` has `slots` from 1 to 64 because a group is a non-empty chunk of at most 64. `1 << bit` has `bit` below 64 for the same reason. The mutation "a group of 65" overflows and is caught.
 
 ## Known limitations and outstanding questions
-1. **Time of the second step on hand-written IR** is the slots that need it, divided by 64, times the blocks, times the passes: the same worst case as the old check, the square of the size when there are as many such slots as blocks (row four of the first table, 1.5 s; the malformed rows of the second). Nothing the compiler accepts as input produces that IR, and a verifier that is given IR from elsewhere would be a new interface with its own review.
-2. **The unoptimised build is about ten times slower than the old check on that shape** (33.4 s for row four). Tests do not run that size.
+1. **Time of the second step on hand-written IR** is the slots that need it, divided by 64, times the blocks, times the passes: the same worst case as the old check. Without loops that is the square of the size when there are as many such slots as blocks (row four of the first table, 1.5 s; the malformed rows of the second). With loops the passes can grow with the blocks too, which makes it the cube: on the reviewer's chain of n blocks that each jump back one block, with n/31 slots, 20,000, 40,000 and 80,000 blocks took 0.96 s, 7.9 s and 56 s, where the old check took 12.9 s, 60.7 s and more than the 300 s the reviewer allowed. Nothing the compiler accepts as input produces that IR, and a verifier that is given IR from elsewhere would be a new interface with its own review.
+2. **The unoptimised build is 4 to 18 times slower than the old check where every slot needs the second step**, more at larger sizes in every measurement (33.4 s for row four). Tests do not run that size. Giving the graph a slice of targets for each block would make a step cheaper; not done.
 3. **The dominators are computed even when no slot needs them**, about 10 ms for 200,000 blocks.
 4. **Three time-only mutations of the passes survive** (table above).
+5. **The count the tests bound is blocks gone through, not blocks looked at.** A pass also looks at the flag of every block in its range. That is one byte for a block where the old check read every word of it, so the bound on time still holds, but no test sees this part: on the reviewer's chain, 6.6 million blocks are gone through and about 4 thousand million flags looked at.
 
 ## Review findings and resolution
 ### Cross-check before this pull request (same vendor)
@@ -219,7 +220,17 @@ What it ran: the five checks (265 + 3 tests at that revision); `dominators.rs` r
 
 While replacing the queue I made and caught one mistake of my own: a block with two targets behind it had only the earlier one covered by the next pass. The comparison with the old check on random functions failed at once. `01e43ab` keeps both ends of what the next pass must cover, and three mutations of exactly that are caught.
 
-`2da9ae4..` goes back to the same reviewer before merge.
+### Reviewer agent: same-vendor agent review of `a2fe056`
+The same reviewer reviewed `2da9ae4..a2fe056`. Verdict: **approved, with suggestions that do not block**. It found its three findings fixed, the new second step exact (its 13 hand cases, and all 27,783 functions of 3 blocks and 234,256 of 4 blocks, agree with the old check and each satisfies the bound on work), no block left marked when the passes end, the merge of `main` to change nothing under `initialization/` or `ir/tests/`, and memory unchanged by the fix and linear. It ran the five checks (322 + 3 tests). Its timings, optimised, are 1 to 2 times the old check's and do not grow with size; unoptimised, 2.7 and 3.6 times on the staircase. It agrees with the reasons for the four new surviving mutations. It did not rerun the mutation lists and did not re-measure the source-program table.
+
+| Severity | Finding | Disposition |
+| --- | --- | --- |
+| Should fix | The worst case is the cube of the size, not the square as the module documentation and this handoff said: a chain of blocks that each jump back one block needs as many passes as blocks. Both checks are cubic there, so it is no regression | Confirmed. The documentation of the module, the time section, decision 3 and limitation 1 are corrected |
+| Note | "Nine to twelve times" and "not growth" for the unoptimised build: it measured 12, 16 and 18 times, rising | Confirmed. The numbers and the wording are corrected; limitation 2 |
+| Note | A function added to `tests/dense.rs` had been put between another function and its documentation | Confirmed. Moved |
+| Note | The count of blocks gone through leaves out the flags a pass looks at | Confirmed and recorded as limitation 5. No count was added |
+
+The commit that makes these corrections changes two comments in the code and no behaviour; it goes back to the same reviewer for confirmation before merge.
 
 ## Next ready tasks and blockers
 - VTX-010 (command-line integration) depends on this task and on VTX-009; VTX-018 has merged.
