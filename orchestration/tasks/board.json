@@ -57,11 +57,11 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "ChatGPT",
       "acceptance": "Workspace builds; formatter, lint and test commands run in Linux CI; module interfaces documented.",
-      "status": "backlog",
-      "base_sha": null,
-      "branch": null,
-      "head_sha": null,
-      "review": null,
+      "status": "independent_review",
+      "base_sha": "2939768",
+      "branch": "feat/VTX-003-workspace-ci",
+      "head_sha": "d9bbb3b",
+      "review": "Pending: ChatGPT's independent review of the VTX-003 pull request.",
       "blocker": null
     },
     {
