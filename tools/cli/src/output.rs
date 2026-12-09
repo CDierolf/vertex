@@ -103,8 +103,9 @@ impl Drop for Temporary {
 }
 
 /// Names of the form `.vertex-<process>-<16 hexadecimal digits>.tmp`, the
-/// digits drawn from the random keys the standard library takes from the
-/// operating system for each [`RandomState`].
+/// digits a hash keyed by a new [`RandomState`] each time: the standard
+/// library takes its keys from the operating system once for each thread
+/// and changes them for every new one.
 fn random_names() -> impl Iterator<Item = OsString> {
     let process = std::process::id();
     std::iter::repeat_with(move || {

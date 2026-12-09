@@ -169,6 +169,27 @@ mod tests {
     }
 
     #[test]
+    fn a_program_code_generation_refuses_is_an_internal_error() {
+        // No source within the limit can do this (ADR-0009); a frame of
+        // 268,435,454 cells, about 270 MB of IR, is refused (VTX-009).
+        let source = b"fn main() -> i64 {\n    return 0\n}\n";
+        let mut lowered = front_end(source, lower).expect("checked");
+        lowered.program.functions[0]
+            .slots
+            .resize(268_435_454, Type::I64);
+
+        let failure = generate(&lowered);
+
+        let Err(Failure::Internal(text)) = failure else {
+            panic!("not an internal error: {failure:?}");
+        };
+        assert!(
+            text.starts_with("code generation failed: function f0 needs a stack frame"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn the_size_limit_is_the_first_phase_of_both() {
         let mut source = b"fn main() -> i64 { return 0 }\n//".to_vec();
         source.resize(vertex_compiler::lexer::MAX_SOURCE_BYTES + 1, b'x');
