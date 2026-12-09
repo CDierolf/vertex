@@ -40,7 +40,7 @@ Gaps:
   <path>:<line>:<column>: error[<kind>]: <message>
   ```
 
-  `<path>` is the source path as given on the command line. `<line>` and `<column>` are 1-based and locate the first byte of the diagnostic's span. `<column>` counts bytes from the start of the line. `<kind>` is an identifier from O8. `<message>` and any lines after the header (source snippet, underline) are not normative.
+  `<path>` is the source path as given on the command line, escaped as described under "Amendment: escapes" below. `<line>` and `<column>` are 1-based and locate the first byte of the diagnostic's span. `<column>` counts bytes from the start of the line. `<kind>` is an identifier from O8. `<message>` and any lines after the header (source snippet, underline) are not normative.
   Position reported for each required error class:
 
   | Error | Position |
@@ -63,6 +63,23 @@ Gaps:
 The first draft of this ADR left the identifier as an open question and deferred the list to VTX-004. It is fixed here instead, because the lexer and parser (VTX-004 and VTX-006, primary Claude) and the type checker (VTX-007, primary ChatGPT) must agree on the list before either writes a test. Points that O4 and O5 did not settle are settled in the specification alongside it: the position of an inserted terminator and of end of file (sections 2.4 and 3.1); the one syntax error that is reported at the start of the statement rather than at the unexpected token (section 3.1); which operand a type mismatch points at, and that an expression containing an error causes no further diagnostic (section 4.2); and the four phases O5 refers to, which are decoding, lexing, parsing and checking, each over the whole file (section 6.2).
 
 O2 and O7 were narrowed after ChatGPT's review of pull request #8 at `359d0ab`. O2 had promised that no temporary file remains after a failure "for any reason", which a killed process or a failed removal cannot honour. O7 had promised `check` the same exit statuses as `build`, although `build` alone can fail on its output or in the back end.
+
+### Amendment: escapes (2026-12-08)
+O4 as accepted said that `<path>` is the path as given. A path is untrusted text: `a<ESC>[2J.vtx` would put a terminal escape sequence into every diagnostic, a line break in a path would forge a second header line, and a bidirectional override would show text in another order than it has. ChatGPT asked for escaping in its review of pull request #8, the lexer (VTX-004) implemented it, and its review of pull request #14 accepted that and asked for a precise contract that also tells a file name containing escape-like text from an escaped character. This amendment is that contract; the normative text is specification section 6.2, "Escapes in a diagnostic".
+
+- A byte of the path that is not part of a well-formed UTF-8 sequence is written `\x{hh}`, two lowercase hexadecimal digits.
+- The backslash, the control characters, the line and paragraph separators, the bidirectional and deprecated formatting characters and the zero-width and invisible characters, as listed in the specification, are written `\u{h}`: the code point in lowercase hexadecimal without leading zeros.
+- Everything else is written unchanged.
+- The same character rule applies to `<message>` and to any further line of a diagnostic, except that a backslash is kept there. O4 says that this text is not normative; that now means its wording. How it is escaped is part of the contract.
+- "The bytes of the path" is meant for Linux, the only target of v0.1, where a path is a sequence of bytes. Another target needs its own sentence when it is added.
+
+The backslash is escaped so that the mapping can be read back: a backslash in the output always begins an escape, so no two paths are written alike. Two alternatives were set aside. Leaving the backslash alone is what VTX-004 first did, and it makes `a\u{1b}` ambiguous. Writing a backslash as two backslashes also reads back, but adds a second escape form for no gain; with `\u{5c}` there is one form for characters and one for bytes.
+
+A message is different: it is not normative and nobody reads it back, and the lexer quotes the offending character in it. A user who types a stray `\` should read ``unexpected character `\` ``, not `\u{5c}`. So a backslash in a message is kept, and only the characters that are unsafe on a terminal are escaped there.
+
+The list is not an attempt to make different paths look different. No list can do that (letters of different scripts look alike), and Unicode has more invisible characters than the ones listed. Its purposes are the three above: one header line, no terminal control sequence or reordering, and a written path that reads back.
+
+The list of characters is closed and written out, so that it does not change with the version of Unicode a compiler was built against. A later version of the specification may add to it.
 
 ## Rationale
 - Replace-on-success is what every mainstream compiler does; the kit's "do not destroy previously existing output" is fully honoured by O2.

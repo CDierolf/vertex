@@ -21,6 +21,7 @@
 mod tests;
 
 use std::fmt;
+use std::path::Path;
 
 /// A place in a source file.
 ///
@@ -157,31 +158,55 @@ impl Diagnostic {
     /// The header line of specification section 6.2, without a line break:
     /// `<path>:<line>:<column>: error[<kind>]: <message>`.
     ///
-    /// `path` is the source path as the user gave it. Characters of the path
-    /// and of the message that could break the line or mislead the reader
-    /// are written as `\u{..}` escapes: control characters, the line and
-    /// paragraph separators, and invisible or bidirectional formatting
-    /// characters. The result is therefore always one line, and cannot carry
-    /// a terminal escape sequence or reordered text taken from a file name
-    /// or from source text.
+    /// `path` is the source path as the user gave it. The path and the
+    /// message are escaped as section 6.2 lays down, so the result is always
+    /// one line, cannot carry a terminal escape sequence or reordered text
+    /// taken from a file name or from source text, and still determines the
+    /// path exactly:
+    ///
+    /// - a byte of the path that is not part of well-formed UTF-8 is written
+    ///   `\x{hh}`, with two hexadecimal digits;
+    /// - a control character, a line or paragraph separator, and an
+    ///   invisible or bidirectional formatting character are written
+    ///   `\u{h}`, the code point in hexadecimal without leading zeros;
+    /// - a backslash of the path is written `\u{5c}`, so that a backslash
+    ///   in the written path always begins an escape; a backslash of the
+    ///   message is kept, because a message is not read back and should
+    ///   show a character of the source as it was typed;
+    /// - everything else is written as it is.
     #[must_use]
-    pub fn header(&self, path: &str) -> String {
+    pub fn header(&self, path: &Path) -> String {
         format!(
             "{}:{}: error[{}]: {}",
-            escape_unsafe(path),
+            escape_path(path),
             self.position,
             self.kind,
-            escape_unsafe(&self.message),
+            escape(&self.message, is_unsafe_on_a_terminal),
         )
     }
 }
 
-/// Replaces every character of `text` that [`is_unsafe_in_a_header`] by a
+/// The bytes of `path`, escaped for a header.
+///
+/// On Linux these are the bytes of the path exactly as the operating system
+/// has them, whether or not they are UTF-8.
+fn escape_path(path: &Path) -> String {
+    let mut escaped = String::new();
+    for chunk in path.as_os_str().as_encoded_bytes().utf8_chunks() {
+        escaped.push_str(&escape(chunk.valid(), is_escaped_in_a_path));
+        for byte in chunk.invalid() {
+            escaped.push_str(&format!("\\x{{{byte:02x}}}"));
+        }
+    }
+    escaped
+}
+
+/// Replaces every character of `text` that `is_escaped` accepts by a
 /// `\u{..}` escape.
-fn escape_unsafe(text: &str) -> String {
+fn escape(text: &str, is_escaped: fn(char) -> bool) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {
-        if is_unsafe_in_a_header(character) {
+        if is_escaped(character) {
             escaped.push_str(&format!("\\u{{{:x}}}", u32::from(character)));
         } else {
             escaped.push(character);
@@ -190,12 +215,21 @@ fn escape_unsafe(text: &str) -> String {
     escaped
 }
 
-/// Whether `character` could split a header line, hide text or reorder it.
+/// Whether `character` is written as an escape in a path: the table of
+/// specification section 6.2.
 ///
-/// Covers the control characters (C0, DEL and C1), the line and paragraph
-/// separators, the zero-width and invisible formatting characters, and the
-/// bidirectional marks, embeddings, overrides and isolates.
-fn is_unsafe_in_a_header(character: char) -> bool {
+/// The backslash is on it so that the written path can be read back without
+/// ambiguity.
+fn is_escaped_in_a_path(character: char) -> bool {
+    character == '\\' || is_unsafe_on_a_terminal(character)
+}
+
+/// Whether `character` could split a line of a diagnostic, hide text or
+/// reorder it: the control characters (C0, DEL and C1), the line and
+/// paragraph separators, the zero-width and invisible formatting
+/// characters, the bidirectional marks, embeddings, overrides and isolates,
+/// and the deprecated formatting characters next to them.
+fn is_unsafe_on_a_terminal(character: char) -> bool {
     character.is_control()
         || matches!(
             character,
@@ -203,7 +237,7 @@ fn is_unsafe_in_a_header(character: char) -> bool {
                 | '\u{200b}'..='\u{200f}'
                 | '\u{2028}'..='\u{202e}'
                 | '\u{2060}'..='\u{2064}'
-                | '\u{2066}'..='\u{2069}'
+                | '\u{2066}'..='\u{206f}'
                 | '\u{feff}'
         )
 }
