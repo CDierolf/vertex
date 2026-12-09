@@ -1,18 +1,13 @@
-//! Whether a slot holds something wherever it is loaded.
+//! The check of initialisation as it was first written, kept as a second
+//! opinion for the tests.
 //!
-//! The first slots of a function hold its arguments from the start. Any
-//! other slot holds something at a point of the function when every way
-//! from the start to that point passes a store to it. For each block that
-//! can be reached, this file works out the slots that hold something on
-//! entry, as the slots that do at the end of every block that can be
-//! reached and leads there, and then follows the block's own stores.
-//!
-//! The cost in memory is one bit for each slot in each block that can be
-//! reached, which is the product of two numbers that both grow with the
-//! size of a function. The cost in time is that product for each round over
-//! the blocks; see `slots_held_on_entry` for the number of rounds.
+//! For each block that can be reached it works out the set of slots that
+//! hold something on entry, as the slots that do at the end of every block
+//! that can be reached and leads there. Its memory is one bit for each
+//! slot in each block, which is why the verifier no longer uses it
+//! (issue #27).
 
-use super::{BlockId, Function, Instruction, Operation, SlotId, Terminator};
+use crate::ir::{BlockId, Function, Instruction, Operation, SlotId, Terminator};
 
 /// A set of the slots of one function, one bit each.
 #[derive(Clone, PartialEq, Eq)]
@@ -69,7 +64,7 @@ impl SlotSet {
 /// block, the position of the instruction in it, and the slot; in the order
 /// of the function. Loads in blocks that cannot be reached are left out,
 /// and so are loads of slots the function does not have.
-pub(super) fn loads_of_empty_slots(function: &Function) -> Vec<(BlockId, usize, SlotId)> {
+pub(super) fn loads_of_empty_slots_densely(function: &Function) -> Vec<(BlockId, usize, SlotId)> {
     let mut found = Vec::new();
     let on_entry = slots_held_on_entry(function);
     for (index, block) in function.blocks.iter().enumerate() {

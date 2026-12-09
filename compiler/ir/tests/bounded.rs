@@ -1,0 +1,298 @@
+//! The check of initialisation at sizes and in shapes that the small
+//! tests do not reach, and against the check it replaced.
+//!
+//! These call the check itself and not the verifier, so that a function
+//! may name slots and blocks that do not exist without the verifier's
+//! other rules getting in the way.
+
+use super::dense::loads_of_empty_slots_densely;
+use super::*;
+use crate::ir::initialization::loads_of_empty_slots;
+
+/// A function of random stores, loads and jumps, larger than
+/// `random_function` makes them, and with numbers of slots and blocks that
+/// name nothing. The values are not defined: the check does not look.
+fn random_graph(random: &mut Random) -> Function {
+    let most = if random.chance(3) { 150 } else { 6 };
+    let slots = 1 + random.below(most);
+    let blocks = 1 + random.below(40);
+    // One number beyond the slots and one beyond the blocks.
+    let slot = |random: &mut Random| random.below(slots + 1);
+    let target = |random: &mut Random| BlockId(random.below(blocks + 1));
+    let made = (0..blocks).map(|_| {
+        let mut instructions = Vec::new();
+        for _ in 0..random.below(6) {
+            let slot = slot(random);
+            instructions.push(if random.chance(3) {
+                store(slot, 0)
+            } else {
+                load(0, slot)
+            });
+        }
+        let terminator = match random.below(5) {
+            0 => ret(0),
+            1 | 2 => Terminator::Jump(target(random)),
+            _ => Terminator::Branch {
+                condition: ValueId(0),
+                if_true: target(random),
+                if_false: target(random),
+            },
+        };
+        block(instructions, terminator)
+    });
+    let made = made.collect();
+    Function {
+        name: "random".to_string(),
+        // Sometimes more parameters than slots.
+        parameter_count: if random.chance(2) {
+            random.below(slots + 2)
+        } else {
+            0
+        },
+        return_type: I64,
+        slots: vec![I64; slots],
+        blocks: made,
+    }
+}
+
+#[test]
+fn the_check_agrees_with_the_one_it_replaced_on_random_functions() {
+    let mut random = Random(0x0B0D_ED5E_ED12_3457);
+    let (mut clean, mut faulty, mut reports) = (0, 0, 0);
+    for _ in 0..30_000 {
+        let function = random_graph(&mut random);
+        let expected = loads_of_empty_slots_densely(&function);
+
+        let found = loads_of_empty_slots(&function);
+
+        assert_eq!(found, expected, "{function:?}");
+        clean += usize::from(expected.is_empty());
+        faulty += usize::from(!expected.is_empty());
+        reports += expected.len();
+    }
+    assert!(
+        clean >= 3_000,
+        "only {clean} functions had nothing to report"
+    );
+    assert!(
+        faulty >= 15_000,
+        "only {faulty} functions had a load to report"
+    );
+    assert!(reports >= 100_000, "only {reports} loads were reported");
+}
+
+/// Where the functions of [`diamonds`] store to their slots.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stores {
+    /// In the block that branches, as a declaration does.
+    BeforeTheBranch,
+    /// In both blocks the branch leads to.
+    OnBothWays,
+    /// In one of the two only.
+    OnOneWay,
+}
+
+/// A function with `count` slots and, for each, a block that branches to
+/// two blocks that meet again in the next: `3 * count + 1` blocks. The last
+/// block loads every slot, the first slot last.
+fn diamonds(count: usize, stores: Stores) -> Function {
+    let mut blocks = Vec::new();
+    for slot in 0..count {
+        let (first, next) = (3 * slot, 3 * slot + 3);
+        let stored = |wanted: bool| {
+            if wanted {
+                vec![integer(0, 1), store(slot, 0)]
+            } else {
+                Vec::new()
+            }
+        };
+        let mut head = stored(stores == Stores::BeforeTheBranch);
+        head.push(boolean(1, true));
+        blocks.push(block(head, branch(1, first + 1, first + 2)));
+        blocks.push(block(stored(stores != Stores::BeforeTheBranch), jump(next)));
+        blocks.push(block(stored(stores == Stores::OnBothWays), jump(next)));
+    }
+    let loads = (0..count).rev().map(|slot| load(0, slot)).collect();
+    blocks.push(block(loads, ret(0)));
+    Function {
+        name: "diamonds".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; count],
+        blocks,
+    }
+}
+
+#[test]
+fn a_function_shaped_like_a_source_program_with_20_000_variables_is_checked() {
+    // Every store dominates its load, as the store of a declaration does.
+    let function = diamonds(20_000, Stores::BeforeTheBranch);
+    assert_eq!(function.blocks.len(), 60_001);
+
+    assert_eq!(loads_of_empty_slots(&function), []);
+}
+
+#[test]
+fn stores_on_both_ways_are_enough_for_each_of_2_000_slots() {
+    // No store dominates its load here, so each slot takes a walk.
+    let function = diamonds(2_000, Stores::OnBothWays);
+
+    assert_eq!(loads_of_empty_slots(&function), []);
+}
+
+#[test]
+fn a_store_on_one_way_only_is_reported_for_each_of_2_000_slots() {
+    let count = 2_000;
+    let function = diamonds(count, Stores::OnOneWay);
+
+    let found = loads_of_empty_slots(&function);
+
+    // The last block loads the slots from the last to the first.
+    let last = BlockId(3 * count);
+    let expected: Vec<_> = (0..count)
+        .map(|index| (last, index, SlotId(count - 1 - index)))
+        .collect();
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn many_slots_and_few_blocks_and_few_slots_and_many_blocks() {
+    // 100,000 slots in one block: the first half stored and then loaded,
+    // the second half loaded and then stored.
+    let slots = 100_000;
+    let mut instructions = Vec::new();
+    for slot in 0..slots / 2 {
+        instructions.extend([store(slot, 0), load(0, slot)]);
+    }
+    for slot in slots / 2..slots {
+        instructions.extend([load(0, slot), store(slot, 0)]);
+    }
+    let wide = Function {
+        name: "wide".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; slots],
+        blocks: vec![block(instructions, ret(0))],
+    };
+    // Two instructions for each slot of the first half come before.
+    let position = |slot: usize| slots + 2 * (slot - slots / 2);
+    let expected: Vec<_> = (slots / 2..slots)
+        .map(|slot| (BlockId(0), position(slot), SlotId(slot)))
+        .collect();
+    assert_eq!(loads_of_empty_slots(&wide), expected);
+
+    // 200,000 blocks in a row and two slots: one stored in the first
+    // block, one never. Both are loaded in the last.
+    let blocks = 200_000;
+    let mut row = vec![block(vec![store(0, 0)], jump(1))];
+    row.extend((2..blocks).map(|next| block(Vec::new(), jump(next))));
+    row.push(block(vec![load(0, 0), load(0, 1)], ret(0)));
+    let long = Function {
+        name: "long".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; 2],
+        blocks: row,
+    };
+    assert_eq!(
+        loads_of_empty_slots(&long),
+        [(BlockId(blocks - 1), 1, SlotId(1))]
+    );
+}
+
+#[test]
+fn a_store_in_a_dominating_block_counts_however_the_ways_between_wind() {
+    // b0 stores s0 and enters a loop of b1 and b2 that b3 leaves; s1 is
+    // stored inside the loop only, after its load.
+    let function = Function {
+        name: "loop".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; 2],
+        blocks: vec![
+            block(vec![store(0, 0)], jump(1)),
+            block(vec![load(0, 0), load(0, 1)], branch(0, 2, 3)),
+            block(vec![store(1, 0), load(0, 1)], jump(1)),
+            block(vec![load(0, 0), load(0, 1)], ret(0)),
+        ],
+    };
+
+    assert_eq!(
+        loads_of_empty_slots(&function),
+        [(BlockId(1), 1, SlotId(1)), (BlockId(3), 1, SlotId(1))]
+    );
+}
+
+/// `count` slots, each loaded in the last of a row of blocks, with a store
+/// to it on one of two ways round each block of the row: the way the
+/// branch names second when `second` is set. Nothing is stored on the
+/// other way, so every load is wrong, whichever way is followed first.
+fn one_way_stores(count: usize, second: bool) -> Function {
+    let mut blocks = Vec::new();
+    for slot in 0..count {
+        let (storing, next) = (2 * slot + 1, 2 * slot + 2);
+        let (if_true, if_false) = if second {
+            (next, storing)
+        } else {
+            (storing, next)
+        };
+        blocks.push(block(Vec::new(), branch(0, if_true, if_false)));
+        blocks.push(block(vec![store(slot, 0)], jump(next)));
+    }
+    let loads = (0..count).map(|slot| load(0, slot)).collect();
+    blocks.push(block(loads, ret(0)));
+    Function {
+        name: "ways".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; count],
+        blocks,
+    }
+}
+
+#[test]
+fn a_group_of_slots_is_followed_the_same_whichever_way_is_taken_first() {
+    // 63, 64 and 65 slots: one short of a group, a full group, and one over.
+    for count in [1, 63, 64, 65, 128, 129, 200] {
+        for second in [false, true] {
+            let function = one_way_stores(count, second);
+            let last = BlockId(2 * count);
+            let expected: Vec<_> = (0..count).map(|slot| (last, slot, SlotId(slot))).collect();
+
+            assert_eq!(
+                loads_of_empty_slots(&function),
+                expected,
+                "{count} {second}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_slot_that_reaches_a_block_only_by_many_jumps_back_is_still_found() {
+    // b0 stores nothing and branches to b1 and the last block. b1 stores s0
+    // and the blocks after it follow one another, so s0 is stored on the
+    // way down. The last block jumps back to the one before it, that one to
+    // the one before, and so on: s0 is empty all the way back up to b2.
+    let count = 200;
+    let mut blocks = vec![block(Vec::new(), branch(0, 1, count - 1))];
+    blocks.push(block(vec![store(0, 0)], jump(2)));
+    for index in 2..count {
+        let back = if index == 2 { 2 } else { index - 1 };
+        let forward = if index == count - 1 { back } else { index + 1 };
+        blocks.push(block(vec![load(0, 0)], branch(0, forward, back)));
+    }
+    let function = Function {
+        name: "back".to_string(),
+        parameter_count: 0,
+        return_type: I64,
+        slots: vec![I64; 1],
+        blocks,
+    };
+
+    let expected: Vec<_> = (2..count)
+        .map(|index| (BlockId(index), 0, SlotId(0)))
+        .collect();
+    assert_eq!(loads_of_empty_slots(&function), expected);
+    assert_eq!(loads_of_empty_slots_densely(&function), expected);
+}
