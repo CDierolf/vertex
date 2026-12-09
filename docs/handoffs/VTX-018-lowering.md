@@ -8,9 +8,6 @@ Base SHA: see `orchestration/tasks/board.json`, field `base_sha` of VTX-018
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-018 (the commit that holds the code; this file is committed after it)
 Status: `independent_review`
 
-## Board
-This branch does not change `orchestration/tasks/board.json` yet. VTX-018 depends on VTX-007 and VTX-008, which are merged but are marked `done` only by pull request #28, and `check_board.py` does not let a task leave `backlog` before that. When #28 has merged I will merge `main` into this branch and add the board entry in a commit that touches nothing else.
-
 ## Scope and acceptance criteria
 Board: "Checked programs lower to IR that the verifier accepts: typed locals, control flow, calls, short circuit and definite return."
 
@@ -107,7 +104,7 @@ Host: Linux 7.0.0-43, x86-64, Rust 1.100.1.
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | clean |
 | `cargo test --workspace --locked` | 299 compiler tests and 3 command-line tests pass (248 before this task) |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | clean |
-| `python3 -I orchestration/check_board.py` | 18 tasks valid; see "Board" below |
+| `python3 -I orchestration/check_board.py` | 19 tasks valid |
 
 Every test lowers through `lexer`, `parser` and `semantic::check`, requires `ir::verify` to accept the result, and requires the side table to fit: a range for each function, equal to that of its definition; a range for each instruction and terminator, not empty and inside the function's; and none for anything the program does not have.
 
