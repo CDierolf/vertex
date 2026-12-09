@@ -25,7 +25,7 @@ The task was added to the board by this change. The specification guardian asked
 - `orchestration/tasks/board.json` and its reading copy: this task; VTX-010 now depends on it.
 
 ## Decisions (accepted vs proposed)
-ADR-0009 is `Proposed` in this revision. It becomes `Accepted` in a later commit of this branch, once the guardian and the reviewer have confirmed the revision that holds their corrections, and only then does the branch merge.
+ADR-0009 was `Proposed` up to `ec4331b`, the revision the guardian and the reviewer confirmed. The commit after it sets it to `Accepted`, by the coordinator, with the last corrections of both; the branch merges only when both have confirmed that commit.
 
 ## Exact test commands and observed results
 - The test that failed first: the first commit of the branch, `d87f590`, added the row `source-too-large` to the specification's table and nothing to the compiler. `orchestration/checks.sh` there: `FAIL  test`, from `diagnostics::tests::kinds_match_the_table_in_the_specification_file`. The reviewer saw the same failure when it applied the row in its own copy.
@@ -46,7 +46,7 @@ The limit bounds the size of the compiler's input before any stage runs. It does
 - `compiler/lexer/mod.rs` describes the decoding phase as reporting invalid UTF-8; that is still what the lexer does. Where the size check lives is VTX-010's choice.
 
 ## Review findings and resolution
-In the record, under "Review", and on pull request #37 in full.
+In the record, under "Review", and on pull request #37 in full: two passes by each agent, at `29f2ead` and at `ec4331b`.
 
 ## Next ready tasks and blockers
 VTX-010 is ready when this merges. Its validation list is in the record.

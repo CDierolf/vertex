@@ -1,10 +1,10 @@
 # ADR-0009 — Source size limit
-Status: Proposed
-Date: 2026-12-09 (proposed)
+Status: Accepted
+Date: 2026-12-09 (proposed and accepted)
 Authors: Claude (Claude Code; coordinator session; task VTX-020)
-Reviewers: Claude specification guardian agent and Claude reviewer agent, both at `29f2ead` (same-vendor agent reviews, not independent ones): no objection with corrections, and changes requested. Their findings are in this revision; see "Review" at the end.
-Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Decision and review process"). The record changes which files are v0.1 programs, so it is a foundational change and is accepted the way the first row of the table in `.claude/skills/vertex-rfc/SKILL.md` says: after a specification guardian's report of exactly what changes for a user of the language and a reviewer agent's approval of the record. It is an ADR and not an RFC because it answers a case the specification did not decide, met while implementing (the third row), as ADR-0008 did. The owner is told when it is accepted and may overrule it.
-Decision evidence (PR and reviewed SHA): pull request #37; none accepted yet
+Reviewers: Claude specification guardian agent: no objection with corrections at `29f2ead` and again at `ec4331b`. Claude reviewer agent: changes requested at `29f2ead`, approved at `ec4331b` with suggestions that did not block. Both are same-vendor agent reviews, not independent ones. Their findings are in this record; see "Review" at the end.
+Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"). The record changes which files are v0.1 programs, so it is a foundational change and is accepted the way the first row of the table in `.claude/skills/vertex-rfc/SKILL.md` says: after a specification guardian's report of exactly what changes for a user of the language and a reviewer agent's approval of the record. It is an ADR and not an RFC because it answers a case the specification did not decide, met while implementing (the third row), as ADR-0008 did. The owner is told when it is accepted and may overrule it.
+Decision evidence (PR and reviewed SHA): pull request #37, where both agents' reports are posted in full. The guardian's report and the reviewer's approval are of `ec4331b`; CI passed both jobs on it. Accepted by the coordinator session on 2026-12-09 in the commit that follows `ec4331b`, which makes the corrections the two asked for at `ec4331b` and sets this header, and which both were asked to confirm before the merge.
 Supersedes: none. Amends ADR-0006: O8 gains a fourteenth kind, and the phases of O5 no longer each run "over the whole file", since decoding may stop at the limit. Amends a consequence of ADR-0003: a byte-order mark is `invalid-token` at 1:1 only in a file within the limit.
 
 ## Question
@@ -42,16 +42,18 @@ The most bytes of code for one item of the IR:
 | `/` and `%` | 73 and 69 |
 | call | 26, and 8 for each argument |
 | jump, branch, return | 5, 21, 12 |
+| the start of a function | 11, and 7 or 14 for each parameter |
 | an operand kept across a later operand that contains `&&` or `\|\|` | 28 more (a store and a reload), at most once for each operand |
 
 Charge each item to one token of the source.
 A binary operator then costs at most 73 + 28 = 101 bytes, `&&` or `||` 68, a comma 36, the name of a callee 26, and the first token of an operand at most 26.
 A binary operator is always followed by the first token of an operand, so any two bytes of source next to each other make at most 127 bytes of code.
+The start of a function stays under 36 bytes for each byte of its declaration.
 That is **at most 63.5 bytes of code for each byte of source**, plus a few hundred bytes that do not depend on the source (the start code and the trap routines), and at most **2 slots and values for each byte of source**.
 Nothing grows faster than the source: a call costs by its arguments and a prologue by its parameters, padding is at most 8 bytes, each operand is kept at most once, unreachable code makes none, and the language has no inlining, no generic code and no construct that the compiler repeats.
 
 Measurements agree with the bound and come nowhere near it.
-The author's, on `e683f82`, optimised build, Rust 1.100.1, with a scratch test that is not in the repository; the reviewer reran them, got the same numbers, and added the first row and the last two.
+The author's, on `e683f82`, optimised build, Rust 1.100.1, with a scratch test that is not in the repository; the reviewer reran them, got the same numbers, added the first row and the row of the call of 200 arguments, and counted the slots and values of the `&&` row.
 Each line is repeated in `main`.
 
 | Line | Code bytes per source byte | Slots and values per source byte |
@@ -118,7 +120,7 @@ Each is weighed against the requirements and against the ordered priorities of `
 ## Rationale
 - It is the only alternative that meets all six requirements. The boundary is a number in the specification; both commands see it; a second implementation rejects the same files.
 - **Why 16 MiB.** With Z1, reaching a limit of the code generator needs more than 128 bytes of code, or more than 16 slots and values, for each byte of source. The bound under "Context" is 63.5 and 2: a factor of 2.0 on the code and 8 on the frame, by argument. The measurements are 44.65 and 1.48: factors of 2.9 and 10.8. At 32 MiB the bound leaves under one percent (64 needed, 63.5 and a constant shown), and 16 MiB is the largest power of two with a margin that is argued and not only measured.
-- **Why not smaller.** The largest v0.1 programs that exist are the compiler's own measurements, which are generated: up to 10.1 MB (80,000 functions of eight parameters that call each other, in the measurement of VTX-009). A limit of 8 MiB would refuse that one, and a program must be one file in v0.1, so a generator has nowhere else to put its output. 16 MiB is some 400,000 lines of 40 bytes. The case for 8 MiB is memory: it would keep every build at the limit under about 5 GiB.
+- **Why not smaller.** The largest v0.1 programs that exist are the compiler's own measurements, which are generated: up to 10.1 MB (80,000 functions of eight parameters that call each other, in the measurement of VTX-009). A limit of 8 MiB would refuse that one, and a program must be one file in v0.1, so a generator has nowhere else to put its output. 16 MiB is some 400,000 lines of 40 bytes. The case for 8 MiB is memory: it would keep every build measured at the limit under about 5 GiB.
 - **Why not larger for its own sake.** Starting low is the safe direction (Z5): raising the limit breaks no program, lowering it would. The limit also bounds what a hostile source file can make the compiler do, though the number was not chosen for that and the bound is not small: at the limit about 6 s and 6 GiB for the program that makes the most code, and about 9 GiB by the reviewer's estimate for the one that needs the most memory.
 - **A new kind, and not `invalid-token` or `syntax`.** No token and no rule of the grammar is at fault, and a tool that reads the kind should be able to tell "this file is too large" from "this file has an error in it". ADR-0008 kept the list of kinds as it was because its check was a parsing check; this one is not a check of any phase that existed.
 - **Position 1:1, and alone.** There is no place in the file that is wrong. 1:1 is what `missing-main` uses for an error that belongs to the file as a whole. Being the only error of such a file lets the compiler stop reading at the limit; a rule that also required the first invalid byte of a file of any length would make it read all of it. O5 holds as written: the error is in the first phase and at the first position.
@@ -147,7 +149,7 @@ For VTX-010, which implements Z2 to Z4:
 - A file far beyond the limit, sparse so that it costs no disk, is rejected the same way without being read whole.
 - With a source over the limit and an output path that cannot be written, `build` exits 1 and reports nothing about the output.
 - These sources are generated by the tests, as the nesting tests generate theirs; no fixture of 16 MiB is committed.
-- The premises of the bound: a test of the largest encoding of each item of the IR, against the table under "Context".
+- The premises of the bound: a test of the largest encoding of each item of the IR and of the start of a function, against the table under "Context".
 - The bound itself: code at most 64 bytes for each byte of source and a constant, and at most 4 slots and values, asserted on the lines of the table, on lines with kept operands and arguments on the stack, on `else if` chains, and on every program the existing random generators make.
 - A build at the limit of the line `x=x/1/1…`, which needs about 6 GiB: ignored by default, with its measured cost recorded. It builds and does not run the program.
 
@@ -160,4 +162,6 @@ The specification guardian reported what changes for a user of the language (the
 
 The reviewer agreed with the decision and the number, reran both tables with the same results, found no program denser than 44.65 bytes of code for each byte of source and nothing that grows faster than the source, and requested changes: the memory at the limit was understated, since the program that needs the most memory is not the densest (P2); the argument for the bound left out kept operands and calls, and a bound can be read off the generator, which it supplied (P3); the validation did not cover those cases or the premises (P3); Z4 made no exception for running out of memory (P3); and four small inaccuracies (P4).
 
-All of these are in this revision.
+All of these are in the revision both then read, `ec4331b`.
+
+At `ec4331b` the guardian had no objection once two more corrections were made: the specification's line on decision authority named a range that took in ADR-0007, which is only proposed, and this record cited a section of GOVERNANCE.md by a name it does not have. The reviewer approved, with suggestions that did not block: one sentence credited it with two rows of the table that are the author's (P3), the table of the bound left out the start of a function (P4), and "every build at the limit" should say "every build measured" (P4). It reran the three deliberate changes of the handoff and the checks. These corrections are in the commit that accepts the record.

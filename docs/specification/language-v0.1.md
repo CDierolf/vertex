@@ -1,7 +1,7 @@
 # Vertex language v0.1 — bootstrap specification
 
 Status: Accepted for the v0.1 bootstrap compiler.
-Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0008, the Claude coordinator for ADR-0009. Each record names its own.
+Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009. Each record names its own.
 Decision records: ADR-0002 to ADR-0006, ADR-0008 and ADR-0009 in `docs/decisions/`.
 
 This document and `grammar.ebnf` are normative.
@@ -372,9 +372,9 @@ The phases, in order, each over the whole file, except that decoding need not go
 3. parsing: `syntax`;
 4. checking: every other kind.
 
-A file longer than the limit has that one error and no other (Z3).
-Its length is the number of bytes the source contains, not a size the file system reports, and the compiler decides on the first 16,777,217 bytes: it need not read or examine anything after them.
 So a stray `@` on the last line is reported before a syntax error on the first, and an absent `main` (1:1) is reported before any other checking error.
+A file longer than the limit has that one error and no other (Z3).
+The length of a source file is the number of bytes the source contains, not a size the file system reports, and the compiler decides on the first 16,777,217 bytes: it need not read or examine anything after them.
 Each negative conformance fixture contains exactly one error, and tests assert only the path, position and kind of the first header line.
 
 ### 6.3 Compiler exit status
