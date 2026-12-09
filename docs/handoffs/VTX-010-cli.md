@@ -7,7 +7,7 @@ Branch: `feat/VTX-010-cli`
 Base SHA: `1252f9f` (`origin/main` when the task started)
 Head SHA: the commit that adds this revision of the file; the last commit of code and tests is `0e67d5b`
 Tests-first SHA: `633e08e`
-Status: in review. The coordinator merged `main` into the branch (`a838ef6`) and set the board object (`6018ab4`). This revision adds the follow-up: the gaps of a second mutation run, and a race in VTX-009's harness that CI found on this branch.
+Status: in review. The coordinator merged `main` into the branch (`a838ef6`) and set the board object (`6018ab4`). This revision adds the follow-up: the gaps of a second mutation run, and a race in VTX-009's harness that CI found on this branch. A later revision adds the coordinator's run of the mutation list and a probe written from the specification.
 
 ## Scope and acceptance criteria
 Board: "vertex check and build; diagnostic failures leave no new artifact; direct ELF output."
@@ -114,6 +114,11 @@ Nothing touches the output path before step 5. A rejected program therefore exit
 **Gaps in the specification.** These are the questions above, plus two:
 - 6.3 says nothing about `check` or `build` when standard error cannot be written.
 - O4 specifies escapes only for diagnostic headers and messages, not for the command's other lines.
+
+Three more, from the probe below. The command's behaviour in each is the conservative reading; none is among the ten above:
+- 6.2 puts an invalid encoding at "the first byte at which the source stops being valid UTF-8". When the lead byte is valid and a later byte is not (`C3 28`, `E2 82` at the end of the file, `ED A0 80`, `F0 80 80 80`), that could be the lead byte or the byte after it. The lexer, not this task, decides it: it reports the lead byte.
+- 6.1 says the output is executable "subject to the umask". The command creates it with mode 0777, so a umask that masks the execute bits (0177) gives an output that cannot be run. The specification does not say whether that is acceptable.
+- `build <rejected source>` without `-o` is a usage error, status 2, and the source is not read. 6.3 does not say whether 1 or 2 comes first when both apply; item 1 above covers the form of the command line, not this order.
 
 If any proposed decision is accepted, it may belong in 6.1 or 6.3 through `.claude/skills/vertex-rfc/SKILL.md`. I changed no specification text.
 
@@ -305,6 +310,21 @@ Survivors that remain, argued as equivalent:
   - Those tests now use `common::reader_gone()`, which makes the pipe without a reader before the start, under the same kind of lock.
   - Every start of a process in the command's tests goes through `common::forking`: `run_in`, `shell_in`, `execute`, the internal-error child, and the stdin, full-pipe and reader-gone tests.
   - There the expected status is the same either way, so the race could not fail a test; it could only make the test check nothing.
+
+**The coordinator's own run of the list, at `c4aa31e`.** The 28 mutations above, from the same list, unchanged, with `orchestration/mutate.py --tests "-p vertex-cli"` in a detached scratch worktree: 19 caught, 9 survived, the same nine. `orchestration/checks.sh` at `c4aa31e`, run by the coordinator: all six pass, with the counts above. CI on `eabd780`: both jobs succeeded.
+
+**A probe written from the specification**, by a prober agent that had not seen the change, on `6018ab4`. Between `6018ab4` and this revision only tests, the test harnesses and this file changed, so what it ran is the code under review.
+- **Order.** It wrote its expected results from the specification before it read anything under `tools/cli/`, `compiler/` or this file. 32 command cases were added after the first full run, still before it read any of that code.
+- **Cases: 1,134.** 797 sources, each run as `check` and as `build` (1,594 runs), and 337 cases of the command line, the file system, paths, the streams and sizes. Every run was under `orchestration/capped`.
+  - 100 of the sources are seeded random programs whose exit status it computed with its own evaluator: 82 return, 17 divide by zero, 1 overflows.
+  - All 14 kinds of diagnostic, with 6 to 133 sources each.
+  - Sizes: 16,777,216 bytes accepted and one more rejected, a sparse file of 1 TiB, `/dev/zero`, and a FIFO that is fed without end.
+- **Result: 1,134 of 1,134 agree, and it reports no finding.** On the first run 24 of 1,102 disagreed, none by a fault of the command:
+  - 3 were its own expectations: a `let` without its `;`, a generator that let a shadowing `let` change a variable's type, and an output built under umask 0177 that it expected to run.
+  - 21 were its harness: `timeout`, which `orchestration/capped` goes through, exits 125 when an argument is not UTF-8. Those paths are now made inside the shell, still under `capped`.
+- **Besides the cases.** 300 mutants of valid programs: each gave status 0 or 1, the header form, the same standard error from `check` and `build`, and no panic text. The 1,892 runs of the small cases gave the same result on the debug binary. It also ran eight builds at once to one output path and a write failure made with `RLIMIT_FSIZE`, four runs outside the count, and reports no finding from them. Ten shapes of program at 5,000, 20,000 and 80,000 units grew linearly, 80,000 units in 0.1 to 0.37 s.
+- **Not tried by the probe.** The densest program at the limit (6 to 9 GiB, over the cap); SIGKILL during a build, a full disk, a read-only file system; running as root; stack exhaustion.
+- Its expectations, cases and results are in the session's scratch directory, `probe-010-tools/`, not in the repository. It named three gaps of the specification, listed with the gaps above.
 
 **Measurements.** The release binary at `f4d536d`, under `orchestration/capped`, `/usr/bin/time` for wall time and peak RSS.
 
