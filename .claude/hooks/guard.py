@@ -5,6 +5,11 @@ inside agents (see .claude/settings.json), with the call as JSON on standard
 input. Exit status 2 refuses the command and gives the reason on standard
 error; status 0 lets it through.
 
+It follows `cd` and `git -C` to know which checkout a git command works
+in, filling in variables the command line itself assigns; where it cannot
+read the directory it does not know the branch and lets the command
+through.
+
 It reads the command as text, so it is a guard against mistakes and not a
 security boundary: the rules of record are GOVERNANCE.md and the rulesets
 of the repository. It does not read programs in other languages (a Python
@@ -150,11 +155,51 @@ def command_words(segment):
     return words
 
 
-def directory_after(words, directory):
-    """Where the shell is after a `cd`, when that can be read off the text."""
-    if len(words) == 2 and words[0] == "cd" and "$" not in words[1]:
-        return os.path.normpath(os.path.join(directory, os.path.expanduser(words[1])))
-    return directory
+ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(\S*)")
+VARIABLE = re.compile(r"\$(\w+)|\$\{(\w+)\}")
+
+
+def expanded(word, variables):
+    """A word with its variables filled in, from what the command line
+    itself assigned and then from the environment. None when one is not
+    known or the word holds something else for the shell to work out."""
+    def value(found):
+        name = found.group(1) or found.group(2)
+        known = variables.get(name, os.environ.get(name))
+        return known if known is not None else found.group(0)
+    word = VARIABLE.sub(value, word)
+    return None if "$" in word or "`" in word else word
+
+
+def assigned(segment, variables):
+    """Records what a command that is only assignments (`S=/tmp/x`) sets."""
+    found = [ASSIGNMENT.fullmatch(word) for word in segment.split()]
+    if found and all(found):
+        for one in found:
+            variables[one.group(1)] = expanded(one.group(2), variables)
+        for name in [name for name, value in variables.items() if value is None]:
+            del variables[name]
+
+
+def joined(directory, path):
+    """A path taken from a directory. None, for "not known", when the path
+    is not known, or is relative to a directory that is not."""
+    if path is None:
+        return None
+    path = os.path.expanduser(path)
+    if os.path.isabs(path):
+        return os.path.normpath(path)
+    return None if directory is None else os.path.normpath(os.path.join(directory, path))
+
+
+def directory_after(words, directory, variables):
+    """Where the shell is after a command: somewhere else after a `cd`, and
+    not known (None) when the `cd` cannot be read off the text."""
+    if not words or words[0] != "cd":
+        return directory
+    if len(words) != 2 or words[1] == "-":
+        return None
+    return joined(directory, expanded(words[1], variables))
 
 
 def branch_of(directory):
@@ -169,15 +214,16 @@ def branch_of(directory):
     return found.stdout.strip() or None if found.returncode == 0 else None
 
 
-def git_parts(words, directory):
-    """For a git command: the directory it works in, its subcommand and the
-    words after it. None for another command."""
+def git_parts(words, directory, variables=None):
+    """For a git command: the directory it works in (None when that is not
+    known), its subcommand and the words after it. None for another
+    command."""
     if not words or os.path.basename(words[0]) != "git":
         return None
     rest = words[1:]
     while rest and rest[0].startswith("-"):
         if rest[0] == "-C" and len(rest) > 1:
-            directory = os.path.normpath(os.path.join(directory, rest[1]))
+            directory = joined(directory, expanded(rest[1], variables or {}))
         takes_value = rest[0] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
         rest = rest[2:] if takes_value else rest[1:]
     if not rest:
@@ -202,14 +248,15 @@ def push_refusal(arguments, on_main):
     return None
 
 
-def git_refusal(words, directory, branch_at, in_agent):
-    parts = git_parts(words, directory)
+def git_refusal(words, directory, branch_at, in_agent, variables):
+    parts = git_parts(words, directory, variables)
     if parts is None:
         return None
     directory, subcommand, arguments = parts
 
     def on_main():
-        return branch_at(directory) == "main"
+        # Where the directory is not known, neither is its branch.
+        return directory is not None and branch_at(directory) == "main"
 
     if subcommand == "push":
         return AGENT if in_agent else push_refusal(arguments, on_main)
@@ -272,14 +319,16 @@ def refusal(command, directory=".", branch_at=branch_of, in_agent=False):
     """Why a command is refused, or None when it may run."""
     command = without_text(command)
     limited_before = False
+    variables = {}
     for segment in segments(command):
+        assigned(segment, variables)
         words = command_words(segment)
-        reason = git_refusal(words, directory, branch_at, in_agent) or gh_refusal(
+        reason = git_refusal(words, directory, branch_at, in_agent, variables) or gh_refusal(
             " ".join(words), in_agent
         )
         if reason:
             return reason
-        directory = directory_after(words, directory)
+        directory = directory_after(words, directory, variables)
         capped = bool(CAPPED.search(segment)) or (
             limited_before and re.search(r"(^|\s)timeout\s", segment) is not None
         )
@@ -311,8 +360,22 @@ CASES = [
     ("git push origin $(git branch --show-current)", "main", True),
     ("git push origin HEAD", "feat/x", False),
     ("git push origin --tags", "main", False),
-    ("cd /somewhere && git push -q", "main", True),
-    ("(cd /somewhere && git push)", "main", True),
+    ("cd /main-checkout && git push -q", "main", True),
+    ("(cd /main-checkout && git push)", "main", True),
+    ("cd /scratch/wt && git commit -m 'fix: x'", "main", False),
+    ("cd /scratch/wt && cd sub && git commit -m 'fix: x'", "main", False),
+    ("S=/scratch; cd $S/wt && git -c user.name='Claude Opcode' commit -q -m 'fix: x'", "main", False),
+    ("S=/scratch && cd ${S}/wt && git merge --no-edit origin/main", "main", False),
+    ("S=/main-checkout; cd $S && git commit -m 'fix: x'", "main", True),
+    ("cd $NO_SUCH_VARIABLE_OF_THE_GUARD/wt && git commit -m 'fix: x'", "main", False),
+    ("cd $NO_SUCH_VARIABLE_OF_THE_GUARD && cd sub && git commit -m 'fix: x'", "main", False),
+    ("cd $NO_SUCH_VARIABLE_OF_THE_GUARD && cd /main-checkout && git commit -m 'fix: x'", "main", True),
+    ("cd $NO_SUCH_VARIABLE_OF_THE_GUARD && git push --force", "main", True),
+    ("cd $NO_SUCH_VARIABLE_OF_THE_GUARD && cargo test", "main", True),
+    ("git -C /scratch/wt commit -m 'fix: x'", "main", False),
+    ("git -C /main-checkout commit -m 'fix: x'", "feat/x", False),
+    ("git -C $NO_SUCH_VARIABLE_OF_THE_GUARD/wt merge feat/x", "main", False),
+    ("S=/scratch; git -C $S/wt commit -m 'fix: x'", "main", False),
     ("git commit -m 'fix: x'", "main", True),
     ("git -c user.name='Claude Opcode' commit -q -m 'docs: x'", "main", True),
     ("git -c user.name=\"Claude Opcode\" commit -q -m \"docs: x\"", "main", True),
@@ -404,12 +467,18 @@ CASES = [
 ]
 
 
+def branch_in_a_case(directory, branch):
+    """The branch of a directory in the cases: the session's directory and
+    `/main-checkout` are on the branch the case names, any other on another."""
+    return branch if directory in (".", "/main-checkout") else "feat/elsewhere"
+
+
 def self_test():
     failures = []
     for case in CASES:
         command, branch, expected = case[:3]
         in_agent = len(case) > 3 and case[3]
-        found = refusal(command, ".", lambda _directory, branch=branch: branch, in_agent)
+        found = refusal(command, ".", lambda directory, branch=branch: branch_in_a_case(directory, branch), in_agent)
         if (found is not None) != expected:
             failures.append((command, branch, expected, in_agent))
     for command, branch, expected, in_agent in failures:
