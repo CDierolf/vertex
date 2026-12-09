@@ -17,7 +17,7 @@
 //! | Checking | [`semantic`], [`types`] | a syntax tree | a checked program | VTX-007 |
 //! | Lowering and verification | [`ir`] | a checked program | verified IR | VTX-008 |
 //! | Code generation | [`codegen::x86_64`] | verified IR | machine code | VTX-005, VTX-009 |
-//! | Executable writing | [`codegen::elf`] | machine code | the bytes of an ELF64 file | VTX-005 |
+//! | Executable writing | [`codegen::elf`] | machine code | the bytes of an ELF64 file | VTX-005, VTX-009 |
 //!
 //! A stage that rejects a program reports through [`diagnostics`].
 //!
