@@ -14,8 +14,11 @@
 //! and a backend may forget every value at the end of a block.
 //!
 //! Types are checked in every block, whether or not it can be reached. A
-//! value whose own definition is wrong has no type, and using it is not a
-//! second error.
+//! value has no type when its definition cannot give one: a load of a slot
+//! that does not exist, or a call of a function that does not exist. Using
+//! such a value is not a second error. An operator fixes the type of its
+//! result whatever its operands are, so the result of an operation with a
+//! wrong operand keeps that type and is checked where it is used.
 
 use super::initialization::loads_of_empty_slots;
 use super::{
