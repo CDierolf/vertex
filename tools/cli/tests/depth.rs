@@ -6,10 +6,11 @@
 //! stack, set to 64 KiB. Both are less than the stages need for these
 //! programs in an unoptimised build, so the work must run on a thread whose
 //! stack the command sets itself. What this pins is "enough for the deepest
-//! accepted program, whatever the process limit and the default": a worker
-//! stack of 64 KiB fails it, 1 MiB passes. The 16 MiB of `STACK_BYTES` is a
-//! margin above that, not something a test can pin, since the parser
-//! accepts no deeper program.
+//! accepted program, whatever the process limit and the default". Measured
+//! by mutation at `7d9aff1`: a worker stack of 64, 256 or 512 KiB fails it;
+//! 1 MiB and 3 MiB pass. The 16 MiB of `STACK_BYTES` is a margin above
+//! that, not something a test can pin, since the parser accepts no deeper
+//! program.
 //!
 //! A thread that cannot be started is an internal error, status 3.
 
