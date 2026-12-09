@@ -7,7 +7,7 @@
 //! - a [`Position`] is a 1-based line and a 1-based column, the column
 //!   counted in bytes from the start of the line;
 //! - a [`Diagnostic`] has a [`Kind`], a position and a message, and the kind
-//!   is one of the thirteen identifiers in the table of that section;
+//!   is one of the fourteen identifiers in the table of that section;
 //! - its header line is `<path>:<line>:<column>: error[<kind>]: <message>`;
 //! - the kind identifiers are normative and the message text is not.
 //!
@@ -56,9 +56,11 @@ impl fmt::Display for Position {
 ///
 /// The list is the table in section 6.2 of the specification, in the same
 /// order. Adding, removing or renaming a kind is a specification change
-/// (ADR-0006 O8).
+/// (ADR-0006 O8; ADR-0009 added the first).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
+    /// A source file longer than the limit of section 2.1 (ADR-0009).
+    SourceTooLarge,
     /// Invalid UTF-8, a character that is not allowed where it stands, a
     /// malformed number, or a character that begins no token.
     InvalidToken,
@@ -90,7 +92,8 @@ pub enum Kind {
 
 impl Kind {
     /// Every kind, in the order of the specification's table.
-    pub const ALL: [Kind; 13] = [
+    pub const ALL: [Kind; 14] = [
+        Kind::SourceTooLarge,
         Kind::InvalidToken,
         Kind::IntegerOutOfRange,
         Kind::Syntax,
@@ -110,6 +113,7 @@ impl Kind {
     #[must_use]
     pub const fn identifier(self) -> &'static str {
         match self {
+            Kind::SourceTooLarge => "source-too-large",
             Kind::InvalidToken => "invalid-token",
             Kind::IntegerOutOfRange => "integer-out-of-range",
             Kind::Syntax => "syntax",

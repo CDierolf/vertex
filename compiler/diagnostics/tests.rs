@@ -5,7 +5,8 @@ use std::ops::RangeInclusive;
 use std::path::Path;
 
 /// The kind identifiers of specification section 6.2, in table order.
-const SPECIFIED: [&str; 13] = [
+const SPECIFIED: [&str; 14] = [
+    "source-too-large",
     "invalid-token",
     "integer-out-of-range",
     "syntax",

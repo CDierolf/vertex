@@ -226,12 +226,34 @@
       "blocker": null
     },
     {
+      "id": "VTX-020",
+      "title": "Source size limit: decision and specification text",
+      "depends_on": [
+        "VTX-009"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0009-source-size-limit.md",
+        "docs/specification/language-v0.1.md",
+        "compiler/diagnostics/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "ADR-0009 answers what check and build do with a program too large for code generation, and is accepted the way GOVERNANCE.md requires of a foundational change: a specification guardian's report of what changes for a user, a reviewer agent's approval of the record, and a report to the owner. The specification gains its text and the compiler's list of diagnostic kinds gains source-too-large in the same change, so that the two never differ. No behaviour is implemented: that is VTX-010.",
+      "status": "independent_review",
+      "base_sha": "e683f82",
+      "branch": "docs/adr-0009-source-size-limit",
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
       "id": "VTX-010",
       "title": "Compiler CLI integration",
       "depends_on": [
         "VTX-009",
         "VTX-018",
-        "VTX-019"
+        "VTX-019",
+        "VTX-020"
       ],
       "allowed_paths": [
         "tools/cli/",
