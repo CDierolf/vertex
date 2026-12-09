@@ -28,6 +28,9 @@ a shared target directory can hand a mutant to the next test run of a clean
 checkout.
 
 Every test run has limits on memory, time, build jobs and test threads.
+The first run, without a mutation, builds everything and may take up to
+four times `--seconds`; a whole list takes many minutes. Start it in the
+background and read its output when it ends.
 
 What is printed for each mutation:
 
@@ -71,10 +74,13 @@ def refuse_unless_scratch():
 
 
 def restore(root):
-    """Puts every tracked file back. Signals wait until it is done."""
-    for number in STOPPING:
-        signal.signal(number, signal.SIG_IGN)
-    subprocess.run(["git", "checkout", "-q", "--", "."], cwd=root, check=True)
+    """Puts every tracked file back. A signal that arrives meanwhile is
+    held, not lost: it stops the run as soon as the files are back."""
+    signal.pthread_sigmask(signal.SIG_BLOCK, STOPPING)
+    try:
+        subprocess.run(["git", "checkout", "-q", "--", "."], cwd=root, check=True)
+    finally:
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, STOPPING)
 
 
 def file_to_mutate(root, name):
@@ -179,7 +185,6 @@ def main():
         for mutation, path in zip(mutations, paths):
             name = mutation["name"]
             restore(root)
-            listen_for_stops()
             original = path.read_text(encoding="utf-8")
             if original.count(mutation["old"]) != 1 or mutation["old"] == mutation["new"]:
                 print(f"NOAPPLY   {name}", flush=True)

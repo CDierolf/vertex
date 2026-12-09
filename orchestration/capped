@@ -16,6 +16,9 @@
 # where systemd can make a scope for the user (a cgroup). Elsewhere, and in
 # addition, it is on the address space of each process: tests that start
 # processes of their own can then use it several times over.
+#
+# Exit status: the command's own; 124 when the time ran out; 143 or 137
+# when the whole tree was stopped for its memory.
 set -eu
 if [ "$#" -eq 0 ]; then
     echo "usage: orchestration/capped COMMAND [ARGUMENT]..." >&2
@@ -28,8 +31,10 @@ seconds=${VERTEX_SECONDS:-600}
 ulimit -v "$memory"
 if command -v systemd-run >/dev/null 2>&1 &&
     systemd-run --user --scope --quiet -p MemoryMax=64M -- true >/dev/null 2>&1; then
-    exec nice -n 10 systemd-run --user --scope --quiet \
-        -p "MemoryMax=${memory}K" -p MemorySwapMax=0 -- \
-        timeout --kill-after=10 "$seconds" "$@"
+    # timeout is outside the scope, so that a tree stopped for its memory
+    # is not reported with the status of a time-out.
+    exec nice -n 10 timeout --kill-after=10 "$seconds" \
+        systemd-run --user --scope --quiet \
+        -p "MemoryMax=${memory}K" -p MemorySwapMax=0 -- "$@"
 fi
 exec nice -n 10 timeout --kill-after=10 "$seconds" "$@"

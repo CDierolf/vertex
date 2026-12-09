@@ -47,7 +47,7 @@ board says a task can start
 
 ## Guards
 
-- `.claude/hooks/guard.py` runs before every shell command, also inside agents, and refuses: a forced push; a push or commit to `main`; a merge without `--squash` and `--match-head-commit`; a change to the rulesets; code this repository builds run without limits; and, inside an agent, any push, pull request, comment or merge. Its cases are in the file and run in CI, where it is also run once the way Claude Code runs it. If the guard itself fails, it lets the command through and says so.
+- `.claude/hooks/guard.py` runs before every shell command, also inside agents, and refuses: a forced push; a push or commit to `main`; a merge without `--squash` and `--match-head-commit`; a change to the rulesets; code this repository builds run without limits; and, inside an agent, any push, pull request, comment or merge. Its cases are in the file and run in CI, where it is also run once the way Claude Code runs it. If the guard itself fails, it lets the command through and says so. It tells an agent from the coordinator by the `agent_id` that Claude Code puts in a hook's input for agents; the documentation implies, and does not say, that the main session never has one.
 - `.claude/hooks/session_start.py` tells every new session where the board stands and which worktrees hold uncommitted changes.
 - `orchestration/capped` limits memory (of the whole tree of processes where systemd offers a scope, of each process elsewhere), time, build jobs and test threads for one command. `orchestration/checks.sh` is the checks, capped, in the checkout's own build directory. `orchestration/mutate.py` runs mutations only in a clean scratch worktree with a detached HEAD, only on tracked files inside it, and restores it.
 - The hooks are run with `/usr/bin/python3`. Where that does not exist they do not run, and nothing else replaces them.
@@ -59,7 +59,7 @@ The guards read commands as text. They stop mistakes, and they are not a securit
 
 Until 2026-12-09 every change was reviewed by a model from a different vendor. Now author and reviewer are both Claude. A fresh context removes the author's assumptions, but not a blind spot the two share, and nothing here may be described as independent review.
 
-What stands in for the second vendor, and is part of the merge gate for code:
+What stands in for the second vendor. The first four are conditions of the merge for code (`GOVERNANCE.md`, and line 8 of the gate in `vertex-merge`); the last two are not conditions:
 1. expected results written by hand before the implementation exists;
 2. a second computation of each answer, written from the specification by an agent that has not read the implementation, wherever the output has a meaning that can be computed another way;
 3. a mutation check, so that the tests themselves are tested;

@@ -7,8 +7,10 @@ error; status 0 lets it through.
 
 It reads the command as text, so it is a guard against mistakes and not a
 security boundary: the rules of record are GOVERNANCE.md and the rulesets
-of the repository. Where it cannot tell, it lets the command through, and
-if it fails itself it lets the command through and says so.
+of the repository. It does not read programs in other languages (a Python
+script that starts `cargo test` passes). Where it cannot tell, it lets the
+command through. If it fails itself it exits with status 1: Claude Code
+then shows its message and runs the command.
 
     python3 -I .claude/hooks/guard.py --self-test
 """
@@ -54,6 +56,16 @@ BUILT = re.compile(r"(target[^/\s]*|\$\{?CARGO_TARGET_DIR\}?)/(debug|release)/\S
 CAPPED = re.compile(r"orchestration/(capped|checks\.sh|mutate\.py)(?=\s|$)")
 WRAPPERS = {"env", "nice", "time", "timeout", "command", "exec", "nohup", "stdbuf", "setsid"}
 SHELLS = {"sh", "bash", "zsh", "dash"}
+KEYWORDS = {"if", "then", "elif", "else", "do", "while", "until"}
+# Programs that run the command given to them as arguments.
+RUNNERS = {
+    "perf", "valgrind", "strace", "ltrace", "hyperfine", "xargs", "ionice", "taskset",
+    "gdb", "watch", "parallel", "chrt", "numactl", "heaptrack",
+}
+# Programs whose quoted argument is a command line of its own.
+RUN_THEIR_TEXT = {"hyperfine", "watch"}
+SEPARATOR = r"&&|\|\||[;|\n]"
+LIMITS_MEMORY = re.compile(r"ulimit\s+(\S+\s+)*?-\w*v(\s|$)")
 WRITE_METHOD = re.compile(
     r"(-X|--method)[ =]*(POST|PUT|PATCH|DELETE)(?=\s|$)|\s(-f|-F|--field|--raw-field|--input)(?=\s|=|$)",
     re.IGNORECASE,
@@ -62,42 +74,69 @@ OUTWARD_GH = re.compile(
     r"^gh\s+(pr\s+(merge|create|comment|close|reopen|edit|review|ready)|"
     r"issue\s+(create|comment|close|reopen|edit|delete)|release\s|repo\s+(edit|delete|rename|create))"
 )
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1([^\n]*)\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1([^\n]*)\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE)
 QUOTED = re.compile(r"'([^']*)'|\"((?:[^\"\\]|\\.)*)\"")
+
+
+def simple_command_before(text):
+    """The words of the simple command that a position in a command line
+    is inside of, from its program on."""
+    return command_words(re.split(SEPARATOR + r"|\$\(|`|\(", text)[-1])
 
 
 def without_text(command):
     """The command without the text it only carries: the bodies of here
-    documents, and quoted strings of several words. A quoted string that a
-    shell is told to run (`sh -c '...'`, `eval '...'`), or that holds a
-    command substitution, is kept."""
-    command = HEREDOC.sub(lambda found: found.group(3), command)
+    documents, and quoted strings of several words. Kept as commands are a
+    here document fed to a shell, a quoted string that a shell or another
+    program is told to run (`sh -c '...'`, `eval '...'`, `hyperfine '...'`,
+    `git rebase -x '...'`), and one that holds a command substitution."""
+    original = command
 
-    def replace(found):
+    def here_document(found):
+        program = simple_command_before(original[: found.start()])
+        feeds_a_shell = bool(program) and os.path.basename(program[0]) in SHELLS
+        return found.group(3) + ("\n" + found.group(4) if feeds_a_shell else "")
+
+    command = HEREDOC.sub(here_document, original)
+
+    def quoted(found):
         inner = found.group(1) if found.group(1) is not None else found.group(2)
         before = command[: found.start()].rstrip()
-        runs = re.search(r"(^|\s)(-\w*c|eval)$", before) is not None
+        whole = re.split(SEPARATOR + r"|\$\(|`|\(", before)[-1]
+        program = command_words(whole)
+        name = os.path.basename(program[0]) if program else ""
+        last = before.split()[-1] if before.split() else ""
+        runs = (
+            re.search(r"(^|[\s;&|(])(\S*/)?(sh|bash|zsh|dash)(\s+-\w+)*\s+-\w*c$", before) is not None
+            or last == "eval"
+            or name in RUN_THEIR_TEXT
+            or (name == "git" and last in ("-x", "--exec"))
+        )
+        if runs and CAPPED.search(whole):
+            # Everything the quoted text runs is under the same limits.
+            return " " + re.sub("(" + SEPARATOR + ")", r"\1 orchestration/capped ", inner) + " "
         substitutes = found.group(2) is not None and re.search(r"\$\(|`", inner) is not None
         if runs or substitutes:
             return " " + inner + " "
         return inner if not re.search(r"\s", inner) else "TEXT"
 
-    return QUOTED.sub(replace, command)
+    return QUOTED.sub(quoted, command)
 
 
 def segments(command):
     """The simple commands of a command line, split where the shell would."""
-    parts = re.split(r"&&|\|\||[;|\n]|\$\(|`", command)
+    parts = re.split(SEPARATOR + r"|\$\(|`", command)
     return [part.strip(" \t(){}!") for part in parts if part.strip(" \t(){}!")]
 
 
 def command_words(segment):
     """The words of a simple command from the program on: variable
-    assignments and the commands that only run another are left off."""
+    assignments, the shell's own words (`do`, `then`) and the commands that
+    only run another are left off."""
     words = segment.split()
     while words:
         word = words[0]
-        if re.fullmatch(r"[A-Za-z_]\w*=\S*", word):
+        if re.fullmatch(r"[A-Za-z_]\w*=\S*", word) or word in KEYWORDS or CAPPED.search(word):
             words = words[1:]
         elif os.path.basename(word) in SHELLS and len(words) > 1 and re.fullmatch(r"-\w*c", words[1]):
             words = words[2:]
@@ -203,12 +242,30 @@ def runs_built_code(words):
         return False
     if BUILT.search(words[0]):
         return True
-    if os.path.basename(words[0]) != "cargo":
-        return False
-    rest = words[1:]
-    while rest and (rest[0].startswith("-") or rest[0].startswith("+")):
-        rest = rest[2:] if rest[0] in CARGO_OPTIONS_WITH_A_VALUE else rest[1:]
-    return bool(rest) and rest[0] in HEAVY
+    program = os.path.basename(words[0])
+    if program == "cargo":
+        rest = words[1:]
+        while rest and (rest[0].startswith("-") or rest[0].startswith("+")):
+            rest = rest[2:] if rest[0] in CARGO_OPTIONS_WITH_A_VALUE else rest[1:]
+        return bool(rest) and rest[0] in HEAVY
+    if program in RUNNERS:
+        return runs_it_somewhere(words[1:])
+    if program == "find":
+        starts = [at for at, word in enumerate(words) if word in ("-exec", "-execdir", "-ok", "-okdir")]
+        return bool(starts) and runs_it_somewhere(words[starts[0] + 1:])
+    parts = git_parts(words, ".")
+    if parts is not None and parts[1] in ("bisect", "rebase"):
+        return runs_it_somewhere(parts[2])
+    return False
+
+
+def runs_it_somewhere(words):
+    """Whether the arguments of a program that runs its arguments hold a
+    command that runs built code."""
+    return any(
+        BUILT.search(word) or (os.path.basename(word) == "cargo" and runs_built_code(words[at:]))
+        for at, word in enumerate(words)
+    )
 
 
 def refusal(command, directory=".", branch_at=branch_of, in_agent=False):
@@ -228,7 +285,7 @@ def refusal(command, directory=".", branch_at=branch_of, in_agent=False):
         )
         if not capped and runs_built_code(words):
             return UNCAPPED
-        limited_before = limited_before or re.match(r"ulimit\s+(-\w+\s+)*-\w*v", segment) is not None
+        limited_before = limited_before or LIMITS_MEMORY.match(segment) is not None
     return None
 
 
@@ -310,6 +367,31 @@ CASES = [
     ("ls target/debug/", "x", False),
     ("sha256sum target/release/vertex", "x", False),
     ("readelf -h /tmp/x-target/debug/out", "x", False),
+    ("for n in 5000 20000 80000; do ./target/release/vertex gen$n.vtx; done", "x", True),
+    ("while true; do cargo test; done", "x", True),
+    ("if cargo test -p vertex-compiler; then echo ok; fi", "x", True),
+    ("for n in 1 2; do orchestration/capped ./target/release/vertex gen$n.vtx; done", "x", False),
+    ("git -c 'user.name=Claude Opcode' push --force origin feat/x", "feat/x", True),
+    ("git -c \"user.name=Claude Opcode\" commit -q -m \"fix: x\"", "main", True),
+    ("git -c 'user.name=Claude Opcode' commit -q -m 'fix: x'", "fix/x", False),
+    ("orchestration/capped git push --force origin feat/x", "feat/x", True),
+    ("perf stat ./target/release/vertex big.vtx", "x", True),
+    ("valgrind ./target/debug/vertex x.vtx", "x", True),
+    ("strace -f cargo test", "x", True),
+    ("taskset -c 0 cargo bench", "x", True),
+    ("hyperfine './target/release/vertex big.vtx'", "x", True),
+    ("hyperfine -w 3 './target/release/vertex big.vtx'", "x", True),
+    ("ls *.vtx | xargs ./target/release/vertex", "x", True),
+    ("find . -name '*.vtx' -exec ./target/release/vertex {} +", "x", True),
+    ("find target/release -name '*.d'", "x", False),
+    ("git rebase -x 'cargo test' feat/base", "feat/x", True),
+    ("git bisect run cargo test", "feat/x", True),
+    ("bash <<'EOF'\ncargo test --workspace\nEOF", "x", True),
+    ("bash <<'EOF'\norchestration/capped cargo test --workspace\nEOF", "x", False),
+    ("orchestration/capped sh -c 'cargo build && ./target/release/vertex x'", "x", False),
+    ("orchestration/capped sh -c 'cargo build && git push --force'", "x", True),
+    ("orchestration/capped perf stat ./target/release/vertex big.vtx", "x", False),
+    ("ulimit -s unlimited -v 8000000; timeout 300 cargo test -j 4", "x", False),
     ("git commit -m 'feat: x'", "feat/x", False, True),
     ("git push -u origin feat/x", "feat/x", True, True),
     ("gh pr merge 9 --squash --admin --match-head-commit abc123", "x", True, True),
@@ -347,7 +429,7 @@ def main():
         reason = refusal(command, call.get("cwd") or ".", in_agent=bool(call.get("agent_id")))
     except Exception as error:  # a broken guard must not stop every command
         print(f"guard.py failed and let the command through: {error!r}", file=sys.stderr)
-        return 0
+        return 1  # not 2: Claude Code shows the message and runs the command
     if reason is None:
         return 0
     print(reason, file=sys.stderr)

@@ -112,7 +112,7 @@ def check_guard(problems):
             problems.append(f"the guard, run as a hook, does not exit {expected} for: {command}")
     settings = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
     wired = any(
-        "Bash" in entry.get("matcher", "") and any("guard.py" in hook["command"] for hook in entry["hooks"])
+        "Bash" in entry.get("matcher", "").split("|") and any("guard.py" in hook["command"] for hook in entry["hooks"])
         for entry in settings.get("hooks", {}).get("PreToolUse", [])
     )
     if not wired:
