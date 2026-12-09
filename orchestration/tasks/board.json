@@ -265,7 +265,7 @@
       "status": "independent_review",
       "base_sha": "1252f9f",
       "branch": "feat/VTX-010-cli",
-      "head_sha": "ea51331",
+      "head_sha": "0e67d5b",
       "review": null,
       "blocker": null
     },
