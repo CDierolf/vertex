@@ -2,7 +2,7 @@
 
 Task ID: VTX-019 (issue #27)
 Primary: Claude (Claude Code)
-Reviewer: ChatGPT
+Reviewer: Claude reviewer agent (same-vendor agent review; ChatGPT left the project on 2026-12-09 before reviewing this)
 Branch: `feat/VTX-019-bounded-init`
 Base SHA: see `orchestration/tasks/board.json`, field `base_sha` of VTX-019
 Head SHA: see `orchestration/tasks/board.json`, field `head_sha` of VTX-019 (the commit that holds the code; this file is committed after it)
@@ -52,21 +52,23 @@ Every allocation is a fixed number of words for each block that can be reached, 
 | Graph: numbers, positions, parents, order (2) | 5 for each block |
 | Graph: what leads to each block | 1 for each jump, 1 for each block |
 | Dominators: 6 arrays and a scratch list | at most 7 for each block |
-| Dominator tree | 2 for each block |
+| Dominator tree | 2 for each block, and 2 more while it is built |
 | Counters of the first step | 2 for each slot |
 | Loads no store dominates | 3 for each such load, 2 more for each such slot |
 | Blocks that store to each slot | 1 for each store, 1 for each slot |
-| Following a group of slots | 2 for each block, 1 byte for each block, a queue of at most 1 for each block |
+| Following a group of slots | 2 for each block, and 1 byte for each block |
 
 Nothing is sized by a product of two of these.
 
 ### Time
 - Dominators: the number of jumps times a logarithm of the number of blocks.
 - First step: one pass over the instructions.
-- Second step: for each sixty-four slots that have a load no store dominates, one pass over the blocks where there are no loops. With loops a block is gone through again only when it gains a slot, so at most sixty-four times for a group.
+- Second step: for each sixty-four slots that have a load no store dominates, passes over the blocks in the order of the graph, going through only the blocks a slot was added to. One pass where there are no loops; one more each time a jump back carries a slot to a block already passed. That is the order and the rule of the check this replaced, which went through every block with every slot in each round, so a group needs no more passes than that check needed rounds.
 
 IR lowered from a source program has no slot for the second step. A variable is stored by its declaration, which every use comes after; the slot of `&&` or `||` is stored in the block that branches; a carried operand is stored at the end of the block it was evaluated in. All three dominate their loads.
-IR written by hand can have many such slots, and then the time is the number of slots times the number of blocks, divided by sixty-four. That is the same order as the check it replaces, without its memory.
+IR written by hand can have many such slots. The time is then the number of such slots, divided by sixty-four, times the blocks, times the passes: on every function at most a fixed multiple of the time of the check it replaces, without its memory. Tests hold it to that by counting blocks gone through, not by a clock (below). The worst case is the same as before: as many such slots as blocks, or loops nested as deep as the function is long, cost the square of its size.
+
+The first version of the second step did not have this property, and the review found it: see "Review findings".
 
 ## Decisions (accepted vs proposed)
 Accepted before this task: the rule itself, and the shape "fast path for a dominating store, exact fallback in bounded memory".
@@ -84,7 +86,7 @@ Host: Linux 7.0.0-43, x86-64, Rust 1.100.1.
 | --- | --- |
 | `cargo fmt --all --check` | clean |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | clean |
-| `cargo test --workspace --locked` | 265 compiler tests and 3 command-line tests pass (248 before this task) |
+| `cargo test --workspace --locked` | 322 compiler tests and 3 command-line tests pass: 303 on `main` with VTX-018 merged, 19 from this task |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | clean |
 | `python3 -I orchestration/check_board.py` | 19 tasks valid |
 
@@ -99,31 +101,49 @@ New:
 - **Groups**: 1, 63, 64, 65, 128, 129 and 200 slots that need following, with the storing arm taken first and second.
 - **Nothing kept between groups**: two groups of 64 slots made so that the stores of the first, or what the first reached, would give wrong answers for the second.
 - **Jumps back**: a slot that reaches 198 blocks only through a chain of jumps back.
+- **Work, counted** (`blocks_gone_through`, compiled for tests): without loops each block is gone through exactly once for each group of slots; on the reviewer's staircase (256 slots that reach a loop of 2,000 blocks one at a time) at most four times, where the first version took 520,840 visits for 2,194 blocks; and on each of the 30,000 random functions and the staircase, no more for each 64 slots than the old check's rounds times its blocks. The old check counts its own rounds for this.
 - **No recursion**: the dominators of a row of 300,000 blocks, and the whole check on another such row, each on a thread with 256 KiB of stack.
 
 ### Measurements
-`scratchpad` programs outside the tree build one function and time `ir::verify`. Peak memory is the maximum resident set of the whole process, so it includes the program being verified.
+Programs outside the tree build one function and time `ir::verify`. Peak memory is the maximum resident set of the whole process, so it includes the program being verified. All numbers below are from one run on 2026-12-09 after the fix, with another build running on the machine; the old column is `main` before this task.
 
 Optimised build:
 
 | Shape | Old time | New time | Old peak | New peak |
 | --- | --- | --- | --- | --- |
-| 10,000 slots, 40,002 blocks, every store dominates | 107 ms | 7 ms | 55 MiB | 10 MiB |
-| 100,000 slots, 220,002 blocks, every store dominates | 5.07 s | 38 ms | 2.60 GiB | 50 MiB |
-| 20,000 slots, 60,001 blocks, stored on both arms | 178 ms | 455 ms | 157 MiB | 18 MiB |
-| 100,000 slots, 300,001 blocks, stored on both arms | 4.80 s | 4.55 s | 3.55 GiB | 78 MiB |
-| no slots, 200,001 blocks | 26 ms | 41 ms | 39 MiB | 51 MiB |
+| 10,000 slots, 40,002 blocks, every store dominates | 41 ms | 7 ms | 54 MiB | 10 MiB |
+| 100,000 slots, 220,002 blocks, every store dominates | 1.61 s | 29 ms | 2.60 GiB | 49 MiB |
+| 20,000 slots, 60,001 blocks, stored on both arms | 82 ms | 60 ms | 156 MiB | 18 MiB |
+| 100,000 slots, 300,001 blocks, stored on both arms | 1.57 s | 1.51 s | 3.55 GiB | 78 MiB |
+| no slots, 200,001 blocks | 23 ms | 33 ms | 39 MiB | 51 MiB |
 
-Unoptimised build, same order of rows: 174 ms to 90 ms; 9.05 s to 435 ms; 182 ms to 2.09 s; 3.21 s to 76.7 s; 324 ms to 481 ms. Peaks are the same as above to within 1 MiB.
+Unoptimised build, same order of rows: 108 ms to 38 ms; 4.91 s to 222 ms; 161 ms to 1.39 s; 2.69 s to 33.4 s; 164 ms to 242 ms. Peaks are the same as above to within 1 MiB.
 
 Read with care:
 
 - The first two rows are the shape of lowered source. They are what a user of the compiler can cause.
-- Rows three and four are the shape that needs the second step for every slot. No source program lowers to it. The new check is slower there by a constant, and much slower unoptimised, because it keeps the waiting blocks in order with a heap.
-- The last row has nothing to check. The 12 MiB and 15 ms are the graph and the dominators, which are now always built.
+- Rows three and four are the shape that needs the second step for every slot. No source program lowers to it. Optimised, the new check takes the same time as the old there. Unoptimised it is nine to twelve times slower: it goes through the blocks once for each 64 slots with a call for each block, where the old check ran one tight loop over words. That is a fixed factor of the unoptimised build, not growth: the count of blocks gone through is the same in both builds.
+- The last row has nothing to check. The 12 MiB and 10 ms are the graph and the dominators, which are now always built.
+
+The shapes from the review, timed with the reviewer's own program (the check alone, optimised unless marked):
+
+| Shape | Old | New before the fix | New |
+| --- | --- | --- | --- |
+| Staircase, 1,280 slots, loop of 50,000 | 11.0 ms | 709 ms | 14.5 ms |
+| Staircase, 2,560 slots, loop of 100,000 | 29.1 ms | 2,950 ms | 34.5 ms |
+| Staircase, 5,120 slots, loop of 200,000 | 95.5 ms | 13,516 ms | 143 ms |
+| Staircase, 640 and 25,000, unoptimised | 24.2 ms | 5,237 ms | 56.5 ms |
+| Staircase, 1,280 and 50,000, unoptimised | 56.4 ms | 20,034 ms | 180 ms |
+| Without loops, wide, 1,280 slots, 100,001 blocks | 14.2 ms | about 7 times the old | 22.3 ms |
+| Without loops, wide, 2,560 slots, 200,001 blocks | 53.6 ms | about 8 times the old | 67.1 ms |
+| Without loops, wide, 1,280 slots, unoptimised | 47.4 ms | 49 times the old | 328 ms |
+| Malformed, 300,000 blocks, 150,001 slots | 2.44 s | 5.6 s | 3.85 s |
+| Malformed, 600,000 blocks, 300,001 slots | over the 6 GiB cap | 23.6 s | 14.9 s |
+
+The "before the fix" column is the reviewer's measurement, the other two are mine. Peak memory of the new check in these runs is what the reviewer measured before the fix, to the hundredth of a MiB (5.83, 11.65 and 23.27 MiB for the three staircases): the fix changed the order of work and not what is kept.
 
 #### A source program, from text to verified IR
-This needs lowering, which is VTX-018 and not on `main` yet, so it was measured outside the tree on a local merge of the two branches. The program is `let a = true` followed by `n` lines of `let bN = a && (a || a)`, the shape that the cross-check of VTX-018 found slow in the verifier. Optimised build, with the address space of the process limited to 8 GiB:
+This was measured before VTX-018 merged, outside the tree on a local merge of the two branches, and before the fix to the second step; it was not measured again, because a lowered program never reaches the second step. The program is `let a = true` followed by `n` lines of `let bN = a && (a || a)`, the shape that the cross-check of VTX-018 found slow in the verifier. Optimised build, with the address space of the process limited to 8 GiB:
 
 | `n` | Slots | Blocks | Old verify | New verify | Old peak | New peak |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -134,22 +154,29 @@ This needs lowering, which is VTX-018 and not on `main` yet, so it was measured 
 Lexing, parsing, checking and lowering together took 195 ms for the last row. Its source text is about 2 MB.
 
 ### Mutation check
-71 single changes to the three implementation files, each run against the tests of `ir::`, with the address space limited so that a change that loops and allocates is stopped.
+Deliberate single changes to the three implementation files, each run against the tests of `ir::` in a scratch copy with limits on memory and time. Two lists, both run at `01e43ab` with `orchestration/mutate.py` from the harness branch:
 
-63 are caught. The 8 that are not give the same answers and change only time or memory:
+- The 71 changes of the first run. 10 of them were to the queue that the fix removed and no longer apply. Of the other 61, 55 are caught and 6 survive.
+- 21 new changes to the passes that replaced the queue. 17 are caught and 4 survive.
+
+So 82 changes that apply, 72 caught. The 10 that are not give the same answers:
 
 | Change | Why the answers are the same |
 | --- | --- |
-| A store in a dominating block does not settle a load | The second step then decides that load, correctly |
+| A store in a dominating block does not settle a load | The second step then decides that load, correctly. Time only |
 | The children of a block in the dominator tree are gone into in reverse | The counters do not depend on the order of siblings |
 | Loads are not put together by slot | A slot then has several bits, each right |
 | A group of 63 slots | More groups |
 | All 64 bits start empty whatever the size of the group | The bits beyond the group belong to no load |
-| A waiting block may be put in the queue twice | It is gone through twice |
-| The order of the blocks is not reversed | Any order ends at the same answer |
-| The way up in the forest is not shortened | The lowest block above is still found, by a longer way |
+| The way up in the forest is not shortened | The lowest block above is still found, by a longer way. Time only |
+| A target with the same turn as the block counts as later | Only a block that jumps to itself has such a target, and it gains nothing from itself |
+| Every target that grows is left for the next pass | Each pass then takes one step; the same answers in more passes. Time only, and no test measures passes |
+| A block gone through stays marked | It is gone through again in later passes and groups, which adds nothing. Time only, within the bound the tests hold |
+| Every block in a pass is gone through, grown or not | The same, which is what the old check did in each round. Time only, within the bound |
 
-Two more survived the first run: the stores, and what was reached, kept from one group of slots to the next. Both are real defects that no test saw, because no test had a second group that the first could disturb. `nothing_is_kept_from_one_group_of_slots_to_the_next` now catches both.
+The last three change time and no test sees them, because the tests count blocks gone through and bound that count by the old check's. A tighter count would catch them; I did not add one.
+
+History of what the mutation runs found: in the first run, the stores and what was reached kept from one group to the next survived, both real defects no test saw; `nothing_is_kept_from_one_group_of_slots_to_the_next` catches both. "The order of the blocks is not reversed" survived the first run, because any order gives the same answers; it is caught now.
 
 ## Skipped tests and why
 Nothing is skipped.
@@ -161,28 +188,41 @@ Nothing is skipped.
 - **Arithmetic.** `u64::MAX >> (64 - slots)` has `slots` from 1 to 64 because a group is a non-empty chunk of at most 64. `1 << bit` has `bit` below 64 for the same reason. The mutation "a group of 65" overflows and is caught.
 
 ## Known limitations and outstanding questions
-1. **Time of the second step on hand-written IR** is the number of slots that need it times the number of blocks, divided by 64. Row four of the table is 4.5 s. Nothing the compiler accepts as input produces that IR, and a verifier that is given IR from elsewhere would be a new interface with its own review.
-2. **The unoptimised build is slow on that same shape** (76.7 s for row four). Tests do not run that size.
-3. **The dominators are computed even when no slot needs them**, about 15 ms for 200,000 blocks.
+1. **Time of the second step on hand-written IR** is the slots that need it, divided by 64, times the blocks, times the passes: the same worst case as the old check, the square of the size when there are as many such slots as blocks (row four of the first table, 1.5 s; the malformed rows of the second). Nothing the compiler accepts as input produces that IR, and a verifier that is given IR from elsewhere would be a new interface with its own review.
+2. **The unoptimised build is about ten times slower than the old check on that shape** (33.4 s for row four). Tests do not run that size.
+3. **The dominators are computed even when no slot needs them**, about 10 ms for 200,000 blocks.
+4. **Three time-only mutations of the passes survive** (table above).
 
 ## Review findings and resolution
-### Cross-check before this pull request (same vendor, not the independent review)
-A second Claude instance with no part in writing the code reviewed commit `0e2f47b`, which is this branch before its last test. It is not the independent review this task needs.
+### Cross-check before this pull request (same vendor)
+A second Claude instance with no part in writing the code reviewed commit `0e2f47b`, which is this branch before its last test.
 
 What it ran: a generator of its own, with 1 to 1,000 slots (among them 63, 64, 65, 127, 128, 129, 192, 193, 256) and 1 to 300 blocks, in five shapes: chains of jumps back, random, without loops, irreducible, deep loop nests; with targets and slots out of range, more parameters than slots, self-loops, branches to one block twice, and stores and loads of one slot mixed in a block. 620,000 functions against the old check: no difference in content or order and no panic. 620,000 graphs of up to 300 blocks against a dominator computation of its own: all agree. A row of 1,000,000 blocks with 64 slots: 100 to 185 ms, 367 MB resident with the IR, no growth of the stack. 56 single changes to the code.
 
 | Severity | Finding | Disposition |
 | --- | --- | --- |
 | MEDIUM | Not clearing the stores, or what was reached, between groups of slots passes every test in the tree (its own generator catches both) | Confirmed, and found by my own mutation run at the same time. Fixed in `838991e` by the test `nothing_is_kept_from_one_group_of_slots_to_the_next`; both changes are now caught |
-| LOW | With as many slots that need the second step as blocks, time is slots times blocks over 64: 56 ms at 20,000 and 222 ms at 40,000 | Confirmed. It is limitation 1 above, stated in the module documentation, and the same order as the old check |
+| LOW | With as many slots that need the second step as blocks, time is slots times blocks over 64: 56 ms at 20,000 and 222 ms at 40,000 | Confirmed as a limitation. My answer then, "the same order as the old check", was wrong for the version it was given about: see the review below |
 
-It reported no wrong answer, no allocation that is not linear, no recursion, and nothing in the documentation that the code contradicts. The other changes of its own that survived give the same answers.
+It reported no wrong answer, no allocation that is not linear, no recursion, and nothing in the documentation that the code contradicts. The other changes of its own that survived give the same answers. It did not find the time defect below: 620,000 random functions compare answers, and the answers were right.
 
-### Independent review
-Pending: ChatGPT.
+### Reviewer agent: same-vendor agent review of `2da9ae4`
+A Claude reviewer agent (Opus) with a fresh context that wrote none of this reviewed `2da9ae4` in its own copy. It is a same-vendor agent review, not an independent one. Verdict: **changes requested**.
+
+What it ran: the five checks (265 + 3 tests at that revision); `dominators.rs` read line by line against the algorithm; 13 cases by hand; every function of 3 blocks (27,783) and of 4 blocks (234,256) with every pattern of loads and stores of one slot, against the old check, with no difference; three shapes of 300,000 blocks on a 256 KiB stack; the eight mutations this handoff called equivalent, which it agrees are; peak memory on four shapes at doubling sizes, linear in each; and the time of the check on shapes of its own.
+
+| Severity | Finding | Disposition |
+| --- | --- | --- |
+| Blocking | Time beyond a constant of the old check. On a "staircase", where the slots of a group reach a loop one at a time, the queue took the earliest waiting block first and walked the loop's body once for each slot: 63 to 143 times slower than the old check optimised, growing with size, and 202 to 368 times unoptimised | Confirmed, and reproduced as a test that counts blocks gone through (520,840 for 2,194 blocks) before any fix. Fixed in `01e43ab`: the queue is gone; the blocks are gone through in passes in the order of the graph, as the old check did, and only those that grew. The same shapes now take 1.2 to 1.5 times the old check's time optimised and 2.3 to 3.2 times unoptimised. Two tests hold the count of blocks gone through to the old check's on the staircase and on 30,000 random functions |
+| Blocking | The handoff said the time was slots times blocks over 64, "the same order as the check it replaces", and called the slowdown "a constant". The real bound of that version was 64 passes for a group with a logarithm on each | Confirmed. The handoff was wrong and the module documentation was right. Both now describe the fixed version, and the claim is the one the tests check |
+| Note | The memory table gave the dominator tree as 2 words for each block; four arrays are live while it is built | Confirmed. Table corrected |
+
+While replacing the queue I made and caught one mistake of my own: a block with two targets behind it had only the earlier one covered by the next pass. The comparison with the old check on random functions failed at once. `01e43ab` keeps both ends of what the next pass must cover, and three mutations of exactly that are caught.
+
+`2da9ae4..` goes back to the same reviewer before merge.
 
 ## Next ready tasks and blockers
-- VTX-010 (command-line integration, Claude) depends on this task, on VTX-009 and on VTX-018.
+- VTX-010 (command-line integration) depends on this task and on VTX-009; VTX-018 has merged.
 
 ## Owner approval if applicable
 Not required: no decision reserved to the owner is touched.
