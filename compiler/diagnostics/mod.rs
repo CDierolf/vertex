@@ -166,12 +166,14 @@ impl Diagnostic {
     ///
     /// - a byte of the path that is not part of well-formed UTF-8 is written
     ///   `\x{hh}`, with two hexadecimal digits;
-    /// - a backslash, a control character, a line or paragraph separator,
-    ///   and an invisible or bidirectional formatting character are written
+    /// - a control character, a line or paragraph separator, and an
+    ///   invisible or bidirectional formatting character are written
     ///   `\u{h}`, the code point in hexadecimal without leading zeros;
+    /// - a backslash of the path is written `\u{5c}`, so that a backslash
+    ///   in the written path always begins an escape; a backslash of the
+    ///   message is kept, because a message is not read back and should
+    ///   show a character of the source as it was typed;
     /// - everything else is written as it is.
-    ///
-    /// A backslash in the result therefore always begins an escape.
     #[must_use]
     pub fn header(&self, path: &Path) -> String {
         format!(
@@ -179,7 +181,7 @@ impl Diagnostic {
             escape_path(path),
             self.position,
             self.kind,
-            escape_text(&self.message),
+            escape(&self.message, is_unsafe_on_a_terminal),
         )
     }
 }
@@ -191,7 +193,7 @@ impl Diagnostic {
 fn escape_path(path: &Path) -> String {
     let mut escaped = String::new();
     for chunk in path.as_os_str().as_encoded_bytes().utf8_chunks() {
-        escaped.push_str(&escape_text(chunk.valid()));
+        escaped.push_str(&escape(chunk.valid(), is_escaped_in_a_path));
         for byte in chunk.invalid() {
             escaped.push_str(&format!("\\x{{{byte:02x}}}"));
         }
@@ -199,12 +201,12 @@ fn escape_path(path: &Path) -> String {
     escaped
 }
 
-/// Replaces every character of `text` that [`is_escaped_in_a_header`] by a
+/// Replaces every character of `text` that `is_escaped` accepts by a
 /// `\u{..}` escape.
-fn escape_text(text: &str) -> String {
+fn escape(text: &str, is_escaped: fn(char) -> bool) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {
-        if is_escaped_in_a_header(character) {
+        if is_escaped(character) {
             escaped.push_str(&format!("\\u{{{:x}}}", u32::from(character)));
         } else {
             escaped.push(character);
@@ -213,21 +215,25 @@ fn escape_text(text: &str) -> String {
     escaped
 }
 
-/// Whether `character` is written as an escape in a header: the list of
+/// Whether `character` is written as an escape in a path: the table of
 /// specification section 6.2.
 ///
-/// The backslash is on the list so that the escaped text can be read back
-/// without ambiguity. The others could split a header line, hide text or
+/// The backslash is on it so that the written path can be read back without
+/// ambiguity.
+fn is_escaped_in_a_path(character: char) -> bool {
+    character == '\\' || is_unsafe_on_a_terminal(character)
+}
+
+/// Whether `character` could split a line of a diagnostic, hide text or
 /// reorder it: the control characters (C0, DEL and C1), the line and
 /// paragraph separators, the zero-width and invisible formatting
 /// characters, and the bidirectional marks, embeddings, overrides and
 /// isolates.
-fn is_escaped_in_a_header(character: char) -> bool {
+fn is_unsafe_on_a_terminal(character: char) -> bool {
     character.is_control()
         || matches!(
             character,
-            '\\'
-                | '\u{061c}'
+            '\u{061c}'
                 | '\u{200b}'..='\u{200f}'
                 | '\u{2028}'..='\u{202e}'
                 | '\u{2060}'..='\u{2064}'

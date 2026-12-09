@@ -290,7 +290,7 @@ A source path and a source file are untrusted text, and a diagnostic is read on 
 So the compiler writes `<path>` as the bytes of the path, with three exceptions (O4):
 
 1. A byte that is not part of a well-formed UTF-8 sequence is written `\x{hh}`, where `hh` is the byte as two lowercase hexadecimal digits.
-2. Each of the characters listed below is written `\u{h}`, where `h` is its code point in lowercase hexadecimal without leading zeros.
+2. Each of the characters in the table below is written `\u{h}`, where `h` is its code point in lowercase hexadecimal without leading zeros.
 3. Every other character is written unchanged, spaces and characters outside ASCII included.
 
 | Characters | Why |
@@ -304,9 +304,13 @@ So the compiler writes `<path>` as the bytes of the path, with three exceptions 
 The written form determines the path: reading every `\x{hh}` as that byte and every `\u{h}` as that character gives back the bytes of the path, and no two paths are written alike.
 A file whose name contains the six characters `\u{1b}` is written `\u{5c}u{1b}`; a file whose name contains the escape character U+001B is written `\u{1b}`.
 
-Rule 2 applies to `<message>` and to every further line of a diagnostic as well, except the line breaks that end those lines.
+Rule 2 applies to `<message>` and to every further line of a diagnostic as well, with two differences: the line breaks that end those lines are written, and a backslash is written unchanged.
+That text is not normative and is not read back, so a message that quotes a backslash from the source shows it as it was typed.
 A header is therefore always exactly one line.
-A path that needs no escape, which is every path made of printable characters without a backslash, is written as given.
+A path that is well-formed UTF-8 and contains no character of the table is written as given.
+
+The table does not try to make different paths look different, which no list can do: letters of different scripts look alike, and Unicode has more invisible characters than these.
+It keeps a diagnostic on the lines the compiler meant, keeps terminal control sequences and reordering out of it, and lets the written path be read back.
 
 | Kind | Reported for | Position |
 | --- | --- | --- |

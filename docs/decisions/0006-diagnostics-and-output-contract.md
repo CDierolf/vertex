@@ -70,9 +70,13 @@ O4 as accepted said that `<path>` is the path as given. A path is untrusted text
 - A byte of the path that is not part of a well-formed UTF-8 sequence is written `\x{hh}`, two lowercase hexadecimal digits.
 - The backslash, the control characters, the line and paragraph separators, the bidirectional formatting characters and the zero-width and invisible characters, as listed in the specification, are written `\u{h}`: the code point in lowercase hexadecimal without leading zeros.
 - Everything else is written unchanged.
-- The same character rule applies to `<message>` and to any further line of a diagnostic.
+- The same character rule applies to `<message>` and to any further line of a diagnostic, except that a backslash is kept there.
 
 The backslash is escaped so that the mapping can be read back: a backslash in the output always begins an escape, so no two paths are written alike. Two alternatives were set aside. Leaving the backslash alone is what VTX-004 first did, and it makes `a\u{1b}` ambiguous. Writing a backslash as two backslashes also reads back, but adds a second escape form for no gain; with `\u{5c}` there is one form for characters and one for bytes.
+
+A message is different: it is not normative and nobody reads it back, and the lexer quotes the offending character in it. A user who types a stray `\` should read ``unexpected character `\` ``, not `\u{5c}`. So a backslash in a message is kept, and only the characters that are unsafe on a terminal are escaped there.
+
+The list is not an attempt to make different paths look different. No list can do that (letters of different scripts look alike), and Unicode has more invisible characters than the ones listed. Its purposes are the three above: one header line, no terminal control sequence or reordering, and a written path that reads back.
 
 The list of characters is closed and written out, so that it does not change with the version of Unicode a compiler was built against. A later version of the specification may add to it.
 

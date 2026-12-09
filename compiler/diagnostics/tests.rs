@@ -1,6 +1,6 @@
 //! Tests of positions, kinds and header lines.
 
-use super::{Diagnostic, Kind, Position, is_escaped_in_a_header};
+use super::{Diagnostic, Kind, Position, is_escaped_in_a_path, is_unsafe_on_a_terminal};
 use std::path::Path;
 
 /// The kind identifiers of specification section 6.2, in table order.
@@ -176,7 +176,12 @@ fn the_escaped_characters_are_exactly_those_the_specification_lists() {
         };
         let listed = specified.iter().any(|range| range.contains(&code));
 
-        assert_eq!(is_escaped_in_a_header(character), listed, "U+{code:04X}");
+        assert_eq!(is_escaped_in_a_path(character), listed, "U+{code:04X}");
+        assert_eq!(
+            is_unsafe_on_a_terminal(character),
+            listed && character != '\\',
+            "U+{code:04X}"
+        );
     }
 }
 
@@ -205,12 +210,27 @@ fn escaped_path(path: &Path) -> String {
 }
 
 #[test]
-fn a_backslash_is_written_as_an_escape() {
-    let diagnostic = Diagnostic::new(Kind::Syntax, Position::START, r"a\b");
+fn a_backslash_of_the_path_is_written_as_an_escape() {
+    assert_eq!(
+        escaped_path(Path::new(r"dir\file.vtx")),
+        r"dir\u{5c}file.vtx"
+    );
+}
 
-    let header = diagnostic.header(Path::new(r"dir\file.vtx"));
+#[test]
+fn a_backslash_of_the_message_is_kept() {
+    let diagnostic = Diagnostic::new(
+        Kind::InvalidToken,
+        Position::START,
+        r"unexpected character `\`",
+    );
 
-    assert_eq!(header, r"dir\u{5c}file.vtx:1:1: error[syntax]: a\u{5c}b");
+    let header = diagnostic.header(Path::new("a.vtx"));
+
+    assert_eq!(
+        header,
+        r"a.vtx:1:1: error[invalid-token]: unexpected character `\`"
+    );
 }
 
 #[test]
@@ -346,7 +366,7 @@ mod raw_paths {
             assert!(
                 written
                     .chars()
-                    .all(|c| c == '\\' || !super::super::is_escaped_in_a_header(c)),
+                    .all(|c| !super::super::is_unsafe_on_a_terminal(c)),
                 "{written:?}"
             );
         }

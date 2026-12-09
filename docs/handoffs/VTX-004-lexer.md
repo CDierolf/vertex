@@ -151,8 +151,8 @@ The follow-up above is done in its own pull request (branch `fix/VTX-004-header-
 
 - Specification section 6.2 has a new part, "Escapes in a diagnostic", and ADR-0006 O4 has an amendment that records why.
 - `Diagnostic::header` now takes the path as `&Path`, not `&str`, because a path on Linux need not be UTF-8. A byte that is not well-formed UTF-8 is written `\x{hh}`.
-- The backslash is escaped too, as `\u{5c}`, so a backslash in a header always begins an escape and the written form reads back to exactly one path.
-- Tests: the set of escaped characters is read from the table in the specification and compared with the code for every code point; 20,000 hostile byte strings are escaped and read back to the same bytes; eight deliberate bugs are each caught.
+- A backslash of the path is escaped too, as `\u{5c}`, so a backslash in the written path always begins an escape and the written form reads back to exactly one path. A backslash of the message is kept, so that ``unexpected character `\` `` still shows what was typed.
+- Tests: the set of escaped characters is read from the table in the specification and compared with the code for every code point; 20,000 hostile byte strings are escaped and read back to the same bytes; ten deliberate bugs are each caught.
 
 ## Next ready tasks and blockers
 VTX-006 (syntax tree and parser, Claude) starts when this is merged.
