@@ -40,7 +40,9 @@ fn the_largest_frame_is_generated_and_one_slot_more_is_refused() {
     let start = code.functions[1];
     assert_eq!(
         &code.bytes[start..start + 11],
-        [0x55, 0x48, 0x89, 0xe5, 0x48, 0x81, 0xec, 0xf0, 0xff, 0xff, 0x7f]
+        [
+            0x55, 0x48, 0x89, 0xe5, 0x48, 0x81, 0xec, 0xf0, 0xff, 0xff, 0x7f
+        ]
     );
     // The one value is the last cell: rbp - 2,147,483,632.
     let store = start + 11 + 10;

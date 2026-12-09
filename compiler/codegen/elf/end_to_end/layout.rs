@@ -27,7 +27,10 @@ fn every_header_field_of_the_factorial_executable() {
     let length = u64::try_from(image.len()).unwrap();
     // e_ident: magic, ELFCLASS64, ELFDATA2LSB, EV_CURRENT, ELFOSABI_NONE,
     // ABI version 0, seven bytes of padding.
-    assert_eq!(&image[..16], b"\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00");
+    assert_eq!(
+        &image[..16],
+        b"\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+    );
     assert_eq!(u16_at(&image, 16), 2, "e_type ET_EXEC");
     assert_eq!(u16_at(&image, 18), 62, "e_machine EM_X86_64");
     assert_eq!(u32_at(&image, 20), 1, "e_version");
@@ -50,7 +53,11 @@ fn every_header_field_of_the_factorial_executable() {
     assert_eq!(u64_at(&image, load + 8), 0, "p_offset: from the first byte");
     assert_eq!(u64_at(&image, load + 16), 0x40_0000, "p_vaddr");
     assert_eq!(u64_at(&image, load + 24), 0x40_0000, "p_paddr");
-    assert_eq!(u64_at(&image, load + 32), length, "p_filesz: the whole file");
+    assert_eq!(
+        u64_at(&image, load + 32),
+        length,
+        "p_filesz: the whole file"
+    );
     assert_eq!(u64_at(&image, load + 40), length, "p_memsz");
     assert_eq!(u64_at(&image, load + 48), 4096, "p_align");
     let stack = 64 + 56;
@@ -76,7 +83,10 @@ fn the_image_is_the_header_followed_by_the_generated_code() {
     let code = generate(verify(&program).unwrap()).unwrap();
     let image = executable(verify(&program).unwrap()).unwrap();
     assert_eq!(&image[CODE_OFFSET..], code.bytes);
-    assert_eq!(u64_at(&image, 24), 0x40_00b0 + u64::try_from(code.entry).unwrap());
+    assert_eq!(
+        u64_at(&image, 24),
+        0x40_00b0 + u64::try_from(code.entry).unwrap()
+    );
 }
 
 #[test]

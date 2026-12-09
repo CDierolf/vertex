@@ -1,4 +1,6 @@
-//! Pure ELF64 executable writer for the Linux x86-64 bootstrap (VTX-005).
+//! Pure ELF64 executable writer for the Linux x86-64 bootstrap (VTX-005),
+//! and [`executable`], which makes the whole executable of a verified
+//! program (VTX-009).
 //!
 //! One read/execute load segment contains the ELF headers and code.
 //! PT_GNU_STACK requests a read/write, non-executable stack. No section
@@ -6,6 +8,50 @@
 
 #[cfg(all(test, unix))]
 mod end_to_end;
+
+use crate::codegen::x86_64::{CodegenError, generate};
+use crate::ir::Verified;
+use std::fmt;
+
+/// Why a verified program has no executable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExecutableError {
+    /// Code generation cannot encode the program.
+    Code(CodegenError),
+    /// The code does not fit the layout of the file.
+    Layout(ElfError),
+}
+
+impl fmt::Display for ExecutableError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Code(error) => error.fmt(formatter),
+            Self::Layout(ElfError::EntryOutsideCode) => {
+                write!(formatter, "the entry point is outside the code")
+            }
+            Self::Layout(ElfError::LayoutOverflow) => {
+                write!(
+                    formatter,
+                    "the code is too large for the executable's layout"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for ExecutableError {}
+
+/// The bytes of a Linux x86-64 executable that runs `program`: its
+/// generated code ([`generate`]) after the headers of
+/// [`write_executable`]. It touches no file; the caller writes the bytes.
+/// The same program gives the same bytes.
+///
+/// # Errors
+/// [`ExecutableError`] when the program is too large to encode.
+pub fn executable(program: Verified<'_>) -> Result<Vec<u8>, ExecutableError> {
+    let code = generate(program).map_err(ExecutableError::Code)?;
+    write_executable(&code.bytes, code.entry).map_err(ExecutableError::Layout)
+}
 
 /// Virtual address of the first byte in the fixed-address executable.
 pub const BASE_ADDRESS: u64 = 0x0040_0000;

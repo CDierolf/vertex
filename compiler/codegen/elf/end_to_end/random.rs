@@ -153,7 +153,13 @@ impl Generator {
         }
         let returns = signature.returns;
         let header = parameters.join(", ");
-        writeln!(text, "fn {}({header}) -> {} {{", signature.name, returns.name()).unwrap();
+        writeln!(
+            text,
+            "fn {}({header}) -> {} {{",
+            signature.name,
+            returns.name()
+        )
+        .unwrap();
         let mut scopes = vec![scope];
         self.statements(text, &mut scopes, returns);
         let value = self.expression(&scopes, returns, 0);

@@ -132,7 +132,11 @@ fn without_the_mask_the_same_write_is_killed_by_sigpipe() {
     e.data(b"bad\n");
     let image = write_executable(&e.finish().unwrap(), 0).unwrap();
     let broken = run_with(&image, Stderr::BrokenPipe);
-    assert_eq!((broken.status, broken.signal), (None, Some(13)), "{broken:?}");
+    assert_eq!(
+        (broken.status, broken.signal),
+        (None, Some(13)),
+        "{broken:?}"
+    );
     run_with(&image, Stderr::Closed).assert_exits(70, "", "closed");
     run(&image).assert_exits(70, "bad\n", "captured");
 }

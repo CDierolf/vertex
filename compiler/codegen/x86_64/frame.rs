@@ -1,4 +1,154 @@
 //! The stack frame of one function.
+//!
+//! Every slot and every value of a function has a cell of eight bytes
+//! below RBP: the slots first, nearest RBP, then the values, each at an
+//! offset computed from its number alone. The frame is all the cells,
+//! rounded up to a multiple of 16 so that RSP stays a multiple of 16 after
+//! the prologue. Every offset this file gives is checked here, once, when
+//! the frame is made: after that nothing can fail.
+
+use super::Reg;
+use crate::ir::{SlotId, ValueId};
+
+/// The size of a cell.
+const CELL: usize = 8;
+
+/// The largest frame: the largest multiple of 16 that the signed 32-bit
+/// immediate of `sub rsp, imm32` and a signed 32-bit displacement hold.
+pub(super) const LARGEST_FRAME: i32 = 0x7fff_fff0;
+
+/// Where the parameters of System V arrive, the first six of them.
+const ARGUMENT_REGISTERS: [Reg; 6] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::Rcx, Reg::R8, Reg::R9];
+
+/// The offset from RBP of the seventh argument: above the saved RBP and
+/// the return address.
+const FIRST_STACK_ARGUMENT: usize = 16;
+
+/// Where one parameter arrives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Incoming {
+    /// In a register.
+    Register(Reg),
+    /// In memory at this offset from RBP.
+    Stack(i32),
+}
+
+/// The layout of one function's frame, and of the arguments a caller
+/// pushes to call it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Frame {
+    parameters: usize,
+    slots: usize,
+    values: usize,
+    size: i32,
+}
+
+impl Frame {
+    /// The frame of a function with these numbers of parameters, slots and
+    /// values, or `None` when one of its offsets does not fit a signed
+    /// 32-bit field.
+    ///
+    /// # Panics
+    /// If there are more parameters than slots, which verified IR never
+    /// has.
+    pub(super) fn new(parameters: usize, slots: usize, values: usize) -> Option<Self> {
+        assert!(
+            parameters <= slots,
+            "verified IR gives every parameter a slot"
+        );
+        let cells = slots.checked_add(values)?.checked_mul(CELL)?;
+        // A multiple of 16 that fits an i32 is at most LARGEST_FRAME.
+        let size = i32::try_from(cells.checked_next_multiple_of(16)?).ok()?;
+        // The farthest incoming argument and the area a caller pushes both
+        // lie within 8 * parameters + 8 bytes, which is within the frame
+        // because the parameters have slots: these always fit.
+        let frame = Frame {
+            parameters,
+            slots,
+            values,
+            size,
+        };
+        Some(frame)
+    }
+
+    /// How many parameters the function has.
+    pub(super) fn parameters(&self) -> usize {
+        self.parameters
+    }
+
+    /// The bytes to reserve below RBP.
+    pub(super) fn size(&self) -> i32 {
+        self.size
+    }
+
+    /// The offset of a slot from RBP.
+    ///
+    /// # Panics
+    /// If the function has no such slot, which verified IR never names.
+    pub(super) fn slot(&self, slot: SlotId) -> i32 {
+        assert!(
+            slot.0 < self.slots,
+            "verified IR names only the slots the function has"
+        );
+        Self::cell(slot.0)
+    }
+
+    /// The offset of a value from RBP.
+    ///
+    /// # Panics
+    /// If the function defines no such value, which verified IR never
+    /// names.
+    pub(super) fn value(&self, value: ValueId) -> i32 {
+        assert!(
+            value.0 < self.values,
+            "verified IR names only the values the function defines"
+        );
+        Self::cell(self.slots + value.0)
+    }
+
+    /// The offset of cell `index`, which [`Frame::new`] has checked.
+    fn cell(index: usize) -> i32 {
+        let offset = (index + 1) * CELL;
+        -i32::try_from(offset).expect("the frame was checked to hold every cell")
+    }
+
+    /// Where parameter `index` arrives.
+    pub(super) fn incoming(&self, index: usize) -> Incoming {
+        assert!(index < self.parameters, "a parameter of the function");
+        match ARGUMENT_REGISTERS.get(index) {
+            Some(register) => Incoming::Register(*register),
+            None => {
+                let offset = FIRST_STACK_ARGUMENT + (index - ARGUMENT_REGISTERS.len()) * CELL;
+                Incoming::Stack(
+                    i32::try_from(offset).expect("the frame was checked to hold every parameter"),
+                )
+            }
+        }
+    }
+
+    /// How many arguments a caller passes on the stack.
+    pub(super) fn stack_arguments(&self) -> usize {
+        self.parameters.saturating_sub(ARGUMENT_REGISTERS.len())
+    }
+
+    /// The padding a caller pushes before the stack arguments: 8 bytes when
+    /// there is an odd number of them, so that the area is a multiple of 16.
+    pub(super) fn padding(&self) -> i32 {
+        if self.stack_arguments() % 2 == 1 {
+            8
+        } else {
+            0
+        }
+    }
+
+    /// The bytes a caller pushes to call this function, padding included,
+    /// and takes back after the call.
+    pub(super) fn call_area(&self) -> i32 {
+        let arguments = self.stack_arguments() * CELL;
+        i32::try_from(arguments).expect("the frame was checked to hold every parameter")
+            + self.padding()
+    }
+}
 
 #[cfg(test)]
 mod tests {

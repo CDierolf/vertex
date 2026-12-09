@@ -14,7 +14,7 @@ use crate::codegen::x86_64::{Code, generate, generate_checking_alignment};
 use crate::ir::lower::interpreter::Outcome;
 use crate::ir::{Instruction, Operation, Program, verify};
 
-const PROGRAMS: usize = 2_400;
+const PROGRAMS: usize = 8_000;
 
 /// What a share of the programs did.
 #[derive(Debug, Default, Clone, Copy)]
@@ -72,7 +72,7 @@ impl Tally {
 fn check_frames(code: &Code) -> Result<(), String> {
     for &start in &code.functions {
         let frame = u32::from_le_bytes(code.bytes[start + 7..start + 11].try_into().unwrap());
-        if frame % 16 != 0 {
+        if !frame.is_multiple_of(16) {
             return Err(format!("a frame of {frame} bytes at {start}"));
         }
     }
@@ -81,7 +81,9 @@ fn check_frames(code: &Code) -> Result<(), String> {
 
 fn compare(run: &Run, expected: (i32, &str), how: &str) -> Result<(), String> {
     let found = (run.status, run.signal, String::from_utf8_lossy(&run.stderr));
-    if run.timed_out || found != (Some(expected.0), None, expected.1.into()) || !run.stdout.is_empty()
+    if run.timed_out
+        || found != (Some(expected.0), None, expected.1.into())
+        || !run.stdout.is_empty()
     {
         return Err(format!("{how}: expected {expected:?}, found {run:?}"));
     }
@@ -109,7 +111,7 @@ fn one(index: usize, source: &str, tally: &mut Tally) -> Result<(), String> {
     };
     compare(&machine, expected, "as generated")?;
     tally.compared += 1;
-    if index % 4 == 0 {
+    if index.is_multiple_of(4) {
         let checked = generate_checking_alignment(verified).map_err(|error| error.to_string())?;
         let image = write_executable(&checked.bytes, checked.entry)
             .map_err(|error| format!("{error:?}"))?;
@@ -155,17 +157,20 @@ fn random_programs_end_the_same_way_as_ir_and_as_executables() {
         }
     }
     println!("differential: {total:?}");
-    // Floors well below what this seed gives (see the handoff), so that a
-    // change to the generator that empties the test is noticed.
+    // This seed gives 5,227 returned, 2,727 divided by zero, 46 overflowed,
+    // none unfinished, so 8,000 compared and 2,000 with the alignment
+    // check; 44,343 calls with stack arguments, 30,000 of them padded. The
+    // floors are well below, so that a change to the generator that empties
+    // the test is noticed.
     assert_eq!(
         total.returned + total.by_zero + total.overflow + total.unfinished,
         PROGRAMS
     );
-    assert!(total.compared >= 2_000, "{total:?}");
-    assert!(total.returned >= 1_000, "{total:?}");
-    assert!(total.by_zero >= 300, "{total:?}");
-    assert!(total.overflow >= 5, "{total:?}");
-    assert!(total.checked_alignment >= 500, "{total:?}");
-    assert!(total.stack_calls >= 1_000, "{total:?}");
-    assert!(total.padded_calls >= 400, "{total:?}");
+    assert!(total.compared >= 7_000, "{total:?}");
+    assert!(total.returned >= 4_000, "{total:?}");
+    assert!(total.by_zero >= 2_000, "{total:?}");
+    assert!(total.overflow >= 25, "{total:?}");
+    assert!(total.checked_alignment >= 1_750, "{total:?}");
+    assert!(total.stack_calls >= 30_000, "{total:?}");
+    assert!(total.padded_calls >= 20_000, "{total:?}");
 }

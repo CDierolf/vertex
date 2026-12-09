@@ -1,11 +1,63 @@
-//! Pure x86-64 instruction encoding and relative label fixups (VTX-005).
+//! x86-64 machine code: an instruction encoder with relative label fixups
+//! (VTX-005), and code generation from verified IR (VTX-009).
 //!
 //! The encoder owns its byte buffer. Labels are local to one encoder;
 //! callers must not transfer labels between encoders. No assembler, linker,
 //! filesystem access, or unsafe Rust is required.
+//!
+//! # Generated code
+//!
+//! [`generate`] turns a [`Verified`](crate::ir::Verified) program into
+//! [`Code`], which [`crate::codegen::elf`] wraps in an executable. It
+//! follows `docs/architecture/compiler.md` ("x86-64 and ELF" and
+//! "Bootstrap implementation contract") and ADR-0005. In order, the code
+//! holds:
+//!
+//! 1. **The start code**, where the process begins: `and rsp, -16`, a call
+//!    of the program's entry function, and `exit_group` with what it
+//!    returns, of which the kernel keeps the low 8 bits.
+//! 2. **Each function**, in the order of the program: `push rbp`,
+//!    `mov rbp, rsp`, `sub rsp, <frame>`, each parameter copied to its slot,
+//!    then the blocks in their order, each ending in its own jump, branch or
+//!    return. Nothing falls through from one block into the next, and blocks
+//!    that nothing reaches are emitted like the others.
+//! 3. **The trap routines** and, after them, the bytes only they read: the
+//!    two messages and the signal set that holds SIGPIPE. They lie in the
+//!    one read and execute segment, so nothing in the program is writable
+//!    but the stack.
+//!
+//! **Values.** A cell of eight bytes for each slot and each IR value, below
+//! RBP: the slots first, then the values, at offsets computed from their
+//! numbers. A `Bool` is 0 or 1 in its cell (IR documentation); a branch
+//! takes any value other than 0 as true. The frame is all the cells,
+//! rounded up to a multiple of 16, and at most 2,147,483,632 bytes.
+//!
+//! **Calls** follow the System V AMD64 integer convention: the first six
+//! arguments in RDI, RSI, RDX, RCX, R8 and R9; the others pushed from the
+//! last to the first, so that the seventh is at the lowest address, after
+//! 8 bytes of padding when their number is odd; the result in RAX. The
+//! caller takes the pushed bytes back after the call. RSP is a multiple of
+//! 16 at every CALL: it is one after `and rsp, -16` and after every
+//! prologue, and the pushed area is one too. No red zone is used: nothing
+//! is stored below RSP.
+//!
+//! **Registers.** RBP is the frame pointer of every function and is saved
+//! and restored by it. The generated code writes no other register that
+//! System V asks a callee to preserve: only RAX, RCX, RDX, RSI, RDI and R8
+//! to R10, besides RSP and RBP.
+//!
+//! **Division and remainder.** Before every `idiv`: a divisor of 0 jumps
+//! to the trap of division by zero; a divisor of -1 with the least
+//! dividend jumps to the trap of overflow for `/`; and a divisor of -1
+//! gives 0 for `%` without dividing. `idiv` therefore never faults.
 
 mod frame;
+mod generate;
 mod instructions;
+
+#[cfg(test)]
+pub(crate) use generate::generate_checking_alignment;
+pub use generate::{Code, CodegenError, generate};
 
 #[cfg(test)]
 mod golden;

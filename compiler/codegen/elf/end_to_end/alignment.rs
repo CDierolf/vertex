@@ -76,7 +76,10 @@ fn every_call_is_made_with_rsp_a_multiple_of_16() {
         .filter(|function| function.name.starts_with('c'))
         .map(|function| cells(function) % 2)
         .collect();
-    assert!(parities.contains(&0) && parities.contains(&1), "{parities:?}");
+    assert!(
+        parities.contains(&0) && parities.contains(&1),
+        "{parities:?}"
+    );
     let code = generate_checking_alignment(verify(&program).unwrap()).unwrap();
     let image = write_executable(&code.bytes, code.entry).unwrap();
     // Each c<n> returns 1 + 1 + 2 + ... + 9 = 46; r gives 1 + 10.
@@ -122,7 +125,16 @@ fn function_with_cells(parameters: usize, cells: usize) -> Function {
 /// function starts `push rbp; mov rbp, rsp; sub rsp, imm32`.
 #[test]
 fn the_emitted_frames_are_multiples_of_16() {
-    let shapes = [(0, 1), (0, 2), (0, 3), (1, 4), (2, 5), (0, 6), (7, 8), (8, 9)];
+    let shapes = [
+        (0, 1),
+        (0, 2),
+        (0, 3),
+        (1, 4),
+        (2, 5),
+        (0, 6),
+        (7, 8),
+        (8, 9),
+    ];
     let mut functions: Vec<Function> = shapes
         .iter()
         .map(|&(parameters, cells)| function_with_cells(parameters, cells))

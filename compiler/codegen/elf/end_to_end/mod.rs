@@ -164,11 +164,16 @@ fn run(image: &[u8]) -> Run {
 
 /// Runs an executable, waits at most [`TIME_LIMIT`], and kills it then.
 fn run_with(image: &[u8], stderr: Stderr) -> Run {
+    run_limited(image, stderr, TIME_LIMIT)
+}
+
+/// Runs an executable, waits at most `limit`, and kills it then.
+fn run_limited(image: &[u8], stderr: Stderr, limit: Duration) -> Run {
     let scratch = Scratch::new();
     let path = scratch.write_executable(image);
     let _permit = Permit::take();
     let mut child = Reaped(Some(spawn(&path, stderr)));
-    let (status, timed_out) = child.wait();
+    let (status, timed_out) = child.wait(limit);
     let stdout = child.read(|child| child.stdout.take());
     let stderr = child.read(|child| child.stderr.take());
     Run {
@@ -225,7 +230,7 @@ struct Reaped(Option<Child>);
 impl Reaped {
     /// Waits for the exit, or kills the process when the time limit
     /// passes. Gives the status, if it exited, and whether it was killed.
-    fn wait(&mut self) -> (Option<std::process::ExitStatus>, bool) {
+    fn wait(&mut self, limit: Duration) -> (Option<std::process::ExitStatus>, bool) {
         let child = self.0.as_mut().expect("a child");
         let started = Instant::now();
         let mut pause = Duration::from_micros(100);
@@ -233,7 +238,7 @@ impl Reaped {
             if let Some(status) = child.try_wait().expect("the status of the child") {
                 return (Some(status), false);
             }
-            if started.elapsed() > TIME_LIMIT {
+            if started.elapsed() > limit {
                 let _ = child.kill();
                 let status = child.wait().expect("the killed child is reaped");
                 return (Some(status), true);
@@ -246,7 +251,8 @@ impl Reaped {
     fn read<R: Read>(&mut self, take: impl FnOnce(&mut Child) -> Option<R>) -> Vec<u8> {
         let mut bytes = Vec::new();
         if let Some(mut pipe) = self.0.as_mut().and_then(take) {
-            pipe.read_to_end(&mut bytes).expect("the output of the child");
+            pipe.read_to_end(&mut bytes)
+                .expect("the output of the child");
         }
         bytes
     }
@@ -273,9 +279,7 @@ impl Permit {
     fn take() -> Self {
         let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
         while *running >= AT_ONCE {
-            running = FREED
-                .wait(running)
-                .unwrap_or_else(PoisonError::into_inner);
+            running = FREED.wait(running).unwrap_or_else(PoisonError::into_inner);
         }
         *running += 1;
         Permit
@@ -327,4 +331,24 @@ impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// The harness itself: a program that never ends is killed at the limit
+/// and reaped, and one that recurses without end does not stop the tests.
+/// What the second one does is not defined (specification section 5.4):
+/// only that the harness comes back is required.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn a_program_that_does_not_end_is_killed_and_reaped() {
+    let forever = built("fn main() -> i64 {\nwhile true { }\nreturn 0\n}");
+    let run = run_limited(&forever, Stderr::Captured, Duration::from_millis(200));
+    assert!(run.timed_out, "{run:?}");
+    assert_eq!((run.status, run.signal), (None, Some(9)), "SIGKILL");
+    let endless =
+        built("fn down(n: i64) -> i64 { return down(n + 1) }\nfn main() -> i64 { return down(0) }");
+    let run = run_limited(&endless, Stderr::Captured, Duration::from_secs(5));
+    assert_eq!(run.status, None, "{run:?}");
 }

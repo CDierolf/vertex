@@ -51,7 +51,11 @@ fn signed_arithmetic() {
     assert_main("let a = -40\nlet b = 2\nreturn a * b + 100", 20, "");
     // Comparisons are signed: -1 is less than 1, whatever its bits are.
     assert_main("if -1 < 1 { return 1 } return 0", 1, "");
-    assert_main(&format!("if {MIN} < 9223372036854775807 {{ return 1 }} return 0"), 1, "");
+    assert_main(
+        &format!("if {MIN} < 9223372036854775807 {{ return 1 }} return 0"),
+        1,
+        "",
+    );
     assert_main("if -2 >= -1 { return 1 } return 0", 0, "");
 }
 
@@ -304,7 +308,10 @@ fn signed_division_and_remainder_at_their_edges() {
         assert_main(&format!("return {expression}"), status(*value), "");
         // All 64 bits, compared inside the program.
         assert_main(
-            &format!("if {expression} == {} {{ return 1 }} return 0", literal(*value)),
+            &format!(
+                "if {expression} == {} {{ return 1 }} return 0",
+                literal(*value)
+            ),
             1,
             "",
         );
