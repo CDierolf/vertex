@@ -1,15 +1,19 @@
-# ADR-0010 — Command behaviour: what the specification does not decide, and four changes to what it does
+# ADR-0010 — Command behaviour: what the specification does not decide, and five changes to what it does
 Status: Proposed. Each answer also has its own status line, so that answers can be accepted one by one.
-Date: 2026-12-09 (proposed; revised the same day after the first reviews)
+Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews)
 Authors: Claude (Claude Code; implementer agent; task VTX-021)
-Reviewers: at `9e47f0e`, a Claude specification guardian agent (no objection to merging as Proposed once corrections are made; RFC needed, by first-row acceptance, for C2, C3, C8 and C9) and a Claude reviewer agent (changes requested, R1 to R7). Both are same-vendor agent reviews, not independent ones. "Review" at the end says what this revision changed for each finding.
-Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
-- C2, C3, C8 and C9 change accepted text. They need the first row of that skill's table: a specification guardian's report of what changes for a user, a reviewer agent's approval, and a report to the owner, who may overrule them.
-- Every other answer that adds specification text (C1, C4, C5, C12, C13, C14) is accepted the same way.
-- The answers that add none (C6, C7, C10, C11, C15, C16) are implementation choices, the second row.
-- The four that change accepted text stay in this record by the coordinator's decision. The procedure is the same as for a separate RFC.
+Reviewers: a Claude specification guardian agent and a Claude reviewer agent. Both are same-vendor agent reviews, not independent ones.
+- At `9e47f0e`: the guardian had no objection to merging as Proposed once corrections were made, with first-row acceptance for C2, C3, C8 and C9; the reviewer requested changes, R1 to R7.
+- At `d7ed120`: the guardian had no objection to merging as Proposed, with first-row acceptance for C2, C3, C8, C9 and C12; the reviewer approved with suggestions, S1 to S3.
 
-Decision evidence (PR and reviewed SHA): pull request #41. Reports on `9e47f0e`; none yet on this revision.
+"Review" at the end says what each revision changed for each finding.
+Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
+- C2, C3, C8, C9 and C12 change accepted text. They need the first row of that skill's table: a specification guardian's report of what changes for a user, a reviewer agent's approval, and a report to the owner, who may overrule them.
+- Every other answer that adds specification text (C1, C4, C5, C13, C14) is accepted the same way.
+- The answers that add none (C6, C7, C10, C11, C15, C16) are implementation choices, the second row.
+- The five that change accepted text stay in this record by the coordinator's decision. The procedure is the same as for a separate RFC.
+
+Decision evidence (PR and reviewed SHA): pull request #41. Reports on `9e47f0e` and `d7ed120`; none yet on this revision.
 Supersedes: none. If accepted, it amends these records without editing them:
 - ADR-0006 O1, O2, O6, O7, its rationale ("status 1 whatever `-o` names") and its amendment on escapes;
 - the last sentence of ADR-0009 Z4;
@@ -19,10 +23,15 @@ Supersedes: none. If accepted, it amends these records without editing them:
 
 ## Question
 What should the `vertex` command do in the cases that VTX-010 and the review of pull request #39 found? The question has two halves:
-- Twelve of the sixteen questions are cases that the accepted specification does not decide, or decides already.
-- Four are cases it does decide, where this record proposes to change the accepted text: C2 (`--help`), C3 (operands beginning with `-`), C8 (an output that is the source) and C9 (an output that is not a regular file).
+- Eleven of the sixteen questions are cases that the accepted specification does not decide, or decides already.
+- Five are cases where this record proposes to change the accepted text:
+  - C2 (`--help`);
+  - C3 (operands beginning with `-`);
+  - C8 (an output that is the source);
+  - C9 (an output that is not a regular file);
+  - C12 (a thread that cannot start). It fills a gap for threads, but it also narrows what ADR-0009 Z4 leaves open when the compiler runs out of memory.
 
-Two of those four are already departures. Today's command departs from the accepted text in C3's case: it refuses an operand that begins with `-`, which section 6.1 read literally allows. It also departs in the case that C4 is about: `vertex build bad.vtx -o -out` exits 2 while `vertex check bad.vtx` exits 1, against O7 as written ("one exits with status 1 exactly when the other does"). Only C3 and C4 accepted together make today's command conform. If they are not accepted, the command has to change instead (see "Follow-up").
+Today's command already departs from the accepted text in two cases. The first is C3's case: it refuses an operand that begins with `-`, which section 6.1 read literally allows. The second is the case that C4 is about: `vertex build bad.vtx -o -out` exits 2 while `vertex check bad.vtx` exits 1, against O7 as written ("one exits with status 1 exactly when the other does"). Only C3 and C4 accepted together make today's command conform. If they are not accepted, the command has to change instead (see "Follow-up").
 
 ## Context
 VTX-010 merged `vertex check` and `vertex build` as `c683e7d`. Its handoff, `docs/handoffs/VTX-010-cli.md`, lists where it found the specification silent:
@@ -62,13 +71,13 @@ The last column applies the board's acceptance for this task at `3aab317`. A pro
 | 4 | A usage error and a rejection: which comes first | gap 5 | C4: the command line is judged first; on a usage error no source is read; O7 is said of the two forms | fills a gap; with C3, reconciles O7 | yes | yes | yes, except where it rests on C3 |
 | 5 | The lines that are not diagnostics | decision 3 | C5: their wording is not normative | fills a gap | yes | yes, with 6 | yes |
 | 6 | Escapes in those lines | gap 2 | C5: escaped as a diagnostic is | fills a gap | yes | yes | yes |
-| 7 | A cap on the number of diagnostics | decision 4 | C6: 100 headers, then one line with the number left out | fills a gap (inside O5) | no | none | **no** (see C6) |
+| 7 | A cap on the number of diagnostics | decision 4 | C6: 100 headers, then one line with the number left out | fills a gap (inside O5); changes the command | no | none | **no** |
 | 8 | An output path that names no file | decision 5 | C7: status 2 after the phases | decided (O7) | yes | none | yes |
 | 9 | An output path that is the source | decision 6 | C8: refused, status 2 after the phases | changes the text (O1, O2, O6) | no | yes | **no** |
-| 10 | An existing output that is not a regular file | F2 | C9: refused when it is not a regular file or a symbolic link, or is a symbolic link to an existing file that is not a regular file | changes the text (O1, O2, O6) | no | yes | **no** |
+| 10 | An existing output that is not a regular file | F2 | C9: refused when it is neither a regular file nor a symbolic link, or is a symbolic link that leads to one of those (a directory included); a link to a regular file, to nothing or to a target that cannot be examined is replaced | changes the text (O1, O2, O6) | no | yes | **no** |
 | 11 | The temporary file's name | decision 7 | C10: not normative; kept | fills a gap | yes | none | yes |
 | 12 | `sync_all` before the rename | decision 8 | C11: kept | decided (6.3 row 0) | yes | none | yes |
-| 13 | A thread that cannot start | decision 9 | C12: unspecified with memory, time and processes, but never status 0 or 1; status 3 kept | fills a gap | yes | yes | yes |
+| 13 | A thread that cannot start | decision 9 | C12: unspecified with memory, time and processes, but never status 0 or 1; status 3 kept | fills a gap for threads; changes the text for memory (Z4) | yes | yes | **no** fixture |
 | 14 | A standard error that cannot be written | decision 10 | C13: the status is unchanged | fills a gap | yes | yes, with 15 | yes |
 | 15 | The same, as a gap | gap 1 | C13 | fills a gap | yes | yes | yes |
 | 16 | The position of invalid UTF-8 | gap 3 | C14: the first byte after the longest valid prefix | fills a gap (wording) | yes (the lexer, VTX-004) | yes | yes |
@@ -87,6 +96,24 @@ Notes on the table:
   - **C5's list** is an example, so it holds whichever of C6, C8 and C9 are accepted.
   - **C8 and C9** share four pieces of text, applied once if either is accepted.
   - **C2 and C8/C9** each change row 2 of section 6.3, in different words that do not overlap.
+
+### Applying the texts
+An answer's specification text is applied in the commit that accepts it, to the specification as it stands then. Answers may be accepted in any order, so these rules hold whatever the order:
+1. **The order of new bullets.** New bullets at the same place stand in the order of the answers' numbers.
+   - C1, C2, C3 and C4 go directly before "- `-o` is required for `build`; there is no default output name (O3)."
+   - C8 and C9 go directly after "- The output file is created executable, subject to the process umask (O3)."
+2. **The texts shared by C8 and C9.** The four shared texts are applied with the first of the two that is accepted, and not again.
+3. **C4's two wordings.** If C2 and C4 are both accepted, C4 ends in its wording with C2, whichever is accepted first. If C2 is accepted after C4, C2's acceptance commit also replaces C4's bullet, worded without C2, by its wording with C2.
+4. **The header.** The specification's header changes once, with the first acceptance that adds text (see "Amendments").
+5. **Each old text occurs once.** Every quoted old text and every anchor occurs exactly once in the whole specification at the moment it is applied, in every order of acceptance. Each answer's quotation is long enough for that.
+
+These rules were checked mechanically, by applying the texts to scratch copies of the specification. The checks were:
+- every allowed combination of the answers with text, in the order of their numbers and in reverse;
+- each old text and anchor found once at the moment it is applied;
+- the 14 kinds of section 6.2 unchanged;
+- the same specification at the end in both orders.
+
+The handoff gives the counts.
 
 ## Requirements
 1. Each case has one outcome where conformance can test it. Where the specification leaves a case open, it says so.
@@ -142,7 +169,7 @@ Same as implemented.
 
 **What would change it:** a decision to add options such as `--emit-ir`. That decision would also have to say how options and operands are told apart (see C3).
 
-**Specification text.** Section 6.1, a new first bullet under the code block, before "`-o` is required for `build`":
+**Specification text.** Section 6.1, a new bullet directly before "- `-o` is required for `build`; there is no default output name (O3)." and before the bullets of C2, C3 and C4 if they are there ("Applying the texts", rule 1):
 
 > - In each form the words come in the order shown, and `-o` is the only option and appears only where it is shown: `-o` before the source, `-o` joined to its path as in `-oout`, `--output`, a second `-o` and an extra operand are not of either form (C1).
 
@@ -187,7 +214,7 @@ usage: vertex build <source> -o <output>
 Observed here, with `>/dev/full`:
 - `gcc --help` exits 0;
 - rustc's `--help` exits 1;
-- `ls --help` and `cat --help` exit 1 with "No space left on device". These are the system's `ls` and `cat`, whose messages, "(os error 28)", look like the Rust rewrite of coreutils rather than GNU's; which one they are was not checked.
+- `ls --help` and `cat --help` exit 1 with "No space left on device (os error 28)". These are the system's `ls` and `cat`, which here are uutils coreutils 0.10.0, the Rust rewrite (`ls --version`, `cat --version`), not GNU's. From memory, not checked here: GNU's `ls` and `cat` also exit with a failure status when they cannot write their help.
 
 With `| head -1` all of them exit 0 even under `pipefail`, because two lines fit in a pipe's buffer before the reader goes. So a reader that leaves early is no reason to ignore the failure: in practice it does not cause one.
 
@@ -209,7 +236,7 @@ Follow-up: see "Follow-up", once accepted.
 - A decision that the command writes nothing to standard output, ever. Then the question is reopened.
 
 **Specification text.**
-- Section 6.1, a new bullet after C1's:
+- Section 6.1, a new bullet after C1's if it is there, before the bullets of C3 and C4 if they are there, and directly before "- `-o` is required for `build`; …" otherwise (rule 1):
 
   > - `vertex --help` and `vertex -h`, each as the only argument, write a usage that shows the two forms to standard output and exit with status 0, or with status 2 if the usage cannot be written. Its wording is not normative (C2).
 - Section 6.3, row 0. The old words "success: the source passed the four phases and, for `build`, the output was written" become:
@@ -218,6 +245,7 @@ Follow-up: see "Follow-up", once accepted.
 - Section 6.3, row 2. The old words "bad arguments or unreadable input and," become:
 
   > bad arguments or unreadable input, the usage of `--help` or `-h` when it cannot be written, and,
+- If C4 was accepted before C2, section 6.1: C4's bullet in its wording without C2 is replaced by its wording with C2, both quoted under C4 (rule 3).
 
 ### C3 — Operands that begin with `-` (question 3)
 **Status:** Proposed. **Changes accepted text**: section 6.1 read literally. `check -x.vtx` is an instance of `check <source>`, and `check -` checks a file named `-`. **Today's command already departs from that text** by refusing them. Accepted by the first row, with a report to the owner, and **together with C4**. Before acceptance no conformance fixture relies on it. Nothing is to be implemented, since the command already does this.
@@ -263,7 +291,7 @@ If C3 is not accepted, the command departs from the accepted text and must chang
 
 **What would change it:** a need to compile from a pipe on a system without `/dev/stdin`, which v0.1 does not target. That would give `-` the meaning of standard input as the source only.
 
-**Specification text.** Section 6.1, a new bullet after C2's (after C1's if C2 is not accepted):
+**Specification text.** Section 6.1, a new bullet after those of C1 and C2 that are there, before C4's if it is there, and directly before "- `-o` is required for `build`; …" otherwise (rule 1):
 
 > - An operand that begins with `-` is not a path, so a command line with one is of neither form, and `-` does not stand for standard input or standard output. A file whose name begins with `-` is named with a directory part, as in `./-x.vtx` (C3).
 
@@ -297,13 +325,15 @@ Observed here: `gcc --bogus missing.c` reports only the unrecognized option, and
 
 **What would change it:** an option whose value can only be judged with the source in hand. No such option exists.
 
-**Specification text.** Section 6.1, a new bullet after C3's. If C2 is accepted:
+**Specification text.** Section 6.1, a new bullet after those of C1, C2 and C3 that are there, directly before "- `-o` is required for `build`; …" (rule 1). If C2 is accepted before C4 or with it:
 
 > - Every command line that is neither of the two forms nor `vertex --help` or `vertex -h` is a usage error, with status 2 of section 6.3. On a usage error the compiler reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
 
-If C2 is not accepted:
+If C2 is not accepted, or not yet:
 
 > - Every command line of neither form is a usage error, with status 2 of section 6.3. On a usage error the compiler reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
+
+If C2 is accepted after C4, C2's acceptance commit replaces the second wording by the first (rule 3). Left as it is, the second wording would make `vertex --help` a usage error, against C2.
 
 ### C5 — The lines that are not diagnostics (questions 5 and 6)
 **Status:** Proposed. Fills a case the accepted text does not decide, and is what the command does. Accepted by the first row, since it adds text. It may be followed before acceptance.
@@ -350,7 +380,7 @@ The paragraph adds no table row beginning with `` | ` ``. The test that holds th
 ### C6 — The number of diagnostics (question 7)
 **Status:** Proposed. Fills a case inside O5 ("it may report more"), and changes the command. Accepted by the second row; it adds no text.
 
-Before acceptance it is **not implemented**, under the board's acceptance for this task at `3aab317`: "An answer that changes accepted text or the command's behaviour is neither implemented nor relied on by a conformance fixture until it is accepted". The guardian's report and the coordinator's brief for this revision would allow implementing it as proposed. The board's text does not, and the coordinator decides which governs.
+C6 changes the command's behaviour, so it **waits for acceptance**: it is not implemented, and no conformance fixture relies on it, until it is accepted. That is the board's acceptance for this task at `3aab317`: "An answer that changes accepted text or the command's behaviour is neither implemented nor relied on by a conformance fixture until it is accepted". The board is the coordinator's own, later rule, and it governs.
 
 **Question.** Should the number of diagnostics the command writes be capped?
 
@@ -426,6 +456,7 @@ Same as implemented.
 - **(b) Refuse it, with status 2 after the phases**, when the output path names the file the source was read from: the same device and inode, after symbolic links are followed, as `test -ef` compares two files.
   - This covers `a.vtx` and `./a.vtx`, a symbolic link in either direction, and `/dev/stdin` when standard input is the source file.
   - It also refuses a hard link to the source and an output that is a symbolic link to the source. Replacing either would not lose the source: the rename replaces only that name or that link, and the source keeps its own name. Refusing them is the conservative side, and it keeps the rule the one that `test -ef` states.
+  - When what the output path names cannot be examined (a loop of links, or a directory on the way that may not be searched), the `stat` fails, and the output is not known to be the source. C8 then does not refuse, and C9 says what happens: the link is replaced. Nothing is lost, since the rename replaces only the link.
 - **(c) Compare the paths as text.** This misses `./a.vtx` and symbolic links.
 - **(d) Refuse it before the phases, as a usage error.** It is an error about the output path, which O7 places after the phases.
 
@@ -458,10 +489,14 @@ Follow-up: see "Follow-up", once accepted.
   > `build` performs no operation on the output path other than looking at what it names and that rename.
 - Section 6.1, a new line directly after "It does not cover a system crash or a power failure.", which ends the paragraph on the guarantee about the output path:
 
-  > Looking and renaming are two steps, and nothing makes them one: if another process changes what the output path names between them, the rename replaces whatever is there then. C8 and C9 guard against a mistake on the command line, not against a process that can write the destination directory, which could replace or remove the output path itself.
-- Section 6.3, row 2. The old words "an output that cannot be written" become "an output that cannot be written or that section 6.1 does not let it replace".
+  > Looking and renaming are two steps, and nothing makes them one: if another process changes what the output path names between them, the rename replaces whatever is there then. So the checks above of what the output path names guard against a mistake on the command line, not against a process that can write the destination directory, which could replace or remove the output path itself.
+- Section 6.3, row 2. The old words "for `build` only, an output that cannot be written" become:
 
-C8's own text goes in section 6.1, as a new bullet after "The output file is created executable, subject to the process umask (O3).":
+  > for `build` only, an output that cannot be written or that section 6.1 does not let it replace
+
+  The shorter "an output that cannot be written" would not do: it also occurs in C5's new paragraph once C5 is accepted.
+
+C8's own text goes in section 6.1, as a new bullet directly after "- The output file is created executable, subject to the process umask (O3)." and before C9's if it is there (rule 1):
 
 > - `build` does not replace the source. If, when it looks just before the rename, the output path names the file the source was read from, the same device and inode after symbolic links are followed, it exits with status 2 after the four phases, and the source is as it was. This includes a hard link or a symbolic link to the source (C8).
 
@@ -474,6 +509,7 @@ C8's own text goes in section 6.1, as a new bullet after "The output file is cre
 - **A FIFO:** `build ok.vtx -o out.fifo` exits 0, and `out.fifo` is now a regular executable that exits 120.
 - **Links:** with symbolic links `lf` to a FIFO, `ln` to `/dev/null`, `lr` to a regular file and `ld` to nothing, each `build -o <link>` exits 0. Each link is replaced by a regular executable, the FIFO and the regular file are kept, and nothing is created where `ld` pointed.
 - **A link to standard output:** a link to `/proc/self/fd/1` (which is what `/dev/stdout` is here) with standard output redirected to a regular file is also replaced by a regular file.
+- **More links, rerun for the second reviews:** a link to a directory, a link to an empty regular file, a loop of links (`out -> out`), and a link through a directory with mode 000. Each `build -o <link>` exits 0, and the link is replaced by a regular file. The directory, the empty file and the file behind the unsearchable directory are kept.
 - **A directory:** `-o d` exits 2 with `Is a directory (os error 21)`, from `rename`.
 - **`/dev/null` itself:** as an ordinary user, `-o /dev/null` exits 2 with `Permission denied (os error 13)`, because the temporary file cannot be made in `/dev`.
 
@@ -489,12 +525,18 @@ As root the temporary file can be made: `/dev` here is a `devtmpfs` owned by roo
   - The check is an `lstat` (`fs::symlink_metadata`) just before the rename.
   - Every symbolic link is still replaced, the link and not its target.
   - This was the first revision's answer. It judges a link by the link, while both compilers judge it by what it names (below). It still lets root replace `/dev/stdout`, `/dev/stderr` or any other link in `/dev`.
-- **(b′) As (b), and also refuse a symbolic link to an existing file that is not a regular file.**
+- **(b′) As (b), and also refuse a symbolic link that, followed, leads to something other than a regular file, a directory included.**
   - The `stat` that C8 already makes, which follows links, answers this with no other system call. Without C8 it is one `stat`.
   - A symbolic link to a regular file is replaced, the link itself and not its target, and so is a link to nothing.
+  - **A link whose target cannot be examined.** Following it fails with `ELOOP` (a loop) or `EACCES` (a directory on the way that may not be searched), so it is neither known to lead to a regular file nor known to lead to nothing. (b′) treats it as it treats a link to nothing: it is replaced, as today. Three reasons:
+    - The rename replaces the link and never touches what it names.
+    - A loop names nothing.
+    - `EACCES` on the way does not arise for root, who may search any directory. So it cannot hide a device in `/dev` from the one user who could damage one.
+
+    Refusing it instead would agree with GNU ld, which fails on both (below). It would protect nothing, and it would break a command line that works today (requirement 5).
   - Security and correctness: a device, a FIFO or a socket, directly or through a link, is never replaced or written by mistake.
   - Developer experience: `-o /dev/null` gives status 2 for everyone. It gives 2 today for every user but root, so only root sees a change.
-  - **What (b′) still misses:** a link whose target is a regular file at that moment. The case that matters is `/dev/stdout`, a link to `/proc/self/fd/1`, when the command's standard output is redirected to a regular file, and `/dev/stderr` in the same way. Observed with such a link in the scratch directory: `stat -L` then sees a regular file, so (b′) would replace the link, as the command does today. As root, `vertex build a.vtx -o /dev/stdout >file` would replace the machine's `/dev/stdout` link with a regular file.
+  - **What (b′) still misses:** a link whose target is a regular file at that moment. The case that matters is `/dev/stdout`, a link to `/proc/self/fd/1`, when the command's standard output is redirected to a regular file, and `/dev/stderr` in the same way. Observed with such a link in the scratch directory: `stat -L` then sees a regular file, so (b′) would replace the link, as the command does today. As root, `vertex build a.vtx -o /dev/stdout >file` would replace the machine's `/dev/stdout` link with a regular file. GNU ld does the same when that file is not empty, and writes into it when it is empty (below).
 - **(c) Write into a non-regular output instead of replacing it**, as GNU ld and LLVM's lld do (below).
   - `-o /dev/null` would work as a way to throw output away.
   - It gives up O1 and O2 for those outputs.
@@ -508,23 +550,46 @@ As root the temporary file can be made: `/dev` here is a `devtmpfs` owned by roo
   - It closes the `/dev/stdout` case that (b′) misses.
   - It also refuses a link to a regular file, a common way to point a stable name at a build's output. Neither compiler refuses that, and VTX-010's test `build.rs::an_output_path_that_is_a_link_is_replaced_and_its_target_is_left_alone` pins today's behaviour for it.
 
-**Evidence.** Observed here, with traces:
-- **GNU ld 2.46**, through gcc 15.2.0. It first calls `newfstatat` on the output, following links, and decides by what that finds:
-  - **A device**, directly or through a link: it opens the path with `O_RDWR|O_CREAT|O_TRUNC` and writes into it. `gcc ok.c -o /dev/null` and `-o ln` (a link to `/dev/null`) exit 0, and the device and the link are kept.
-  - **A FIFO**, directly or through a link: it opens it the same way and fails with "final link failed: Illegal seek", exit 1, and the FIFO is kept. For the link `lf`, and only on that failure path, it then calls `lstat` and `unlink("lf")`, so the link is gone afterwards.
-  - **A regular file or a link to one:** it unlinks the name and creates a regular file there, so the link is replaced and its target kept. ld writes in place, not through a temporary file, so a killed link leaves a partial output, which is what O2 prevents.
-  - **A dangling link:** ld wrote through it and created its target, `nothing`, as a regular file, and the link stayed.
-- **rust-lld**, the linker of rustc 1.100.1 here. It calls `statx` on the output, following links:
-  - **A device or a FIFO**, directly or through a link: it opens the path with `O_WRONLY|O_CREAT|O_TRUNC` and writes into it, and the link is kept. Through `lf`, a reader of the FIFO got 4,486,448 bytes. rustc then opened the output for reading and blocked until `timeout` ended it at 20 s (124), leaving its intermediate files.
-  - **A regular file, a link to one, or a dangling link:** it writes `<output>.tmp<hex>` with `O_EXCL` and renames it over the output, so the link is replaced and the target kept.
+**Evidence.** Observed here, with traces. The cases with links were run again for the second reviews, with ld on its own as well as through gcc.
+- **GNU ld 2.46**, on its own and through gcc 15.2.0. It decides by the size of what the output names.
+  - It calls `newfstatat` on the output, following links.
+  - **If that succeeds with a size other than 0**, it looks at the name itself (`lstat`). If the name is a regular file or a symbolic link, ld unlinks it and creates a regular file in its place.
+  - **In every other case** it opens the path with `O_RDWR|O_CREAT|O_TRUNC`, following links, and writes into whatever is there.
+  - It writes in place, not through a temporary file, so a killed link leaves a partial output, which is what O2 prevents.
+
+  Observed, the same on its own and through gcc:
+  - **A link to a non-empty file** (5 bytes), **or to a directory** (size 40 here): ld unlinks the link and creates a regular file there, status 0. The target is kept.
+  - **A link to an empty file:** ld writes through it, status 0. The link stays, and its target now holds the executable. An empty regular file is written in place, keeping its inode.
+  - **A device, directly or through a link** (`/dev/null`, size 0): ld writes into it, status 0. The device and the link are kept.
+  - **A FIFO, directly or through a link:** ld opens it the same way and fails with "final link failed: Illegal seek", status 1. The FIFO is kept. For a link, and only on that failure path, ld then calls `lstat` and `unlink`, so the link is gone afterwards.
+  - **A dangling link:** ld writes through it and creates its target as a regular file. The link stays.
+  - **A loop of links, or a link through a directory that may not be searched:** `newfstatat` fails (`ELOOP`, `EACCES`), and so does the open. ld says "cannot open output file out", status 1, and the link stays.
+- **rust-lld**, the linker of rustc 1.100.1 here. It calls `statx` on the output, following links.
+  - **A device or a FIFO, directly or through a link:** it opens the path with `O_WRONLY|O_CREAT|O_TRUNC` and writes into it, and the link is kept. Through a link to a FIFO, a reader of the FIFO got 4,486,448 bytes. rustc then opened the output for reading and blocked until `timeout` ended it at 20 s (124), leaving its intermediate files.
+  - **A regular file, or a link to one, empty or not:** it unlinks the name, writes `<output>.tmp<hex>` with `O_EXCL`, and renames that to the output's name. So the link is replaced and the target kept.
+  - **A dangling link, a loop, or a link through a directory that may not be searched:** the same without the `unlink`. The link is replaced, status 0.
+  - **A link to a directory:** rustc itself refuses it before linking, with status 1: "the generated executable for the input file "ok.rs" conflicts with the existing directory". The link is kept.
   - `rustc ok.rs -o /dev/null` as an ordinary user exits 1, "couldn't create a temp dir ... at path /dev/rmeta…".
-- **The link to standard output, with standard output redirected to a regular file.**
-  - Through gcc, ld's own standard output is collect2's pipe, not the file. ld found a pipe through the link, wrote the executable through it, and collect2 copied it to the file (15,768 bytes), keeping the link.
-  - rust-lld likewise wrote into rustc's pipe, and rustc printed the executable as a "linker stdout" warning.
-  - The reviewer of this record wrote that GNU ld also replaces the link in that case. That was not what happened here through gcc. Whether ld run on its own, with its standard output a regular file, replaces the link was not tried.
+- **The link to standard output** (`out -> /proc/self/fd/1`), with standard output redirected to a regular file.
+  - **ld, on its own and through gcc,** has the file as its own standard output: the trace has no `pipe` or `pipe2` call at all. So it follows its size rule.
+    - With `>file`, the file is empty. ld writes through the link into the file and keeps the link: 4,616 bytes on its own, 15,768 through gcc.
+    - With `>>file` on a non-empty file, ld unlinks the link and creates a regular file there. The file keeps its 9 bytes.
+  - **rust-lld's** standard output is rustc's pipe, since rustc captures its linker's output. Through the link, lld found a pipe, not a regular file, and wrote the executable into it. rustc printed the executable as a "linker stdout" warning, and the link was kept.
+  - The revision of this record at `d7ed120` said ld wrote into a pipe of collect2's. That was an inference from the 15,768 bytes in the file, not a trace, and it was wrong. The reviewer's second report found the error, and this revision's trace confirms it.
 - **From memory**, consistent with these traces but not checked: LLVM's `FileOutputBuffer` writes a non-regular output in place on purpose, with a comment that it does not want to replace `/dev/null` with a regular file.
 
-So both compilers judge an existing output by what it names, links followed. Neither replaces a FIFO, a device, or a link to either with a regular file. Both replace a link to a regular file. On a dangling link they differ: lld replaces the link, and ld writes through it. Vertex today replaces all of these. (b′) matches both on every case observed except the dangling link, where it matches lld and does not create a file at a place the user did not name.
+So both compilers judge an existing output by what it names, links followed, but by different rules.
+- Neither replaces a FIFO or a device, or a link to either, with a regular file.
+- ld goes by size: a link to a non-empty file, or to a directory, is replaced; a link to an empty file is written through, and its target overwritten.
+- lld replaces a link to a regular file whatever its size, and rustc refuses a link to a directory.
+- On a dangling link, a loop, or a link that cannot be followed, lld replaces the link, and ld writes through it or fails.
+
+Vertex today replaces all of these. (b′) agrees:
+- with both compilers on a FIFO, a device and a link to either;
+- with lld on a link to a regular file, a dangling link, a loop and a link that cannot be followed;
+- with rustc on a link to a directory.
+
+Unlike ld, it never writes through a link, and it never creates a file at a place the user did not name.
 
 **The race, which is the cost of (b) and (b′).**
 - The `lstat` and `stat` and the `rename` are separate system calls. If something replaces the output's directory entry, or what a link names, between them, the rename replaces what is there then.
@@ -535,15 +600,18 @@ So both compilers judge an existing output by what it names, links followed. Nei
 - The window can be made short by looking just before the rename, after the executable has been written and flushed. It cannot be closed (option (d)).
 
 **Answer: (b′).** The evidence supports it:
-- it is what both compilers do for every non-regular output and every link to one;
+- neither compiler replaces a FIFO, a device, or a link to either, with a regular file;
 - it closes the cases that (b) leaves open in `/dev` (`/dev/stderr`, a link to a socket, `/dev/stdout` to a terminal or a pipe), at no extra cost when C8 is accepted.
+
+A link whose target cannot be examined is replaced, as today and as lld does.
 
 The `/dev/stdout`-to-a-regular-file case stays open, and this record accepts it in words. (e) would close it at the cost of a common, harmless case that both compilers allow.
 
 Different from VTX-010. **What a user would see change:**
 - `build -o <fifo>`, `<socket>` or `<device>`, or `-o <link>` where the link names one of those, would exit 2 with a line such as `vertex: out.fifo: cannot write the output: it is not a regular file` (wording not normative). The FIFO, socket, device and link would all stay.
+- `-o <link>` where the link names a directory would exit 2, and the link and the directory would stay. Today it exits 0 and the link becomes a regular file.
 - As root, `-o /dev/null`, `-o /dev/stderr` and `-o /dev/stdout` would exit 2, except `/dev/stdout` or `/dev/stderr` while that stream is a regular file. Today they replace the node or the link.
-- A link to a regular file, and a dangling link, are replaced as today.
+- A link to a regular file, a dangling link, and a link whose target cannot be examined (a loop, or a directory on the way that may not be searched) are replaced as today.
 - A directory gives 2 as today, perhaps with this reason instead of the operating system's.
 - A rejected source still gives 1 whatever the output is (O7).
 
@@ -554,9 +622,11 @@ Follow-up: see "Follow-up", once accepted.
 - A standard-library way to make the rename conditional, which would close the window.
 - Root builds that write into `/dev` by way of `/dev/stdout` turning out to matter. That would argue for (e), or for refusing a link that lies in a directory the user cannot write as an ordinary user.
 
-**Specification text.** First the four changes shared with C8, listed under C8, applied once. Then C9's own bullet, new in section 6.1 after C8's (after "The output file is created executable, subject to the process umask (O3)." if C8 is not accepted):
+**Specification text.** First the four changes shared with C8, listed under C8, applied once (rule 2). Then C9's own bullet, new in section 6.1, after C8's if it is there, and directly after "- The output file is created executable, subject to the process umask (O3)." otherwise (rule 1):
 
-> - `build` does not replace an existing output that, when it looks just before the rename, is neither a regular file nor a symbolic link, such as a directory, a FIFO, a socket or a device, or is a symbolic link to an existing file that is not a regular file. It exits with status 2 after the four phases, and the output path names what it named before. A symbolic link to a regular file, or to nothing, is replaced: the link itself, not the file it names (C9).
+> - `build` does not replace an existing output that, when it looks just before the rename, is neither a regular file nor a symbolic link, such as a directory, a FIFO, a socket or a device, or is a symbolic link that, followed, leads to one of those. It exits with status 2 after the four phases, and the output path names what it named before. A symbolic link that leads to a regular file, to nothing, or to a target that cannot be examined, because the links form a loop or a directory on the way may not be searched, is replaced unless another bullet of this section refuses it: the link itself, not the file it names (C9).
+
+"Unless another bullet of this section refuses it" gives way to C8 for a symbolic link to the source, which is a regular file. It holds whether or not C8 is accepted.
 
 ### C10 — The temporary file's name (question 11)
 **Status:** Proposed. Fills a case the accepted text does not decide, and is what the command does. Second row; no text. It may be followed before acceptance.
@@ -607,7 +677,9 @@ The cost was not measured on a disk. `/tmp` here is a `tmpfs`, where `fsync` doe
 **Specification text.** None.
 
 ### C12 — A thread that cannot start (question 13)
-**Status:** Proposed. Fills a case the accepted text does not decide, and is what the command does. Accepted by the first row, since it adds text. It may be followed before acceptance.
+**Status:** Proposed. It fills a case the accepted text does not decide, a thread that cannot start. **It also changes accepted text**, the last sentence of ADR-0009 Z4, which section 6.3 states: "The memory and the time a compiler needs are not specified, and neither is what happens when it runs out of memory." Under that sentence a compiler that exited 1 on running out of memory conformed. Under C12's "except that it does not then exit with status 0 or 1", it would not.
+
+Accepted by the first row, with a report to the owner, like C2, C3, C8 and C9. The command already meets it: observed under `ulimit -v`, `check` of 4 MiB of `@` exits 3 at 20,000 KiB (the thread cannot start) and 134 (an abort) at 60,000 and 150,000 KiB. So nothing is to be implemented. Before acceptance no conformance fixture relies on "not status 0 or 1", which no fixture could produce anyway.
 
 **Question.** When the thread that does the work cannot be started, is that an internal error (3) or an I/O error (2)?
 
@@ -767,8 +839,8 @@ The first matches row 2 and VTX-010's own test. It needs a way to set a signal's
 
 ## Follow-up
 **Under the board's acceptance at `3aab317`**, an answer that changes accepted text or the command's behaviour is neither implemented nor relied on by a conformance fixture until it is accepted. So:
-- **C2, C6, C8 and C9 change the command.** None of them is implemented before it is accepted. For C6 the guardian and the coordinator's brief would allow implementing it as proposed, and the board does not; see C6.
-- **C3 changes accepted text** but not the command. No conformance fixture relies on it, or on C4's cases that rest on it (`build bad.vtx -o -out`), before it is accepted.
+- **C2, C6, C8 and C9 change the command.** None of them is implemented before it is accepted, C6 included.
+- **C3 and C12 change accepted text** but not the command. No conformance fixture relies on them before they are accepted, nor on C4's cases that rest on C3 (`build bad.vtx -o -out`).
 - **Every other answer** fills a case the accepted text leaves open, or is decided by it, and is what the command does. Work may follow it while it is proposed, if its handoff says so.
 
 I propose these tasks for the coordinator to add. Their numbers are the coordinator's to give.
@@ -793,8 +865,11 @@ I propose these tasks for the coordinator to add. Their numbers are the coordina
   - **C9:** these tests are new, since no test builds to a FIFO today:
     - a FIFO, a socket and a directory: status 2, each kept;
     - a symbolic link to a FIFO: status 2, the link and the FIFO kept;
-    - a symbolic link to a regular file: replaced, its target kept. This is what `build.rs::an_output_path_that_is_a_link_is_replaced_and_its_target_is_left_alone` already asserts, and it stays;
+    - a symbolic link to a directory: status 2, the link and the directory kept. Today it is replaced;
+    - a symbolic link to a regular file, empty or not: replaced, its target kept and unchanged. The non-empty case is what `build.rs::an_output_path_that_is_a_link_is_replaced_and_its_target_is_left_alone` already asserts, and it stays;
     - a dangling link: replaced, and nothing made where it pointed;
+    - a loop of links, and a link through a directory that may not be searched: replaced, as today, with what lies behind the directory unchanged;
+    - with C8 accepted, a symbolic link to the source: status 2 (C8 prevails over C9's last sentence);
     - a rejected source with each of these outputs: status 1.
 - If C2 is accepted and C6, C8 and C9 are not, the task is only C2, and so on.
 
@@ -802,7 +877,7 @@ I propose these tasks for the coordinator to add. Their numbers are the coordina
 
 **3. "A limit on file size"**: the open question above, decided by a record of its own and then implemented. Paths `tools/cli/`, and a record under `docs/decisions/` if the specification needs words.
 
-**VTX-011** (conformance) depends on this task. While the answers are proposed, it may add fixtures for C1, C5, C7, C13, C14 and C15, and for C4 where it does not rest on C3 (`build bad.vtx` without `-o` gives 2). Fixtures for C2, C3, C8 and C9, and for `build bad.vtx -o -out`, wait for acceptance. Its paths are `tests/conformance/` and `examples/`.
+**VTX-011** (conformance) depends on this task. While the answers are proposed, it may add fixtures for C1, C5, C7, C13, C14 and C15, and for C4 where it does not rest on C3 (`build bad.vtx` without `-o` gives 2). Fixtures for C2, C3, C8, C9 and C12, and for `build bad.vtx -o -out`, wait for acceptance. C6 is not normative, so no fixture relies on it at all. Its paths are `tests/conformance/` and `examples/`.
 
 ## Amendments
 If accepted, the answers amend these earlier records. None of them is edited by this task.
@@ -813,14 +888,14 @@ If accepted, the answers amend these earlier records. None of them is edited by 
 | C2 | ADR-0006 O6 | Status 0 gains a second meaning, `vertex --help` or `vertex -h` with the usage written, and status 2 covers a usage that cannot be written. The command writes standard output for that alone. |
 | C5 | ADR-0006, its amendment on escapes | The escapes extend from diagnostics to every line the compiler writes to standard error. |
 | C8, C9 | ADR-0006 O1, O2, O6 | O1's "An existing file is replaced" gains exceptions: the source, and an output that is not a regular file or a link to one. O2's "no operation on the output path except the rename" gains a look at what the path names. O6's status 2 covers an output `build` may not replace (row 2 of 6.3 restates O6). |
-| C12 | ADR-0009 Z4 | Its last sentence, "what happens when it runs out of memory is not specified", extends to time, threads and processes, and gains "not status 0 or 1". |
+| C12 | ADR-0009 Z4 | Its last sentence, "what happens when it runs out of memory is not specified", extends to time, threads and processes, and gains "not status 0 or 1". That last part narrows it: a compiler that exited 1 on running out of memory conformed under Z4 and would not under C12. |
 | C13 | ADR-0006 O6 | The status does not depend on whether standard error can be written. |
 | C14 | ADR-0006 O8 | A cell of the table O8 refers to is worded exactly. No record states the position in other words. |
 | C6, C7, C10, C11, C15, C16 | nothing | |
 
 ADR-0006 O3 is not amended. The first revision listed it, but no answer changes what it says (`-o` required, no default name, executable subject to the umask).
 
-If any answer with specification text is accepted, the specification's header changes in the same commit:
+The first acceptance that adds specification text also changes the specification's header, in the same commit, and later ones do not (rule 4 of "Applying the texts"):
 - "the Claude coordinator for ADR-0009." becomes "the Claude coordinator for ADR-0009 and ADR-0010.";
 - "Decision records: ADR-0002 to ADR-0006, ADR-0008 and ADR-0009 in `docs/decisions/`." becomes "Decision records: ADR-0002 to ADR-0006 and ADR-0008 to ADR-0010 in `docs/decisions/`."
 
@@ -844,7 +919,9 @@ For the acceptance commit of any answer with specification text: the specificati
 For the follow-up tasks: the tests listed under "Follow-up", written first.
 
 ## Review
-At `9e47f0e` (pull request #41), with what this revision did about each point. The reports are on the pull request in full.
+The reports are on pull request #41 in full. Under each review is what the next revision did about each point.
+
+### First reports, at `9e47f0e`
 
 **The specification guardian**: no objection to merging as Proposed once point 3 is fixed; first-row acceptance for C2, C3, C8 and C9.
 1. **Which row each answer belongs to.** Fixed as asked: the header, the Question and each answer's status line.
@@ -860,7 +937,7 @@ At `9e47f0e` (pull request #41), with what this revision did about each point. T
    - SIGXFSZ: now the open question, with a follow-up of its own.
    - Links in system directories as root: in C9.
    - The order of status 3 and status 2: C16.
-7. **The old words** were confirmed by the guardian. This revision reran the check on its own texts: 20 quoted texts in five combinations of accepted answers, each old text and anchor found once, the 14 kinds unchanged.
+7. **The old words** were confirmed by the guardian. The revision at `d7ed120` said that it reran the check on its own texts, in five combinations, with each old text found once. That was true of those five combinations only. In other orders of acceptance, two of its texts failed: row 2's old words occurred twice once C5 was applied, and C4 kept its wording without C2. The second reports found both, and they are fixed below.
 8. **Merging as Proposed** once point 3 is fixed. Nothing to change.
 
 The guardian's points on single answers:
@@ -879,7 +956,8 @@ The guardian's points on single answers:
   - What (b′) misses is named.
   - The statements about the two compilers are corrected from new traces.
   - C9's text, "what a user would see change" and the follow-up's tests are corrected.
-  - The correction: through gcc, GNU ld did not replace a link to standard output when standard output was a regular file. ld's own standard output is collect2's pipe, so ld wrote through the link into the pipe. Also observed and now recorded: ld removes a link to a FIFO after its write fails, and writes through a dangling link, creating its target.
+  - The revision at `d7ed120` "corrected" R1's evidence, and that correction was itself wrong. It said that through gcc, ld did not replace a link to standard output because ld's standard output was collect2's pipe. There is no such pipe, and ld's rule is the size of what the output names (S1 below). R1's statement holds when standard output is a non-empty file.
+  - Also recorded then, and confirmed since: ld removes a link to a FIFO after its write fails, and writes through a dangling link, creating its target.
 - **R2:** fixed. C1 says what each form contains, and C4 has a wording with C2 and one without.
 - **R3:** fixed. C5's list is an example.
 - **R4:** fixed. The follow-up's tests are corrected, the full-pipe test is named and its rewrite under the cap given (measured: 200 headers of 1,000-byte names make 210,784 bytes), and the 16 MiB case is to be ignored by default.
@@ -892,3 +970,40 @@ The guardian's points on single answers:
   - The sentence on sticky directories is corrected; it is from memory, since it needs a second user.
   - A link to the source is said to be refused though nothing would be lost.
   - C4's sentence is limited to a usage error.
+
+### Second reports, at `d7ed120`
+**The specification guardian**: no objection to merging as Proposed; first-row acceptance for C2, C3, C8, C9 and C12.
+- **C4 with C2 accepted later:** fixed as asked. C2's specification text now includes replacing C4's wording without C2 by its wording with C2, and "Applying the texts" states the rule.
+- **Row 2's shared old words:** fixed as asked. They are now "for `build` only, an output that cannot be written", which occurs once in every order. Item 7 above is corrected.
+- **"C8 and C9" in the race line:** fixed as asked. It now says "the checks above of what the output path names", which holds whichever of the two is accepted.
+- **C8 and C9 on a link to the source:** fixed as asked. C9's last sentence now ends "is replaced unless another bullet of this section refuses it".
+- **C9, a link to a directory:** fixed as asked. (b′) refuses it, which "what a user would see change" now says, with a test in the follow-up. Today it is replaced, observed. ld also replaces it, and rustc refuses it.
+- **C9, a link whose target cannot be examined:** fixed as asked. Both cases, a loop and a link through a directory with mode 000, were run against today's command, which replaces the link (status 0). (b′) recommends the same, and C9's text says so. C8 says that such a link is not known to be the source.
+- **C12:** fixed as asked.
+  - It is relabelled as changing accepted text: the status line, the header, the Question, the table of questions, the Follow-up and the handoff's line for VTX-011.
+  - Its first-row acceptance is said.
+  - The command's 3 and 134 under `ulimit -v` were rerun here.
+- **C6:** fixed as asked. The status line says that C6 waits for acceptance, under the board, which governs.
+- **C1, C2, C3, C13, C16, the open question:** no objection; nothing to change.
+
+**The reviewer**: approved with suggestions.
+- **S1:** fixed as asked, after rerunning the cases, with ld on its own and through gcc, on empty and non-empty files.
+  - The trace has no `pipe` or `pipe2` call. ld's `newfstatat` through the link sees the redirected file.
+  - On its own, ld writes 4,616 bytes into an empty file and keeps the link. Through gcc it writes 15,768 bytes.
+  - With `>>` on a non-empty file, ld unlinks the link and creates a regular file there.
+  - A link to an empty regular file is written through, its target overwritten. A link to a non-empty one is replaced.
+  - C9's evidence and summary are rewritten, and so is the R1 entry above. The handoff is corrected.
+  - Also found in the rerun:
+    - ld replaces a link to a directory, since a directory's size is not 0 here.
+    - ld fails (status 1) on a loop of links and on a link through an unsearchable directory.
+    - rust-lld unlinks an existing regular output before it renames its temporary file over it.
+    - rustc refuses a link to a directory.
+- **S2:** fixed as asked, the same as the guardian's point on C8 and C9, and the case of a target that cannot be examined.
+- **S3:** fixed as asked.
+  - The race line now says "the checks above".
+  - C2 says that `ls` and `cat` here are uutils coreutils 0.10.0 (`ls --version`). That GNU coreutils would also fail is marked as from memory.
+
+**The application of the texts**, rechecked as both reports did, with a script that applies each acceptance as a commit:
+- **What it covers:** the 512 subsets of the nine units with text (C3 and C4 as one), each in the order of the answers' numbers and in reverse, 1,024 runs. Then 5,000 random orders.
+- **The rules of `d7ed120`:** 320 of the 1,024 runs failed. 192 found row 2's old words twice, and 128 left C4 without C2's wording. 272 subsets ended differently in the two orders. That is what the guardian found.
+- **The rules of this revision:** no run failed, in either set of orders. Every old text and anchor occurred once in the whole specification when applied, the 14 kinds were unchanged in all 1,024 runs, and the two orders of every subset ended in the same specification.
