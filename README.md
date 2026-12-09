@@ -1,8 +1,8 @@
 # Vertex
 
-**Secure by design. Fast by nature. Simple by intention.**
+**Our goal: Secure by design. Fast by nature. Simple by intention.**
 
-Vertex is an open-source, general-purpose programming language and integrated application platform being developed by [Null Vertex LLC](https://nullvertex.dev).
+Vertex is an open-source, general-purpose programming language and integrated application platform being developed by Null Vertex LLC.
 
 Vertex is being built as a complete, production-capable language and application ecosystem — not a demonstration, transpiler experiment or framework wrapper. One language and type system will span native executables, backend services, database access and reactive web applications, from source code to machine code.
 
@@ -11,16 +11,16 @@ Vertex is being built as a complete, production-capable language and application
 
 **Development status:** Active development · v0.1 native compiler bootstrap
 
-## Why Vertex?
+## Design goals
 
 - **Security and correctness first.** Explicit semantics, typed interfaces, verified compiler stages, secure defaults and independent review.
 - **Native performance.** A direct x86-64 machine-code backend and ELF writer, targeting Linux initially. No mandatory LLVM, external assembler or linker in the bootstrap executable-generation path.
 - **Developer experience.** Expressive syntax, useful diagnostics, integrated tooling and less boilerplate without hiding important behavior.
 - **One full-stack language.** The long-term platform includes typed database queries and migrations, server-side rendering, reactive components, browser WebAssembly and typed client/server communication.
-- **Accessible metaprogramming.** A proposed first-class compile-time syntax model inspired by Elixir, with typed AST access, hygienic macros, structural matching and controlled compile-time execution.
+- **Accessible metaprogramming.** A proposed first-class compile-time syntax model with typed AST access, hygienic macros, structural matching and controlled compile-time execution.
 - **Independence.** A Rust bootstrap compiler today, with eventual self-hosting in Vertex.
 
-Every milestone is an implementation milestone. Features become part of Vertex through specified semantics, actual code, conformance tests and independent review. Production readiness and performance will be established by evidence as the platform matures.
+Every milestone is an implementation milestone. Features become part of Vertex through specified semantics, actual code, conformance tests and independent review. Security, production readiness and performance will be established by evidence as the platform matures.
 
 ## What works today?
 
@@ -29,14 +29,16 @@ Every milestone is an implementation milestone. Features become part of Vertex t
 | v0.1 language specification and compiler architecture | Accepted |
 | Rust workspace and continuous integration | Merged |
 | Lexer, token spans and source diagnostics | Merged |
-| Initial native instruction encoder and ELF64 writer | [Implemented; passing CI; independent review pending](https://github.com/CDierolf/vertex/pull/16) |
-| Abstract syntax tree and parser | Next frontend milestone |
+| Initial native instruction encoder and ELF64 writer | [Merged](https://github.com/CDierolf/vertex/pull/16) |
+| Abstract syntax tree and parser | [Merged](https://github.com/CDierolf/vertex/pull/19) |
 | Name resolution, type checking and verified IR | Planned |
 | Full source-to-native executable compilation | Planned for v0.1 |
 | Web runtime, typed ORM, reactive UI and WebAssembly | Future milestones |
 | Public compile-time AST and macro APIs | [Proposed design](docs/decisions/0007-first-class-ast.md) |
 
-The native emitter's independent-review PR demonstrates generation and execution of a Linux x86-64 ELF executable returning 120, without an external assembler or linker. Its [CI evidence](https://github.com/CDierolf/vertex/actions/runs/48208669191) covers formatting, lint, tests, documentation and the task board. This is an emitter smoke test, not yet compilation of Vertex source.
+The independently reviewed and merged native emitter demonstrated generation and execution of a Linux x86-64 ELF executable returning 120, without an external assembler or linker. Its [CI evidence](https://github.com/CDierolf/vertex/actions/runs/48208669191) covers formatting, lint, tests, documentation and the task board. This is an emitter smoke test, not yet compilation of Vertex source.
+
+For the live status of individual tasks, see the [task board](orchestration/tasks/board.json).
 
 ## A first look at the language
 
@@ -100,6 +102,7 @@ cargo +1.100.1 build --workspace --locked
 cargo +1.100.1 test --workspace --locked
 cargo +1.100.1 fmt --all --check
 cargo +1.100.1 clippy --workspace --all-targets --locked -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo +1.100.1 doc --workspace --no-deps --locked
 ```
 
 Python 3 is needed to validate the engineering task board:
