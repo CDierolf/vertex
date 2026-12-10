@@ -21,7 +21,7 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-010 | Compiler CLI integration | VTX-009, VTX-018, VTX-019, VTX-020 | Claude / Claude reviewer agent | done |
 | VTX-021 | Command behaviour the specification does not decide: decision record | VTX-010 | Claude / Claude reviewer agent | done |
 | VTX-023 | ADR-0010: accept the answers that describe the command as it is | VTX-021 | Claude / Claude reviewer agent | done |
-| VTX-024 | ADR-0010: the four answers that change the command | VTX-023 | Claude / Claude reviewer agent | independent_review |
+| VTX-024 | ADR-0010: the four answers that change the command | VTX-023 | Claude / Claude reviewer agent | done |
 | VTX-025 | A file-size limit kills build and leaves its temporary file | VTX-024 | Claude / Claude reviewer agent | backlog |
 | VTX-022 | The native smoke test fails when another test forks while it writes its executable | VTX-010 | Claude / Claude reviewer agent | done |
 | VTX-026 | A standard stream closed when the compiler starts | VTX-025 | Claude / Claude reviewer agent | backlog |

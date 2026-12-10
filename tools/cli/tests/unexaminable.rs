@@ -1,5 +1,5 @@
 //! An output path whose own entry cannot be examined (C18 of ADR-0010,
-//! proposed, answer (a)). When following the output path fails for a
+//! answer (a)). When following the output path fails for a
 //! reason other than that nothing is there, and the entry itself cannot be
 //! examined either, `build` does not replace it: status 2 after the four
 //! phases, the line of an output that cannot be written, everything as it
