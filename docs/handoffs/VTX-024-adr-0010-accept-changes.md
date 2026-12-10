@@ -13,8 +13,8 @@ Base SHA: `02f2741` (`main` when the task was claimed); `main` is now `64035ae`,
 - `70796aa`: the record and the specification corrected after those reports (see "Second revision");
 - the commit that adds this revision of the handoff.
 
-Head SHA: the commit that adds this revision of the handoff. The board's `head_sha` of VTX-024 is the coordinator's to record.
-Status: first step, second revision, ready for review. Every one of the four answers still says `Proposed`. No code changed, and the second step has not begun.
+Head SHA: recorded in `orchestration/tasks/board.json`, field `head_sha` of VTX-024.
+Status: first step, `independent_review`. The implementer's second revision, `d6bf0a2`, left every one of the four answers `Proposed`; the coordinator's commit `26a69b7` then set C2, C6, C8 and C9 to Accepted, and what this file says below about status lines that read `Proposed` describes the revisions before that commit. No code changed, and the second step has not begun.
 
 ## Scope and acceptance criteria
 The board's acceptance has two steps, as separate pull requests. This is the first:
