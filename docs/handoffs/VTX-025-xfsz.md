@@ -177,7 +177,7 @@ Each step is about four times the last, so the time is linear in the bytes. For 
 4. the probe's edit is made inside the copy;
 5. the same binary runs again.
 
-The binary reads the copy it was built in, since its root is its package's `CARGO_MANIFEST_DIR`. The only later commit adds this revision of the handoff, which test 16 does not read.
+The binary reads the copy it was built in, since its root is its package's `CARGO_MANIFEST_DIR`. The later commits change only this handoff and ADR-0011's text, which test 16 does not read: it reads `.rs` files and manifests.
 
 All 52 were as required: the 45 that must fail, and the 7 that must pass. "Before" and "After" are the test binary's exit statuses. The last column abbreviates the tests of `unsafe_exception.rs`: unsafe (`only_the_exception_names_unsafe_or_unsafe_code`), identifiers (`no_source_names_inline_assembly_include_or_an_exported_macro`), attributes (`no_attribute_names_path_or_doc`), manifests (`the_manifests_take_the_workspace_lints_and_cargo_reads_nothing_else`), doc blocks (`no_doc_comment_holds_a_block_rustdoc_would_compile`), main (`main_of_the_command_begins_with_the_call`) and pinned (`the_exception_is_the_pinned_text`). The probes' edits are in `gate3b/gate-r2b.py`. r06 to r20 are the reviewer of `2b1ce59`'s, o01a to o11b "the eleven others listed under (a1)", a01 to a13 the reviewer of `69c8895`'s and later reviewers', m1 to m3 the statement before the call, m4 to m6 and v1 to v3 this step's, and g1 and g2 the route `#$g`, which passes by design.
 
