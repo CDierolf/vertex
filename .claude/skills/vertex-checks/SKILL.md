@@ -11,6 +11,7 @@ runs, each with limits, and prints one line for each plus the revision:
 
 | Check | Command |
 | --- | --- |
+| no tracked build output | `orchestration/check_tracked_target.sh`: git must track nothing under the root's `target/`, since Cargo takes a build output that comes with the checkout as fresh and does not compile the sources it stands for |
 | format | `cargo fmt --all --check` |
 | lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | test | `cargo test --workspace --locked` |
