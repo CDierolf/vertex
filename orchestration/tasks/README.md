@@ -25,7 +25,8 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-025 | A file-size limit kills build and leaves its temporary file | VTX-024 | Claude / Claude reviewer agent | independent_review |
 | VTX-022 | The native smoke test fails when another test forks while it writes its executable | VTX-010 | Claude / Claude reviewer agent | done |
 | VTX-026 | A standard stream closed when the compiler starts | VTX-025 | Claude / Claude reviewer agent | backlog |
-| VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024, VTX-025, VTX-026 | Claude / Claude reviewer agent | backlog |
+| VTX-028 | A file-size limit ends a trapping program with 153 instead of 70 | VTX-026 | Claude / Claude reviewer agent | backlog |
+| VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024, VTX-025, VTX-026, VTX-028 | Claude / Claude reviewer agent | backlog |
 | VTX-027 | Harness: executable gates, the smallest first step | VTX-011 | Claude / Claude reviewer agent | backlog |
 | VTX-012 | Memory/type system RFCs | VTX-011, VTX-027 | Claude / Claude reviewer agent | backlog |
 | VTX-013 | Runtime and concurrency design | VTX-012 | Claude / Claude reviewer agent | backlog |
