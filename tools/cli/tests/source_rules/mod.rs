@@ -10,7 +10,8 @@
 //!
 //! - [`repository`] finds and reads the files: every `.rs` file and every
 //!   `Cargo.toml` below the repository's root, except under the root's
-//!   `target/` and `.git/`.
+//!   `target/` and `.git/`, whose names are compared exactly, as Linux,
+//!   where the checks and CI run, compares them.
 //! - [`lexer`] sets comments and literals aside, as rustc does.
 //! - [`manifest`] reads a manifest, as Cargo does, for item 3.
 //! - [`docs`] and [`markdown`] read each item's documentation, as rustdoc
