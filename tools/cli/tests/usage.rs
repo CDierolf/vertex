@@ -46,17 +46,43 @@ fn no_arguments_is_a_usage_error() {
 
 #[test]
 fn a_command_that_does_not_exist_is_a_usage_error() {
+    // `--help` and `-h` alone are not usage errors (section 6.1, C2 of
+    // ADR-0010): `help.rs`.
     assert_usage_errors(&[
         &["ok.vtx"],
         &["help"],
-        &["--help"],
-        &["-h"],
         &["--version"],
         &["Check", "ok.vtx"],
         &["checks", "ok.vtx"],
         &["run", "ok.vtx"],
         &["", "ok.vtx"],
         &["check ok.vtx"],
+    ]);
+}
+
+#[test]
+fn help_with_anything_else_or_spelt_otherwise_is_a_usage_error() {
+    // Section 6.1: only `vertex --help` and `vertex -h`, each as the only
+    // argument, write the usage; every other command line of neither form
+    // is a usage error (C2 and C4 of ADR-0010).
+    assert_usage_errors(&[
+        &["--help", "extra"],
+        &["-h", "extra"],
+        &["--help", "--help"],
+        &["-h", "-h"],
+        &["--help", "-h"],
+        &["--help", "ok.vtx"],
+        &["-help"],
+        &["--HELP"],
+        &["-H"],
+        &["--h"],
+        &["--help "],
+        &["", "--help"],
+        &["check", "--help"],
+        &["check", "-h"],
+        &["build", "--help"],
+        &["build", "ok.vtx", "-o", "--help"],
+        &["build", "ok.vtx", "-o", "-h"],
     ]);
 }
 
@@ -126,9 +152,17 @@ fn each_usage_error_says_what_is_wrong() {
     // wrong mistake; the words are not a requirement of the specification.
     let scratch = Scratch::new();
     let dash_ff = OsStr::from_bytes(b"-\xff");
-    let cases: [(Vec<&OsStr>, &str); 6] = [
+    let cases: [(Vec<&OsStr>, &str); 8] = [
         (vec![], "vertex: no command given"),
         (vec![OsStr::new("run")], "vertex: unknown command `run`"),
+        (
+            vec![OsStr::new("--help"), OsStr::new("x")],
+            "vertex: `--help` takes nothing after it",
+        ),
+        (
+            vec![OsStr::new("-h"), OsStr::new("x")],
+            "vertex: `-h` takes nothing after it",
+        ),
         (
             vec![OsStr::new("check")],
             "vertex: `check` takes one source path",
