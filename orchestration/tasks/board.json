@@ -323,10 +323,10 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "C2 (--help and -h), C6 (a cap of 100 diagnostics), C8 (an output that is the source) and C9 (an existing output that is not a regular file, or a link to one) of ADR-0010, in two steps that are separate pull requests. First, each answer is put forward for acceptance as the row of .claude/skills/vertex-rfc/SKILL.md it falls under (C2, C8 and C9 the first row; C6 the second), with the reviewer's suggestions N1 and N2 on pull request #41 made in C9's text; the record's Supersedes line is corrected as finding G1 on pull request #45 asks (until then O1 and O2 stand as written, and O6 as the twelve accepted answers amend it); the owner is told and may overrule; the specification gains the quoted text of each accepted answer in the same change. That pull request touches the record and the specification only, and it merges before any code for the answers is written. Second, each accepted answer is implemented in tools/cli/, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it. An answer that is not accepted is not implemented. With the second step, the comment on FORKS in tools/cli/tests/common/mod.rs is given the reason of VTX-022 (every fork is inside forking, so none can copy a descriptor that is opened and closed under the exclusive lock) in place of the stronger one it has, which says that spawn returns only after the child's exec.",
-      "status": "in_progress",
+      "status": "independent_review",
       "base_sha": "02f2741",
       "branch": "docs/adr-0010-accept-changes",
-      "head_sha": null,
+      "head_sha": "b396113",
       "review": null,
       "blocker": null
     },
