@@ -256,36 +256,68 @@ fn binary_is_main(repository: &Repository) -> Option<Finding> {
     }
 }
 
+/// The names the call is made of, with `main`. In [`MAIN`] each occurs
+/// once, so that `main` is not made twice, by a macro or under `cfg`, and
+/// the call's path cannot reach an item of the same name. Elsewhere only the
+/// exception names the last two.
+const CALL_NAMES: [&str; 3] = ["main", "vertex_xfsz", "ignore_file_size_signal"];
+
+/// The names of the call wherever else they occur.
+fn call_names_elsewhere(repository: &Repository) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    each_source(repository, |path, tokens| {
+        if path == MAIN || path == EXCEPTION {
+            return;
+        }
+        for token in tokens {
+            if CALL_NAMES[1..]
+                .iter()
+                .any(|name| is_identifier(token, name))
+            {
+                let what = format!("main: `{}` outside `main.rs` and the exception", token.text);
+                findings.push(Finding::at(path, token.line, what));
+            }
+        }
+    });
+    findings
+}
+
 /// `main` of the command begins with the call of the exception: the
-/// manifest makes [`MAIN`] the binary, it defines `main` once, and the
-/// first statement of its body, comments set aside, is the call.
+/// manifest makes [`MAIN`] the binary; `main`, `vertex_xfsz` and
+/// `ignore_file_size_signal` occur once each there, and the last two in no
+/// other source but the exception; and the first statement of `main`'s
+/// body, comments set aside, is the call.
 pub fn main_begins_with_the_call(repository: &Repository) -> Vec<Finding> {
     let mut findings: Vec<Finding> = binary_is_main(repository).into_iter().collect();
+    findings.extend(call_names_elsewhere(repository));
     let Some(text) = repository.sources.get(MAIN) else {
         findings.push(Finding::new(MAIN, "main: the source is missing"));
         return findings;
     };
     let text = normalize(text);
     let tokens = lex(&text);
-    let mains: Vec<usize> = tokens
+    for name in CALL_NAMES {
+        let count = tokens
+            .iter()
+            .filter(|token| is_identifier(token, name))
+            .count();
+        if count != 1 {
+            let what = format!("main: the identifier `{name}` {count} time(s), not once");
+            findings.push(Finding::new(MAIN, what));
+        }
+    }
+    let Some(at) = tokens
         .windows(2)
-        .enumerate()
-        .filter(|(_, pair)| is_identifier(&pair[0], "fn") && is_identifier(&pair[1], "main"))
-        .map(|(at, _)| at)
-        .collect();
-    let [at] = mains.as_slice() else {
-        findings.push(Finding::new(
-            MAIN,
-            format!("main: `fn main` {} time(s), not once", mains.len()),
-        ));
+        .position(|pair| is_identifier(&pair[0], "fn") && is_identifier(&pair[1], "main"))
+    else {
+        findings.push(Finding::new(MAIN, "main: no `fn main`"));
         return findings;
     };
-    let body = tokens[*at..]
+    let first: Vec<&str> = tokens[at..]
         .iter()
         .position(|token| token.kind == Kind::Punct && token.text == "{")
-        .map(|offset| at + offset + 1);
-    let first: Vec<&str> = body
-        .map(|start| {
+        .map(|offset| {
+            let start = at + offset + 1;
             tokens[start..]
                 .iter()
                 .take(CALL.len())
@@ -294,12 +326,8 @@ pub fn main_begins_with_the_call(repository: &Repository) -> Vec<Finding> {
         })
         .unwrap_or_default();
     if first != CALL {
-        let line = tokens[*at].line;
-        findings.push(Finding::at(
-            MAIN,
-            line,
-            format!("main: does not begin with `{}`", CALL.concat()),
-        ));
+        let what = format!("main: does not begin with `{}`", CALL.concat());
+        findings.push(Finding::at(MAIN, tokens[at].line, what));
     }
     findings
 }

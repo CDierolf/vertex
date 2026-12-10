@@ -307,7 +307,11 @@ fn open_blocks(mut state: State, line: &str, mut column: usize) -> Vec<(State, O
 /// opens: a fence not tagged `text`.
 fn leaf_start(body: &str, paragraph: bool) -> Option<(Leaf, Option<String>)> {
     if let Some((mark, length, info)) = fence_opening(body) {
-        let opened = (info != "text").then(|| format!("a code fence tagged `{info}`, not `text`"));
+        let opened = match info {
+            "text" => None,
+            "" => Some("a code fence with no tag, not `text`".to_owned()),
+            _ => Some(format!("a code fence tagged `{info}`, not `text`")),
+        };
         return Some((Leaf::Fence { mark, length }, opened));
     }
     if let Some(end) = html_start(body) {

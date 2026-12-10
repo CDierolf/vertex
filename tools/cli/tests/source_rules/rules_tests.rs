@@ -250,6 +250,32 @@ fn main_must_begin_with_the_call() {
             "{text}"
         );
     }
+    // The call must be the exception's: no other `vertex_xfsz` or
+    // `ignore_file_size_signal` for its path to reach, and no other `main`.
+    let decoy =
+        format!("{MAIN}\nmod vertex_xfsz {{\n    pub fn ignore_file_size_signal() {{}}\n}}\n");
+    let made_by_a_macro = format!(
+        "{}\nmacro_rules! m {{\n    ($n:ident) => {{\n        fn $n() {{}}\n    }};\n}}\nm!(main);\n",
+        MAIN.replace("fn main", "#[cfg(any())]\nfn main")
+    );
+    for text in [&decoy, &made_by_a_macro] {
+        assert_eq!(
+            refusing(&repository(&[("tools/cli/src/main.rs", Some(text))])),
+            ["main"],
+            "{text}"
+        );
+    }
+    let glob = MAIN.replace(
+        "use std::process::ExitCode;",
+        "use std::process::ExitCode;\nuse vertex_compiler::*;",
+    );
+    let elsewhere_decoy =
+        in_lib("pub mod vertex_xfsz {\n    pub fn ignore_file_size_signal() {}\n}");
+    let changes = [
+        ("tools/cli/src/main.rs", Some(glob.as_str())),
+        ("compiler/lib.rs", Some(elsewhere_decoy.as_str())),
+    ];
+    assert_eq!(refusing(&repository(&changes)), ["main"]);
     let comment_first = MAIN.replace(call, &format!("    // First, before any thread.\n{call}"));
     assert_eq!(
         refusing(&repository(&[(
