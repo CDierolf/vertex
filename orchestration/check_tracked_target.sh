@@ -3,11 +3,12 @@
 #
 # Cargo builds into target/, and .gitignore leaves it out. A file added
 # there by force is a build output that comes with the checkout: in a fresh
-# clone Cargo took such outputs of a crate as fresh and did not compile the
-# crate's sources, so every check passed on code that no tracked source
-# holds (found by the implementing step of VTX-025, pull request #61). The
-# test of the sources that ADR-0011 adds does not read target/, and cannot
-# tell a tracked file there from one a build made. Git can.
+# clone Cargo took such outputs of a crate as fresh, where git wrote them
+# after the crate's sources, as it writes target/ after compiler/, and did
+# not compile those sources, so every check passed on code that no tracked
+# source holds (found by the implementing step of VTX-025, pull request
+# #61). The test of the sources that ADR-0011 adds does not read target/,
+# and cannot tell a tracked file there from one a build made. Git can.
 #
 # It reads the index, so a file that is staged and not yet committed counts.
 # It builds and runs nothing, so it needs no limits.
