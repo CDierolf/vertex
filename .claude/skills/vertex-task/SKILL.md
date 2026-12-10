@@ -21,17 +21,17 @@ The interfaces you depend on are the ones merged on `main`. Read their module do
 ## Rules that hold everywhere
 - No external crates, no `unwrap` or `expect` on anything an input can reach. A broken promise of an earlier stage is a panic with a message that names the promise.
 - No `unsafe`, with the one exception ADR-0011 accepted (X3, `docs/decisions/0011-file-size-limit.md`): the crate `vertex-xfsz` under `tools/cli/xfsz/` holds one function, `ignore_file_size_signal`, whose one `unsafe` call is `signal(SIGXFSZ, SIG_IGN)`, and `main` of the `vertex` command begins with a call of it. Until VTX-025's code lands there is no such crate and no `unsafe` at all. Every other crate keeps `forbid(unsafe_code)` from the workspace's lint table. Any other `unsafe` needs a decision of its own, through `.claude/skills/vertex-rfc/SKILL.md`, before it is written.
-- X3 brings rules for every Rust source and manifest in the repository, which a test in `tools/cli/tests/` checks once VTX-025's code lands. The rules on Rust sources read the code with comments and literals set aside: a word in a comment or a string is not refused. Write to them now:
-  - in Rust sources the keyword `unsafe` and the identifier `unsafe_code` occur only in the exception, so no source carries `#![forbid(unsafe_code)]` either: the workspace's table already forbids it;
-  - the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too: no module, function or variable is called `asm` or `include`;
-  - `path` and `doc` occur in no attribute, `cfg_attr` included, so no `#[path]` and no `#[doc(hidden)]`;
+- X3 brings rules for every Rust source and manifest in the repository, which a test in `tools/cli/tests/` checks once VTX-025's code lands. Write to them now:
+  - in Rust sources, outside comments and literals, the keyword `unsafe` and the identifier `unsafe_code` occur only in the exception, so no source carries `#![forbid(unsafe_code)]` either: the workspace's table already forbids it;
+  - outside comments and literals, the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too: no module, function or variable is called `asm` or `include`, while a comment or a string may hold the word;
+  - outside comments and literals, `path` and `doc` occur in no attribute, `cfg_attr` included, so no `#[path]` and no `#[doc(hidden)]`;
   - every manifest except the exception's takes `[lints] workspace = true`, the exception's lint table is the workspace's with `unsafe_code = "deny"`, and the root keeps `unsafe_code = "forbid"`;
   - no manifest declares a build script or a proc-macro crate, no package has a `build.rs` at its root, and there is no `.cargo/config.toml` or `.cargo/config` anywhere in the repository;
   - every code fence in a doc comment is tagged `text`, there is no indented code block as CommonMark reads one, and there is no block doc comment.
 
   Once the call exists, the test also checks that `main` of the `vertex` command begins with it: nothing is put before the call of `ignore_file_size_signal`.
 
-  A task that needs any of these changed must have the test file in its `allowed_paths`, and having it there is not enough. Adding a spelling to what the test refuses is an ordinary reviewed change. Narrowing or removing a rule amends X3, an answer of the first row of `.claude/skills/vertex-rfc/SKILL.md`: it needs a guardian's report, a reviewer agent's approval and the owner told, and the record's probes are run again against the changed test. Stop and report to the coordinator instead of narrowing a rule in a task's own pull request.
+  A task that needs any of these changed must have the test file in its `allowed_paths`, and having it there is not enough. Adding a spelling to what the test refuses is an ordinary reviewed change. Narrowing or removing a rule amends X3, an answer of the first row of `.claude/skills/vertex-rfc/SKILL.md`: it needs a guardian's report, a reviewer agent's approval and the owner told, and the record's probes are run again against the changed test. Stop and report to the coordinator instead of narrowing a rule on your own.
 
   These rules and `forbid` are tripwires against an addition nobody meant or nobody read. They are not a proof: what stands against `unsafe` reached another way is review (ADR-0011, "What `forbid` and the check are").
 - Run built code only through `orchestration/capped`; run `orchestration/checks.sh` before calling a revision finished.
