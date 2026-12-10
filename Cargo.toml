@@ -1,8 +1,10 @@
 # Vertex bootstrap compiler workspace (VTX-003).
 #
-# Two packages: the compiler library, which turns source text into executable
-# bytes and touches no file, and the command-line tool, which owns arguments,
-# files and the process exit status.
+# Three packages: the compiler library, which turns source text into
+# executable bytes and touches no file; the command-line tool, which owns
+# arguments, files and the process exit status; and `vertex-xfsz`, the one
+# function of the workspace that may use `unsafe` (ADR-0011), a path
+# dependency of the command-line tool under tools/cli/xfsz/.
 [workspace]
 resolver = "3"
 members = ["compiler", "tools/cli"]
@@ -22,7 +24,9 @@ publish = false
 # lints. Its own lint tables are these, the clippy lints below included, with
 # `unsafe_code = "deny"`, and its one function makes one `unsafe` call,
 # `signal(SIGXFSZ, SIG_IGN)`. Every other crate takes the workspace's lints.
-# The crate comes with VTX-025's code; until then nothing is excepted.
+# A test pins that crate's manifest byte for byte: a change to these tables
+# needs tools/cli/xfsz/Cargo.toml and the test's copy of it, in
+# tools/cli/tests/source_rules/pinned.rs, changed with it.
 unsafe_code = "forbid"
 missing_docs = "warn"
 

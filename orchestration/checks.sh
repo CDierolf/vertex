@@ -24,22 +24,34 @@ check() {
     shift
     if "$@" >"$log/out" 2>&1; then
         printf 'pass  %s\n' "$name"
+        passed=1
     else
         printf 'FAIL  %s\n' "$name"
         tail -n 40 "$log/out" | sed 's/^/      /'
         failed=1
+        passed=0
+    fi
+}
+
+# Prints the lines of the last check's output that match, when it passed.
+# When it failed, the lines are in what was printed already.
+counts() {
+    if [ "$passed" -eq 1 ]; then
+        grep -E "$1" "$log/out" | sed 's/^/      /'
     fi
 }
 
 check "before cargo"  orchestration/check_before_cargo.sh
-grep -E '^(tracked under target/|Cargo configurations): 0$' "$log/out" | sed 's/^/      /'
+counts '^(tracked under target/|Cargo configurations|toolchain files): 0$'
 check "format"        orchestration/capped cargo fmt --all --check
 check "lint"          orchestration/capped cargo clippy --workspace --all-targets --locked -- -D warnings
 check "test"          orchestration/capped cargo test --workspace --locked
 grep -E '^test result:' "$log/out" | sed 's/^/      /'
+check "test of the sources" orchestration/capped orchestration/check_sources_test.sh
+counts '^test of the sources:'
 check "documentation" env RUSTDOCFLAGS="-D warnings" orchestration/capped cargo doc --workspace --no-deps --locked
 check "no doctests"   orchestration/capped orchestration/check_doctests.sh
-grep -E '^doctests:' "$log/out" | sed 's/^/      /'
+counts '^doctests:'
 check "task board"    python3 -I orchestration/check_board.py
 check "harness"       python3 -I orchestration/check_harness.py
 

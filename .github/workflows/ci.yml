@@ -54,6 +54,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --workspace --locked
+      - name: Test of the sources
+        run: orchestration/check_sources_test.sh
       - name: Documentation
         run: cargo doc --workspace --no-deps --locked
         env:
