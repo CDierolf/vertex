@@ -10,6 +10,11 @@
 //! that hides nothing: the quote is punctuation and what follows is code.
 //! An unterminated string or comment runs to the end of the file, as in
 //! rustc, which then refuses the file.
+//!
+//! It does not take off a byte-order mark, or a first line that rustc takes
+//! as a shebang and does not compile ([`is_shebang`]). Item 2 refuses a
+//! source that begins with either, so that a source it passes is lexed from
+//! its first byte, as rustc lexes it.
 
 /// What a token is, as far as the rules need to know.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
