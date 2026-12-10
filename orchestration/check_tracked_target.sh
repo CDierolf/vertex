@@ -10,6 +10,10 @@
 # #61). The test of the sources that ADR-0011 adds does not read target/,
 # and cannot tell a tracked file there from one a build made. Git can.
 #
+# target/ at the root is where orchestration/checks.sh and CI make Cargo
+# build: both set CARGO_TARGET_DIR, which a Cargo configuration in the
+# repository cannot override.
+#
 # It reads the index, so a file that is staged and not yet committed counts.
 # It builds and runs nothing, so it needs no limits.
 set -u

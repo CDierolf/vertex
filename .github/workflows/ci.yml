@@ -19,6 +19,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
+  # Where Cargo builds, as orchestration/checks.sh sets it, so that no Cargo
+  # configuration in the repository can point a build at files git tracks
+  # (orchestration/check_tracked_target.sh checks that it tracks none here).
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
   # The one supported toolchain. Keep rust-version in Cargo.toml in step.
   RUST_TOOLCHAIN: "1.100.1"
 
