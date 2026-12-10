@@ -1,25 +1,25 @@
 # ADR-0011 — A limit on file size: what `vertex` does when a write would pass it
 Status: by answer. Each answer has its own status line, so that they can be accepted one by one. X1 and X2 of the revision reviewed at `1087ea8` are withdrawn (see "Review"). Their letters are not reused, and the answers are now X3 to X6.
-- X3, one function of the command may use `unsafe`: Proposed.
+- X3, one function, in a crate of its own, may use `unsafe`: Proposed.
 - X4, the command ignores SIGXFSZ: Proposed, together with X3.
 - X5, what the specification says if X3 is refused: Proposed, for that case only.
 - X6, what the command does if X3 is refused: Proposed, for that case only.
 
-Date: 2026-12-10. Proposed, and revised twice the same day: before review, to weigh option (g); after the reviews of `1087ea8`, to answer their findings.
+Date: 2026-12-10. Proposed, and revised three times the same day: before review, to weigh option (g); after the reviews of `1087ea8`; and after the reviews of `2b1ce59`, which changed X3's form and what the record says the project can claim about `unsafe`.
 Authors: Claude (Claude Code; implementer agent; task VTX-025)
-Reviewers: a Claude specification guardian agent and a Claude reviewer agent, who reported on `1087ea8` (see "Review"). Both are same-vendor agent reviews, not independent ones. Neither has reported on this revision.
+Reviewers: a Claude specification guardian agent and a Claude reviewer agent, who reported on `1087ea8` and on `2b1ce59` (see "Review"). Both are same-vendor agent reviews, not independent ones. Neither has reported on this revision.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
-- X3 relaxes the project's rule against `unsafe` for one function of the command. It leaves the language's meaning alone. It is put forward with the first row's three steps: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The reasons for that row are under X3. The rule is also written in two files of the harness, which are outside this task's paths. Whether changing them needs the owner's approval under GOVERNANCE.md is not this record's to say (see "Follow-up" 5).
-- X4 adds no specification text. The accepted text already gives the outcome it produces, and X4 makes the command conform to it. It is the second row: a specification guardian's verdict that it leaves the meaning alone, and a reviewer agent's approval. It is accepted only with X3.
+- X3 relaxes the project's rule against `unsafe` for one function, in a crate of its own. It leaves the language's meaning alone. It is the first row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The guardian of `2b1ce59` holds that row required, since the ban is a boundary around code that reads untrusted input, and that X3 is the coordinator's to accept with the owner told, not the owner's alone. The rule is also written in two files of the harness, outside this task's paths; that guardian finds changing them is not a change of governance (see "Follow-up" 5).
+- X4 adds no specification text. Under either reading of what the accepted text says for `build` and `--help`, the outcome X4 produces is the accepted one, and for standard error it is what C13 requires. It is the second row: a specification guardian's verdict that it leaves the meaning alone, and a reviewer agent's approval. It is accepted only with X3.
 - X5 adds specification text, qualifies every status of sections 6.1 and 6.3, and withdraws C13's guarantee under a limit on file size. It is the first row, with a report to the owner, who may overrule it. It is put forward only for the case that X3 is refused.
 - X6 adds no specification text beyond X5's. It is the second row, and is put forward only with X5.
 
 Decision evidence (PR and reviewed SHA): none yet. The record merges as Proposed in a pull request of its own (the board's acceptance of VTX-025). Its acceptance is a later pull request, with X5's text only if X5 is accepted, and any code is a third.
 
 Supersedes: none. Once accepted, and not before:
-- X3 amends VTX-003's decision 3, under which the workspace forbids `unsafe`, for the binary of `tools/cli` only.
-- X4 answers ADR-0010's open question "a limit on file size".
-- X5 would amend ADR-0010 C2, C4, C8, C9, C13, C17 and C18, and ADR-0006 O6 and O7 (see "Amendments").
+- X3 amends VTX-003's decision 3, under which the workspace forbids `unsafe`, for one new crate, and qualifies ADR-0010's requirement 6 ("as the compiler must be").
+- X4 makes this command give the accepted statuses under either reading of ADR-0010's open question "a limit on file size". It does not choose a reading for any other compiler.
+- X5 would amend ADR-0010 C2, C4, C8, C9, C13, C17 and C18, ADR-0006 O6 and O7, and ADR-0009 Z4 (see "Amendments").
 
 None of these records is edited.
 
@@ -82,6 +82,8 @@ write(3, "]\303L\215\5\210\0\0"..., 227) = -1 EFBIG (File too large)
 - The next write starts at the limit. It fails with `EFBIG` and raises SIGXFSZ, and SIGXFSZ's default action ends the process. The command's `write_all` makes that second write.
 - With SIGXFSZ ignored, the same `write` returns `EFBIG`. The command reports it, removes the temporary file and exits 2, as section 6.3 says.
 - In the same trace, the runtime's only `rt_sigaction` for SIGPIPE or SIGXFSZ sets SIGPIPE to `SIG_IGN`.
+
+**A blocked SIGXFSZ** gives the "ignored" column too. That was run by the reviewer of `2b1ce59`, not by me: with the signal blocked in the parent (`pthread_sigmask`) before the command starts, today's command gave the "ignored" column in all 12 limited cases the reviewer ran (`build` under 0, 512 and 738 bytes, `--help` and `-h`, a usage cut at 69 bytes, append, offset 0, and standard error), and (a1) gave the same.
 
 ### Every other write that the limit reaches
 The command writes regular files in three places: the temporary file of `build`, standard output for `--help` and `-h`, and standard error. Reading the source is not limited.
@@ -154,7 +156,20 @@ Searched for in `AGENTS.md`, `GOVERNANCE.md`, `PILLARS.md`, `START_HERE.md`, `PR
 - **VTX-003's handoff, decision 3**, made it: "`unsafe_code = "forbid"` for the workspace | Nothing in v0.1 needs `unsafe`; tests run generated programs as child processes | A later need for `unsafe` is a reviewed change to the root `Cargo.toml`". That handoff says "Merging it accepts them", and it merged in pull request #11. So the rule is an accepted decision of that task. It is not an ADR or a rule of the charter.
 - **ADR-0010, requirement 6**, says "Each answer can be built with the standard library alone and without `unsafe`, as the compiler must be." That is a requirement of ADR-0010's answers, and it restates the rule rather than making it. ADR-0008 calls `unsafe` "excluded so far".
 - **The harness** briefs agents with it: `.claude/skills/vertex-task/SKILL.md` ("No external crates, no `unsafe`") and `.claude/agents/vertex-implementer.md` ("`unsafe` forbidden").
-- **The charter does not have it.** `AGENTS.md` says only "Document unsafe assumptions", and `PILLARS.md`, `GOVERNANCE.md` and `START_HERE.md` do not mention `unsafe`. `docs/architecture/platform.md` lists "FFI and unsafe rules" as future scope of the runtime.
+- **The charter does not have the rule, but bears on how `unsafe` is used.** `AGENTS.md` says "Document unsafe assumptions" and "Avoid unnecessary external dependencies, but prefer mature audited components where warranted". `PILLARS.md` line 17 ends: "Prefer audited dependencies over unsafe reinvention." `GOVERNANCE.md` and `START_HERE.md` do not mention `unsafe`. `docs/architecture/platform.md` lists "FFI and unsafe rules" as future scope of the runtime.
+- **"No external crates"** is written in the harness (`.claude/skills/vertex-task/SKILL.md`), and the workspace has none.
+
+### What `forbid` checks today, and what it does not
+Each crate takes the workspace's `unsafe_code = "forbid"`. Probed on scratch copies of today's workspace:
+- **It refuses `unsafe` written in a crate's own code**, and no attribute in the crate can lower it: `allow`, `expect` and `cfg_attr` each give "error[E0453]: … incompatible with previous forbid". `RUSTFLAGS="-A unsafe_code"` does not lower it either: a stray `unsafe` block in `tools/cli/src/lib.rs` was refused.
+- **`RUSTFLAGS="--cap-lints=allow"` or `"--cap-lints=warn"` does lower it.** The same stray block then compiled (exit 0), with no message or with a warning.
+- **It does not fire on the expansion of a macro defined in another crate.** The reviewer of `2b1ce59` added to `compiler/lib.rs` a `macro_rules!` whose expansion is an `unsafe` block, used it from `tools/cli/src/lib.rs` with `forbid` everywhere, and it compiled and ran. Inside one crate, the lint does fire on a local macro's expansion (that reviewer's probe 17).
+- **It cannot see code that holds no `unsafe` at all**, such as an object file a linker argument (`-C link-arg`) brings in. That is argued, not run.
+
+So "the project has no `unsafe` anywhere, and the compiler checks it" is not wholly true today. What is true today:
+- every crate forbids `unsafe_code`, and the compiler enforces it against attributes and `-A` for the code each crate writes itself;
+- the workspace's Rust sources hold the word `unsafe` only in three comments, and no `unsafe_code` attribute, `asm!` or `global_asm!` (read by the stand-in described under (a1));
+- nothing checks the sources as a whole, so the macro route, `--cap-lints` and linker arguments are seen by no check.
 
 ### What other compilers do
 Run here under dash's `ulimit -f`, each over an existing output `prog`, with `TMPDIR` in the case's directory:
@@ -183,6 +198,7 @@ That is section 5.2 and code generation, outside VTX-025's paths. The coordinato
 2. **No status 0 or 1 for an output or usage not completely written. For standard error, the status describes the source**, as C13 says today.
 3. **The command is built with the standard library alone. `unsafe` is forbidden** by the rule set out above.
    - (a1) needs one exception to that rule. Only X3 can grant it, and this record does not treat it as granted. Every other option is weighed without it.
+   - Whatever form the exception takes, the record says what the project can and cannot claim about `unsafe` afterwards, and compares it with what is true today.
    - No external crate is used by any option.
    - Linux x86-64 is the only target (section 6.2: "On Linux, the only target of this version").
 4. **Where the specification leaves a case open, it says so** (ADR-0010, requirement 1). The record states what that leaves for a user of v0.1, for VTX-011 to carry into the evidence for the release gate.
@@ -206,12 +222,13 @@ That is what sections 6.1 and 6.3 already say, so no specification text is neede
 - Nothing else sets, ignores or blocks a signal: every other mention of a signal reads an exit status or describes one.
 
 #### (a1) One call to the C library's `signal`, first in `main`
-**What it is.** One function in `tools/cli/src/main.rs`, called first in `main`:
+**What it is.** One function, called first in `main` of the `vertex` binary. In the form X3 proposes it is the public function of a crate of its own, `vertex-xfsz`, at `tools/cli/xfsz/src/lib.rs`:
 
 ```rust
 /// Ignores SIGXFSZ, as the Rust runtime ignores SIGPIPE before `main` (ADR-0011).
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 #[allow(unsafe_code)]
-fn ignore_file_size_signal() {
+pub fn ignore_file_size_signal() {
     use std::ffi::c_int;
     /// SIGXFSZ on Linux x86-64.
     const SIGXFSZ: c_int = 25;
@@ -224,22 +241,38 @@ fn ignore_file_size_signal() {
     // SAFETY: see "Why it is sound".
     let _ = unsafe { signal(SIGXFSZ, SIG_IGN) };
 }
+
+/// Elsewhere it does nothing: the constants above are Linux x86-64's.
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+pub fn ignore_file_size_signal() {}
 ```
 
-and `fn main() -> ExitCode { ignore_file_size_signal(); … }`, before `vertex_cli::run`.
+and `fn main() -> ExitCode { vertex_xfsz::ignore_file_size_signal(); … }`, before `vertex_cli::run`. The comments are shortened here from the scratch crate's, whose code is otherwise the same.
 
-**How the crate allows it, inside the task's paths.** A crate that takes the workspace's lints cannot allow `unsafe` anywhere, since `forbid` cannot be overridden. Cargo does not let `[lints] workspace = true` be mixed with a lint of the crate's own, so the crate needs a table of its own:
-- `tools/cli/Cargo.toml` replaces `[lints] workspace = true` by `[lints.rust]` with `unsafe_code = "deny"` and `missing_docs = "warn"`, and `[lints.clippy]` with the workspace's six clippy lints, each as the workspace sets it.
-- `tools/cli/src/lib.rs` adds `#![forbid(unsafe_code)]`. The library and the binary are separate crates, so the library, which holds everything the command does, keeps `forbid`. Only the binary, `main.rs`, and the package's tests and examples are left at `deny`.
-- The function alone carries `#[allow(unsafe_code)]`.
-- The root `Cargo.toml` and `Cargo.lock` are unchanged. The compiler library, `compiler/`, keeps the workspace's `forbid`.
+**Two forms.** A crate that takes the workspace's lints cannot allow `unsafe` anywhere, since `forbid` cannot be overridden in it. Cargo does not let `[lints] workspace = true` be mixed with a lint of the crate's own. So the exception needs a crate with a lint table of its own, and there are two ways to have one:
+- **(i) A crate of its own, `vertex-xfsz`, at `tools/cli/xfsz/`** (X3's form).
+  - Its `Cargo.toml` has `[lints.rust]` with `unsafe_code = "deny"` and `missing_docs = "warn"`, and `[lints.clippy]` with the workspace's six clippy lints, each as the workspace sets it. Its `src/lib.rs` is the function above and nothing else.
+  - `tools/cli/Cargo.toml` gains `vertex-xfsz = { path = "xfsz" }` and keeps `[lints] workspace = true`. So the command's library and its binary, `main.rs`, keep `forbid`, and so does the compiler.
+  - Cargo makes a path dependency inside the workspace's directory a member by itself. On the scratch copy `cargo metadata` listed three members, and the root `Cargo.toml` was unchanged.
+  - **`Cargo.lock` changes**: one `[[package]]` entry for `vertex-xfsz` and one line in `vertex-cli`'s dependencies, five lines added. `cargo build --locked` refuses until it is updated ("cannot update the lock file … because --locked was passed"). `Cargo.lock` is a root file, outside VTX-025's `allowed_paths`, so implementing this form needs the coordinator to add `Cargo.lock` to them.
+- **(ii) The command's own table** (this record's form at `2b1ce59`), inside the task's paths. `tools/cli/Cargo.toml` replaces `[lints] workspace = true` by the same table with `unsafe_code = "deny"`. `tools/cli/src/lib.rs` adds `#![forbid(unsafe_code)]`, which keeps the library at `forbid`. The function lives in `main.rs`. The binary, and the package's tests and examples, are left at `deny`. `Cargo.lock` and the root `Cargo.toml` are unchanged.
 
-**Checked on scratch copies of the workspace**, outside the repository:
-- With those changes, through `capped`, each of these exits 0: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`; `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`; `cargo test --locked -p vertex-cli`, with every existing test of the command passing. That holds on a copy without `#![forbid(unsafe_code)]` in `lib.rs` and on one with it.
-- The function's comments above are shortened from the prototype's, whose code is otherwise the same.
-- `Cargo.lock` is byte-identical to the repository's.
-- A stray `unsafe` block without an allowance is refused, in `lib.rs` and in `main.rs` alike: "error: usage of an `unsafe` block".
-- Under `deny`, a second function in `lib.rs` that carries its own `#[allow(unsafe_code)]` compiles. With `#![forbid(unsafe_code)]` in `lib.rs` it does not: "error[E0453]: allow(unsafe_code) incompatible with previous forbid". In `main.rs`, the tests and the examples, nothing but a test can stop a second allowance (see "Keeping it checkable").
+**Checked on scratch copies of the workspace**, outside the repository, through `capped`:
+- **Both forms build and pass.** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` and `cargo test --locked -p vertex-cli` each exit 0, with every existing test of the command passing. Form (ii) was checked with and without `#![forbid(unsafe_code)]` in `lib.rs`. The reviewer of `2b1ce59` also ran the whole workspace's tests on form (ii) with the `cfg` guard.
+- **Both binaries have today's 81 undefined dynamic symbols.** Form (i) gave 2, 2, 2, 1 and 2 for `build` under `ulimit -f 0` and `1`, `--help >usage.txt`, `check bad.vtx 2>err` and `frob 2>err` under limit 0, left no temporary file, and built the 739-byte executable with no limit.
+- **In form (i), `main.rs` refuses every route the reviewer of `2b1ce59` found open in form (ii).** Each was refused by `cargo check`:
+  - a stray `unsafe` block;
+  - a second `#[allow(unsafe_code)]` ("error[E0453]: allow(unsafe_code) incompatible with previous forbid");
+  - `#[expect(unsafe_code)]` on a function, and on a module holding `global_asm!` ("error[E0453]: expect(unsafe_code) incompatible with previous forbid");
+  - an inner `#![allow(unsafe_code)]` with a stray block, and `#[cfg_attr(all(), allow(unsafe_code))]` (E0453 each);
+  - a stray block under `RUSTFLAGS="-A unsafe_code"`.
+- **In form (ii), `main.rs` is at `deny`, and the reviewer of `2b1ce59` showed what that gives up.** Each of these compiled there:
+  - a second `#[allow(unsafe_code)]`, an `#[expect(unsafe_code)]`, an inner `#![allow(unsafe_code)]`, and `#[cfg_attr(all(), allow(unsafe_code))]`;
+  - `#[expect(unsafe_code)]` on a module holding `global_asm!` that puts a function in `.init_array`. That binary exited 42 before `main`, with no `unsafe` keyword added to the sources;
+  - a stray `unsafe` block under `RUSTFLAGS="-A unsafe_code"`, which Cargo configuration could set as well (expected, not run).
+
+  In `lib.rs`, `#![forbid(unsafe_code)]` still refused a second allowance (E0453).
+- **In both forms, the one crate at `deny` can be lowered the same ways.** In form (i) that crate holds only the pinned function, so anything added to it changes the text the check compares (below).
 
 **Why it is sound.**
 - **The declaration matches the C function.** C's `sighandler_t signal(int, sighandler_t)` takes and returns a pointer-sized handler. The `libc` crate, 0.2.191 in the local registry, declares it as `pub fn signal(signum: c_int, handler: sighandler_t) -> sighandler_t` with `pub type sighandler_t = size_t`, and `SIG_IGN` as `1`. `usize` is `size_t` on Linux x86-64.
@@ -247,19 +280,63 @@ and `fn main() -> ExitCode { ignore_file_size_signal(); … }`, before `vertex_c
 - **It runs while the process has one thread, and before any write.** POSIX leaves `signal`'s effect in a process with several threads unspecified. The Rust runtime starts no thread before `main`, and `vertex_cli::run` starts the worker thread later. Nothing is written before `main`.
 - **It cannot fail.** For a valid signal number other than SIGKILL and SIGSTOP, `signal` does not return `SIG_ERR`. If it did, the command would be as it is today.
 - **It links nothing new.** Today's binary already imports `signal@GLIBC_2.2.5` and `sigaction@GLIBC_2.2.5` (`nm -D`): the standard library calls `signal` for SIGPIPE. The binary with (a1) has the same 81 undefined dynamic symbols as today's.
-- **What it changes besides the writes.** An ignored disposition is inherited by any process the command starts. The command starts none: the only uses of `std::process::Command` are in the compiler's tests, under `#[cfg(test)]`.
-- **The constants are Linux x86-64's.** On this host SIGXFSZ is 25: `strace` names it, and 153 is 128 plus 25. The implementation should compile the function only for `target_os = "linux"` and `target_arch = "x86_64"`, and do nothing elsewhere. The prototype did not have that guard.
+- **What it changes besides the writes.**
+  - An ignored disposition is inherited by any process the command starts. The command starts none: the only uses of `std::process::Command` are in the compiler's tests, under `#[cfg(all(test, unix))]` and `#[cfg(test)]`.
+  - A SIGXFSZ sent by another process is ignored too. A `check` of a FIFO, which waits for a writer, was sent `kill -XFSZ`: today's command was ended (153), and (a1)'s ignored it and finished with status 0 once the source was written. No text governs a signal sent from outside.
+- **The constants are Linux x86-64's.** On this host SIGXFSZ is 25: `strace` names it, and 153 is 128 plus 25. The function is compiled only for `target_os = "linux"` and `target_arch = "x86_64"`, and does nothing elsewhere. The scratch crate of form (i), and the reviewer's build of form (ii), had that guard; the first prototype did not.
 
-**Keeping it checkable.**
-- Today the project can say that it has no `unsafe` anywhere, and the compiler checks it. With (a1) it can say: no `unsafe` except one call of `signal`, with constant arguments, in `ignore_file_size_signal` in `tools/cli/src/main.rs`.
-- Under `deny`, the compiler no longer checks that alone. So a test in `tools/cli/tests/` would check:
-  - that the package's Rust sources hold exactly one `#[allow(unsafe_code)]`, on that function, and exactly two uses of the word `unsafe` in code: the `unsafe extern` block and the call;
-  - that `lib.rs` still has `#![forbid(unsafe_code)]`;
-  - that the crate's lint table equals the workspace's except for `unsafe_code`, so that the two cannot drift;
-  - that the root `Cargo.toml` still forbids `unsafe`.
-- A later change that adds `unsafe` has to change that test, in view of its reviewer.
+**A declaration written here, or the `libc` crate.** `PILLARS.md` asks to "Prefer audited dependencies over unsafe reinvention", and the `extern` declaration and the two constants are a small reinvention of what the `libc` crate provides. Weighed:
+- **What the crate would buy**: the declaration and the constants maintained upstream for every target. Version 0.2.191's are the ones written here: `signal(signum: c_int, handler: sighandler_t) -> sighandler_t` with `sighandler_t = size_t`, and `SIG_IGN` equal to 1.
+- **What it would not buy**: the call stays `unsafe`. Its `signal` is declared in a plain `extern "C"` block, so calling it needs an `unsafe` block, and the exception of X3 is needed all the same.
+- **What it would cost**:
+  - it would be the workspace's first external crate, against the harness's "No external crates" and `PILLARS.md`'s fifth pillar ("minimal unnecessary dependencies");
+  - it adds a crate from a registry to `Cargo.lock`, with what that means for offline builds and for "dependency integrity" (first pillar);
+  - it runs a build script of its own at build time (`build = "build.rs"` in its manifest).
+- **The choice here**: the declaration is written here, for three items that are checked against `libc`'s own source and that the check below pins byte for byte. The owner is told that this goes against the letter of `PILLARS.md` line 17 (X3, "What the owner is told").
 
-**What it gives.** It was run on the scratch copy's debug build, under dash, with SIGXFSZ at its default in the shell:
+**What the project can claim about `unsafe`, and the check that pins it.** The compiler alone cannot pin the exception in either form. In form (i) it enforces `forbid` in every crate but one. In form (ii) it enforces nothing in `main.rs` that an attribute or a flag cannot lower. And, as today, it sees neither macros from another crate nor build flags. So the claim rests on a test in `tools/cli/tests/` that reads every Rust source and manifest of the workspace, `compiler/` included, and fails unless all of these hold:
+1. The exception's text equals the test's copy of it, byte for byte. In form (i) that is the whole of `tools/cli/xfsz/src/lib.rs`. In form (ii) it is both definitions of `ignore_file_size_signal`, from the first doc comment to the end of the second.
+2. With comments, string and character literals set aside, every Rust source of the workspace holds no more than the exception holds:
+   - the keyword `unsafe` occurs only as often as in the exception, twice: the `unsafe extern` block and the call;
+   - the identifier `unsafe_code` occurs only as often as in the exception (once, in its `allow`), plus, in form (ii), once in `lib.rs`'s `#![forbid(unsafe_code)]`. That catches a lint attribute naming it at any level and in any form: `allow`, `expect`, `warn`, `deny`, inner or outer, inside `cfg_attr` or a macro's arguments;
+   - `asm!`, `global_asm!` and `naked_asm!` occur nowhere;
+   - `include!` and `#[path]` occur nowhere, so that no code comes from a file the test does not read.
+3. Every manifest except the exception's takes the workspace's lints (`[lints] workspace = true`). The exception's lint table is the workspace's with `unsafe_code = "deny"`, so the two cannot drift. The root still forbids `unsafe_code`. No manifest declares a proc-macro crate or a build script, no package has a `build.rs` at its root, and the repository has no `.cargo/config.toml` or `.cargo/config`.
+
+**The check, tried as a stand-in.** A Python script, `check_unsafe.py`, stands in for that test; it is not the test. It was run on scratch copies:
+- It passes on form (i) and on form (ii).
+- On today's sources it fails, since there is no exception yet. The three comments that mention `unsafe` are not counted.
+- It fails on each of the reviewer of `2b1ce59`'s probes 06 (`#![allow(unsafe_code)]` with a stray block in `main.rs`), 07 (`cfg_attr` allowance), 13 (a macro of `compiler/` whose expansion is `unsafe`, used in `main.rs`) and 20 (`expect` with `global_asm!` in `.init_array`), in both forms.
+- It also fails on these, each in both forms:
+  - a second `allow` or an `expect` in `main.rs`;
+  - `global_asm!` alone;
+  - the macro used from `lib.rs` (probe 12);
+  - `#[unsafe(no_mangle)]`;
+  - `include!` of a `.txt` file holding an allowance and an `unsafe` block;
+  - a `#[path]` module;
+  - the constant 25 changed to 24 in the exception;
+  - `compiler/Cargo.toml` with a lint table of its own;
+  - a `build.rs`;
+  - a `.cargo/config.toml` in the repository.
+
+**What a test that reads the sources cannot see:**
+- **Build flags given outside the repository.** `RUSTFLAGS` with `--cap-lints` lowers even `forbid` (shown above, today too), and `-A unsafe_code` lowers `deny`. Code written with the `unsafe` keyword is still counted, but a linker argument can bring in code with none. Cargo configuration in the user's home or in a directory above the workspace is applied too, and was not tried.
+- **Macro expansions from crates outside the workspace.** Today that means the standard library's, as it does today.
+- **What happens when the test is not run.** The compiler's `forbid` is checked on every build. The test is checked when `cargo test` runs it, as `orchestration/checks.sh` and CI do.
+
+**So, with X3 in form (i) and the check, the project can claim:**
+- every crate of the workspace except `vertex-xfsz` forbids `unsafe_code`, enforced by the compiler, as today;
+- `vertex-xfsz` holds one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)` with constant arguments, and nothing else, which the test pins;
+- no other `unsafe` keyword, `unsafe_code` attribute, inline assembly, included file, build script or proc-macro is in the workspace's sources, also pinned by the test. That closes the route through another crate's macro, which nothing checks today.
+
+**It cannot claim:**
+- "no `unsafe` anywhere";
+- that a test is as strong as the compiler: it reads text, and its lexing is its own;
+- anything about build flags or Cargo configuration outside the repository, which is no worse than today.
+
+**In form (ii)**, the same claims hold for every crate but the command's binary, where everything rests on the test, and `RUSTFLAGS` can lower `deny` in `main.rs`.
+
+**What it gives.** It was run on the debug build of form (ii)'s first scratch copy, under dash, with SIGXFSZ at its default in the shell. Form (i)'s binary gave the same in the cases it was run in (above), and the reviewer of `2b1ce59` reproduced every row:
 
 | Case | (a1) | Today |
 | --- | --- | --- |
@@ -287,12 +364,12 @@ and `fn main() -> ExitCode { ignore_file_size_signal(); … }`, before `vertex_c
 - `check ok.vtx`: today 370, 396 and 383 ms; (a1) 381, 386 and 390 ms;
 - `build factorial.vtx`: today 471, 471 and 464 ms; (a1) 475, 484 and 462 ms.
 
-The differences run from −10 to +13 ms in both directions: nothing measurable (requirement 6). The code is the function, one call, the lint tables and the counting test.
+The differences run from −10 to +13 ms in both directions: nothing measurable (requirement 6). These were form (ii)'s binary. Form (i)'s does the same single call, and was not timed. The code is the function and its one call, a crate of one file (form (i)) or the command's own lint table (form (ii)), and the check.
 
-**Limitation it leaves:** none from the limit. As for any failure, a temporary file may remain if another signal ends `build` while it writes (O2).
+**Limitation it leaves:** none from the limit. As O2 says for any failure, a temporary file may remain if its removal fails, or if a signal ends the process at any time while the file exists.
 
 #### (a2) Re-executing through a shell
-When `/proc/self/status` shows SIGXFSZ not ignored, the command replaces itself, with the safe `CommandExt::exec`, by `/bin/sh -c 'trap "" XFSZ; exec "$0" "$@"'` with its own path and arguments. An environment variable stops a second round, which bounds it to one. The arguments reach the shell as positional parameters, never as script text. Once re-executed, the process is in the state that (a1) puts it in: SIGXFSZ ignored before `main` does anything else. So in every case where the re-execution happens, it gives what (a1) gives, the internal error's line included.
+When `/proc/self/status` shows SIGXFSZ neither ignored nor blocked, the command replaces itself, with the safe `CommandExt::exec`, by `/bin/sh -c 'trap "" XFSZ; exec "$0" "$@"'` with its own path and arguments. An environment variable stops a second round, which bounds it to one. The arguments reach the shell as positional parameters, never as script text. Once re-executed, the process is in the state that (a1) puts it in: SIGXFSZ ignored before `main` does anything else. So in every case where the re-execution happens, it gives what (a1) gives, the internal error's line included.
 - **It works.** The safe prototype gives status 2 with `EFBIG` under limits 0 and 512 bytes.
 - **Done on every run, it costs about 1.1 ms.** 500 starts took 0.88 to 0.94 s, against 0.35 to 0.41 s without it.
 - **The variant: only when a finite limit is in force at the start** and the signal is not already ignored. The command first reads `/proc/self/limits`. With no limit, or if the file cannot be read, it goes on as today.
@@ -304,7 +381,7 @@ When `/proc/self/status` shows SIGXFSZ not ignored, the command replaces itself,
 - **It reads `/proc`.**
 - **It re-executes whatever file is at the path then**: `current_exe` reads the path from `/proc/self/exe`. If the compiler was replaced since it started, a different version runs; if it was deleted, the `exec` fails.
 - **The program's name in `argv[0]` changes.**
-- **It falls back to today's behaviour wherever any of these fails**: no `/bin/sh` at that path, no `/proc`, a deleted file, or a shell that refuses the `trap`. It also falls back where the caller has set the guard variable. With that variable set the command line still decides everything, and only the signal stays at its default.
+- **It falls back to today's behaviour wherever any of these fails**: no `/bin/sh` at that path, no `/proc`, a deleted file, a shell that refuses the `trap`, or an `exec` that fails for another reason, such as an argument list too long. It also falls back where the caller has set the guard variable. With that variable set the command line still decides everything, and only the signal stays at its default.
 - `env --ignore-signal=XFSZ` in place of the shell works on this system (uutils `env` 0.10.0). It has the same costs, plus a dependency on the version of `env`.
 - **It was not run** at mode 0111 or in a PID namespace.
 - **Limitation it leaves:** as (d), where the re-execution does not happen.
@@ -349,7 +426,7 @@ There is no code. The specification says that under a limit on file size the com
 > - `vertex --help` or `-h`, when its standard output is a regular file that the usage would take past the limit, including one opened for appending at or past it;
 > - `check`, `build` or a usage error, when standard error is such a file and there is a diagnostic or another line to write, the line of an internal error included.
 >
-> The output path is never damaged: it names what it named before. When `build` is ended, a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` remains in the output's directory, with the output's mode and at most the limit's size. Under a limit of 0 it is empty. Otherwise it holds the first bytes of the executable, and `file` describes it as it describes a complete executable. Later builds do not remove it, and it may be deleted. A parent that ignores SIGXFSZ (in a shell, `trap '' XFSZ` before running `vertex`) makes each of these cases give its usual status: 2 for the output or the usage, and the source's status when only standard error is limited.
+> The output path is never damaged: it names what it named before. When `build` is ended, a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` remains in the output's directory, with the output's mode and at most the limit's size. Under a limit of 0 it is empty. Otherwise it holds the first bytes of the executable, and `file` describes it as it describes a complete executable. Later builds do not remove it, and it may be deleted. A parent that ignores or blocks SIGXFSZ (in a shell, `trap '' XFSZ` before running `vertex` ignores it) makes each of these cases give its usual status: 2 for the output or the usage, and the source's status when only standard error is limited.
 
 ### (e) Never retry a short write
 The command treats a write cut short as a failure, and does not make the next one.
@@ -419,20 +496,23 @@ In each of these, a parent that is writing while a temporary file exists can be 
 | | (a1), X4 | (a2) with the variant, X6 | (f) | (g) repaired | (d) alone |
 | --- | --- | --- | --- | --- | --- |
 | Writes that get the accepted status under a limit | all: the executable, the usage, standard error, the internal error's line, the runtime's own messages | all, once re-executed | the executable, the usage, standard error; the internal error's line if the hook looks | the executable, the usage, standard error | none |
-| Where it is still ended (153) | nowhere found | no `/bin/sh`; no readable `/proc`; the guard variable already set; a limit put on the process after it started; the command's file deleted since it started | a limit lowered, or the file appended to by another process, between a look and a write; no readable `/proc`; the runtime's own message | no child that acknowledges (no `/proc`, an execute-only file, a PID namespace without its own `/proc`, the loader, a limit on processes); the internal error's line; the runtime's own message | everywhere |
+| Where it is still ended (153) | nowhere found | no `/bin/sh`; no readable `/proc`; the guard variable already set; a limit put on the process after it started; the command's file deleted since it started; a shell that refuses the `trap`; an `exec` that fails for another reason | a limit lowered, or the file appended to by another process, between a look and a write; no readable `/proc`; the runtime's own message | no child that acknowledges (no `/proc`, an execute-only file, a PID namespace without its own `/proc`, the loader, a limit on processes); the internal error's line; the runtime's own message | everywhere |
 | A temporary file left by the limit | never | in those cases | in those cases | in those cases | yes |
 | Requirement 1, O2 | yes | yes | yes | yes | yes |
 | Requirement 2, C13 | yes | except in those cases | except in those cases | except in those cases | no |
 | Requirement 3, no `unsafe` | **no: needs X3** | yes | yes | yes | yes |
+| What the project can claim about `unsafe` afterwards | `forbid` in every crate but `vertex-xfsz`, by the compiler; that crate's one call, and the absence of any other `unsafe`, asm, allowance, included file, build script or proc-macro in the sources, by a test; nothing about build flags, as today | as today: `forbid` in every crate, by the compiler; nothing about another crate's macros or build flags (the check of (a1), without an exception, would add the first) | as today | as today | as today |
 | Requirement 4, the open case said | nothing open | X5 | X5 | X5, and the mode's sentence | X5 |
 | Requirement 5, no false status 2 | yes | yes | **no**, in a race | yes, with the acknowledgement | yes |
 | Requirement 6, ordinary cost | yes: not measurable over 500 starts | yes with the variant: one read of about 4.5 µs; 1.1 ms under a limit | yes: not measurable | only with the variant: about 4.5 µs; 0.7 ms per write under a limit | yes |
 | Specification text | none | X5 | X5 | X5, and a first-row sentence in 6.1 for the mode | X5 |
-| Depends on | the C library's `signal`, already linked | `/bin/sh`, `/proc`, the path of its own file | `/proc` | `/proc`, its own file readable, a second process | nothing |
+| Depends on | the C library's `signal`, already linked; a crate of one function, and a test that pins it | `/bin/sh`, `/proc`, the path of its own file | `/proc` | `/proc`, its own file readable, a second process | nothing |
 
 **By `PILLARS.md`'s order:**
 - **Security and correctness.**
-  - (a1) gives the accepted status in every case found, and needs no text that withdraws a guarantee. Its cost to security is one `unsafe` call, with constant arguments, in the binary and not in the code that reads the source, reachable from no input.
+  - (a1) gives the accepted status in every case found, and needs no text that withdraws a guarantee.
+  - Its cost to security is one `unsafe` call, with constant arguments, reachable from no input, outside the code that reads the source. The compiler no longer enforces "no `unsafe`" alone: in form (i) it still enforces `forbid` in every other crate, and a test pins the exception and the rest of the sources. That test sees what no check sees today, the route through another crate's macro. Neither today's lint nor the test sees build flags.
+  - In form (ii), the command's binary rests on the test alone, and `RUSTFLAGS` can lower `deny` there.
   - (a2) reaches the same state through an outside program, and only where that program and `/proc` are present.
   - (f) can refuse a write that fits.
   - (g) repaired needs a mode that a user can reach, and text to excuse it.
@@ -440,11 +520,18 @@ In each of these, a parent that is writing while a temporary file exists can be 
 - **Performance.** All are free for an ordinary run: (a1), (f) and (d) as they are, (a2) and (g) with the variant.
 - **Developer experience.** (a1) and (f) give status 2 and a line, and nothing else changes. (a2) changes `argv[0]` in the re-executed process. (g) adds processes.
 - **Reliability and maintainability.**
-  - (a1) is one function, two lint tables and a counting test.
+  - (a1) is one function, in a crate of one file with its own lint table, and a test that reads the workspace's sources. Form (ii) saves the crate and the change to `Cargo.lock`, and costs the compiler's enforcement in `main.rs`.
   - (a2) is about forty lines and the parsing of two files of `/proc`.
   - (f) puts a look in every writer, and its failures can be shown only with a pause put in for the test.
   - (g) adds a mode, an acknowledgement and a sentence of the specification.
-- **Independence.** (a1) uses a function the binary already imports. (a2) depends on `/bin/sh`.
+- **Independence.** (a1) uses a function the binary already imports, declared here rather than taken from the `libc` crate. (a2) depends on `/bin/sh`.
+
+**Weighed again with the weaker guarantee stated**, X3 still wins on the first pillar:
+- What it gives up is the compiler's sole enforcement of "no `unsafe`", which was never complete: another crate's macros and `--cap-lints` get past it today.
+- It gives up that enforcement for one pinned call. In form (i) the compiler keeps enforcing `forbid` everywhere else, and the test closes a route nothing checks today.
+- What refusing it gives up is a guarantee of the accepted specification (C13), and, under X6, a command that depends on `/bin/sh` and still has residual cases.
+
+Form (i) is the form to take. It is stronger than form (ii) in exactly the place the reviewer of `2b1ce59` found weak, for five lines of `Cargo.lock`. If `Cargo.lock` cannot be added to the task's paths, form (ii) is the one that fits them, with what it gives up stated above.
 
 **The coordinator's reading**, which they gave as a reading and not an instruction, was that (g) has lost its case: it needs a handshake and specification text to do what (f) does without either, and (a1), if permitted, makes X1 unnecessary and closes every case. On the evidence above I agree about (g) and (a1).
 - I differ on one point. (f) does not do all that (g) does: it misses the two races, and it can refuse a write that fits.
@@ -453,49 +540,63 @@ In each of these, a parent that is writing while a temporary file exists can be 
 ## The answers
 Each is weighed as above. The specification text, where there is any, is quoted exactly as it would be applied in the commit that accepts it.
 
-### X3 — One function of the command may use `unsafe`
-**Status:** Proposed. Put forward with the first row's three steps (a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it), for the reasons below.
+### X3 — One function, in a crate of its own, may use `unsafe`
+**Status:** Proposed. First row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The coordinator accepts it, with the owner told; it is not reserved to the owner. Revised after the reviews of `2b1ce59`: its form was the command's own lint table, form (ii), and is now a crate of its own, form (i).
 
-**Question.** May the binary of `tools/cli` contain one function that uses `unsafe`, to ignore SIGXFSZ?
+**Question.** May the workspace hold one function that uses `unsafe`, called first in `main` of the `vertex` command, to ignore SIGXFSZ?
 
-**Answer: yes, exactly as (a1) describes, and nothing more.**
-- `tools/cli/Cargo.toml` takes a lint table of its own: the workspace's, with `unsafe_code = "deny"`.
-- `tools/cli/src/lib.rs` keeps `#![forbid(unsafe_code)]`.
-- `ignore_file_size_signal` in `tools/cli/src/main.rs` is the one function with `#[allow(unsafe_code)]`. It is compiled only for Linux x86-64, and it holds one `unsafe extern "C"` declaration of `signal` and one call, `signal(SIGXFSZ, SIG_IGN)`.
-- A test counts it, as (a1) says.
-- The workspace and every other crate keep `forbid`.
+**Answer: yes, in form (i) of (a1), and nothing more.**
+- A crate `vertex-xfsz` at `tools/cli/xfsz/` holds `ignore_file_size_signal` and nothing else.
+  - Its lint table is the workspace's with `unsafe_code = "deny"`, and the function alone carries `#[allow(unsafe_code)]`.
+  - The function is compiled only for Linux x86-64. It holds one `unsafe extern "C"` declaration of the C library's `signal` and one call, `signal(SIGXFSZ, SIG_IGN)`, and elsewhere it does nothing.
+- `vertex-cli` depends on it by path and calls it first in `main`. `vertex-cli` and `vertex-compiler` keep the workspace's lints, so `forbid`.
+- A test in `tools/cli/tests/` pins the crate's text and checks the workspace's sources and manifests as (a1)'s "What the project can claim about `unsafe`" describes.
+- The root `Cargo.toml` keeps `unsafe_code = "forbid"` for the workspace.
+- `Cargo.lock` gains the crate's entry. Implementing this needs `Cargo.lock` added to VTX-025's `allowed_paths`, which is the coordinator's to do.
+- If it is not added, form (ii) is the form that fits the task's paths. That form gives up what (a1) says it gives up, and accepting it would need this answer revised.
 
 Any other `unsafe` needs a decision of its own.
 
-**Why the first row's three steps.** By its words the table's second row could take it: it leaves the language's meaning alone and reverses an implementation decision, VTX-003's decision 3, which expected "a reviewed change". But:
-- "No `unsafe`" is part of what the project can say about the memory safety of a compiler that reads untrusted input, and the first row names "a security boundary".
-- Every agent is briefed with the rule as absolute, in the harness. The guardian of `1087ea8` asked for the owner to be told that the earlier X1 was needed only because of it.
+**Why the first row.** The table's first row names "a security boundary". The guardian of `2b1ce59` found the ban on `unsafe` to be one, around code that reads untrusted input, and held the first row required. X3 reverses an accepted decision, VTX-003's decision 3, which expected "a reviewed change to the root `Cargo.toml`". The root `Cargo.toml` is left saying `forbid`, which stays true of every crate but one.
 
-So the owner should hear of it at acceptance and be able to overrule it. Changing the two files of the harness that state the rule is outside this record and this task's paths (see "Follow-up" 5).
+**What the project can and cannot claim afterwards** is set out under (a1), "What the project can claim about `unsafe`". In short:
+- **It can claim** `forbid` in every crate but one, enforced by the compiler, and one pinned call, with no other `unsafe`, asm, allowance, included file, build script or proc-macro in the sources, enforced by a test.
+- **It cannot claim** "no `unsafe` anywhere", nor anything about build flags given outside the repository. The second is no worse than today.
+
+**What the owner is told at acceptance.** This is the guardian of `2b1ce59`'s list, corrected for this revision:
+1. X3 permits one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)`, in a crate of its own, `vertex-xfsz`, called first in `main` of the `vertex` command. The compiler, the command's library and its binary keep `forbid`. A test, not the compiler, pins the exception and checks that the sources hold no other `unsafe`.
+2. It reverses VTX-003's decision 3, accepted in pull request #11, for that crate, and qualifies ADR-0010's requirement 6, "as the compiler must be". The root `Cargo.toml` still says `forbid`. Implementing it needs `Cargo.lock` in the task's paths.
+3. Only (a1) gives the accepted statuses in every case found. Refusing it means X5 and X6: C13's guarantee is withdrawn under a limit on file size, every status of sections 6.1 and 6.3 is qualified, and the command re-executes itself through `/bin/sh` when a limit is set, with residual cases.
+4. It uses a declaration written here rather than the `libc` crate, against the letter of `PILLARS.md` line 17 ("Prefer audited dependencies over unsafe reinvention"). The crate's `signal` is itself `unsafe` to call, so the crate would not remove the exception. It would be the first external crate, and it runs a build script.
+5. It is a precedent. ADR-0010 left C2's closed standard output open for the same reason, the absence of `unsafe`, and a later case may ask for the same.
+6. What the project can and cannot claim afterwards, as above. "No `unsafe` anywhere, and the compiler checks it" was not wholly true before X3 either: another crate's macros and `--cap-lints` get past `forbid` today.
+7. It rests on same-vendor agent reviews only.
 
 **What would change it:**
 - the owner's overruling;
 - a standard library that gains a safe way to ignore a signal, which would make X3 unnecessary;
-- evidence that the call is unsound on the target.
+- evidence that the call is unsound on the target;
+- `Cargo.lock` not being allowed in the task's paths, which would leave form (ii) and its weaker guarantee for the coordinator to weigh again.
 
 ### X4 — The command ignores SIGXFSZ
 **Status:** Proposed, together with X3. Second row: no specification text. The accepted text already says what follows from a write that fails and is reported: row 2 and the last sentence of section 6.3 for the output, C2 for the usage, C13 for standard error. X4 makes the command conform to it. It changes the command, so under the board's acceptance it is not implemented before it is accepted, and no conformance fixture relies on it.
 
 **Question.** Should the command keep SIGXFSZ from ending it, and how?
 
-**Answer: yes, by option (a1).** `main` calls `ignore_file_size_signal` before anything else, so a write past the limit fails with `EFBIG` and is reported like any other:
+**Answer: yes, by option (a1), in X3's form.** `main` calls `vertex_xfsz::ignore_file_size_signal` before anything else, so a write past the limit fails with `EFBIG` and is reported like any other:
 - `build`: status 2 after the four phases and after code generation (C16), `vertex: <output>: cannot write the output: <reason>`, and the temporary file removed. The wording is not normative (C5).
 - `--help` and `-h`: status 2, with what fitted left in the file.
 - Standard error: what does not fit is lost, and the status is unchanged (C13).
 - The internal error's line: status 3 (O6, C12).
 
-It answers ADR-0010's open question for `build` and `--help` by the first reading, which needs no text, and it ends the command's departure from C13.
+It ends the command's departure from C13. For `build` and `--help`, it gives the accepted outcome under either reading of "What the accepted text says": nothing then ends the process, so whether being ended would have departed no longer arises for this command. It does not choose a reading. ADR-0010's open question stays open in the text for any other compiler. This record does not decide it, and deciding it would be a question of the first row. For a user of v0.1 nothing is left open (requirement 4).
 
 **What a user would see change:**
 - `build` under a limit smaller than the executable: status 2 and a line, and no temporary file, where today it is ended (153) and leaves one.
 - `--help >file` under a limit the usage would pass, `>>file` past it included: status 2, where today it is ended.
 - `check`, `build` and a usage error with standard error a file at its limit: their own status, with what does not fit lost, where today they are ended.
-- Nothing else changes, and nothing measurable with no limit.
+- A SIGXFSZ sent by another process (`kill -XFSZ`) is ignored, where today it ends the command. No text governs that.
+- Nothing else changes, and nothing measurable with no limit. A parent that already ignores or blocks SIGXFSZ sees no change.
 
 **What would change it:** X3 refused; then X5 and X6.
 
@@ -519,6 +620,7 @@ It answers ADR-0010's open question for `build` and `--help` by the first readin
   - status 0 or 2 for `--help` (C2);
   - status 2 whatever the source contains for a usage error (C4);
   - the status 2 of C8, C9, C17 and C18;
+  - the status 3 of O6 for a panic and of Z4 for a limit of code generation;
   - O7's rule that `check` and `build` give status 1 for the same sources.
 - **The command**, with X6: what X6 says; without X6: nothing.
 
@@ -526,7 +628,7 @@ It answers ADR-0010's open question for `build` and `--help` by the first readin
 
 1. Section 6.3, a new paragraph at the end of the section, directly after the paragraph that ends "Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.":
 
-   > A limit on the size of the files a process may write, such as the one `ulimit -f` sets (`RLIMIT_FSIZE`), applies to the compiler's writes to regular files: the temporary file of `build`, the usage on standard output and the lines on standard error. When a write would pass that limit and the operating system reports the failure to the compiler, the outcome is the one sections 6.1 and 6.3 give for any other write that fails. The operating system may instead end the compiler, as Linux does by sending it the signal SIGXFSZ, whose default action ends the process. Which of the two happens is not specified. A compiler ended in this way exits with none of the statuses of this section, so each status that sections 6.1 and 6.3 give, and O7's rule that `check` and `build` exit with status 1 for the same sources, holds only for a compiler that is not ended in this way. The output path still names what it named before the build or the complete executable, and a temporary file may remain, as O2 allows (X5).
+   > A limit on the size of the files a process may write, such as the one `ulimit -f` sets (`RLIMIT_FSIZE`), applies to the compiler's writes to regular files: the temporary file of `build`, and standard output and standard error when either is a regular file. When a write would pass that limit and the operating system reports the failure to the compiler, the outcome is the one sections 6.1 and 6.3 give for any other write that fails. The operating system may instead end the compiler, as Linux does by sending it the signal SIGXFSZ, whose default action ends the process. Which of the two happens is not specified. A compiler ended in this way exits with none of the statuses of this section, so each status that sections 6.1 and 6.3 give, and O7's rule that `check` and `build` exit with status 1 for the same sources, holds only for a compiler that is not ended in this way. The output path still names what it named before the build or the complete executable, and a temporary file may remain, as O2 allows (X5).
 
 2. Section 6.1, the bullet of C2. The old words "exit with status 0, or with status 2 if the usage cannot be written." become:
 
@@ -534,7 +636,7 @@ It answers ADR-0010's open question for `build` and `--help` by the first readin
 
 3. Section 6.3, the paragraph of C13. The old words "This is the rule of section 5.2 for a trap." become:
 
-   > This is the rule of section 5.2 for a trap. For the compiler, a limit on file size is an exception, given at the end of this section (X5).
+   > This is the rule of section 5.2 for a trap. What a limit on file size does to the compiler is given at the end of this section (X5).
 
 The specification's header changes in the same commit:
 - "the Claude coordinator for ADR-0009 and ADR-0010." becomes "the Claude coordinator for ADR-0009 to ADR-0011.";
@@ -542,13 +644,13 @@ The specification's header changes in the same commit:
 
 **How the texts are placed:**
 - **The exception for `--help`** sits on the clause it qualifies, "or with status 2 if the usage cannot be written". The sentence on a closed standard output is left alone, since a closed descriptor 1 is `/dev/null` to the runtime and is not limited.
-- **C13's sentence and "This is the rule of section 5.2 for a trap." are left as they are.** The exception follows them and says "For the compiler", so it carries nothing into section 5.2, which is VTX-028's to decide.
+- **C13's sentence and "This is the rule of section 5.2 for a trap." are left as they are.** The cross-reference follows them and says only where the text gives what a limit on file size does to the compiler. It neither carries an exception into section 5.2 nor implies, by contrast, that a trap has none: section 5.2 under a limit is VTX-028's to decide.
 - **The other statuses are not edited one by one.** The new paragraph says that it qualifies each of them. "Amendments" lists them.
 - **No fact about a shell is normative.** The text names SIGXFSZ as Linux's way, not as a requirement, and does not say what a shell reports.
-- **It says "regular files"**, because only regular files were seen to be limited, and the operating system decides which files are.
-- **It does not say "unless the signal is ignored"**, because a signal that is blocked, as opposed to ignored, was not tried.
+- **It says "regular files"**, because only regular files were seen to be limited, and the operating system decides which files are. It names standard output and standard error only "when either is a regular file", since they are often a terminal or a pipe.
+- **It does not say "unless the signal is ignored or blocked".** Both give the reported failure: ignored in these runs, blocked in the runs of the reviewer of `2b1ce59`. But ignoring or blocking it is the parent's doing, and the text says what the compiler's outcomes are.
 
-**Applied to a scratch copy** of the specification at `b9ec42b`:
+**Applied to a scratch copy** of the specification at `2b1ce59`, unchanged since `b9ec42b`, with this revision's first and third texts:
 - each of the five old texts and anchors occurs exactly once;
 - section 6.3 ends with the new paragraph;
 - "X5" appears nowhere in section 5;
@@ -564,7 +666,7 @@ The specification's header changes in the same commit:
 
 **Answer: option (a2) with the variant.** First in `main`, before the worker thread starts and before any write:
 1. Read `/proc/self/limits`. If the soft limit on file size is unlimited, or the file cannot be read, go on.
-2. Read `/proc/self/status`. If `SigIgn` has SIGXFSZ's bit (bit 24), go on.
+2. Read `/proc/self/status`. If `SigIgn` or `SigBlk` has SIGXFSZ's bit (bit 24), go on. A blocked signal gave the "ignored" column in the reviewer of `2b1ce59`'s runs.
 3. If the guard variable is set, go on. That bounds the re-execution to one round.
 4. Otherwise, set the guard variable and replace the process, with `CommandExt::exec`, by `/bin/sh -c 'trap "" XFSZ; exec "$0" "$@"'` followed by the path `current_exe` gives and the command's arguments. If the `exec` fails, go on.
 
@@ -582,7 +684,11 @@ Where the re-execution happens, the command then does what X4 describes, in ever
 - no readable `/proc`;
 - the guard variable already set by the caller;
 - a limit put on the process after it started;
-- the command's file deleted since it started.
+- the command's file deleted since it started;
+- a shell that refuses the `trap`;
+- an `exec` that fails for another reason, such as an argument list too long.
+
+**What it does instead of what was asked**: if the command's file was replaced since it started, the re-execution runs the file now at that path, which may be another version of the command.
 
 **What would change it:**
 - A judgement that an outside program in the command's path costs more, by security or independence, than the statuses it restores. Then (d) alone: X5 without X6.
@@ -595,11 +701,21 @@ VTX-011 carries one of these into the evidence for the release gate, according t
 
 **If X3 and X4 are accepted and X4 is implemented:**
 
-> Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`), the `vertex` command of v0.1 ignores the signal SIGXFSZ, so a write past the limit fails and is reported as any other failed write. `build` and `vertex --help` or `-h` exit with status 2 when the executable or the usage cannot be written within the limit. The output path names what it named before, the temporary file of `build` is removed, and a usage cut off by the limit leaves in the file the bytes that fitted. When only standard error is limited, the command exits with its usual status and what does not fit is lost. As after any failure, a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` can remain in the output's directory only if another signal ends `build` while it writes (O2).
+> Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`), the `vertex` command of v0.1 ignores the signal SIGXFSZ, so a write past the limit fails and is reported as any other failed write. `build` and `vertex --help` or `-h` exit with status 2 when the executable or the usage cannot be written within the limit. The output path names what it named before, the temporary file of `build` is removed, and a usage cut off by the limit leaves in the file the bytes that fitted. When only standard error is limited, the command exits with its usual status and what does not fit is lost. A SIGXFSZ sent to the command by another process is ignored as well. As after any failure (O2), a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` can remain in the output's directory if its removal fails, or if a signal ends `build` at any time while the file exists.
 
 **If X3 is refused, and X5 and X6 are accepted and X6 is implemented:**
 
-> Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`) that is in force when it starts, the `vertex` command of v0.1 starts itself again through `/bin/sh` with the signal SIGXFSZ ignored, and then reports a write past the limit as any other failed write. `build` and `vertex --help` or `-h` exit with status 2 when the executable or the usage cannot be written, removing the temporary file of `build`, and the usual status is kept when only standard error is limited. Where that cannot be done (no `/bin/sh`, no readable `/proc`, the variable `<the guard variable's name>` already set, a limit put on the process after it started, or the command's file deleted since it started), the command can be ended by SIGXFSZ, which dash and bash report as status 153, with none of the statuses of section 6.3, in the cases (d) lists. When `build` is ended, a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` remains in the output's directory, with the output's mode and at most the limit's size. Under a limit of 0 it is empty. Otherwise it holds the first bytes of the executable, which `file` describes as a complete executable. Later builds do not remove it, and it may be deleted. The output path is never damaged. A parent that ignores SIGXFSZ (in a shell, `trap '' XFSZ` before running `vertex`) gives the usual status in every case.
+> Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`) that is in force when it starts, the `vertex` command of v0.1 starts itself again through `/bin/sh` with the signal SIGXFSZ ignored, and then reports a write past the limit as any other failed write. `build` and `vertex --help` or `-h` exit with status 2 when the executable or the usage cannot be written, removing the temporary file of `build`, and the usual status is kept when only standard error is limited. If the command's file was replaced after it started, the file then at its path is the one that runs again, which may be another version.
+>
+> Where the re-execution cannot be done, the command can be ended by SIGXFSZ, which dash and bash report as status 153, with none of the statuses of section 6.3, in the cases (d) lists. That is so when:
+> - there is no `/bin/sh` or no readable `/proc`;
+> - the variable `<the guard variable's name>` is already set;
+> - the limit was put on the process after it started;
+> - the command's file was deleted since it started;
+> - the shell refuses the `trap`;
+> - the `exec` fails for another reason, such as an argument list too long.
+>
+> When `build` is ended, a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` remains in the output's directory, with the output's mode and at most the limit's size. Under a limit of 0 it is empty. Otherwise it holds the first bytes of the executable, which `file` describes as a complete executable. Later builds do not remove it, and it may be deleted. As after any failure (O2), such a file can also remain if its removal fails, or if another signal ends `build` while the file exists. The output path is never damaged. A parent that ignores or blocks SIGXFSZ (in a shell, `trap '' XFSZ` before running `vertex` ignores it) gives the usual status in every case.
 
 **If X3 is refused and X5 is accepted without X6, or X6 is not implemented:** option (d)'s statement.
 
@@ -614,11 +730,13 @@ The statement for VTX-011 is (d)'s, with those two sentences added.
 Under the board's acceptance of VTX-025, the record merges as Proposed. Then its acceptance merges, before any code is written. Then the command changes, tests first.
 
 **1. The acceptance** (VTX-025): one pull request.
-- If X3 is accepted, it has X3 and X4, and touches only this record. There is no specification text.
+- If X3 is accepted, it has X3 and X4, and touches only this record. There is no specification text. Before X4 is implemented, the coordinator adds `Cargo.lock` to VTX-025's `allowed_paths` for form (i), and changes the harness ("Follow-up" 5).
 - If X3 is refused, it has X5 and X6, and touches this record and the specification, with X5's text applied as the scratch copy shows.
 - The owner is told of X3, or of X5, and may overrule it. An answer that is not accepted is not implemented.
 
-**2. The command, under X4** (VTX-025, `tools/cli/`), only once X3 and X4 are accepted. The tests are written first, and each is shown to fail without the change. The outcome each has at `cc85c8b` is the one observed above. Each runs `vertex` through `/bin/sh` with SIGXFSZ at its default, as the test's own process leaves it; `"$VERTEX"` is the command.
+**2. The command, under X4** (VTX-025, `tools/cli/` and `Cargo.lock`), only once X3 and X4 are accepted. The tests are written first, and each is shown to fail without the change. The outcome each has at `cc85c8b` is the one observed above. Each runs `vertex` through `/bin/sh`; `"$VERTEX"` is the command.
+
+**The guard.** Neither a shell nor safe Rust can reset a signal that was ignored when it started, or unblock one. So on a runner that ignores or blocks SIGXFSZ, the tests that fail today would pass without the change. Each test that depends on SIGXFSZ being at its default first reads `/proc/self/status`, and fails with a message saying why if bit 24 of `SigIgn` or of `SigBlk` is set. Those tests are 1, 2, 4 to 6, 9 to 14, and the limited half of 15.
 - **The executable**:
   1. `ulimit -f 0; exec "$VERTEX" build a.vtx -o out`, with `out` holding an old output: status 2, one line, `out` unchanged, nothing else in the directory. Today: 153 and a 0-byte temporary file.
   2. A limit one byte below the executable's length: the same. Use `prlimit --fsize=N-1` if `prlimit` is available to the tests, or a source whose executable is a whole number of 512-byte blocks under `ulimit -f`. Today: 153 and a temporary file of N-1 bytes (738 observed for 739).
@@ -639,18 +757,19 @@ Under the board's acceptance of VTX-025, the record merges as Proposed. Then its
 - **F1's case**:
   15. A copy of the command at mode 0111: `build` with no limit gives status 0 and the executable, and under limit 0 status 2 with nothing left. Today: 0, and 153 with a 0-byte temporary file.
 - **The rule's exception**:
-  16. The counting test of (a1): one `#[allow(unsafe_code)]`, on `ignore_file_size_signal`; two uses of `unsafe`; `#![forbid(unsafe_code)]` in `lib.rs`; the crate's lint table equal to the workspace's but for `unsafe_code`; the workspace still forbidding it. Today it fails: there is no allowance, and the crate takes the workspace's table.
+  16. The check of (a1), "What the project can claim about `unsafe`", items 1 to 3, over every Rust source and manifest of the workspace. Today it fails: there is no exception (`check_unsafe.py`, its stand-in, gave four findings on today's sources). Each of the reviewer of `2b1ce59`'s probes 06, 07, 13 and 20 makes the stand-in fail. The implementing step shows the same of the Rust test, each probe applied to a scratch copy, and says so in its handoff.
 - **Unchanged**: `output.rs::a_write_that_fails_leaves_the_old_output_and_no_temporary_file` and `help.rs::a_usage_that_cannot_be_written_to_a_file_is_status_2`, which ignore SIGXFSZ in the shell, keep passing.
 - **What no test covers, and why:**
   - **The internal error's line under a limit.** The real binary has no stand-in that panics, and the call is in `main`, not in `vertex_cli::run`. It is shown on the scratch example only, and the handoff of that step must say so.
   - **A limit lowered by another process during the run.** It needs a pause the command does not have.
   - **A PID namespace.** Tests need not depend on `unshare`, which was shown on the scratch copy only.
+  - **Build flags and Cargo configuration outside the repository**, which no test of the sources can see. The compiler's own refusals in form (i), of a stray `unsafe` or a second allowance in `main.rs`, are shown on scratch copies and are not tests.
 - **Measured**: the time of `build`, and of `check` with standard error a file, with and without the call, on sources at three sizes a factor of four apart, as `.claude/skills/vertex-task/SKILL.md` asks.
 
 `ulimit -f` counts 512-byte blocks in dash. From memory, and not checked here, bash run as `sh` counts 512-byte blocks too; bash run as `bash` counts 1,024 (observed). A test that depends on the unit should use limit 0, a size that is a whole number of 512-byte blocks, or `prlimit`. Whether `prlimit` is installed on the CI runners was not checked.
 
 **2'. The command, under X6** instead, only once X5 and X6 are accepted:
-- Tests 1 to 14 as above, each under a limit set before `vertex` starts.
+- Tests 1 to 14 as above, each under a limit set before `vertex` starts, with the same guard on `SigIgn` and `SigBlk`.
 - With the guard variable set by the test: today's outcome (153), as X5 allows.
 - With no limit: no second start. Not observable from outside without a trace, so it is argued in the handoff.
 - **Unit tests, written by hand:** the parsing of `/proc/self/limits` (unlimited, a number, a missing line) and of `SigIgn` (bit 24 set and clear).
@@ -659,30 +778,41 @@ Under the board's acceptance of VTX-025, the record merges as Proposed. Then its
 
 **4. VTX-011** (conformance) waits for this task. No fixture relies on any answer here. X4 adds no text, and X5 leaves the outcome open. VTX-011 carries the limitation statement that matches what is accepted.
 
-**5. The harness, if X3 is accepted.** `.claude/skills/vertex-task/SKILL.md` ("no `unsafe`") and `.claude/agents/vertex-implementer.md` ("`unsafe` forbidden") would then state the rule without its one exception. Changing them is outside this task's paths. It is for the coordinator, and for the owner if those files are "the charter and review protocol" of GOVERNANCE.md, which this record does not decide.
+**5. The harness, if X3 is accepted.** `.claude/skills/vertex-task/SKILL.md` ("No external crates, no `unsafe`") and `.claude/agents/vertex-implementer.md` ("`unsafe` forbidden") would then state the rule without its one exception.
+- The coordinator changes both in a reviewed pull request of its own, after X3 is accepted and before any implementer is briefed for X4.
+- The guardian of `2b1ce59` finds this is not a change of governance. `.claude/README.md` says: "A change to who may review, merge or decide is a change of governance and needs the owner's approval", and this changes none of those.
+- The change is outside this task's paths.
+
+**6. The root `Cargo.toml`, if X3 is accepted.** VTX-003's decision 3 expected "a reviewed change to the root `Cargo.toml`". X3 leaves it saying `unsafe_code = "forbid"`, which stays true of every crate but `vertex-xfsz`. A comment there naming the exception and ADR-0011 is the coordinator's to make, in a pull request of its own, outside this task's paths.
+
+**7. The check, whatever is accepted.** Without an exception, the check of (a1) would close a route that nothing checks today: `unsafe` in a macro of one crate of the workspace, used from another, gets past `forbid`. Under X5 and X6 it could be added with an empty exception. Whether to add it then is the coordinator's; it would be a test in `tools/cli/tests/`, inside this task's paths.
 
 ## Amendments
 Each amendment is in force once its answer is accepted, and not before. None of these records is edited.
 
 | Answer | Amends | How |
 | --- | --- | --- |
-| X3 | VTX-003's decision 3 (the workspace forbids `unsafe`; pull request #11) | The binary of `tools/cli` denies it instead, with one allowed function and a test that counts it. The workspace, the library of `tools/cli` and every other crate keep `forbid`. ADR-0010's requirement 6 stays a requirement of ADR-0010's own answers. |
-| X4 | nothing | It answers ADR-0010's open question "a limit on file size" by the first reading, with no text. |
+| X3 | VTX-003's decision 3 (the workspace forbids `unsafe`; pull request #11) | One crate, `vertex-xfsz`, denies it instead, with one allowed function that a test pins. The root `Cargo.toml` keeps `forbid`, and every other crate takes it. |
+| X3 | ADR-0010's requirement 6, "Each answer can be built with the standard library alone and without `unsafe`, as the compiler must be" | "As the compiler must be" no longer holds without exception: the compiler has one pinned `unsafe` call. The requirement still binds ADR-0010's own answers, which were weighed under it. |
+| X4 | nothing | It makes this command give the accepted statuses under either reading of ADR-0010's open question "a limit on file size". The question stays open in the text for any other compiler. |
 | X5 | ADR-0010 C13 | "The status does not depend on whether standard error can be written" holds for the compiler only when a limit on file size does not end it. |
 | X5 | ADR-0010 C2 | `--help` and `-h` may end with neither status 0 nor 2 under a limit on file size. |
 | X5 | ADR-0010 C4 | A usage error "exits with status 2 whatever `bad.vtx` contains" only when it is not ended. |
 | X5 | ADR-0010 C8, C9, C17 and C18 | Their status 2 is the status only when the compiler is not ended. |
 | X5 | ADR-0006 O6, and row 2 of section 6.3 | Status 2 for an output that cannot be written, and the statuses in general, are what the compiler exits with when the operating system reports the failure to it. Under a limit on file size it may instead be ended. O2 is restated, not changed. |
 | X5 | ADR-0006 O7, as section 6.1 restates it | "One exits with status 1 exactly when the other does" holds only when neither is ended. |
+| X5 | ADR-0009 Z4, as section 6.3 states it | A compiler that meets a limit of code generation "has a defect and exits with status 3" only when it is not ended. |
 | X5 | ADR-0010, "Open question: a limit on file size" | Answered: the outcome is left open. |
 | X6 | nothing | |
 
 ## Consequences and risks
-- **X3 makes "no `unsafe` anywhere" untrue for one function.**
-  - The compiler no longer checks the rule alone in the binary of `tools/cli`. The counting test does, and a change to it is visible to its reviewer.
-  - The library of the command and the compiler library keep `forbid`, which the compiler checks.
+- **X3 makes "no `unsafe` anywhere" untrue for one function, in one crate.**
+  - Every other crate keeps `forbid`, which the compiler enforces against attributes and `-A`.
+  - The exception and the absence of any other `unsafe` in the sources rest on a test that reads text. A change to the test is visible to its reviewer, but the test is not the compiler.
   - The function is reachable from no input, and its arguments are constants.
-- **The crate's lint table repeats the workspace's.** A lint later added to the workspace would not reach the crate unless the table is changed too. The counting test compares the two tables, so they cannot drift silently.
+- **Build flags stay outside every check**, as today: `--cap-lints` lowers `forbid`, and a linker argument needs no `unsafe`. X3 neither opens nor closes that.
+- **The crate's lint table repeats the workspace's.** A lint later added to the workspace would not reach `vertex-xfsz` unless the table is changed too. The check compares the two tables, so they cannot drift silently.
+- **A crate is added to the workspace** for one function, with its entry in `Cargo.lock`.
 - **X4 changes a disposition that any child would inherit.** The command starts none. A later change that starts one, a linker for example, inherits SIGXFSZ ignored. For a writer such as GNU ld, that is the "ignored" column of "What other compilers do": it fails with "File too large" instead of being ended.
 - **Under X5, the specification admits an outcome outside the four statuses** for one named limit, and withdraws C13's guarantee there. It already admits one for memory (C12, "not specified"), and for a signal in O2. A user who sets `ulimit -f` must read 153 as "ended by the limit".
 - **The leftover temporary file** stays possible under X5 in X6's residual cases, and under (d) wherever the limit ends `build`. C10 keeps its name not normative. Its "what would change it" names exactly this: "reports of leftover files that users cannot attribute, including the file a SIGXFSZ leaves behind".
@@ -691,12 +821,16 @@ Each amendment is in force once its answer is accepted, and not before. None of 
   - Nothing was run as root.
   - Only `tmpfs` was used: no disk file system, NFS, FUSE or overlayfs. `O_TMPFILE` was tried only there.
   - A missing `/proc` was argued, not produced. The reviewer produced a PID namespace without its own `/proc`, and (a1) was run there. That the first process of a PID namespace is not ended by a default-action signal is the reading of one observation, not checked against the kernel's source.
-  - A blocked SIGXFSZ, as opposed to an ignored one, was not tried under any option, X4 included.
+  - A blocked SIGXFSZ was not run by me. The reviewer of `2b1ce59` ran it against today's command and (a1), and this record relies on those runs. X6's reading of `SigBlk` was not prototyped.
   - Shells: only dash and bash were tried here, and zsh by the reviewer. ksh93's 256 plus the number, and what POSIX requires, are the reviewer's, not checked.
   - The leftover temporary file was not run.
-  - (a1) was built only as a debug build of a scratch copy, and run only on this host. `cargo test` was run for `vertex-cli` alone there, and clippy and rustdoc for the whole workspace. A release build was not tried.
+  - (a1) was built only as debug builds of scratch copies, and run only on this host. In both forms `cargo test` was run for `vertex-cli` alone, and clippy and rustdoc for the whole workspace. The reviewer of `2b1ce59` ran the whole workspace's tests on form (ii). A release build was not tried.
+  - Form (i)'s binary was run in five limited cases and with no limit, not in every row of (a1)'s table.
+  - The check exists only as a Python stand-in, `check_unsafe.py`, run on source copies. Its lexing of comments and literals is its own, and the Rust test's would need the same care. The stand-in was not run against a built probe, only against sources. That the probes it catches also compile under form (ii) is the reviewer of `2b1ce59`'s finding.
+  - `--cap-lints` was shown to lower `forbid`. That a linker argument can bring in code with no `unsafe`, and that Cargo configuration above the workspace or in the user's home applies, are argued, not run.
+  - `kill -XFSZ` against (a1) was run once, on a `check` waiting on a FIFO.
   - Under (a1), a limit lowered during the run, and the internal error's line in the real binary, were argued, or shown on a scratch example only.
-  - The constants 25 and 1 were checked on this host and in the `libc` crate's source. Other architectures were not checked.
+  - The constants 25 and 1 were checked on this host and in the `libc` crate's source. Other architectures were not checked. glibc's `signal` was seen only through `strace`, as `rt_sigaction` with `SA_RESTART` (the reviewer's observation).
   - (a2): the variant together with the `SigIgn` check was not built as one prototype; its parts were measured apart. Its run at mode 0111 or in a PID namespace, and after its file is replaced or deleted, were not tried.
   - (g)'s acknowledgement, and (f)'s look in the panic hook, were not prototyped.
   - The dynamic loader case of G2 was argued by the guardian, not run.
@@ -739,3 +873,31 @@ For X4's implementation: the tests of "Follow-up" 2, each shown to fail without 
 - **F4 (the closed-standard-output sentence).** As G5. The record notes the reviewer's finding that `exec vertex --help >&-` under `ulimit -f 0` gives 0. I did not rerun it.
 - **F5 ((a2) against (g), and the variant).** The table compares (a1), (a2) with the variant, (f), (g) repaired and (d) by `PILLARS.md` and by each requirement. The variant is costed for (a2) and (g), from a measured read of `/proc`, and (f) does not need it. (a2) is now X6, the fallback.
 - **F6 (shells; a temporary file under the old X2).** "dash and bash report 153" replaces "a shell reports 128 plus the number of the signal". ksh93 is recorded as the reviewer's recollection. (g)'s limitation now names the temporary file its parent's own writes can leave.
+
+**The reviews of `2b1ce59`** (`27f7697` with the coordinator's board commit):
+- **The guardian:** may merge as Proposed. X3 is first row, required, and the coordinator's to accept with the owner told. K1 to K6, four P4 points, and a list of what the owner must be told.
+- **The reviewer:** CHANGES REQUESTED on H1, plus H2 to H4.
+
+Both are same-vendor agent reviews, not independent ones. This revision changes this for each:
+- **H1 (the counting test would not pin the exception; "the compiler checks it" was false).**
+  - A new section, "What `forbid` checks today, and what it does not", says what is true today. `forbid` refuses `unsafe` in a crate's own code and cannot be lowered by attributes or `-A`. It does not see another crate's macros (the reviewer's probe 12). `RUSTFLAGS="--cap-lints=allow"` lowers it: I ran this, and the stray block compiled. Linker arguments are argued.
+  - The two false sentences are gone. (a1)'s section now says what form (ii)'s `deny` gives up, with the reviewer's probes: lint attributes in any form, `expect` with `global_asm!`, and `RUSTFLAGS`.
+  - The check is specified: the exact text of the exception; every `unsafe` keyword, `unsafe_code` identifier and asm macro over the whole workspace, `compiler/` included; no `include!`, `#[path]`, build script, proc-macro, foreign lint table or Cargo configuration in the repository. The record says what it cannot see.
+  - A Python stand-in, said to be one, passes on both forms and fails on today's sources. It fails on the reviewer's probes 06, 07, 13 and 20 in both forms, and on eleven other routes.
+  - X3's form changed to a crate of its own, form (i). On scratch copies it keeps `forbid` in `main.rs`, which refused each of a stray block, a second allowance, `expect` on a function and with `global_asm!`, an inner allowance, a `cfg_attr` allowance, and `-A unsafe_code`. It needs `Cargo.lock` (five lines) in the task's paths, and no change to the root `Cargo.toml`.
+  - X3 was weighed again in the table and by `PILLARS.md`, and still wins. The record and X3 say exactly what the project can and cannot claim afterwards.
+- **H2 (a blocked SIGXFSZ).** The reviewer's runs are recorded in "Context", attributed. "Not established", X5's reason, every "a parent that ignores" ("ignores or blocks"), X6's step 2 (`SigBlk`) and the tests' guard are adjusted.
+- **H3 (X6's residual cases).** A shell that refuses the `trap`, and an `exec` that fails for another reason, are added to (a2), the table, X6 and X6's limitation statement.
+- **H4 (the tests on a runner that ignores the signal).** "Follow-up" 2 and 2' guard each test that depends on SIGXFSZ at its default: it reads bit 24 of `SigIgn` and of `SigBlk`, and fails if either is set.
+- **K1 (`PILLARS.md` line 17).** The false sentence is replaced by the quotation, with `AGENTS.md`'s. (a1) weighs the declaration written here against the `libc` crate: same declaration, still `unsafe` to call, the first external crate, a build script of its own. The owner is told it goes against the letter of line 17.
+- **K2 (X4 and the first reading).** X4 now says that it gives the accepted outcome under either reading and does not choose one. ADR-0010's open question stays open in the text for any other compiler. "Supersedes" and the Amendments row agree.
+- **K3 (the third text implied that a trap has no exception).** It now reads "What a limit on file size does to the compiler is given at the end of this section (X5)". It was re-applied to a fresh scratch copy, with the same results as before.
+- **K4 (when a temporary file can remain).** (a1)'s limitation and X4's statement now say: if its removal fails, or if a signal ends the process at any time while the file exists (O2). X6's statement says the same.
+- **K5 (requirement 6; the root `Cargo.toml`).** ADR-0010's requirement 6, "as the compiler must be", is in "Supersedes" and the Amendments as qualified by X3. "Follow-up" 6 says that decision 3 expected a change to the root `Cargo.toml`, that X3 leaves it saying `forbid`, and that a comment there is the coordinator's, in a pull request of its own.
+- **K6 (the harness before X4).** "Follow-up" 5 says the coordinator changes the harness's two statements of the rule in a reviewed pull request, after X3 is accepted and before any implementer is briefed for X4. It records the guardian's finding that this is not a change of governance, quoting `.claude/README.md`.
+- **The guardian's P4 points.**
+  - ADR-0009 Z4's status 3 is in X5's Amendments and its list of what a user would see change.
+  - X5's first text now names standard output and standard error "when either is a regular file".
+  - X4 says that a `kill -XFSZ` from another process is ignored: run once, on a `check` waiting on a FIFO, giving 153 today and 0 under (a1).
+  - X6's statement says that a replaced binary may run instead.
+- **The guardian's list of what the owner must be told about X3.** It is under X3 as "What the owner is told at acceptance", corrected: the crate's form, `Cargo.lock`, the `libc` weighing, and what the project can and cannot claim, including that today's `forbid` was not complete either.
