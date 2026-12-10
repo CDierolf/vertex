@@ -11,7 +11,8 @@
 //! not see what a link named `.cargo` leads to (the reviewer of `6be7420`'s
 //! R61-3). The repository tracks none. A source or manifest that is not a
 //! regular file, a FIFO for one, is a finding and is not opened, so the walk
-//! cannot block. A directory that cannot be read is a finding.
+//! cannot block. A directory that cannot be read is a finding, and so is a
+//! name that is not UTF-8.
 
 use super::Finding;
 use std::collections::{BTreeMap, BTreeSet};
@@ -120,14 +121,32 @@ impl Repository {
 
     /// The names in `directory`, in the order the system gives them, or
     /// none and a finding. Their order changes only the order of findings.
+    /// A name that is not UTF-8 is a finding, under its lossy form, and is
+    /// not visited: read under that form, it could be another file's name
+    /// (the implementing step's survey of round four, w05c).
     fn entries(&mut self, root: &Path, directory: &str) -> Vec<String> {
         let read = fs::read_dir(root.join(directory)).and_then(|reader| {
             reader
-                .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
+                .map(|entry| entry.map(|entry| entry.file_name()))
                 .collect::<Result<Vec<_>, _>>()
         });
         match read {
-            Ok(names) => names,
+            Ok(names) => names
+                .into_iter()
+                .filter_map(|name| match name.into_string() {
+                    Ok(name) => Some(name),
+                    Err(name) => {
+                        let lossy = name.to_string_lossy();
+                        let path = if directory.is_empty() {
+                            lossy.into_owned()
+                        } else {
+                            format!("{directory}/{lossy}")
+                        };
+                        self.refuse(&path, "a name that is not UTF-8");
+                        None
+                    }
+                })
+                .collect(),
             Err(error) => {
                 self.refuse(directory, &format!("the directory cannot be read: {error}"));
                 Vec::new()
