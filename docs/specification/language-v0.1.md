@@ -286,7 +286,7 @@ vertex check <source>
 ```
 
 - In each form the words come in the order shown, and `-o` is the only option and appears only where it is shown: `-o` before the source, `-o` joined to its path as in `-oout`, `--output`, a second `-o` and an extra operand are not of either form (C1).
-- `vertex --help` and `vertex -h`, each as the only argument, write a usage that shows the two forms to standard output and exit with status 0, or with status 2 if the usage cannot be written. Its wording is not normative (C2).
+- `vertex --help` and `vertex -h`, each as the only argument, write a usage that shows the two forms to standard output and exit with status 0, or with status 2 if the usage cannot be written. Its wording is not normative. Neither creates a file. If standard output is closed when the compiler starts, the status is 0 or 2 (C2).
 - An operand that begins with `-` is not a path, so a command line with one is of neither form, and `-` does not stand for standard input or standard output. A file whose name begins with `-` is named with a directory part, as in `./-x.vtx` (C3).
 - Every command line that is neither of the two forms nor `vertex --help` or `vertex -h` is a usage error, with status 2 of section 6.3. On a usage error the compiler reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
 - `-o` is required for `build`; there is no default output name (O3).
@@ -302,11 +302,11 @@ vertex check <source>
 
 The guarantee about the output path rests on `rename` being atomic, which is why the temporary file is in the destination directory.
 It does not cover a system crash or a power failure.
-Looking and renaming are two steps, and nothing makes them one: if another process changes what the output path names between them, the rename replaces whatever is there then. So the checks above of what the output path names guard against a mistake on the command line, not against a process that can write the destination directory, which could replace or remove the output path itself.
+Looking and renaming are two steps, and nothing makes them one: if another process changes what the output path names between them, the rename acts on whatever is there then. So the checks above of what the output path names guard against a mistake on the command line, not against a process that can write the destination directory, which could replace or remove the output path itself.
 
 For the same `<source>`, `check` and `build` write the same diagnostics, and one exits with status 1 exactly when the other does (O7).
 A `check` that exits 0 says that the source is a valid v0.1 program and nothing more.
-`build` on that source can still exit 2, because the output cannot be written, or 3, because of a compiler error after checking.
+`build` on that source can still exit 2, because the output cannot be written or section 6.1 does not let it replace it, or 3, because of a compiler error after checking.
 
 ### 6.2 Diagnostics
 Each diagnostic starts with one header line on standard error (O4, O8):
