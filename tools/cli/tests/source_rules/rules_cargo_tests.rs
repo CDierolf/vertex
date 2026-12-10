@@ -369,3 +369,54 @@ fn members_that_are_not_an_array_are_read_as_one_path() {
     let probe = repository(&[("Cargo.toml", root.as_str())]);
     assert_eq!(refusing(&probe), [] as [&str; 0]);
 }
+
+// The cases below were added after the mutation check of `786abad`, each
+// with the mutation agent's smallest input.
+
+#[test]
+fn a_name_that_only_begins_like_a_toolchain_file_passes() {
+    let probe = repository(&[("rust-toolchain.txt", "nightly\n")]);
+    assert_eq!(refusing(&probe), [] as [&str; 0]);
+}
+
+#[test]
+fn a_name_that_only_ends_like_a_toolchain_file_passes() {
+    let probe = repository(&[("old-rust-toolchain", "nightly\n")]);
+    assert_eq!(refusing(&probe), [] as [&str; 0]);
+}
+
+#[test]
+fn a_toolchain_files_finding_names_its_path() {
+    let probe = repository(&[("a/rust-toolchain", "nightly\n")]);
+    let places: Vec<String> = super::rules::manifests_and_configuration(&probe)
+        .into_iter()
+        .map(|finding| finding.place)
+        .collect();
+    assert_eq!(places, ["a/rust-toolchain"]);
+}
+
+#[test]
+fn a_file_in_the_root_whose_name_ends_in_rs_without_the_dot_passes() {
+    let probe = repository(&[("bars", "text\n")]);
+    assert_eq!(refusing(&probe), [] as [&str; 0]);
+}
+
+#[test]
+fn a_hidden_rust_source_in_the_root_is_refused() {
+    let probe = repository(&[(".hidden.rs", "//! A probe.\n")]);
+    assert_eq!(refusing(&probe), ["item 3"]);
+}
+
+#[test]
+fn a_rust_source_in_the_root_with_a_second_dot_is_refused() {
+    let probe = repository(&[("a.b.rs", "//! A probe.\n")]);
+    assert_eq!(refusing(&probe), ["item 3"]);
+}
+
+#[test]
+fn an_empty_part_of_the_roots_target_path_is_no_directory() {
+    // Cargo reads `.//lib.rs` as `lib.rs`, in the root.
+    let root = root_with_package(".//lib.rs");
+    let probe = repository(&[("Cargo.toml", root.as_str())]);
+    assert_eq!(refusing(&probe), ["item 3"]);
+}

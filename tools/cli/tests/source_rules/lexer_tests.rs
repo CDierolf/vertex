@@ -372,3 +372,19 @@ fn the_four_white_spaces_left_untested_make_no_shebang() {
         assert!(!is_shebang(source), "{source:?}");
     }
 }
+
+// The two cases below were added after the mutation check of `786abad`, with
+// the mutation agent's inputs. rustc 1.100.1 warned of the unknown lint `x`
+// for the first, as for `#![allow(x)]`, and for the second refused the second
+// line with "expected item, found `[`", having left the first out
+// (`try-025c/gate3b/r6-shebang/`).
+
+#[test]
+fn a_bracket_straight_after_a_line_comments_newline_makes_an_attribute() {
+    assert!(!is_shebang("#!//c\n[allow(x)]"));
+}
+
+#[test]
+fn a_no_break_space_before_a_line_comment_makes_a_shebang() {
+    assert!(is_shebang("#!\u{a0}//c\n[x]"));
+}
