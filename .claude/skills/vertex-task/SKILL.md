@@ -19,7 +19,18 @@ The interfaces you depend on are the ones merged on `main`. Read their module do
 7. **Depth**: nothing recurses on the input unless an earlier stage bounds the depth, and then a test runs the deepest accepted input on a small stack.
 
 ## Rules that hold everywhere
-- No external crates, no `unsafe`, no `unwrap` or `expect` on anything an input can reach. A broken promise of an earlier stage is a panic with a message that names the promise.
+- No external crates, no `unwrap` or `expect` on anything an input can reach. A broken promise of an earlier stage is a panic with a message that names the promise.
+- No `unsafe`, with the one exception ADR-0011 accepted (X3, `docs/decisions/0011-file-size-limit.md`): the crate `vertex-xfsz` under `tools/cli/xfsz/` holds one function, `ignore_file_size_signal`, whose one `unsafe` call is `signal(SIGXFSZ, SIG_IGN)`, and `main` of the `vertex` command begins with a call of it. Until VTX-025's code lands there is no such crate and no `unsafe` at all. Every other crate keeps `forbid(unsafe_code)` from the workspace's lint table. Any other `unsafe` needs a decision of its own, through `.claude/skills/vertex-rfc/SKILL.md`, before it is written.
+- X3 brings rules for every Rust source and manifest in the repository, which a test in `tools/cli/tests/` checks once VTX-025's code lands. Write to them now:
+  - in Rust sources, outside comments and literals, the keyword `unsafe` and the identifier `unsafe_code` occur only in the exception, so do not add a second `#![forbid(unsafe_code)]` either;
+  - the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too: no module, function or variable is called `asm` or `include`;
+  - `path` and `doc` occur in no attribute, `cfg_attr` included, so no `#[path]` and no `#[doc(hidden)]`;
+  - every manifest except the exception's takes `[lints] workspace = true`, the exception's lint table is the workspace's with `unsafe_code = "deny"`, and the root keeps `unsafe_code = "forbid"`;
+  - no manifest declares a build script or a proc-macro crate, no package has a `build.rs` at its root, and there is no `.cargo/config.toml` or `.cargo/config` anywhere in the repository;
+  - every code fence in a doc comment is tagged `text`, there is no indented code block as CommonMark reads one, and there is no block doc comment;
+  - `main` of the `vertex` command begins with the call of `ignore_file_size_signal`: nothing is put before it.
+
+  A task that needs any of these changed must have the test file in its `allowed_paths`, and the change is reviewed as a change to the check. These rules and `forbid` are tripwires against an addition nobody meant or nobody read; they are not a proof, and a reviewer still reads for `unsafe` reached another way.
 - Run built code only through `orchestration/capped`; run `orchestration/checks.sh` before calling a revision finished.
 - Correctness before speed: no optimisation without a measurement that asks for it.
 

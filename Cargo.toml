@@ -17,6 +17,11 @@ license = "MIT"
 publish = false
 
 [workspace.lints.rust]
+# One exception, accepted in ADR-0011 (X3, docs/decisions/0011-file-size-limit.md):
+# the crate `vertex-xfsz` under tools/cli/xfsz/ does not take this table. Its own
+# table is this one with `unsafe_code = "deny"`, and its one function makes one
+# `unsafe` call, `signal(SIGXFSZ, SIG_IGN)`. Every other crate takes this table.
+# The crate comes with VTX-025's code; until then nothing is excepted.
 unsafe_code = "forbid"
 missing_docs = "warn"
 
