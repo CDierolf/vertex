@@ -80,7 +80,7 @@ STRESS_RUNS=<N> STRESS_THREADS=<T> orchestration/capped cargo test -q --locked -
 
 **The whole compiler suite in a loop**, at `dce66a8`, with `/tmp/claude-1000/s/949422902579/scratchpad/try-022/hunt-022.sh` (the coordinator's `hunt.sh`, pointed at this worktree), each run `orchestration/capped cargo test -q --locked -p vertex-compiler`: **200 runs, 0 failed**, in 1,184 s. At the coordinator's rate on `main`, 2 in 80, the chance of no failure in 200 runs would be about 0.6 %, if the load were the same; it was not controlled (see the limitations).
 
-**`orchestration/checks.sh`** at `dce66a8`: `pass` for format, lint, test, documentation, task board and harness; the compiler's unit tests 395 passed, 1 ignored. The head differs from `dce66a8` only by this file; its run of the checks is in the report to the coordinator, since this file cannot hold the result of the commit that adds it.
+**`orchestration/checks.sh`** at `dce66a8`: `pass` for format, lint, test, documentation, task board and harness; the compiler's unit tests 395 passed, 1 ignored. The implementer's last commit, `6e9804a`, differs from `dce66a8` only by this file, and the merged head `d37f4ec` adds a merge of `main` that changes documents and the board only; its run of the checks is in the report to the coordinator, since this file cannot hold the result of the commit that adds it.
 
 ## Skipped tests and why
 No committed test fails without the fix. The defect is a race between threads, and without `unsafe` nothing can hold a child between its fork and its exec to make it happen every time. The evidence is the stress above, which the coordinator asked not to commit. It was written and run on the unchanged code before the fix existed.
@@ -104,7 +104,7 @@ On pull request #43 in full, and in the board's record of this task. A Claude re
   - How often the harness's retry fires, which this file says was not measured. The reviewer measured it: about 123 retries in each plain run of the compiler's unit tests (1,228 in 10 runs), and each of 643 traced retries succeeded at the second attempt, so no start went deeper than 1 of the 200 allowed.
   - The comment in `tools/cli/tests/common/mod.rs` that still gives the stronger reason is now named in VTX-024's acceptance on the board.
 - **The reviewer's own stress,** which calls the real harness: 4,654 of 20,000 failed on `main`, 0 of 100,000 with the fix. Four deliberate changes to the fix were each caught.
-- **Its trace:** the standard library starts a process with `posix_spawn` (`clone3` with `CLONE_VM` and `CLONE_VFORK`), and the parent's `clone3` returned before the child's `execve` did. That agrees with the point under "Known limitations" that could not be established here; it was not checked against the kernel's source.
+- **Its trace:** the standard library starts a process with `posix_spawn` (`clone3` with `CLONE_VM` and `CLONE_VFORK`), and the parent's `clone3` returned before the child's `execve` did. That agrees with the point marked "Unverified" under "Correctness/security review notes", which could not be established here; it was not checked against the kernel's source.
 - CI passed both jobs on `d37f4ec` (run 48438206543). The coordinator session merged it, squashed, as `b4698b4`.
 
 ## Next ready tasks and blockers
