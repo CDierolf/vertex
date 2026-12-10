@@ -5,9 +5,9 @@ Primary: Claude (implementer agent)
 Reviewer: a Claude specification guardian agent and a Claude reviewer agent reported on `1087ea8` and on `2b1ce59`. Both are same-vendor agent reviews, not independent ones. Neither has reported on this revision.
 Branch: `docs/adr-0011-file-size-limit`
 Base SHA: `ef2e40a` (`main`). `main` at `de8b690` was merged into the branch as `b9ec42b`, by the coordinator.
-Head SHA: the commit that adds this revision. Earlier revisions: `1a1ea29`; `df074b8`, reviewed as part of `1087ea8`; `27f7697`, reviewed as part of `2b1ce59`. The coordinator records the head in the board's `head_sha` of VTX-025.
-Status: first step, fourth revision, for review. ADR-0011 is Proposed, with four answers:
-- X3: one function, in a crate of its own (`vertex-xfsz`), may use `unsafe`. Revised in this revision from the command's own `deny` table.
+Head SHA: the commit that adds this revision. Earlier revisions: `1a1ea29`; `df074b8`, reviewed as part of `1087ea8`; `27f7697`, reviewed as part of `2b1ce59`; `bbc4cba`, read by the coordinator and not yet by the reviewers. The coordinator records the head in the board's `head_sha` of VTX-025.
+Status: first step, fifth revision, for review. ADR-0011 is Proposed, with four answers:
+- X3: one function, in the `vertex` command's `main.rs`, may use `unsafe`. This is form (iii): the command's own `deny` table, `#![forbid(unsafe_code)]` at every other crate root of the command, and `main.rs` pinned whole. At `bbc4cba` it was form (i), a crate of its own.
 - X4: the command ignores SIGXFSZ, with X3.
 - X5 and X6: the specification text, and a re-execution through `/bin/sh`, only if X3 is refused.
 
@@ -19,7 +19,7 @@ The board's acceptance of VTX-025 (quoted in part):
 This change is the first step only: the record, as Proposed, and this handoff.
 - **What it writes.** No code. No specification text, although `docs/specification/language-v0.1.md` is in the task's paths, because nothing is accepted. Nothing in ADR-0010.
 - **What else is on the branch.** The coordinator's commits change the task's board entry and README row, in `orchestration/tasks/board.json` and `orchestration/tasks/README.md`: `cc85c8b` (claimed), `1087ea8` (first step for review) and `2b1ce59` (the board names the revised record). The coordinator also merged `main` as `b9ec42b`, which brings in VTX-028. My commits change only the record and this handoff.
-- **What the implementing step will need beyond the task's paths.** X3's form (i) adds a crate under `tools/cli/xfsz/`, inside the paths, and five lines to `Cargo.lock`, which is not inside them. The coordinator would have to add `Cargo.lock` to VTX-025's `allowed_paths` before that step. If it is not added, form (ii), the command's own lint table, fits the paths, with the weaker guarantee the record states.
+- **What the implementing step will need beyond the task's paths.** Nothing for the command itself. X3's form (iii) changes only files under `tools/cli/`, and leaves `Cargo.lock` and the root `Cargo.toml` as they are. The harness change of "Follow-up" 5 is outside the paths, and is the coordinator's. Form (i), weighed and not taken, would need five lines of `Cargo.lock`, outside the paths. Widening a task's paths is the owner's to allow, not the coordinator's. So form (i) would need the owner's word, or a task of its own for the crate added by a reviewed change to the board.
 
 ## Specification and ADR references
 - `docs/specification/language-v0.1.md`:
@@ -35,7 +35,13 @@ This change is the first step only: the record, as Proposed, and this handoff.
 - `PILLARS.md` (line 17: "Prefer audited dependencies over unsafe reinvention"); `AGENTS.md`; `GOVERNANCE.md`; `.claude/README.md` ("Changing the harness"); `.claude/skills/vertex-rfc/SKILL.md`; `.claude/skills/vertex-task/SKILL.md`; `.claude/agents/vertex-implementer.md`.
 
 ## Implementation and files changed
-- `docs/decisions/0011-file-size-limit.md`, Proposed. This revision:
+- `docs/decisions/0011-file-size-limit.md`, Proposed. This revision, made at the coordinator's request after `bbc4cba`:
+  - **Who may widen the paths.** Every sentence that said the coordinator would add `Cargo.lock` to the task's paths now says that widening them is the owner's to allow.
+  - **(a1)** has a third form, (iii). Its checks, its routes and its stand-in are recorded. "Which form" compares (i), (ii) and (iii), and X3 now takes (iii).
+  - **Context** says that `--force-warn` does not lower the table's `forbid`, and that `forbid` does not reach doctests. The check gains item 4, on doctests, for every form, and item 5, the crate roots, for form (iii).
+  - **To match**: X3 (answer, claims, the owner's list, what would change it), X4's call, the table, "Follow-up" 1, 2 and 6, the Amendments, the Consequences, "Not established", and "Review".
+
+  The revision at `bbc4cba`:
   - **Context.** Records the reviewer's runs with SIGXFSZ blocked. It quotes `PILLARS.md` line 17 and `AGENTS.md` on dependencies. A new section, "What `forbid` checks today, and what it does not", covers another crate's macros, `--cap-lints` and linker arguments.
   - **(a1)** has two forms:
     - (i) a crate of its own, which X3 now takes;
@@ -51,13 +57,16 @@ This change is the first step only: the record, as Proposed, and this handoff.
 - `docs/handoffs/VTX-025-file-size-limit.md`: this file.
 
 ## Decisions (accepted vs proposed)
-- **X3:** Proposed, first row (required, per the guardian of `2b1ce59`), with a report to the owner. It amends VTX-003's decision 3 for one new crate, and qualifies ADR-0010's requirement 6.
+- **X3:** Proposed, first row (required, per the guardian of `2b1ce59`), with a report to the owner. It amends VTX-003's decision 3 for one crate, the command's binary, and qualifies ADR-0010's requirement 6.
 - **X4:** Proposed, second row, with X3. It changes the command, so it is not implemented before acceptance.
 - **X5:** Proposed, first row, only if X3 is refused. It amends C2, C4, C8, C9, C13, C17, C18, O6, O7 and Z4, and withdraws C13's guarantee under the limit.
 - **X6:** Proposed, second row, only with X5.
 
 Choices of mine a reviewer should question:
-1. **X3 in form (i), a crate of its own, over form (ii).** Form (i) keeps the compiler's `forbid` in `main.rs`. On scratch copies, that refused each route the reviewer found open in form (ii). It costs a crate and five lines of `Cargo.lock`, which is outside the task's paths.
+1. **X3 in form (iii) over form (i), a crate of its own.**
+   - **What I can show.** In the code that ships, (iii) is as strong as (i) on every route written in the repository. In `lib.rs` and in a test file, an inner `#![forbid(unsafe_code)]` refused every route the table's `forbid` refused. The one crate at `deny`, `main.rs` in (iii) and `vertex-xfsz` in (i), is pinned whole by the test in both.
+   - **What (iii) gives up.** A new crate root of the command without the attribute is caught by the test, not by the compiler. `RUSTFLAGS="--force-warn unsafe_code"` lowers the inner attribute and not the table, a flag set outside the repository, where `--cap-lints` already lowers both. Every edit to `main.rs` changes the test's copy.
+   - **Why (iii).** It stays inside the paths, and (i) needs `Cargo.lock`, which only the owner can let in. A reviewer may weigh "only outside the code that ships, and against one outside flag" differently.
 2. **X3 still recommended, with the weaker guarantee stated.** What the project gives up is the compiler's sole enforcement of "no `unsafe`", for one pinned call, and that enforcement was not complete before either. What refusing it gives up is C13's guarantee, and, under X6, a dependency on `/bin/sh`.
 3. **The check of the sources is specified but exists only as a Python stand-in.** Its lexing of comments and literals is its own. A Rust test needs the same care, and the implementing step must show it fails on the same probes.
 4. **The declaration is written here, not taken from the `libc` crate**, against the letter of `PILLARS.md` line 17. The crate's `signal` is `unsafe` to call too, so it would not remove the exception. It would be the first external crate, with a build script of its own.
@@ -83,7 +92,24 @@ Every run below went through `orchestration/capped`, from scripts in `/tmp/claud
 - `a1-cost/`: the cost over 500 starts, and the cost of reading `/proc`.
 - `x5-apply/`, `x5-check/`: X5's texts as they were then.
 
-**New in this revision:**
+**New in this revision** (form (iii)):
+- `form3/make-form3.py` makes form (iii) from today's sources in `form3/ws/`. It inserts the attribute after the inner doc comments of `lib.rs` and the fifteen test files (16 roots) and appends the function to `main.rs`.
+  - `form3-checks.txt`: fmt, clippy `-D warnings`, rustdoc `-D warnings` and `cargo test --locked -p vertex-cli` each exit 0, with 18 test results ok. `Cargo.lock` is unchanged (`diff`).
+  - `form3/runs.sh`, `form3/runs.txt`: its binary gave 2, 2, 2, 1 and 2 under limit 0 and 1, with no temporary file and `keep.out` unchanged, and 739 bytes with no limit. It has 81 undefined dynamic symbols. `SigIgn` and `SigBlk` were 0 in the shell.
+- `form3/routes.py`, `form3/routes.txt`: each route against the inner `forbid`, in `lib.rs` and in `tests/help.rs`, through `cargo check --all-targets`. Each was refused (exit 101) except under `--cap-lints=allow`:
+  - a stray block;
+  - a second allowance, `expect` with `global_asm!`, an inner allow after the `forbid`, and a `cfg_attr` allowance (E0453 each);
+  - an inner allow, or an inner `cfg_attr` allow, before the `forbid`;
+  - `RUSTFLAGS="-A unsafe_code"`.
+- `form3/flags.txt` and `form3/flags-*.txt`: a stray block in `lib.rs` (inner attribute) and in `compiler/lib.rs` (the table) under each flag. With no flag and with `-A unsafe_code`, both were refused. With `--cap-lints=warn` and `--cap-lints=allow`, both compiled. With `--force-warn unsafe_code`, `lib.rs` compiled with a warning and `compiler/lib.rs` was refused. `flags-comp-verbose.txt` shows `--forbid=unsafe_code` before `--force-warn unsafe_code` on rustc's line.
+- `form3/common-iii.txt`: a stray block in `tests/common/mod.rs` was refused.
+- `form3/doctest-today.txt`, `form3/doctest-iii.txt`: a doctest holding an `unsafe` block passed `cargo test --doc` on today's sources and on form (iii)'s.
+- `check-standin-b/`, then `check-standin-c/` (the version the record describes): the stand-in with form (iii)'s rules (`main`), the doctest rule for every form, and probes 28 to 38.
+  - `bases.txt`: it passes on all three forms, and gives 21 findings on today's sources with form (iii)'s rules.
+  - `probes.txt`: in form (iii) every one of the 26 probes fails it, the fifteen old ones included. In forms (i) and (ii), the doctest probes fail it. In form (i), the probes on the attribute and on `main.rs` do not apply, or pass as they should. In form (ii), a new test file, a second binary, an example, and `lib.rs`'s attribute moved into a module each pass it.
+  - `untightened.txt`: `check-standin-b`'s version passed probe 37, the attribute moved into a module, which is why item 5 says "opens with".
+
+**From the fourth revision** (`bbc4cba`; all still true):
 - `capl-ws/`, `capl.txt`: today's workspace with a stray `unsafe` block in `tools/cli/src/lib.rs`. With no flags and with `RUSTFLAGS="-A unsafe_code"` it was refused (exit 101). With `RUSTFLAGS="--cap-lints=allow"` it compiled (exit 0), and with `"--cap-lints=warn"` it compiled with a warning.
 - `sep-ws/`: form (i), a crate `vertex-xfsz` at `tools/cli/xfsz/`, with `vertex-cli` keeping `[lints] workspace = true`.
   - `sep-build.txt`: `cargo build --locked` refuses until `Cargo.lock` is updated. Without `--locked` it updates it.
@@ -118,7 +144,7 @@ The full checks were run as `orchestration/checks.sh > <file> 2>&1; echo "exit $
 - **`e1-run.sh` and `e2-run.sh` are not to be run again as they stand**, since both contain deletions. Nothing in the last two revisions deletes anything: prototypes move files aside, and every run used a fresh directory.
 
 ## Correctness/security review notes
-- **Nothing here runs or changes code in the repository.** The `unsafe` of (a1), in both forms, and every probe exist only in scratch copies outside it.
+- **Nothing here runs or changes code in the repository.** The `unsafe` of (a1), in every form, and every probe exist only in scratch copies outside it.
 - **The soundness argument for (a1)** rests on three things: the `libc` crate's declaration of `signal`, read in the local registry; the call being made before the worker thread starts and before any write; and `SIG_IGN` installing no handler.
 - **What the project could claim about `unsafe` after X3** is set out in the record, together with what it cannot claim, which includes anything about build flags given outside the repository. Today's `forbid` is not complete either: `--cap-lints` lowers it (run here), and another crate's macros get past it (the reviewer's probe 12).
 - **(a2)'s re-execution** passes the arguments to `/bin/sh` as positional parameters, never as script text.
@@ -130,8 +156,10 @@ The full checks were run as `orchestration/checks.sh > <file> 2>&1; echo "exit $
   - a blocked SIGXFSZ, run by the reviewer and not by me;
   - shells other than dash and bash, not tried here (zsh only by the reviewer);
   - the leftover temporary file, not run;
-  - (a1) only as debug builds on this host, and form (i)'s binary in five limited cases only;
+  - (a1) only as debug builds on this host, and the binaries of forms (i) and (iii) in five limited cases only;
   - the check as a Python stand-in, run on sources and not on built probes;
+  - the inner `forbid` compared with the table's only on the routes listed, with `cargo check`, and why `--force-warn` differs not looked into;
+  - which code blocks rustdoc compiles, taken from one probe and today's fences, not from its documentation;
   - linker arguments, and Cargo configuration outside the workspace, argued;
   - (a2) with the variant, not built as one prototype, and X6's reading of `SigBlk`, not prototyped;
   - (g)'s acknowledgement, not prototyped;
@@ -170,15 +198,16 @@ This revision changes, in summary:
 - **The P4 points:** Z4; "when either is a regular file"; `kill -XFSZ` (run); a replaced binary under X6.
 - **The owner's list** is under X3.
 
+**At the coordinator's request, before the reviewers saw `bbc4cba`** (not a review): this revision corrects who may widen the task's paths (the owner, not the coordinator), and weighs form (iii), which X3 now takes. The record's "Review" section says so.
+
 ## Next ready tasks and blockers
 - The coordinator asks the guardian and the reviewer to report on this revision.
 - After it merges as Proposed, the acceptance pull request: X3 and X4, with the owner told of X3; or, if X3 is refused, X5 and X6 with X5's text applied as `x5-apply-b` shows.
 - If X3 is accepted, before any implementer is briefed for X4:
-  - `Cargo.lock` added to VTX-025's `allowed_paths`;
   - the harness changed ("Follow-up" 5);
   - optionally, the root `Cargo.toml` commented ("Follow-up" 6).
 
-  All three are the coordinator's.
+  Both are the coordinator's. Form (iii) needs nothing else outside the task's paths. If the owner prefers form (i), `Cargo.lock` must come into the paths by the owner's word, or the crate must get a task of its own by a reviewed change to the board.
 - Then the implementation, tests first: "Follow-up" 2 or 2'.
 
 Blocker: none for this step.
