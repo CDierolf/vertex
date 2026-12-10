@@ -347,8 +347,8 @@
       "status": "independent_review",
       "base_sha": "53d7d6b",
       "branch": "docs/adr-0011-accept",
-      "head_sha": "718100b",
-      "review": "First step, ADR-0011 as Proposed: pull request #56, merged as 53d7d6b (squash of 192061e) on 2026-12-10. A Claude specification guardian agent and a Claude reviewer agent, neither of which wrote it, reported on four heads (1087ea8, 2b1ce59, 69c8895, 192061e); at 192061e the guardian found that it may merge as Proposed and the reviewer agent approved with nonblocking suggestions. Both are same-vendor agent reviews, not independent ones. Their open points are conditions of the acceptance and of the implementing step and are listed in the coordinator's merge note on that pull request. Second step, the acceptance: in progress on docs/adr-0011-accept.",
+      "head_sha": "d6446b1",
+      "review": "First step, ADR-0011 as Proposed: pull request #56, merged as 53d7d6b (squash of 192061e) on 2026-12-10. A Claude specification guardian agent and a Claude reviewer agent, neither of which wrote it, reported on four heads (1087ea8, 2b1ce59, 69c8895, 192061e); at 192061e the guardian found that it may merge as Proposed and the reviewer agent approved with nonblocking suggestions. Both are same-vendor agent reviews, not independent ones. Their open points are conditions of the acceptance and of the implementing step and are listed in the coordinator's merge note on that pull request. Second step, the acceptance of X3 and X4: pull request #57, on docs/adr-0011-accept, under review. A Claude specification guardian agent and a Claude reviewer agent, neither of which wrote it and neither of which reported on #56, reported on e85f2f1: the guardian found X3 acceptable once three points of the record's text were corrected (C1 to C3) and X4 right as written, and the reviewer agent approved with nonblocking suggestions (N1 to N6). d6446b1 makes each of them. Both are same-vendor agent reviews, not independent ones.",
       "blocker": null
     },
     {
