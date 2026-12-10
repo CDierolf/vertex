@@ -12,8 +12,8 @@ Base SHA: `7167ab9` (`main`). Earlier commits on the branch:
 - `147a98d`: the coordinator's board entry, the revision both agents reported on;
 - the second revision, which answers those reports (see "Second revision").
 
-Head SHA: recorded in `orchestration/tasks/board.json`, field `head_sha` of VTX-023.
-Status: `independent_review`. The implementer's second revision, `76c0894`, followed the guardian's report (no objection to all twelve) and the reviewer's approval at `147a98d`, and left every answer `Proposed`. The coordinator's commit `2879696` then set the twelve answers to Accepted; what this file says below about status lines that read `Proposed` describes the revisions before that commit.
+Head SHA: recorded in `orchestration/tasks/board.json`, field `head_sha` of VTX-023 (`fa24065`, the reviewed and merged head).
+Status: done, merged as `01d1d33`. The implementer's second revision, `76c0894`, followed the guardian's report (no objection to all twelve) and the reviewer's approval at `147a98d`, and left every answer `Proposed`. The coordinator's commit `2879696` then set the twelve answers to Accepted; what this file says below about status lines that read `Proposed` describes the revisions before that commit.
 
 ## Scope and acceptance criteria
 The board's acceptance, in short: put C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16 forward for acceptance, each by the row of `.claude/skills/vertex-rfc/SKILL.md` its status line gives; the specification gains exactly the text the record quotes, in the same change; the reviewer's N3 on pull request #41 is made; no behaviour of the command changes.
@@ -215,11 +215,17 @@ On pull request #45, at `147a98d`. The reports are there in full, and the record
 - **The guardian:** no objection to accepting all twelve. Both optional corrections are made: C5's standard output and C12's wording. Its point on "Amendments" is made too.
 - **The reviewer:** approved. F1 (P3), on standard output for a usage error, is made now by the guardian's wording, at the coordinator's decision, rather than in VTX-024.
 
+On the same pull request, at `fa24065`, the head that says Accepted and the one that merged. Both are same-vendor agent reviews, not independent ones.
+- **The guardian:** no objection to merging with the twelve answers Accepted. The acceptance commit changes only the status wording, the date line and the two lines for the reports and the pull request.
+- **The reviewer:** approved. It reran its own text script on the corrected quotations (720 orders, byte for byte), 65 usage errors that each wrote nothing to standard output, and the memory sweep.
+- **G1 (P4), from both:** the record's "Supersedes" line says O6 stands as written until VTX-024, although the twelve already amend it; "Amendments" states it correctly. Deferred to VTX-024, whose acceptance on the board names it.
+- CI passed both jobs on `fa24065` (run 48444643622). The coordinator session merged it, squashed, as `01d1d33`.
+
 From pull request #41: N3 is made, and N1 and N2 are VTX-024's.
 
 ## Next ready tasks and blockers
 - **VTX-024:** C2, C6, C8 and C9, with N1 and N2. It depends on this task.
-- **VTX-011** (conformance) depends on this task and VTX-024. Once C3 and C4 are accepted, a fixture may rely on `build bad.vtx -o -out` giving 2.
+- **VTX-011** (conformance) depends on this task and VTX-024. C3 and C4 are accepted, so a fixture may rely on `build bad.vtx -o -out` giving 2, and on an empty standard output for a usage error (C5).
 
 ## Owner approval if applicable
-None is needed before acceptance. GOVERNANCE.md asks for a report to the owner of each first-row acceptance: C1, C3, C4, C5, C12, C13 and C14. Of these, C3 and C12 change accepted text. The owner may overrule any of them.
+None was needed before acceptance. GOVERNANCE.md asks for a report to the owner of each first-row acceptance: C1, C3, C4, C5, C12, C13 and C14. Of these, C3 and C12 change accepted text. The coordinator gave that report in its session on 2026-12-09, after the merge. The owner may overrule any of them.
