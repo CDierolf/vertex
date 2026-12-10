@@ -20,10 +20,14 @@ Base SHA: `108f541` (`main`, the first step merged). Commits on the branch:
 - `268fbc5`: the read-only test also runs the reviewer's probe, `1<` from the shell on a file that holds a line (`test:`, F1);
 - `2ffc1fe`: one `Scratch` for the unit tests, removed on drop and named at random (`test:`, F3);
 - `a8da0ba`: the builds of `not_regular.rs` under a time limit (`test:`, F4);
-- the commit that adds this revision of the handoff.
+- `80926eb`: the reviewer's findings in this handoff (`docs:`);
+- `44050cd`, `ab28039`, `4a08678`, `fa8fb9b`: the coordinator's, C17 and C18 accepted and that acceptance reverted (net nothing), and board entries;
+- `bb0ae76`: tests that an output whose own entry cannot be examined is refused by the look, failing (`test:`, C18 answer (a));
+- `3f32bd8`: the second look and the refusal, with unit tests of the function that decides (`fix:`);
+- the commit that rewrites C18 in the record with answer (a) and adds this revision of the handoff.
 
 Head SHA: the commit that adds this revision of the handoff; the coordinator records it in `orchestration/tasks/board.json`.
-Status: second step implemented. The specification guardian reported on pull request #53 at `a454fab`; its corrections are made here (see "Review findings and resolution"). The reviewer agent's report on `a454fab` asked for changes, F1 to F4; they are made here too. The command follows C17 and C18 as proposed. Nothing is pushed.
+Status: second step implemented. The specification guardian reported on pull request #53 at `a454fab`; its corrections are made here (see "Review findings and resolution"). The reviewer agent's report on `a454fab` asked for changes, F1 to F4; they are made here too. The guardian's report on `fa8fb9b` found that C18 as first proposed, "the rename decides", gave up C8's and C9's guard when the look fails; the coordinator took its answer (a), refuse, and the command, the tests and the record now follow (a). The command follows C17 and C18 as proposed. Nothing is pushed.
 
 ## Scope and acceptance criteria
 The board's acceptance, second step: each accepted answer (C2, C6, C8 and C9, all accepted in pull request #50) implemented in `tools/cli/`, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it; and the comment on `FORKS` in `tools/cli/tests/common/mod.rs` given VTX-022's reason.
@@ -48,7 +52,8 @@ Paths written: `tools/cli/` (source and tests), `docs/decisions/0010-command-beh
   - the same device and inode as the source: refused, "it is the source file" (C8);
   - anything but a regular file: refused, "it is a directory / a FIFO / a socket / a device, not a regular file" (C9);
   - a regular file, or a link to one: renamed over, the link itself;
-  - the `stat` fails (nothing there, a dangling link, a loop, `EACCES` or `ENOTDIR` on the way, or the output's own entry cannot be examined): the rename goes ahead and decides.
+  - the `stat` finds nothing (`ENOENT`: nothing there, or a link leads nowhere): the rename goes ahead, with no second look;
+  - the `stat` fails otherwise: since `3f32bd8`, an `lstat` of the output path's own entry (C18, answer (a), proposed). A link (a loop, `EACCES` or `ENOTDIR` on the way to its target) is replaced, as C9 says; nothing there goes on to the rename; an entry that is not a link is judged by the same rules as above; an entry that cannot be examined either is refused, "it cannot be examined: <error>". The decision is `decide`, a function of the two looks' results, so that unit tests can give it any error.
 
   A refusal returns an `io::Error` (kind `AlreadyExists`) before the rename, so the `Temporary` guard removes the temporary file, and the line is the usual `vertex: <path>: cannot write the output: <reason>`, status 2. Nothing else touches the output path (O2).
 - **`lib.rs`**: `help()` for `Command::Help` (0, or 2 after reporting); `build` passes the identity to `output::write`. The crate documentation's order of work names C2, C6, C8, C9 and C16; the `Status` documentation names the new meanings of 0 and 2.
@@ -59,6 +64,7 @@ New files:
 - `many.rs` (C6), 5 tests and 1 ignored.
 - `same_file.rs` (C8), 8 tests (7 at `f190957`; one more at `8ca6b35`).
 - `not_regular.rs` (C9), 12 tests.
+- `unexaminable.rs` (C18), 2 tests, at `bb0ae76`: `file/`, the source as `ok.vtx/` and a 300-byte name are refused by the look, with everything kept and no temporary file; and a rejected source gives 1 with each.
 
 Changed files:
 - `usage.rs`, `streams.rs` and `internal.rs` (below).
@@ -71,10 +77,10 @@ Changed files:
   - `Kept`, a snapshot of a directory's listing and of named entries (device, inode, link target, bytes), links not followed;
   - `listing`'s letters gain `s` for a socket and `c` for a device; both were `f`, and no existing test lists either.
 
-Unit tests (`tools/cli/src/`), 10 new at `3226c31` and 3 more at `8ca6b35`:
+Unit tests (`tools/cli/src/`), 10 new at `3226c31`, 3 more at `8ca6b35`, 2 at `bb0ae76` and 3 at `3f32bd8`:
 - `arguments.rs` 2;
 - `report.rs` 3, then 4 (a flush that fails), and the cap's table gains 102;
-- `output/tests.rs` 4, then 5 (an output that is both the source and a FIFO), and the table of reasons gains a FIFO;
+- `output/tests.rs` 4, then 5 (an output that is both the source and a FIFO), and the table of reasons gains a FIFO; then 7 (C18 refused by the look; a link through a directory that may not be searched still replaced), then 10 (`decide`: what the first look finds, a first look that finds nothing, and every branch after any other failure, each with six errors and no second look where none is due);
 - `source.rs` 1, then 2 (what the identity takes).
 
 The FIFO of the unit tests is the reading end of a pipe of the test process, named `/proc/self/fd/<n>` through a link in the scratch directory. The standard library cannot make a named FIFO, and the unit tests start no process.
@@ -92,8 +98,8 @@ Accepted, and implemented here: C2, C6, C8, C9 (pull request #50); C16 and C5 (p
 **Proposed, and followed as proposed** (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`): C17 and C18, which this step puts forward in ADR-0010 at the guardian's request. Choices 2 and 3 below are those two answers. If either is refused, the command changes (the record's "Follow-up").
 
 Implementation choices a reviewer should question:
-1. **One `stat`, links followed, for both C8 and C9**, as the record's "Cost of the check" describes; no `lstat`. `stat` and `lstat` differ only in the last component, so a `stat` that fails where the entry exists means a link that cannot be followed (replaced, C9) or an entry that cannot be examined at all (left to the rename).
-2. **When the output's own entry cannot be examined, the rename decides** (C18, proposed). The specification is silent (the first step's limitation 3). In every case found, making the temporary file or the rename fails as well, giving status 2: `ENAMETOOLONG`, a directory of mode 000, and, probed for this revision, `file/` and `ok.vtx/` (`ENOTDIR`; `c18-probe.txt`).
+1. **One `stat`, links followed, for both C8 and C9**, as the record's "Cost of the check" describes; an `lstat` only after that `stat` has failed for a reason other than `ENOENT` (C18). `stat` and `lstat` differ only in the last component, so a `stat` that fails where the entry exists means a link that cannot be followed (replaced, C9) or an entry that cannot be examined at all (refused, C18).
+2. **When the output's own entry cannot be examined, it is refused** (C18, answer (a), proposed). The specification is silent (the first step's limitation 3). Until `fa8fb9b` the rename decided, which gave status 2 in every case found (`ENAMETOOLONG`, `file/`, `ok.vtx/`; `c18-probe.txt`) but would have replaced the source or a non-regular file where the look fails and the rename succeeds. **No second look after `ENOENT`** is my reading of the coordinator's "nothing there → go on to the rename": both outcomes of a second look there (nothing, or a link that leads nowhere) are replaced, so it could change the outcome only if the entry changed between the two looks. Skipping it keeps a build to a new name at the calls it made before.
 3. **`fstat` failing on the open source makes it unreadable**, status 2 before the phases, for both commands (C17, proposed). The alternatives are to skip C8 or to refuse after the phases; the first could lose the source, and the second would read the same failure differently in the two commands. It is not reachable in a test.
 4. **C8 is tested before C9**, so a link to the source, or a FIFO that is both source and output, says "it is the source file". Either way the status is 2.
 5. **Looking only once, just before the rename.** A refused build first writes and flushes the executable to the temporary file. An earlier look would also be "looking" under O2, but it would not replace the later one and is not needed.
@@ -197,6 +203,54 @@ The integration tests as at `4d2a911` were laid over a detached scratch worktree
 - The 22 that failed are the 20 of "Failing before" and two more. `same_file::a_pipe_that_is_both_source_and_output_is_refused_as_the_source` gave status 0 with nothing on standard error. `help::a_usage_that_cannot_be_written_to_a_standard_output_open_only_for_reading_is_status_2` gave the 3-line usage error of `--help`.
 - The 75 that passed include every guard listed above.
 
+### C18, answer (a): an output whose own entry cannot be examined (the guardian's report on `fa8fb9b`)
+**Written before the change.** `unexaminable.rs` and two unit tests in `output/tests.rs` were written and run on the command of `fa8fb9b`, then committed failing as `bb0ae76`. Their expectations come from the coordinator's statement of answer (a): status 2, everything kept, no temporary file, and the refusal made by the look, not the rename. The unit test pins the reason, `it cannot be examined: <error>`, as present wording. The integration test checks only that the line says "cannot be examined" (C5).
+
+**Failing before** (`c18-before.log`):
+
+```text
+output::tests::an_output_whose_own_entry_cannot_be_examined_is_refused_before_the_rename
+  left: Some("Not a directory (os error 20)")
+ right: Some("it cannot be examined: Not a directory (os error 20)")
+an_output_whose_own_entry_cannot_be_examined_is_refused_by_the_look
+file/: "vertex: file/: cannot write the output: Not a directory (os error 20)"
+```
+
+The guards passed there and pass after: a rejected source with each such output, and a link through a directory that may not be searched, which is replaced. The `not_regular.rs` cases for the loop, the link through a regular file and the link through a directory of mode 000 are unchanged and pass.
+
+**Passing after**, at `3f32bd8`: `cargo test -p vertex-cli`, 143 passed and 2 ignored (`c18-after.log`). The unit tests of `decide` were written with it. They give it six errors as the first look's (`EACCES`, `ENOTDIR`, `ELOOP`, `ENAMETOOLONG`, `EIO`, `ENOMEM`), and for each, every second look: a link, nothing, a regular file, the source, a directory, and each of the six errors. A second look that must not be made panics. The first step's 65 cases on the new binary: 65 of 65 as expected (`cases-after-c18.out`).
+
+**`strace`** (`strace-look.sh`, `strace-look-before.txt` on the binary of `fa8fb9b`, `strace-look-after.txt` on that of `3f32bd8`). The calls on the output path:
+
+| `-o` | before | after |
+| --- | --- | --- |
+| `out`, nothing there | `statx` ENOENT; `rename` | the same |
+| `out`, a regular file | `statx` = 0; `rename` | the same |
+| `out -> out`, a loop | `statx` ELOOP; `rename` | `statx` ELOOP; `statx` with `AT_SYMLINK_NOFOLLOW` = 0, a link; `rename` |
+| `file/` | `statx` ENOTDIR; `rename` ENOTDIR; status 2 | `statx` ENOTDIR; `statx` with `AT_SYMLINK_NOFOLLOW` ENOTDIR; no `rename`; status 2, "it cannot be examined" |
+
+An ordinary build makes exactly the calls it made before. The output path is never opened.
+
+**My mutation entries** (`mut-c18.json`), run in a detached scratch worktree of `3f32bd8`, since removed: `11 caught, 0 survived, 0 not applying or not compiling, of 11 run at 3f32bd8` (`mutate-c18-3f32bd8.out`). They are:
+- the first look not following links;
+- the second look following them;
+- a second look after `ENOENT`;
+- every failure but `ENOENT` let through (answer (b));
+- a link found by the second look judged rather than replaced;
+- an entry that is not a link let through unjudged;
+- an entry that has gone refused;
+- an entry that cannot be examined let through (answer (b));
+- the reason without the error;
+- `judge` letting the source through;
+- `judge` letting what is not a regular file through.
+
+**The interval sentence, checked by the code.** "Ends each departure listed above" holds without the guardian's exception clause, by the branches of `decide`:
+- `-o` naming the source by any name, or a hard link to it: the `stat` succeeds and C8 refuses. If the `stat` fails other than with `ENOENT`, the entry is refused (it cannot be examined) or judged (refused as the source). `ENOENT` means nothing is there, so not the source.
+- A FIFO, a socket, a directory, a device, or a link that leads to one: the `stat` succeeds and C9 refuses.
+- A symbolic link is replaced only when following it fails. With `ENOENT` it leads nowhere. Otherwise its target cannot be examined at that moment, and C9's own sentence replaces it, the link and not what it names, unless C8 refuses it, which needs a look that can follow it.
+
+Each listed departure has a test that fails on the command of `108f541` (`same_file.rs`, `not_regular.rs`, `help.rs`, `many.rs`), and `unexaminable.rs` covers the source behind an entry that cannot be examined. What remains is the window between the look and the rename that section 6.1 admits, which is not a departure. So the sentence is unchanged, and has no exception clause.
+
 ### Existing assertions that changed, and why
 - `usage.rs::a_command_that_does_not_exist_is_a_usage_error`: `&["--help"]` and `&["-h"]` removed from its list. By C2 they are no longer usage errors; the record's Follow-up names this test.
 - `usage.rs::each_usage_error_says_what_is_wrong`: two cases added (`--help x`, `-h x`); none changed.
@@ -265,17 +319,17 @@ C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not m
 - Standard output open only for reading is no longer a silent success for `--help`. Standard error open only for reading still loses its lines silently, as a closed one does, and the status is the same (C13): checked for `check`, `build`, a usage error and `--help` (`c2-probe-after.txt`).
 
 ## Known limitations and outstanding questions
-1. **The output's own entry cannot be examined** (not through a link): section 6.1 does not say. Here the rename decides; in every case found it fails, status 2. ADR-0010 now proposes this as C18, and the command follows it as proposed; it binds only once accepted.
+1. **The output's own entry cannot be examined** (not through a link): section 6.1 does not say. Here it is refused, status 2, after a second look (C18, answer (a)). ADR-0010 proposes this, and the command follows it as proposed; it binds only once accepted. A link to the source whose target cannot be examined at the moment of the look is replaced (the link, not the source), as C9 says; the look cannot tell where it leads.
 2. **`fstat` failing on the source**: section 6.1 does not say what "the file the source was read from" is then. Here the source is unreadable, status 2, for both commands (choice 3). ADR-0010 now proposes this as C17, on the reading that section 6.3's "any other failure to read the source" already decides it; the command follows it as proposed.
 3. **The `/dev/stdout` residual**: a link to standard output, while that is a regular file, is replaced. C9 accepts this in words; `not_regular.rs` pins it.
 4. **The window between look and rename** is open, as the specification says.
 5. **SIGXFSZ** (VTX-025) is unchanged: a file-size limit at its default still kills the command and leaves a temporary file. That includes a `--help` whose standard output is a file under the limit; the tests ignore SIGXFSZ.
 6. **A failed `sync_all`** of the temporary file fails the write (`output.rs`), but no test shows it. That needs a file system whose `fsync` fails, which takes fault injection, and this task does not build fault injection (the coordinator's direction). The mutation "a failed flush to disk does not fail the write" survives for this reason.
 7. **The reason given for a block device** is not tested. A block device can be made only as root, and this task's tests may name no path under `/dev` as an output but `/dev/null`. The character device takes the same condition (`is_char_device() || is_block_device()`) and is tested through `/dev/null`.
-8. **The pipe tests are Linux-specific.** They name a pipe as `/proc/self/fd/<n>`: the unit tests name one of the test process, and `same_file.rs` names the command's own standard input. The tests that read `/dev/stdin` depend on Linux in the same way, because there `/dev/stdin` is a link to `/proc/self/fd/0`.
+8. **The pipe tests are Linux-specific.** They name a pipe as `/proc/self/fd/<n>`: the unit tests name one of the test process, and `same_file.rs` names the command's own standard input. The tests that read `/dev/stdin` depend on Linux in the same way, because there `/dev/stdin` is a link to `/proc/self/fd/0`. The unit tests of `decide` name errors by Linux's numbers, and the C18 tests expect Linux's messages for `ENOTDIR` and `ENAMETOOLONG`.
 
 ## Review findings and resolution
-The mutator and the prober ran at `1749dd8`, and my rerun of the mutation list at `8ca6b35`. None of them ran on `4d2a911`, which changes `report::help`, and the list has not been rerun since. The specification guardian and a reviewer agent reported on pull request #53 at `a454fab`. Both are same-vendor agent reports, not independent reviews.
+The mutator and the prober ran at `1749dd8`, and my rerun of the mutation list at `8ca6b35`. The mutator's list was run again at `3f32bd8`, after `4d2a911` (`report::help`) and `3f32bd8` (the second look), in the same scratch worktree as my C18 entries (`mutate-list-3f32bd8.out`). It printed `43 caught, 5 survived, 14 not applying or not compiling, of 62 run at 3f32bd8`. The five that survive are five of the six argued below; the sixth, the refusal's kind, no longer applies. The 14 that do not apply name code that has changed: the look, `refused`'s signature, `help()`, and the two device entries, as before. Six of them, ported to the present code (`mut-c18-ported.json`), gave 5 caught and 1 surviving, the refusal's kind again (`mutate-ported-3f32bd8.out`). The specification guardian and a reviewer agent reported on pull request #53 at `a454fab`. Both are same-vendor agent reports, not independent reviews.
 
 ### The specification guardian (pull request #53, at `a454fab`)
 Its verdict: an ADR is needed, second row, for two cases the specification leaves open, and it has no objection once the named corrections are made. Each point, and what this revision did:
@@ -344,12 +398,20 @@ The prober's reference was written from the specification. It ran 28,727 generat
 
 The prober's report to the coordinator, that no leftover temporary file was seen in 400 killed builds, does not match its own files, which show one in 296. One temporary file left by SIGKILL is what section 6.1 allows: "if a signal ends the process, a temporary file may remain (O2)". Nothing can remove it, since no code runs after SIGKILL. The coordinator reports that the prober's oracle fails on the command before this step; I did not check that. The prober's files do not name the revision it ran; `tools/cli/src/` is the same at `3226c31`, `1749dd8` and `8ca6b35` but for tests.
 
+### The specification guardian (pull request #53, at `fa8fb9b`)
+Its verdict: an ADR is needed for C17 and C18, second row, and they are recorded here as Proposed. It has no objection to merging once a clause is added to the interval sentence. It did not yet find that C18 may be accepted as written. Each point, and what this revision did:
+- **C2 after the fix**: no objection. `--help >file` under a file-size limit is killed by SIGXFSZ, which is new with C2 and belongs to VTX-025. It is checked and noted under "Next ready tasks", and in the record's open question on file size.
+- **C17 and C18's wording**: the header and the paragraph after "Question" now say "C17 records a reading of section 6.3 for a case its words do not name; C18 fills a gap", and the header says both were met implementing C8 and C9.
+- **C18 weighed unfairly**: (b) gave up C8's and C9's guard exactly when it cannot be checked, to save one system call. The coordinator took answer (a). The command (`3f32bd8`), its tests (`bb0ae76`) and the record's C18 now follow it. The record gives (a) as the answer and (b) as the option declined, each with its cost, and says that the guardian of pull request #50 offered (a)'s substance and that only its wording was declined.
+- **The interval sentence's clause** ("except where the output path's own entry cannot be examined and the rename over it succeeds"): with (a) that case is refused, so the clause is not needed. How that was checked is under "C18, answer (a)" above.
+
 ## Next ready tasks and blockers
 - **VTX-011** (conformance) depends on VTX-024. Its fixtures for C2, C8 and C9 can rely on this command once this merges. No fixture should assert an empty standard error for `--help`, a status with standard output closed, or anything of C6.
 - **VTX-025** (the file-size limit) depends on VTX-024.
 - With this merged, the interval paragraph of "Consequences and risks" describes the past. Rewording it is the coordinator's call.
 - **C17 and C18** wait for acceptance, by the second row. If either is refused, the record's "Follow-up" says what changes in the command.
 - **VTX-026** (a standard stream closed when the compiler starts) is unchanged by this step: `check /dev/stdin` with standard input closed still gives 1.
+- **VTX-025** (the file-size limit): the guardian of pull request #53 found that `vertex --help >file` under a file-size limit is killed by SIGXFSZ at its default, which is new with C2, since the usage now goes to standard output. Checked here under dash (`xfsz-help-probe.txt`): `ulimit -f 0; exec vertex --help >usage.txt` ends with 153 and an empty file; with SIGXFSZ ignored, 2. The record's open question now says so; the board entry is the coordinator's.
 
 ## Owner approval if applicable
 None needed for this step. The acceptance of C2, C8 and C9 was reported to the owner with pull request #50. C17 and C18 are of the second row, which needs no report to the owner.
