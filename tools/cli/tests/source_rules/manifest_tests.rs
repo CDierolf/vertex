@@ -368,3 +368,14 @@ fn what_toml_refuses_is_an_error_with_its_line() {
     let error = parse("a = 1\nb = 2\nc = = 3\n").expect_err("not TOML");
     assert!(error.starts_with("line 3:"), "{error}");
 }
+
+#[test]
+fn a_workspace_below_the_root_is_not_refused_by_item_3() {
+    // The record names this as a route item 3 does not close: a package
+    // below the root that is a workspace of its own takes its own lints.
+    // Cargo run at the root refuses two workspace roots; Cargo run inside it
+    // builds it with `unsafe_code` allowed. Its sources are read by items 1,
+    // 2 and 4 all the same, so an `unsafe` in them is refused there.
+    let nested = format!("{MEMBER}\n[workspace]\n\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n");
+    assert_eq!(findings(&nested, Role::Other), [""; 0]);
+}
