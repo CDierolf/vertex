@@ -224,3 +224,66 @@ fn a_root_that_cannot_be_resolved_is_a_finding() {
     assert_eq!(repository.walk_findings.len(), 1);
     assert_eq!(repository.walk_findings[0].place, "");
 }
+
+// The cases below are the reviewer of `6be7420`'s R61-3: every symbolic link
+// below the root is refused, whatever it leads to.
+
+#[test]
+fn r61_3_s2_a_link_named_cargo_to_a_directory_inside_is_refused() {
+    let scratch = tree(&[
+        ("Cargo.toml", "[workspace]\n"),
+        (
+            "docs/probe-cfg/config.toml",
+            "[build]\nrustflags = [\"--cap-lints=allow\"]\n",
+        ),
+    ]);
+    scratch.link(".cargo", "docs/probe-cfg");
+
+    let repository = Repository::load(scratch.path());
+
+    assert_eq!(refused(&repository), [".cargo"]);
+}
+
+#[test]
+fn every_symbolic_link_is_refused_and_nothing_is_read_through_one() {
+    let scratch = tree(&[
+        ("Cargo.toml", ""),
+        ("b/real.rs", "pub fn f() {}\n"),
+        ("b/Cargo.toml", "[package]\n"),
+        ("target/t.rs", ""),
+        (".git/g.rs", ""),
+    ]);
+    let outside = Scratch::new();
+    outside.write("o.rs", "unsafe");
+    scratch.directory("a");
+    scratch.link("a/inside.rs", "../b/real.rs");
+    scratch.link("a/dir", "../b");
+    scratch.link("a/Cargo.toml", "../b/Cargo.toml");
+    scratch.link("a/out.rs", outside.join("o.rs"));
+    scratch.link("a/out", outside.path());
+    scratch.link("a/built.rs", "../target/t.rs");
+    scratch.link("a/kept.rs", "../.git/g.rs");
+    scratch.link("a/dangling.rs", "../nowhere.rs");
+    scratch.link("a/notes.txt", "../b/real.rs");
+
+    let repository = Repository::load(scratch.path());
+
+    assert_eq!(
+        refused(&repository),
+        [
+            "a/Cargo.toml",
+            "a/built.rs",
+            "a/dangling.rs",
+            "a/dir",
+            "a/inside.rs",
+            "a/kept.rs",
+            "a/notes.txt",
+            "a/out",
+            "a/out.rs"
+        ]
+    );
+    let sources: Vec<&str> = repository.sources.keys().map(String::as_str).collect();
+    assert_eq!(sources, ["b/real.rs"]);
+    let manifests: Vec<&str> = repository.manifests.keys().map(String::as_str).collect();
+    assert_eq!(manifests, ["Cargo.toml", "b/Cargo.toml"]);
+}

@@ -383,3 +383,57 @@ fn a_workspace_below_the_root_is_not_refused_by_item_3() {
         format!("{MEMBER}\n[workspace]\n\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n");
     assert_eq!(findings(&nested, Role::Other), [""; 0]);
 }
+
+// The cases below are the reviewer of `6be7420`'s R61-5 and its bounds:
+// every key of a header or a dotted key counts toward the depth, as every
+// array does, so that no manifest can exhaust the stack.
+
+/// `count` keys joined by dots.
+fn keys(count: usize) -> String {
+    vec!["a"; count].join(".")
+}
+
+#[test]
+fn r61_5_a_key_of_20000_parts_is_an_error_and_not_an_abort() {
+    let error = parse(&format!("{} = 1\n", keys(20_000))).expect_err("20,000 keys");
+    assert!(error.contains("deeper than 128"), "{error}");
+    let error = parse(&format!("[{}]\n", keys(20_000))).expect_err("a header of 20,000");
+    assert!(error.contains("deeper than 128"), "{error}");
+    let error = parse(&format!("[[{}]]\n", keys(20_000))).expect_err("an array of 20,000");
+    assert!(error.contains("deeper than 128"), "{error}");
+    let error = parse(&format!("x = {{ {} = 1 }}\n", keys(20_000))).expect_err("inline");
+    assert!(error.contains("deeper than 128"), "{error}");
+}
+
+#[test]
+fn keys_count_toward_the_depth_at_the_bound_below_it_and_above_it() {
+    // A value's depth is the number of keys above it, a header's and its
+    // own, and of arrays around it: `a = 1` is at depth 1.
+    assert!(parse(&format!("{} = 1\n", keys(127))).is_ok());
+    assert!(parse(&format!("{} = 1\n", keys(128))).is_ok());
+    assert!(parse(&format!("{} = 1\n", keys(129))).is_err());
+    assert!(parse(&format!("[{}]\n", keys(128))).is_ok());
+    assert!(parse(&format!("[{}]\n", keys(129))).is_err());
+    // A header's keys and the key under it add up.
+    assert!(parse(&format!("[{}]\n{} = 1\n", keys(100), keys(28))).is_ok());
+    assert!(parse(&format!("[{}]\n{} = 1\n", keys(100), keys(29))).is_err());
+    // Keys and arrays add up: the innermost array is at depth 128.
+    let arrays = |key_count: usize, array_count: usize| {
+        format!(
+            "{} = {}{}\n",
+            keys(key_count),
+            "[".repeat(array_count),
+            "]".repeat(array_count)
+        )
+    };
+    assert!(parse(&arrays(1, 127)).is_ok());
+    assert!(parse(&arrays(1, 128)).is_ok());
+    assert!(parse(&arrays(1, 129)).is_err());
+    assert!(parse(&arrays(100, 28)).is_ok());
+    assert!(parse(&arrays(100, 29)).is_err());
+    // Inside an inline table, its keys count.
+    let inline = format!("{} = {{ {} = 1 }}\n", keys(100), keys(28));
+    assert!(parse(&inline).is_ok());
+    let inline = format!("{} = {{ {} = 1 }}\n", keys(100), keys(29));
+    assert!(parse(&inline).is_err());
+}
