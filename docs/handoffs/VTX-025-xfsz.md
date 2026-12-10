@@ -567,8 +567,9 @@ The last row, in place and then in a fresh clone:
 ## Next ready tasks and blockers
 - **The coordinator owes, after the merge and outside this task's paths** (the guardian of `190bf2a`'s Q6, accepted as listed):
   - `.claude/skills/vertex-task/SKILL.md`'s list of the rules, which lacks the `$` rule and every rule rounds two to five write into "Follow-up" 5, `r#unsafe` included;
-  - the route `#$g` in the review skill;
-  - the root `Cargo.toml`'s header, whose "Two packages" is no longer true once this merges, and its comment (ADR-0011 "Follow-up" 6);
+  - in the review skill: the route `#$g`, the nested `[workspace]`, a build output tracked under `target/` and a toolchain file among the routes, and its sentence "until VTX-025's code lands…" taken out, which this merge makes stale (the guardian of `6be7420` and of `786abad`);
+  - the root `Cargo.toml`'s header, whose "Two packages" is no longer true once this merges, and its comment (ADR-0011 "Follow-up" 6), which should also name the pin of the exception's manifest (the guardian of `a156f5c`);
+  - a check in `orchestration/checks.sh` and CI that git tracks nothing under `target/`: proposed in pull request #63, not merged as this is written;
   - the board's entry for VTX-025;
   - VTX-026's brief.
 - **Before the merge**, the coordinator's note to the owner on pull request #61: point 8's additions, and point 7's correction (R5), which its report on #57 did not give; the guardian of `190bf2a`'s Q5 is its frame.
