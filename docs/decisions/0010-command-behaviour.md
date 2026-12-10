@@ -7,10 +7,10 @@ Status: by answer. Each answer has its own status line, so that answers can be a
   - C8: Accepted on 2026-12-09 in pull request #50.
   - C9: Accepted on 2026-12-09 in pull request #50.
 - C17 and C18 are cases the specification does not decide, met by VTX-024 while implementing C8. VTX-024 puts them forward in its second pull request, #53, whose command follows them as proposed. Each has its own line:
-  - C17: Proposed.
-  - C18: Proposed.
+  - C17: Accepted on 2026-12-09 in pull request #53.
+  - C18: Accepted on 2026-12-09 in pull request #53.
 
-Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers accepted the same day, in pull request #45, by VTX-023; C2, C6, C8 and C9 put forward the same day by VTX-024 and accepted on 2026-12-09, in pull request #50; C17 and C18 put forward the same day by VTX-024, in pull request #53)
+Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers accepted the same day, in pull request #45, by VTX-023; C2, C6, C8 and C9 put forward the same day by VTX-024 and accepted on 2026-12-09, in pull request #50; C17 and C18 put forward the same day by VTX-024 and accepted on 2026-12-09, in pull request #53)
 Authors: Claude (Claude Code; implementer agent; tasks VTX-021, VTX-023 and VTX-024)
 Reviewers: a Claude specification guardian agent and a Claude reviewer agent. Both are same-vendor agent reviews, not independent ones.
 - At `9e47f0e`: the guardian had no objection to merging as Proposed once corrections were made, with first-row acceptance for C2, C3, C8 and C9; the reviewer requested changes, R1 to R7.
@@ -30,7 +30,7 @@ Decision evidence (PR and reviewed SHA):
 - The record as proposed: pull request #41, with reports on `9e47f0e`, `d7ed120` and `0560e71`.
 - The acceptance of the twelve answers of VTX-023: pull request #45, with reports on `147a98d` and on the head that says Accepted.
 - The acceptance of C2, C6, C8 and C9, put forward by VTX-024: pull request #50, with reports on `adce2e3` and on the head that says Accepted.
-- C17 and C18, put forward by VTX-024: pull request #53, whose guardian's report on `a454fab` asked for them.
+- C17 and C18, put forward by VTX-024: pull request #53, whose guardian's report on `a454fab` asked for them; accepted on the reports on the head that says Accepted, which merges only with both agents' confirmation of it.
 
 Supersedes: none. Each answer amends earlier records, without editing them, once it is accepted and not before:
 - the twelve answers that VTX-023 puts forward amend ADR-0006 O6, O7, its rationale ("status 1 whatever `-o` names"), its amendment on escapes and its consequence on status 3, one cell of the table in section 6.2 that ADR-0006 O8 refers to, and the last sentence of ADR-0009 Z4;
@@ -880,7 +880,7 @@ Same as implemented.
 **Specification text.** None.
 
 ### C17 — The device and inode of the open source cannot be read (asked by the guardian of pull request #53)
-**Status:** Proposed. Second row: no specification text. Put forward by VTX-024, in pull request #53. VTX-024 met the case while implementing C8, and its command follows this answer as proposed (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`). Its handoff says so.
+**Status:** Accepted on 2026-12-09 in pull request #53. Second row: no specification text. Put forward by VTX-024, in pull request #53. VTX-024 met the case while implementing C8, and its command follows this answer as proposed (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`). Its handoff says so.
 
 **Question.** C8 compares the output path with "the file the source was read from, the same device and inode". If the source opens but its device and inode cannot be read, what do `check` and `build` do?
 
@@ -902,7 +902,7 @@ Same as implemented.
 **Specification text.** None.
 
 ### C18 — The output path's own entry cannot be examined (asked by the guardians of pull requests #50 and #53)
-**Status:** Proposed. Second row: no specification text. Put forward by VTX-024, in pull request #53. VTX-024 met the case while implementing C8 and C9, and its command follows this answer as proposed (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`). Its handoff says so.
+**Status:** Accepted on 2026-12-09 in pull request #53. Second row: no specification text. Put forward by VTX-024, in pull request #53. VTX-024 met the case while implementing C8 and C9, and its command follows this answer as proposed (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`). Its handoff says so.
 
 **Question.** When `build` looks at the output path just before the rename, and cannot examine the path's own entry for a reason other than that nothing is there, does it refuse with status 2, or rename?
 
