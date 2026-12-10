@@ -12,10 +12,11 @@
 //! Each case runs `vertex` through `/bin/sh`, which sets the limit, as the
 //! record gives it. `ulimit -f` counts blocks of [`block`] bytes. A test
 //! whose outcome depends on SIGXFSZ being at its default first checks that
-//! this process neither ignores nor blocks it ([`require_sigxfsz_at_its_default`]):
-//! a child inherits an ignored signal, and the test would then pass without
-//! the change it is there for. Tests 3, 7 and 8 and the half of 15 with no
-//! limit give today's outcome either way, and are guards.
+//! this process does not ignore it and the thread that starts the command
+//! does not block it ([`require_sigxfsz_at_its_default`]): a child inherits
+//! an ignored signal, and the test would then pass without the change it is
+//! there for. Tests 3, 7 and 8 and the half of 15 with no limit give today's
+//! outcome either way, and are guards.
 
 mod common;
 
