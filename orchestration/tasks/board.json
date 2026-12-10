@@ -326,7 +326,7 @@
       "status": "independent_review",
       "base_sha": "108f541",
       "branch": "feat/VTX-024-command-changes",
-      "head_sha": "44050cd",
+      "head_sha": "4a08678",
       "review": null,
       "blocker": null
     },
