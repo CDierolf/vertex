@@ -344,10 +344,10 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "The open question of ADR-0010: under a file-size limit (ulimit -f) build is killed by SIGXFSZ, status 153 from a shell, and leaves its temporary file in the destination directory; the output path is unchanged. The same limit kills vertex --help when its standard output is a file: since C2 of ADR-0010 the usage goes to standard output, and with SIGXFSZ at its default vertex --help >file under ulimit -f 0 is killed, status 153 from a shell, with nothing written (found by the guardian of pull request #53; the open question of ADR-0010 says so); the answer covers that case too. A record of its own, ADR-0011, proposes an answer with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. The acceptance, with any specification text, merges in its own pull request before any code is written; then the command changes, tests first. The task is done when the answer has been accepted and implemented, or has been rejected with the reason recorded in ADR-0011. Whenever it ends with the behaviour left as it is (the answer rejected, or an accepted answer that leaves the outcome open), ADR-0011 states the limitation this leaves for a user of v0.1, so that VTX-011, which waits for this task, can carry it into the evidence for the release gate. It waits for VTX-024 because both change the specification's section 6 and tools/cli/.",
-      "status": "in_progress",
+      "status": "independent_review",
       "base_sha": "53d7d6b",
       "branch": "docs/adr-0011-accept",
-      "head_sha": null,
+      "head_sha": "718100b",
       "review": "First step, ADR-0011 as Proposed: pull request #56, merged as 53d7d6b (squash of 192061e) on 2026-12-10. A Claude specification guardian agent and a Claude reviewer agent, neither of which wrote it, reported on four heads (1087ea8, 2b1ce59, 69c8895, 192061e); at 192061e the guardian found that it may merge as Proposed and the reviewer agent approved with nonblocking suggestions. Both are same-vendor agent reviews, not independent ones. Their open points are conditions of the acceptance and of the implementing step and are listed in the coordinator's merge note on that pull request. Second step, the acceptance: in progress on docs/adr-0011-accept.",
       "blocker": null
     },

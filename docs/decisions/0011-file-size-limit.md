@@ -21,7 +21,7 @@ Decision authority (owner or delegated agents): the coordinator, under GOVERNANC
 
 Decision evidence (PR and reviewed SHA):
 - The record as proposed: pull request #56, with both agents' reports on `1087ea8`, `2b1ce59`, `69c8895` and `192061e`. It merged as `53d7d6b`, the squash of `192061e`.
-- The acceptance of X3 and X4, put forward by VTX-025 after pull request #56 merged: pull request #NN, with the guardian's report and the reviewer agent's approval of the head that says Accepted. X3's and X4's lines in the header and their status lines say whether each was accepted.
+- The acceptance of X3 and X4, put forward by VTX-025 after pull request #56 merged: pull request #57, with the guardian's report and the reviewer agent's approval of the head that says Accepted. X3's and X4's lines in the header and their status lines say whether each was accepted.
 - Any code is a later pull request ("Follow-up").
 
 Supersedes: none. Once accepted, and not before:
