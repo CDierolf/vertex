@@ -304,13 +304,13 @@ No finding of the first reviews was wrong. R1's statement about GNU ld was impre
 
 ## Next ready tasks and blockers
 As the coordinator put them on the board after the merge:
-- **VTX-023:** the answers that are what the command already does (C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15, C16) are put forward for acceptance, with their specification text. Ready.
-- **VTX-024:** C2, C6, C8 and C9, each accepted first and only then implemented. Depends on VTX-023.
-- **VTX-025:** the open question of the file-size limit. Ready.
+- **VTX-023:** the answers that are what the command already does (C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15, C16) are put forward for acceptance, with their specification text. Its prerequisites are done.
+- **VTX-024:** C2, C6, C8 and C9, each accepted first, in a pull request of its own, and only then implemented. Depends on VTX-023.
+- **VTX-025:** the open question of the file-size limit, in a record of its own. Depends on VTX-024, since both change section 6 of the specification and `tools/cli/`.
 - **VTX-011** (conformance) depends on VTX-023 and VTX-024.
 - **If C3 and C4 are not accepted:** an operand that begins with `-` has to become a path in the command. No task yet.
 
-After the merge: at `0560e71` the reviewer approved with three P4 suggestions, N1 to N3, and the guardian had no objection. The suggestions are deferred to the acceptance of the answers they concern: N3 in VTX-023, N1 and N2 in VTX-024.
+Added after the merge: at `0560e71`, before the merge, the reviewer approved with three P4 suggestions, N1 to N3, and the guardian had no objection. The suggestions are deferred to the acceptance of the answers they concern: N3 in VTX-023, N1 and N2 in VTX-024.
 
 ## Owner approval if applicable
 None is required before acceptance. GOVERNANCE.md asks for a report to the owner of each first-row acceptance, which includes C2, C3, C8, C9 and C12; the owner may overrule it. `--version` waits for the versioning ADR that ROADMAP.md requires.

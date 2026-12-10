@@ -301,7 +301,7 @@
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
-      "acceptance": "The answers of ADR-0010 that are what the command already does, C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16, are put forward for acceptance, each as the row of .claude/skills/vertex-rfc/SKILL.md it falls under: C3 and C12 change accepted text and need the first row (a specification guardian's report of what changes for a user, a reviewer agent's approval, a report to the owner, who may overrule). For each answer accepted, its status line in the record says Accepted and the specification gains exactly the text the record quotes, by the record's rules for applying the texts, in the same change; an answer that is not accepted stays Proposed and says why. The reviewer's suggestion N3 on pull request #41 (the placement instruction of C1) is made. No behaviour of the command changes. Afterwards the specification and the command agree on build bad.vtx -o -out against check bad.vtx.",
+      "acceptance": "The answers of ADR-0010 that are what the command already does, C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16, are put forward for acceptance, each as the row of .claude/skills/vertex-rfc/SKILL.md the record's status line gives it. C1, C3 with C4, C5, C12, C13 and C14 add specification text and need the first row: a specification guardian's report of what changes for a user, a reviewer agent's approval, and a report to the owner, who may overrule (C3 and C12 also change accepted text). C7, C10, C11, C15 and C16 are the second row. For each answer accepted, its status line in the record says Accepted and the specification gains exactly the text the record quotes, by the record's rules for applying the texts, in the same change; an answer that is not accepted stays Proposed and says why. The reviewer's suggestion N3 on pull request #41 (the placement instruction of C1) is made. No behaviour of the command changes in this task. If C3 and C4 are accepted, the specification and the command afterwards agree on build bad.vtx -o -out against check bad.vtx. If they are not, the record says so, and the coordinator adds the task of the record's second follow-up (an operand that begins with - becomes a path in the command), on which VTX-011 then depends in place of this agreement.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
@@ -322,7 +322,7 @@
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
-      "acceptance": "C2 (--help and -h), C6 (a cap of 100 diagnostics), C8 (an output that is the source) and C9 (an existing output that is not a regular file, or a link to one) of ADR-0010. First, each is put forward for acceptance as the row of .claude/skills/vertex-rfc/SKILL.md it falls under (C2, C8 and C9 the first row; C6 the second), with the reviewer's suggestions N1 and N2 on pull request #41 made in C9's text, and the owner is told and may overrule; the specification gains the quoted text of each accepted answer in the same change. Only then is each accepted answer implemented in tools/cli/, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it. An answer that is not accepted is not implemented.",
+      "acceptance": "C2 (--help and -h), C6 (a cap of 100 diagnostics), C8 (an output that is the source) and C9 (an existing output that is not a regular file, or a link to one) of ADR-0010, in two steps that are separate pull requests. First, each answer is put forward for acceptance as the row of .claude/skills/vertex-rfc/SKILL.md it falls under (C2, C8 and C9 the first row; C6 the second), with the reviewer's suggestions N1 and N2 on pull request #41 made in C9's text; the owner is told and may overrule; the specification gains the quoted text of each accepted answer in the same change. That pull request touches the record and the specification only, and it merges before any code for the answers is written. Second, each accepted answer is implemented in tools/cli/, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it. An answer that is not accepted is not implemented.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
@@ -334,16 +334,16 @@
       "id": "VTX-025",
       "title": "A file-size limit kills build and leaves its temporary file",
       "depends_on": [
-        "VTX-021"
+        "VTX-024"
       ],
       "allowed_paths": [
-        "docs/decisions/0010-command-behaviour.md",
+        "docs/decisions/0011-file-size-limit.md",
         "docs/specification/language-v0.1.md",
         "tools/cli/"
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
-      "acceptance": "The open question of ADR-0010: under a file-size limit (ulimit -f) build is killed by SIGXFSZ, status 153 from a shell, and leaves its temporary file in the destination directory; the output path is unchanged. The record gains a proposed answer with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md; the command changes only after the answer is accepted, tests first.",
+      "acceptance": "The open question of ADR-0010: under a file-size limit (ulimit -f) build is killed by SIGXFSZ, status 153 from a shell, and leaves its temporary file in the destination directory; the output path is unchanged. A record of its own, ADR-0011, proposes an answer with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. The command and the specification change only after the answer is accepted, in a later pull request, tests first. The task is done when the answer has been accepted and implemented, or has been rejected with the reason recorded. It waits for VTX-024 because both change the specification's section 6 and tools/cli/.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
