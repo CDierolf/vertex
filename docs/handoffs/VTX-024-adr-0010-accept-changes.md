@@ -149,7 +149,7 @@ Each answer can be accepted or refused on its own. `apply.py` computes the speci
   - In the record: lines 7, 8, 484, 549, 1113 and 1115, and line 497 as above.
 
 ## Decisions (accepted vs proposed)
-Every one of the four answers is Proposed.
+Accepted in `26a69b7`, merged as `108f541` (pull request #50): C2, C8 and C9 by the first row, C6 by the second.
 
 | Answer | Row | Text in this change | Changes accepted text |
 | --- | --- | --- | --- |
