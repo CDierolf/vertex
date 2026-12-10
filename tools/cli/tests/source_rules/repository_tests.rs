@@ -230,3 +230,28 @@ fn every_symbolic_link_is_refused_and_nothing_is_read_through_one() {
     let manifests: Vec<&str> = repository.manifests.keys().map(String::as_str).collect();
     assert_eq!(manifests, ["Cargo.toml", "b/Cargo.toml"]);
 }
+
+#[test]
+fn a_name_that_is_not_utf8_is_refused_even_beside_the_name_it_reads_as() {
+    // Found by the implementing step's survey of round four (w05c): the
+    // walk read `a\xff.rs` under its lossy name, `a\u{fffd}.rs`, so beside a
+    // file of that name it read the other file twice and this one never.
+    use std::os::unix::ffi::OsStrExt;
+    let scratch = tree(&[("Cargo.toml", ""), ("a\u{fffd}.rs", "//! The twin.\n")]);
+    let name = std::ffi::OsStr::from_bytes(b"a\xff.rs");
+    fs::write(scratch.join(name), "unsafe").expect("a file whose name is not UTF-8");
+    let repository = Repository::load(scratch.path());
+    assert_eq!(refused(&repository), ["a\u{fffd}.rs"]);
+    assert_eq!(
+        repository
+            .walk_findings
+            .iter()
+            .map(|finding| finding.what.as_str())
+            .collect::<Vec<_>>(),
+        ["the walk: a name that is not UTF-8"]
+    );
+    assert_eq!(
+        repository.sources.keys().collect::<Vec<_>>(),
+        ["a\u{fffd}.rs"]
+    );
+}
