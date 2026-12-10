@@ -1,8 +1,8 @@
 # Vertex language v0.1 — bootstrap specification
 
 Status: Accepted for the v0.1 bootstrap compiler.
-Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009. Each record names its own.
-Decision records: ADR-0002 to ADR-0006, ADR-0008 and ADR-0009 in `docs/decisions/`.
+Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009 and ADR-0010. Each record names its own.
+Decision records: ADR-0002 to ADR-0006 and ADR-0008 to ADR-0010 in `docs/decisions/`.
 
 This document and `grammar.ebnf` are normative.
 Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
@@ -285,6 +285,9 @@ vertex build <source> -o <output>
 vertex check <source>
 ```
 
+- In each form the words come in the order shown, and `-o` is the only option and appears only where it is shown: `-o` before the source, `-o` joined to its path as in `-oout`, `--output`, a second `-o` and an extra operand are not of either form (C1).
+- An operand that begins with `-` is not a path, so a command line with one is of neither form, and `-` does not stand for standard input or standard output. A file whose name begins with `-` is named with a directory part, as in `./-x.vtx` (C3).
+- Every command line of neither form is a usage error, with status 2 of section 6.3. On a usage error the compiler reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
 - `-o` is required for `build`; there is no default output name (O3).
 - Both commands first run the four phases of section 6.2 on the source. Until those phases have passed, `build` creates no file and reports no error about the output path (O7).
 - `check` stops there. It does not lower the program to IR, verify IR or generate code, and it never writes a file (O7).
@@ -347,10 +350,12 @@ The table does not try to make different paths look different, which no list can
 It keeps a diagnostic on the lines the compiler meant, keeps terminal control sequences and the characters that explicitly direct reordering out of it, and lets the written path be read back.
 Text in a right-to-left script is still laid out by the terminal's own bidirectional rules.
 
+The compiler's other lines are escaped the same way (C5). `check`, `build` and a usage error write nothing to standard output. Every line the compiler writes to standard error that is not part of a diagnostic, such as one that reports a usage error, a source that cannot be read, an output that cannot be written or an internal error, has wording that is not normative, and is escaped: a path or other command-line argument that it quotes by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
+
 | Kind | Reported for | Position |
 | --- | --- | --- |
 | `source-too-large` | a source file longer than the limit of section 2.1 (Z3) | 1:1 |
-| `invalid-token` | invalid UTF-8; outside a comment, a code point above U+007F, a `\r` without `\n` or another control character; `&`, `\|` or `_` alone; a malformed number such as `007` or `123abc`; any other character that begins no token | first byte of the token; for invalid UTF-8, the first byte at which the source stops being valid UTF-8 |
+| `invalid-token` | invalid UTF-8; outside a comment, a code point above U+007F, a `\r` without `\n` or another control character; `&`, `\|` or `_` alone; a malformed number such as `007` or `123abc`; any other character that begins no token | first byte of the token; for invalid UTF-8, the first byte after the longest prefix of the source that is valid UTF-8 |
 | `integer-out-of-range` | a literal greater than `9223372036854775807` | first byte of the literal |
 | `syntax` | every other violation of the grammar; nesting deeper than the limit of section 3.2 | section 3.1; for the nesting limit, section 3.2 |
 | `unknown-name` | a name that is not in scope, as a value, a callee or an assignment target | the identifier |
@@ -363,6 +368,8 @@ Text in a right-to-left script is still laid out by the terminal's own bidirecti
 | `missing-return` | a body that does not definitely return | the function's closing brace |
 | `main-signature` | a `main` with parameters or a return type other than `i64` | the name `main` in its declaration |
 | `missing-main` | no function named `main` | 1:1 |
+
+In the bytes `C3 28` that is the `C3`: the sequence it begins cannot be completed, and `28` is the character `(`. The same rule places a sequence cut off by the end of the file, an encoded surrogate and an overlong encoding at their first byte (C14).
 
 The compiler must report the first error in source order within the first phase that fails; it may report more (O5).
 The phases, in order, each over the whole file, except that decoding need not go beyond the limit of section 2.1:
@@ -385,11 +392,13 @@ Each negative conformance fixture contains exactly one error, and tests assert o
 | 2 | usage or I/O error: bad arguments or unreadable input and, for `build` only, an output that cannot be written |
 | 3 | internal compiler error; for `build` this includes an IR verification failure, which `check` cannot report because it does not build IR |
 
+The status does not depend on whether standard error can be written. When it is closed, or is a pipe whose reader has gone, the compiler exits with the status it would otherwise have exited with, and what it could not write is lost; a write that blocks makes the compiler wait, as any write would (C13). This is the rule of section 5.2 for a trap.
+
 The compiler turns a Rust panic into status 3; left alone a panic exits 101 (O6).
 
 No limit of code generation is a limit of the language (Z4).
 `build` must not refuse a program that passed the four phases because its code, a frame or the executable is too large to encode: the limit of section 2.1 is there so that this cannot happen, and a compiler in which it does has a defect and exits with status 3.
-The memory and the time a compiler needs are not specified, and neither is what happens when it runs out of memory.
+The memory and the time a compiler needs, and the threads and processes it starts, are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that, if it cannot finish its work for want of them, it does not exit with status 0 or 1 (C12). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.
 
 ## 7. Future features (non-normative)
 Ownership/borrowing or alternative memory management; structured async concurrency; Result and Option; aggregates and generics; entity, component, state, render, server/client action, reactive and sql blocks.
