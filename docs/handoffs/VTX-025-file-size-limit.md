@@ -178,7 +178,7 @@ The full checks were run as `orchestration/checks.sh > <file> 2>&1; echo "exit $
   - a blocked SIGXFSZ, run by the reviewer and not by me;
   - shells other than dash and bash, not tried here (zsh only by the reviewer);
   - the leftover temporary file, not run;
-  - (a1) only as debug builds on this host, and the binaries of forms (i) and (iii) in five limited cases only;
+  - (a1) only as debug builds on this host. I ran the binaries of forms (i) and (iii) in five limited cases only; the reviewer of `69c8895` ran form (iii)'s through all 23 cases of its harness, and the reviewer of `192061e` form (i)'s (corrected after the merge, in the acceptance step; see `VTX-025-adr-0011-accept.md`);
   - the check as a Python stand-in, run on sources and not on built probes. It does not implement the newer wording of items 3 and 4, and its lexing is wrong for a raw byte string (a04 to a11);
   - the inner `forbid` compared with the table's only on the routes listed, with `cargo check`, and why `--force-warn` differs not looked into;
   - which code blocks rustdoc compiles: the earlier answer was wrong (a06 to a09), and rustdoc's documentation was not read;
@@ -247,7 +247,7 @@ This revision changes, in summary:
 - If X3 is accepted, before any implementer is briefed for X4:
   - a reviewed pull request of its own that adds `Cargo.lock` to VTX-025's `allowed_paths` (`.claude/skills/vertex-next/SKILL.md`);
   - the harness changed ("Follow-up" 5);
-  - optionally, the root `Cargo.toml` commented ("Follow-up" 6).
+  - the root `Cargo.toml` commented ("Follow-up" 6). This line said "optionally" when the record merged; the acceptance step makes it definite, as the guardian of `192061e` asked (M5).
 
   All three are the coordinator's. The coordinator has said it will make no change to this task's paths without telling the owner first.
 - Then the implementation, tests first: "Follow-up" 2 or 2'.
