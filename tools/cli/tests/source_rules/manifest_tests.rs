@@ -471,3 +471,56 @@ fn a_named_path_is_read_lexically_from_its_manifests_directory() {
         );
     }
 }
+
+// The cases below were added after the mutation check of `a156f5c`: each
+// fails on a mutation of item 3's rules or of the reader's depth that the
+// cases above let through, with the mutation agent's smallest input.
+
+#[test]
+fn a_project_table_is_refused_beside_a_package_too() {
+    let both = format!("{MEMBER}\n[project]\nname = \"p\"\n");
+    assert_eq!(
+        findings(&both, Role::Other),
+        ["item 3: a `[project]` table, which Cargo 1.100.1 reads as `[package]`"]
+    );
+}
+
+#[test]
+fn every_targets_path_is_checked_and_needs_its_dot() {
+    let lib = "[lib]\npath = \"src/lib.rs\"\n";
+    assert_eq!(
+        findings(&format!("{MEMBER}{lib}"), Role::Other),
+        [] as [String; 0]
+    );
+    // `src/librs` is a file Cargo compiles and the walk does not read.
+    let undotted = format!("{MEMBER}[lib]\npath = \"src/librs\"\n");
+    // A bad path in a target after a good `[lib]`, in each kind of target.
+    let mut cases = vec![undotted];
+    for kind in ["bin", "example", "test", "bench"] {
+        cases.push(format!(
+            "{MEMBER}{lib}\n[[{kind}]]\nname = \"t\"\npath = \"../t.rs\"\n"
+        ));
+    }
+    for case in cases {
+        let found = findings(&case, Role::Other);
+        assert_eq!(found.len(), 1, "{case}\n{found:?}");
+        assert!(found[0].contains("a target's `path`"), "{found:?}");
+    }
+}
+
+#[test]
+fn the_depth_counts_each_key_once_from_where_it_is() {
+    // An array of tables' header counts its own keys, and not those of the
+    // table before it.
+    assert!(parse(&format!("[a]\n[[{}]]\n", keys(128))).is_ok());
+    // A value counts the header above it: at depth 128, `x` holds no array.
+    let error = parse(&format!("[{}]\nx = [[[1]]]\n", keys(127))).expect_err("129 deep");
+    assert!(error.contains("deeper than 128"), "{error}");
+    // An inline table's value counts every key of its dotted key: under a
+    // header of 123 keys, `x` is at 124, `k.k.k` brings 127, and the two
+    // arrays 129.
+    assert!(parse(&format!("[{}]\nx = {{ k.k.k = [1] }}\n", keys(123))).is_ok());
+    let error =
+        parse(&format!("[{}]\nx = {{ k.k.k = [[1]] }}\n", keys(123))).expect_err("129 deep");
+    assert!(error.contains("deeper than 128"), "{error}");
+}

@@ -335,3 +335,37 @@ fn r61_8_a_toolchain_file_anywhere_is_refused() {
         assert_eq!(refusing(&probe), ["item 3"], "{text}");
     }
 }
+
+// The cases below were added after the mutation check of `a156f5c`.
+
+#[test]
+fn a_dependency_table_spelled_with_an_underscore_is_read() {
+    for kind in ["dev_dependencies", "build_dependencies"] {
+        let manifest = command_with(&format!("\n[{kind}]\nx = {{ path = \"../missing\" }}\n"));
+        let probe = repository(&[("tools/cli/Cargo.toml", manifest.as_str())]);
+        assert_eq!(refusing(&probe), ["item 3"], "{kind}");
+    }
+}
+
+#[test]
+fn members_that_are_not_an_array_are_read_as_one_path() {
+    // Cargo 1.100.1 refuses `members` that is not an array ("invalid type:
+    // string, expected a sequence"; `try-025c/gate3b/r5-members/`). Item 3
+    // takes such a value as one named path and holds it to the rule for
+    // one: a text leading to a manifest the test reads passes item 3, and
+    // anything else is refused.
+    let with = |members: &str| {
+        ROOT.replace(
+            "members = [\"compiler\", \"tools/cli\"]",
+            &format!("members = {members}"),
+        )
+    };
+    for members in ["\"../x\"", "3", "\"target/probe\""] {
+        let root = with(members);
+        let probe = repository(&[("Cargo.toml", root.as_str())]);
+        assert_eq!(refusing(&probe), ["item 3"], "{members}");
+    }
+    let root = with("\"compiler\"");
+    let probe = repository(&[("Cargo.toml", root.as_str())]);
+    assert_eq!(refusing(&probe), [] as [&str; 0]);
+}

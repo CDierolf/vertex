@@ -251,3 +251,28 @@ fn the_repository_rules_need_a_root_manifest_with_a_workspace() {
     assert!(!Repository::is_workspace_root("[workspace.lints.rust]\n"));
     assert!(!Repository::is_workspace_root(""));
 }
+
+// The cases below were added after the mutation check of `a156f5c`.
+
+#[test]
+fn a_byte_order_mark_past_the_start_is_no_finding() {
+    for code in [
+        "// \u{feff}",
+        "/// A mark.\npub const MARK: &str = \"\u{feff}\";",
+    ] {
+        let probe = repository(&[("compiler/lib.rs", Some(&in_lib(code)))]);
+        assert_eq!(refusing(&probe), [""; 0], "{code:?}");
+    }
+}
+
+#[test]
+fn a_first_lines_finding_is_at_line_1() {
+    for text in ["\u{feff}//! The compiler.\n", "#! /*\n//! The compiler.\n"] {
+        let probe = repository(&[("compiler/lib.rs", Some(text))]);
+        assert_eq!(
+            places(&rules::read_as_rustc_reads_it(&probe)),
+            ["compiler/lib.rs:1"],
+            "{text:?}"
+        );
+    }
+}

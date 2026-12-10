@@ -255,3 +255,31 @@ fn a_name_that_is_not_utf8_is_refused_even_beside_the_name_it_reads_as() {
         ["a\u{fffd}.rs"]
     );
 }
+
+// The cases below were added after the mutation check of `a156f5c`.
+
+#[test]
+fn a_link_that_leads_nowhere_is_refused_whatever_its_name() {
+    let scratch = tree(&[("Cargo.toml", "")]);
+    scratch.link("x.txt", "nowhere.txt");
+    scratch.link(".cargo", "nowhere");
+
+    let repository = Repository::load(scratch.path());
+
+    assert_eq!(refused(&repository), [".cargo", "x.txt"]);
+    for finding in &repository.walk_findings {
+        assert!(finding.what.contains("symbolic link"), "{finding}");
+    }
+}
+
+#[test]
+fn a_name_that_is_not_utf8_is_refused_at_its_place_below_the_root() {
+    use std::os::unix::ffi::OsStrExt;
+    let scratch = tree(&[("Cargo.toml", ""), ("sub/dir/kept.rs", "//! Kept.\n")]);
+    let name = std::ffi::OsStr::from_bytes(b"a\xff.rs");
+    fs::write(scratch.join("sub/dir").join(name), "unsafe").expect("a name that is not UTF-8");
+
+    let repository = Repository::load(scratch.path());
+
+    assert_eq!(refused(&repository), ["sub/dir/a\u{fffd}.rs"]);
+}

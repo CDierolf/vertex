@@ -356,3 +356,19 @@ fn a_first_line_is_a_shebang_where_rustc_1_100_1_takes_it_as_one() {
         assert!(!is_shebang(source), "{source:?}");
     }
 }
+
+#[test]
+fn the_four_white_spaces_left_untested_make_no_shebang() {
+    // Added after the mutation check of `a156f5c`. Each was compiled by
+    // rustc 1.100.1, which took the line as an inner attribute: it warned of
+    // the unknown lint `x`, as it does for `#![allow(x)]`, and did not for
+    // a no-break space, which makes a shebang (`try-025c/gate3b/r5-shebang/`).
+    for source in [
+        "#!\u{b}[allow(x)]",
+        "#!\u{c}[allow(x)]",
+        "#!\u{2029}[allow(x)]",
+        "#!\u{200f}[allow(x)]",
+    ] {
+        assert!(!is_shebang(source), "{source:?}");
+    }
+}
