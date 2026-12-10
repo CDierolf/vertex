@@ -174,3 +174,88 @@ fn s3_a_project_table_is_refused() {
     )]);
     assert_eq!(refusing(&probe), ["item 3"]);
 }
+
+/// The command's manifest with `more` after its tables.
+fn command_with(more: &str) -> String {
+    format!(
+        "{COMMAND}\n[dependencies]\nvertex-compiler = {{ path = \"../../compiler\" }}\nvertex-xfsz = {{ path = \"xfsz\" }}\n{more}"
+    )
+}
+
+#[test]
+fn a_package_a_manifest_names_must_be_one_the_test_reads() {
+    // Found by the implementing step's survey of round four (m21 to m23 and
+    // m38): a dependency or a member under the root's `target/`, which the
+    // test does not read, passed while Cargo 1.100.1 compiled its `unsafe`
+    // block under its own lint table. The same for one outside the
+    // repository (m16 to m19). Each manifest named here is absent from the
+    // repository, as one under `target/`, `.git/` or outside is to the walk.
+    let probe = [("target/probe/src/lib.rs", "//! A probe.\n")];
+    for more in [
+        "probe = { path = \"../../target/probe\" }\n",
+        "probe = { path = \"/tmp/probe\" }\n",
+        "probe = { path = \"../../../probe\" }\n",
+        "probe = { path = 1 }\n",
+        "[dev-dependencies]\nprobe = { path = \"../../target/probe\" }\n",
+        "[build-dependencies]\nprobe = { path = \"../../target/probe\" }\n",
+        "[target.'cfg(unix)'.dependencies]\nprobe = { path = \"../../target/probe\" }\n",
+        "[target.'cfg(unix)'.dev-dependencies]\nprobe = { path = \"/tmp/probe\" }\n",
+    ] {
+        let manifest = command_with(more);
+        let mut changes = vec![("tools/cli/Cargo.toml", manifest.as_str())];
+        changes.extend(probe);
+        assert_eq!(refusing(&repository(&changes)), ["item 3"], "{more}");
+    }
+    for root in [
+        ROOT.replace(
+            "members = [\"compiler\", \"tools/cli\"]",
+            "members = [\"compiler\", \"tools/cli\", \"target/probe\"]",
+        ),
+        ROOT.replace(
+            "members = [\"compiler\", \"tools/cli\"]",
+            "members = [\"compiler\", \"tools/cli\", \"*/probe\"]",
+        ),
+        ROOT.replace(
+            "members = [\"compiler\", \"tools/cli\"]",
+            "members = [\"compiler\", \"tools/cli\"]\ndefault-members = [\"../probe\"]",
+        ),
+        format!("{ROOT}\n[workspace.dependencies]\nprobe = {{ path = \"target/probe\" }}\n"),
+        format!("{ROOT}\n[patch.crates-io]\nprobe = {{ path = \"/tmp/probe\" }}\n"),
+        format!("{ROOT}\n[replace]\n\"probe:0.1.0\" = {{ path = \"../probe\" }}\n"),
+    ] {
+        let mut changes = vec![("Cargo.toml", root.as_str())];
+        changes.extend(probe);
+        assert_eq!(refusing(&repository(&changes)), ["item 3"], "{root}");
+    }
+    let elsewhere = COMPILER.replace("[lib]", "workspace = \"/tmp/ws\"\n\n[lib]");
+    assert_eq!(
+        refusing(&repository(&[("compiler/Cargo.toml", &elsewhere)])),
+        ["item 3"]
+    );
+    // Paths that lead to a manifest the test reads pass, written as today's
+    // or otherwise.
+    for more in [
+        "",
+        "[dev-dependencies]\nvertex-compiler-again = { path = \"../../compiler/\", package = \"vertex-compiler\" }\n",
+        "[build-dependencies]\nprobe = { path = \"./../.././compiler\" }\n",
+    ] {
+        let manifest = command_with(more);
+        let probe = repository(&[("tools/cli/Cargo.toml", &manifest)]);
+        assert_eq!(refusing(&probe), [] as [&str; 0], "{more}");
+    }
+    let home = COMPILER.replace("[lib]", "workspace = \"..\"\n\n[lib]");
+    assert_eq!(
+        refusing(&repository(&[("compiler/Cargo.toml", &home)])),
+        [] as [&str; 0]
+    );
+    // Not closed: a dependency on a registry or a git repository names no
+    // path, and passes. `Cargo.lock` under `--locked` and review stop it.
+    for more in [
+        "libc = \"0.2\"\n",
+        "probe = { git = \"https://example.invalid/probe\" }\n",
+    ] {
+        let manifest = command_with(more);
+        let probe = repository(&[("tools/cli/Cargo.toml", &manifest)]);
+        assert_eq!(refusing(&probe), [] as [&str; 0], "{more}");
+    }
+}
