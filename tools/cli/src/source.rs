@@ -77,6 +77,7 @@ fn read_from(input: impl Read) -> io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::{Identity, READ_AT_MOST, read, read_from};
+    use crate::scratch::Scratch;
     use std::fs;
     use std::io::{self, Read};
     use std::os::unix::fs::{MetadataExt, symlink};
@@ -124,9 +125,8 @@ mod tests {
 
     #[test]
     fn the_identity_is_that_of_the_file_read_by_any_name() {
-        let directory =
-            std::env::temp_dir().join(format!("vertex-cli-unit-source-{}", std::process::id()));
-        fs::create_dir(&directory).expect("a fresh directory");
+        let scratch = Scratch::new("source");
+        let directory = &scratch.0;
         let path = directory.join("a.vtx");
         fs::write(&path, b"fn main").expect("a source");
         fs::hard_link(&path, directory.join("hard")).expect("a hard link");
@@ -147,7 +147,6 @@ mod tests {
             of("a.vtx")
         );
         assert_ne!(source.identity, of("other"));
-        fs::remove_dir_all(&directory).expect("removed");
     }
 
     /// An endless input that counts what is taken from it.

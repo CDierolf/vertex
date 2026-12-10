@@ -54,6 +54,8 @@ mod arguments;
 mod output;
 mod pipeline;
 mod report;
+#[cfg(test)]
+mod scratch;
 mod source;
 
 pub use pipeline::{Failure, Pipeline};

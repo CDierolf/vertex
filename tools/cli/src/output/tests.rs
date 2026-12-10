@@ -3,6 +3,7 @@
 //! before the rename: what it refuses (C8, C9) and what it lets through.
 
 use super::{Temporary, random_names, write};
+use crate::scratch::Scratch;
 use crate::source::Identity;
 use std::ffi::OsString;
 use std::fs;
@@ -10,40 +11,6 @@ use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::fs::{FileTypeExt, PermissionsExt, symlink};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-/// A fresh directory under the system temporary directory, removed when
-/// dropped.
-struct Scratch(PathBuf);
-
-impl Scratch {
-    fn new() -> Self {
-        static MADE: AtomicUsize = AtomicUsize::new(0);
-        let name = format!(
-            "vertex-cli-unit-{}-{}",
-            std::process::id(),
-            MADE.fetch_add(1, Ordering::Relaxed)
-        );
-        let path = std::env::temp_dir().join(name);
-        fs::create_dir(&path).expect("a fresh directory");
-        Self(path)
-    }
-
-    fn names(&self) -> Vec<OsString> {
-        let mut names: Vec<OsString> = fs::read_dir(&self.0)
-            .expect("the directory")
-            .map(|entry| entry.expect("an entry").file_name())
-            .collect();
-        names.sort();
-        names
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn named(names: &[&str]) -> impl Iterator<Item = OsString> {
     names
@@ -55,7 +22,7 @@ fn named(names: &[&str]) -> impl Iterator<Item = OsString> {
 
 #[test]
 fn a_link_planted_under_the_first_name_is_not_followed() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     let target = scratch.0.join("target");
     fs::write(&target, b"not to be touched").expect("a target");
     symlink(&target, scratch.0.join("first")).expect("a planted link");
@@ -73,7 +40,7 @@ fn a_link_planted_under_the_first_name_is_not_followed() {
 
 #[test]
 fn when_every_name_exists_nothing_is_created() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     fs::write(scratch.0.join("taken"), b"somebody's").expect("a file");
     let names = std::iter::repeat_with(|| OsString::from("taken"));
 
@@ -96,7 +63,7 @@ fn when_every_name_exists_nothing_is_created() {
 
 #[test]
 fn a_bounded_number_of_names_is_tried() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     let tried = std::cell::Cell::new(0);
     let names = std::iter::repeat_with(|| {
         tried.set(tried.get() + 1);
@@ -111,7 +78,7 @@ fn a_bounded_number_of_names_is_tried() {
 
 #[test]
 fn an_error_other_than_a_name_that_exists_ends_the_attempts_at_once() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     let locked = scratch.0.join("locked");
     fs::create_dir(&locked).expect("a directory");
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("chmod");
@@ -137,7 +104,7 @@ fn an_error_other_than_a_name_that_exists_ends_the_attempts_at_once() {
 
 #[test]
 fn the_temporary_file_is_removed_unless_it_is_kept() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
 
     drop(Temporary::create(&scratch.0, named(&["a"])).expect("created"));
     let mut kept = Temporary::create(&scratch.0, named(&["b"])).expect("created");
@@ -149,7 +116,7 @@ fn the_temporary_file_is_removed_unless_it_is_kept() {
 
 #[test]
 fn the_temporary_file_is_removed_when_a_panic_unwinds_past_it() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
 
     let unwound = std::panic::catch_unwind(|| {
         let _temporary = Temporary::create(&scratch.0, named(&["a"])).expect("created");
@@ -162,7 +129,7 @@ fn the_temporary_file_is_removed_when_a_panic_unwinds_past_it() {
 
 #[test]
 fn the_file_is_created_with_every_permission_the_umask_allows() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     let output = scratch.0.join("out");
 
     write(&output, b"\x7fELF", elsewhere()).expect("written");
@@ -186,7 +153,7 @@ fn an_output_that_names_no_file_creates_nothing() {
 
 #[test]
 fn a_failed_rename_leaves_no_temporary_file() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     fs::create_dir(scratch.0.join("out")).expect("a directory as the output");
 
     write(&scratch.0.join("out"), b"x", elsewhere())
@@ -200,7 +167,7 @@ fn a_rename_that_fails_leaves_no_temporary_file() {
     // Since C9 a directory is refused before the rename, so the case above
     // no longer reaches it. With nothing there, the look lets `out/`
     // through, and the rename of a regular file to it fails (ENOTDIR).
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
 
     let error = write(&scratch.0.join("out/"), b"x", elsewhere()).expect_err("a trailing slash");
 
@@ -250,7 +217,7 @@ fn pipe() -> (fs::File, PathBuf) {
 fn an_output_that_is_the_source_and_a_fifo_is_refused_as_the_source() {
     // C8 is decided before C9: what is both the source and not a regular
     // file is refused because it is the source.
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     let (source, path) = pipe();
     symlink(&path, scratch.0.join("out")).expect("a link");
     let identity = Identity::of(&source.metadata().expect("fstat"));
@@ -263,7 +230,7 @@ fn an_output_that_is_the_source_and_a_fifo_is_refused_as_the_source() {
 
 #[test]
 fn the_source_is_not_replaced_by_any_name_and_no_temporary_file_is_left() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     let source = scratch.0.join("a.vtx");
     fs::write(&source, b"fn main").expect("a source");
     fs::hard_link(&source, scratch.0.join("hard")).expect("a hard link");
@@ -286,7 +253,7 @@ fn the_source_is_not_replaced_by_any_name_and_no_temporary_file_is_left() {
 
 #[test]
 fn what_is_not_a_regular_file_is_not_replaced_directly_or_through_a_link() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     fs::create_dir(scratch.0.join("d")).expect("a directory");
     drop(UnixListener::bind(scratch.0.join("s")).expect("a socket"));
     symlink("d", scratch.0.join("to-d")).expect("a link");
@@ -319,7 +286,7 @@ fn what_is_not_a_regular_file_is_not_replaced_directly_or_through_a_link() {
 
 #[test]
 fn a_link_to_a_regular_file_or_to_nothing_is_replaced_itself() {
-    let scratch = Scratch::new();
+    let scratch = Scratch::new("output");
     fs::write(scratch.0.join("target"), b"kept").expect("a target");
     let cases = [
         ("to-file", "target"),
