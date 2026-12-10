@@ -3,12 +3,12 @@ Status: by answer. Each answer has its own status line, so that the two can be a
 - X1, what the specification says: Proposed.
 - X2, what the command does: Proposed.
 
-Date: 2026-12-10 (proposed)
+Date: 2026-12-10 (proposed; revised the same day, before review, to weigh option (g), which the coordinator asked for, and which became X2)
 Authors: Claude (Claude Code; implementer agent; task VTX-025)
 Reviewers: to be a Claude specification guardian agent and a Claude reviewer agent. Both are same-vendor agent reviews, not independent ones. None has reported yet.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
 - X1 adds specification text and changes what a conforming compiler may do: under the accepted text read literally, the command must exit with a status of section 6.3 in the cases below, and X1 lets it be ended by the operating system instead. It is the first row of that skill's table: a specification guardian's report of what changes for a user, a reviewer agent's approval, and a report to the owner, who may overrule it.
-- X2 adds no specification text. It chooses what this command does inside what X1 leaves open, and adds no ground of refusal. It is the second row: a specification guardian's verdict that it leaves the meaning of the language alone, and a reviewer agent's approval.
+- X2 adds no specification text. It chooses what this command does inside what X1 leaves open, and adds no ground of refusal. It is the second row: a specification guardian's verdict that it leaves the meaning of the language alone, and a reviewer agent's approval. The guardian is asked in particular whether X2's writer mode, which no user can reach, leaves section 6.1's command lines alone (see X2).
 
 Decision evidence (PR and reviewed SHA): none yet. The record is put forward as Proposed in a pull request of its own (the board's acceptance of VTX-025). Its acceptance, with X1's specification text, is a later pull request, and any code a third.
 
@@ -118,7 +118,7 @@ Run here under dash's `ulimit -f`, each over an existing output `prog`, with `TM
 | gcc 15.2.0 with GNU ld 2.46 | 8 (4 KiB) | ld ended; "collect2: fatal error: ld terminated with signal 25 [File size limit exceeded]", exit 1; **`prog` replaced by 848 bytes of partial output** | "final link failed: File too large", exit 1; **`prog` gone** |
 | rustc 1.100.1 | 0, 1 and 8 | rustc itself ended, 153; `prog` unchanged; its object file `prog.hello.<hash>-cgu.0.rcgu.o` left beside it, cut at the limit | "rustc-LLVM ERROR: IO failure on output stream: File too large", exit 101; the object file left |
 
-gcc's driver survives only because the processes that write are its children; neither compiler ignores the signal in the process that writes. GNU ld destroys the previous output under the limit, which O2 forbids `vertex` to do and which it does not do.
+gcc's driver survives only because the processes that write are its children, which is option (g) below; neither compiler ignores the signal in the process that writes. GNU ld destroys the previous output under the limit, which O2 forbids `vertex` to do and which it does not do.
 
 ### A related case outside this task: the generated program's trap
 A program built by `vertex` that traps writes its message to descriptor 2 and exits 70. Section 5.2 (ADR-0005 T1) calls the status "the guarantee". Its trap blocks SIGPIPE, and nothing else. `return 1 / 0` built and run:
@@ -202,12 +202,73 @@ The command treats a write cut short as a failure and does not make the next one
 - A short write has other causes that a retry gets past, such as a write over the kernel's largest single transfer (about 2 GiB), or a file system that writes in pieces. Not retrying would turn those into failures that are not failures, against requirement 5, unless the rule is kept to the limit, which needs (b)'s look.
 - Limitation it leaves: as (d), for writes that start at or past the limit (limit 0 included) and for files opened for appending or at an offset at or past it.
 
-### (f) X1 and X2: (d)'s text in the specification, and (b) in the command
-The specification says what (d) says. The command looks before each write, as (b) does, and makes no write that starts at or past the limit it sees. That gives what (e) gives without (e)'s false failures: a write that starts below the limit is made, the kernel cuts it, and the next is not made.
+### (f) Look before each write, and make none that starts at or past the limit
+This is (b) made complete, and was this record's X2 in its first revision. The command looks before each write to a regular file, as (b) does, and makes no write that starts at or past the limit it sees. That gives what (e) gives without (e)'s false failures: a write that starts below the limit is made, the kernel cuts it, and the next is not made.
 - Every case of the tables above that does not involve a second process or a missing `/proc` then takes the "ignored" column, apart from the wording of the line.
 - No new status, no `unsafe`, no crate, no second program.
 - The cost of the look was not measurable in the prototype.
-- Limitation it leaves: as (d), for the three cases of (b) only.
+- It predicts the kernel's answer instead of hearing it. Where another process changes the limit or the file between the look and the write, the prediction can be wrong both ways: the write is ended, or, if the limit is raised or the file shrunk meanwhile, a write that would have fitted is refused, against requirement 5.
+- Limitation it leaves: as (d), for the three cases of (b).
+
+### (g) A child process makes every write to a regular file
+The process that decides the status never writes a regular file itself. The idea is gcc's: its driver survives the limit because the processes that write are its children (see "What other compilers do"), and the coordinator asked for it to be weighed.
+
+For each write to a regular file, the command starts a child, which is the same executable run again through `/proc/self/exe`, with the file as its standard output and a pipe as its standard input. It writes the bytes into the pipe and reads the child's `ExitStatus`:
+- **The child exits 0**: the bytes are written.
+- **The child was ended by a signal** (`ExitStatusExt::signal`), SIGXFSZ or any other: the write was not made. `build` removes its temporary file and exits 2; `--help` exits 2; for standard error the lines are lost and the status is the source's (C13).
+- **The child exits otherwise**: it failed with an error it reports on its own standard error, a pipe to the parent, such as `EFBIG` when SIGXFSZ is ignored or `ENOSPC`. That is treated as a failed write, as today.
+
+Which writes go through a child:
+- `build` always writes its temporary file this way. The parent creates the file (`O_CREAT|O_EXCL`), which no limit on size refuses, and gives it to the child. The parent then flushes it, looks (C8, C9, C18) and renames, as today.
+- Standard output and standard error go through a child only when they are regular files: a duplicate of the descriptor is examined with `fstat`. A pipe, a terminal or `/dev/null` is written as today.
+
+**The safe prototype** (`std::process::Command`, `Stdio`, `ExitStatusExt`, `std::os::unix::process::parent_id`; no `unsafe`, no crate), each case under dash with SIGXFSZ at its default:
+
+| Case | Status | What is left |
+| --- | --- | --- |
+| a 739-byte build, `ulimit -f 0` | 2, "the writer was ended by SIGXFSZ" | the temporary file, 0 bytes, which the command would remove; no output |
+| the same, `ulimit -f 1` (512 bytes) | 2 | the temporary file, 512 bytes, which the command would remove |
+| the same, `ulimit -f 2` (1,024 bytes) | 0 | the 739-byte output |
+| the build, `ulimit -f 0` and `2>err.txt` | 2 | `err.txt` empty: the parent's own line went through a child, which was ended, and the line was lost |
+| 50 diagnostics to `2>err.txt`, `ulimit -f 0` and `ulimit -f 1` | 1 and 1 | `err.txt` 0 and 512 bytes |
+| the usage to `>usage.txt`, `ulimit -f 0` | 2 | `usage.txt` empty |
+| the usage to `>>big.txt` at its limit | 2 | `big.txt` unchanged |
+| the usage, `>usage.txt 2>err.txt`, `ulimit -f 0` | 2 | both empty |
+| a build with no limit, and `prlimit --fsize=0` on the parent during a one-second pause before the child starts | 2 | the temporary file, 0 bytes, which the command would remove |
+| the build, `ulimit -p 1` and `ulimit -f 1` | 153 | no child could start (`EAGAIN`), so the parent wrote itself, as today, and was ended; a 512-byte temporary file left |
+| the build with SIGXFSZ ignored, `ulimit -f 0` | 2, "File too large (os error 27)", from the child's `EFBIG` | as above |
+
+The prototype moves its temporary file aside where the command would remove it, since nothing was deleted in these runs. The `prlimit` row is the case that defeated (b) and (f): with no look, there is nothing for a change of the limit to make wrong.
+
+**What it costs:**
+- **One more process start for every `build`**, and for `check`, `--help` or a usage error only when they write to a regular file. The prototype took 0.68 to 0.72 s for 500 builds written by a child, against 0.33 to 0.34 s for 500 written by itself: about 0.7 ms more for each. The real command's debug build starts in about 0.86 ms (`vertex --help >/dev/null`, 0.43 to 0.45 s for 500), and a whole `vertex build factorial.vtx` takes about 1.06 ms (0.53 to 0.54 s for 500). So the child would add somewhat less than one start of the command to each build: roughly two-thirds again for the smallest programs, and a constant that larger programs hide.
+- **Memory**: the child is a second process. The prototype reads the whole executable before writing it; the command would copy it through a small buffer.
+- **Code**: a writer mode, a function that starts the child and reads what became of it, and every writer of a regular file routed through it: the temporary file, the usage and the lines of standard error. That is of the order of (f)'s code. It is deterministic to test, since what is tested is what the kernel did to the child.
+
+**What it depends on:**
+- **`/proc`.** The child is `/proc/self/exe`, which names the file that is running even if the path it was started by now names another file, or none. That is how the link works; neither case was tried. `std::env::current_exe` reads the same link and would add nothing. `argv[0]` is the caller's and may name another program, so it is not used. Without `/proc` there is no child, and the parent writes itself, as today.
+- **A process to start.** A limit on processes or memory that refuses the child leaves the parent writing itself, as today: the `ulimit -p 1` row. In the command, the worker thread counts against the same limit on processes and starts first. So the child is refused, rather than the thread with status 3 (C12), only when the limit is reached by exactly that one process.
+- **A writer mode that section 6.1 does not have.** The child must know that it is a writer. An argument cannot say so, since every command line that is not of the two forms is a usage error (C4). So the mode is chosen by an environment variable holding the parent's process number, and it is taken only when all three of these hold:
+  - the command line has no words, `vertex` alone, which is otherwise a usage error;
+  - the variable names the parent (`parent_id`);
+  - the parent runs the same file as the child, the same device and inode of `/proc/self/exe` and `/proc/<parent>/exe`.
+
+  No user can meet the third except by being the command. In the prototype, the variable set by hand gave the ordinary result in each case tried:
+  - with a command line of a form: status 0;
+  - with no words and a wrong number: the usage error, status 2;
+  - with no words and the number of the real parent, a shell, which fails only the third condition: the usage error, status 2.
+
+  With that guard the mode is not an interface of the command, and no text of section 6.1 changes; the guardian is asked to confirm it (see "Decision authority").
+- **The parent's own lines on standard error** go through a child when standard error is a regular file, like every other line. When that child is ended, the line is lost and the status stands (C13), as the rows with `2>err.txt` show.
+- **Two writes that would still be the parent's own**:
+  - an internal error's line, written from the panic hook, which should not start a process;
+  - what the Rust runtime writes to descriptor 2 by itself when it aborts.
+
+  Both are failures whose status is 3 or unspecified (C12), never 0 or 1. Under a standard error at its limit they could end the process, with no status.
+
+**Security**: the child is the command's own file, not another program, unlike (a2). The bytes pass through a pipe that only the two processes hold, and every other descriptor the command opens is closed on `exec`.
+
+Limitation it leaves: as (d), only where no child can be started (no `/proc`, a limit on processes or memory that refuses it) and for the two writes the parent still makes itself.
 
 ## The answers
 Each is weighed as above. The specification text is quoted exactly, as it would be applied in the commit that accepts X1.
@@ -219,9 +280,12 @@ Each is weighed as above. The specification text is quoted exactly, as it would 
 
 **Answer: yes, and the specification says so** (option (d)'s text, with or without X2). The two outcomes are named, O2 is restated for both, and which one happens is left open.
 
-**Why not require status 2 always**, which is what (a) would give:
-- A compiler built as requirement 3 requires cannot promise it. The only safe way, (a2), falls back to today's behaviour wherever `/bin/sh` or `/proc` is missing.
-- Even where it works, (a2) costs a second program on every run, about 1.1 ms each time, and a dependency outside the project.
+**Why not require status 2 always**, which is what (a1) would give:
+- A compiler built as requirement 3 requires cannot promise it. Two safe ways come close, and neither closes the case:
+  - (a2) falls back to today's behaviour wherever `/bin/sh` or `/proc` is missing;
+  - (g), which X2 takes, falls back wherever `/proc` is missing or no process can be started, and leaves two writes that the parent still makes itself.
+
+  Requiring status 2 would make this command depart from the text in exactly those cases.
 - Correctness, the first priority, is not at stake in the cases left open. No output is damaged (requirement 1), and no status 0 or 1 is claimed for an output or usage that was not written (requirement 2). What is lost is the meaning of a failing status (153 rather than 1 or 2) and a temporary file.
 
 **Why not leave the text as it is**: then whether the command departs from C2, C13 and row 2 under a file-size limit rests on a reading, and requirement 4 asks for the text to say it.
@@ -257,31 +321,47 @@ The paragraph says "regular files" because only regular files were seen to be li
 ### X2 — What the command does
 **Status:** Proposed. Second row: no specification text, and no ground of refusal added. Its status 2 is row 2's, for an output or a usage that cannot be written, and on standard error it keeps C13. It changes the command, so under the board's acceptance it is not implemented before it is accepted, and no conformance fixture relies on it.
 
-**Question.** Within what X1 leaves open, should this command avoid being ended where it can, without `unsafe`?
+**Question.** Within what X1 leaves open, should this command avoid being ended where it can, without `unsafe`, and how?
 
-**Answer: yes, by looking before each write** (options (b) and (f)). Before a write to a regular file, the command reads the soft limit on file size from `/proc/self/limits`, and the position the write will start at:
-- for the temporary file, the number of bytes already written to it;
-- for standard output and standard error, the file's offset, or its size if it was opened for appending, from a duplicate of the descriptor and `/proc/self/fdinfo`.
+**Answer: yes, by having a child process make every write to a regular file** (option (g)). The process that decides the status never writes a regular file itself:
+- **`build`**: the parent creates the temporary file, and a child writes the executable to it.
+  - If the child is ended by a signal or fails: status 2 after the four phases and after code generation (C16), with `vertex: <output>: cannot write the output: <reason>`, and the temporary file removed. The wording is not normative (C5).
+  - If it exits 0: the parent flushes the file, looks (C8, C9, C18) and renames, as today.
+- **`--help` and `-h`, with standard output a regular file**: a child writes the usage. If it is ended or fails: status 2.
+- **Standard error a regular file**: a child writes the lines, the parent's own lines included (a usage error, an unreadable source, an output that cannot be written). If it is ended or fails, what it did not write is lost, and the status is unchanged (C13).
+- **Not a regular file** (a pipe, a FIFO, a terminal, `/dev/null`): the parent writes, as today.
+- **No child can be started** (no `/proc`, a limit on processes or memory that refuses it): the parent writes itself, as today.
+- **The writer mode** is chosen as (g) describes, and no user can reach it.
 
-It makes no write that starts at or past that limit:
-- **`build`**: if the executable is longer than the limit, status 2 after the four phases and after code generation (C16), before the temporary file is created, with `vertex: <output>: cannot write the output: <reason>`. The wording is not normative (C5). If a later write would start at or past the limit, the same status, and the temporary file is removed.
-- **`--help` and `-h`**: if the usage would pass the limit from where it starts, status 2 and nothing written.
-- **Standard error**: what fits below the limit is written and the rest is lost, with the status unchanged (C13). The kernel cuts the write that reaches the limit, and the next is not made.
-- **Not a regular file** (a pipe, a FIFO, a terminal, `/dev/null`): no look.
-- **The look cannot be made** (`/proc` missing or unreadable, a line that cannot be parsed): the write is made as today.
+**Why (g) and not (f)**, by `PILLARS.md`'s order:
+- **Security and correctness.** (g) hears what the kernel did to the write instead of predicting it.
+  - It covers the two cases (f) leaves that need another process: a limit lowered, and a file appended to by another process, between a look and a write. The `prlimit` row of (g) is that case.
+  - It never refuses a write that would have fitted (requirement 5), which (f) can when another process raises the limit or shrinks the file.
+  - What (g) leaves is a child that cannot be started, where the command is as today, and two writes of the parent's own whose status is 3 or unspecified, never 0 or 1. Neither option works without `/proc`.
+- **Performance.** (f) costs nothing measurable; (g) costs about 0.7 ms for each build, measured. `PILLARS.md` says never to sacrifice security or correctness knowingly for speed, so that cost does not decide between them. It is constant for each build, and larger programs hide it.
+- **Developer experience.** The same for both: status 2 and a line.
+- **Reliability and maintainability.** The code is of the same order.
+  - (g) adds a writer mode that no user can reach and a second process to reason about. Its cases are deterministic to test.
+  - (f) adds the parsing of two files of `/proc` and a prediction whose failures can be shown only with a pause put in for the test.
+- **Independence.** The same for both: Linux's `/proc`, and no other program, unlike (a2).
 
 What a user would see change:
 - `build` under a limit smaller than the executable: status 2 and a line, and no temporary file, where today it is ended (153) and leaves one.
 - `--help >file` under a limit the usage would pass, `>>file` past it included: status 2, where today it is ended.
-- `check`, `build` and a usage error with standard error a file at its limit: their own status, with the lines beyond the limit lost, where today they are ended.
-- Nothing changes with no limit, or with standard error, standard output and the output's directory below it.
+- `check`, `build` and a usage error with standard error a file at its limit: their own status, with what does not fit lost, where today they are ended.
+- Every `build` starts one more process, about 0.7 ms with the prototype. `check` and `--help` start one only when they write to a regular file.
+- Nothing else changes with no limit.
 
-What it does not catch, and why: the three cases of (b), which need another process or a missing `/proc`. Those are the cases X1 leaves open and the limitation statement names.
+What it does not catch, and why:
+- **No child can be started**: no `/proc`, or a limit on processes or memory that refuses it. The command is then as today.
+- **The two writes of the parent's own**: an internal error's line, from the panic hook, and the Rust runtime's message when it aborts.
+
+Those are the cases X1 leaves open that this command can meet, and the limitation statement names them.
 
 **What would change it:**
-- A measurement in the real command showing that the look costs something in an ordinary `build` or `check`. The prototype could not measure it against the time a process takes to start.
-- A finding that reading `/proc` misbehaves somewhere the command must run.
-- A judgment by the guardian or the reviewer that narrowing the case is not worth the code. Then X1 alone, and (d)'s limitation statement.
+- **A measurement in the real command showing that the child's cost matters** for the builds the project cares about. Then (f); or (g) only when a limit is in force at a look, which keeps (f)'s free ordinary case at the price of one race (a limit put on the process while it writes) and of the code of both.
+- **The guardian finding that the writer mode is an interface of section 6.1.** Then the mode needs specification text of its own, or (f).
+- **An accepted decision that allows one `unsafe` call in the command.** Then (a1), and X2 is withdrawn.
 
 **Specification text.** None.
 
@@ -290,9 +370,11 @@ VTX-011 carries one of these into the evidence for the release gate, by what is 
 
 **If X1 and X2 are accepted and X2 is implemented:**
 
-> Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`), the `vertex` command of v0.1 refuses with status 2, before writing, an executable or a `--help` usage that would pass the limit, and writes standard error only up to the limit, keeping its status. It can still be ended by the signal SIGXFSZ, which a shell reports as status 153, with none of the statuses of section 6.3, in three cases: when `/proc/self/limits` or `/proc/self/fdinfo` cannot be read; when another process lowers the limit while the command writes; and when another process extends a file that the command appends to between its look and its write. The output path is never damaged. When `build` is ended, a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` may remain in the output's directory, with the output's mode and at most the limit's size. It is a cut-off executable that `file` describes as a complete one, it is not removed by later builds, and it may be deleted. A parent that ignores SIGXFSZ (in a shell, `trap '' XFSZ` before running `vertex`) gives the usual status in every case.
+> Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`), the `vertex` command of v0.1 gives status 2 when an executable or a `--help` usage cannot be written within the limit, removing the temporary file of `build`, and keeps its usual status when only standard error is limited, losing what does not fit. It does so by having a second process make each write to a regular file. It can still be ended by the signal SIGXFSZ, which a shell reports as status 153, with none of the statuses of section 6.3, in two cases: when it cannot start that process (`/proc` not mounted, or a limit on processes or memory that refuses it), and when the line of an internal error, or a message of the Rust runtime as it aborts, is written to a standard error file at its limit. The output path is never damaged. When `build` is ended, a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` may remain in the output's directory, with the output's mode and at most the limit's size. It is a cut-off executable that `file` describes as a complete one, it is not removed by later builds, and it may be deleted. A parent that ignores SIGXFSZ (in a shell, `trap '' XFSZ` before running `vertex`) gives the usual status in every case.
 
 **If X1 is accepted and X2 is not**, or X2 is not implemented: option (d)'s statement above.
+
+**If X2 is replaced by (f)**, the look of the first revision: (d)'s statement, said of the three cases of (b) only.
 
 **If X1 is rejected:** the command is as (d) describes or as X2 makes it. Under the first reading of "What the accepted text says", each 153 in the tables is then a departure of the command from sections 6.1 and 6.3 that conformance does not test. The statement for VTX-011 is (d)'s or the one above, with that sentence added.
 
@@ -320,13 +402,17 @@ Under the board's acceptance of VTX-025, the record merges as Proposed, then its
   13. `check bad.vtx 2>>err`, `err` already at the limit: status 1, `err` unchanged. Today 153.
   14. `build a.vtx -o out 2>err` under limit 0: status 2, `out` unchanged, no temporary file, `err` empty. Today 153 and a 0-byte temporary file.
 - **Unchanged**: `output.rs::a_write_that_fails_leaves_the_old_output_and_no_temporary_file` and `help.rs::a_usage_that_cannot_be_written_to_a_file_is_status_2`, which ignore SIGXFSZ, keep passing.
-- **Unit tests, written by hand**:
-  - reading `/proc/self/limits` texts: `unlimited`, a number, a missing line, a line that cannot be parsed (the last two: no look);
-  - the append flag of `/proc/self/fdinfo` texts;
-  - the decision "start + length > limit", with the largest values and no overflow;
-  - a writer that makes no write starting at or past the limit, given a writer that cuts writes short as the kernel does.
-- **What no test covers**: the three cases left open. They can be produced only with a pause put between the look and the write for the test, which the handoff must say if it does it.
-- **Measured**: the time of `check` and `build` on a small source with and without the look, at three sizes a factor of four apart, as `.claude/skills/vertex-task/SKILL.md` asks.
+- **The writer mode cannot be reached by a user.** These pass today, since there is no such mode, and must keep passing:
+  15. the mode's variable set by hand, to the number of the real parent (the shell), with `vertex` and no words: the usage error, status 2;
+  16. the same variable with a command line of each form: the ordinary result.
+- **A limit on the parent alone.** A build started with no limit, whose limit `prlimit --pid` lowers to 0 before its child starts, gives status 2. It needs a pause the command does not have, so it is a test only if the implementation offers a seam for it, as `Pipeline` is for internal errors; otherwise the handoff says it was shown on the prototype only.
+- **Unit tests, written by hand**: what becomes of a child, from a stand-in writer:
+  - one that exits 0: written;
+  - one ended by SIGXFSZ, and one ended by another signal: the write failed, and the line names the signal;
+  - one that exits 2 with a message: the write failed with that message;
+  - one that cannot be started: the parent writes itself.
+- **What no test covers**: a missing `/proc`, and a limit on processes that refuses the child but not the worker thread. The first needs root or a namespace; the second a limit met by exactly one process.
+- **Measured**: the time of `build`, and of `check` with standard error a file, with and without the child, on sources at three sizes a factor of four apart, as `.claude/skills/vertex-task/SKILL.md` asks; and the peak memory of the two processes together.
 
 `ulimit -f` counts 512-byte blocks in dash. From memory and not checked here, bash run as `sh` counts 512-byte blocks too, and bash run as `bash` counts 1,024 (observed). A test that depends on the unit should use limit 0, a size that is a whole number of 512-byte blocks, or `prlimit`. Whether `prlimit` is installed on the CI runners was not checked.
 
@@ -347,9 +433,11 @@ Each amendment is in force once its answer is accepted, and not before. None of 
 
 ## Consequences and risks
 - **The specification admits an outcome outside the four statuses** for one named limit. It already admits one for memory (C12, "not specified"), and for a signal in O2. A user who sets `ulimit -f` must read 153 as "ended by the limit".
-- **The leftover temporary file** stays possible under X1, and under X2 only in the three cases. C10 keeps its name not normative. Its "what would change it" names exactly this: "reports of leftover files that users cannot attribute, including the file a SIGXFSZ leaves behind".
-- **X2 makes the command read `/proc`** on every write to a regular file. On Linux, the only target, that is safe code. Where `/proc` is missing the command is as today, not worse.
-- **X2 can refuse a write that would have fitted** only if another process raises the limit, or shrinks a file the command appends to, between the look and the write. Requirement 5 is kept in every case without a second process.
+- **The leftover temporary file** stays possible under X1, and under X2 only where no child can be started. C10 keeps its name not normative. Its "what would change it" names exactly this: "reports of leftover files that users cannot attribute, including the file a SIGXFSZ leaves behind".
+- **X2 starts a second process for every `build`**, about 0.7 ms each in the prototype, and for `check` and `--help` when they write to a regular file. The real command's cost is to be measured by the implementing step. If it matters, "What would change it" under X2 says what follows.
+- **X2 gives the command a writer mode** chosen by an environment variable and guarded so that only the command can reach it. It is an internal interface that a later change could widen by mistake, and test 15 and 16 of "Follow-up" 2 keep it closed.
+- **X2 runs `/proc/self/exe`**, so the command depends on `/proc` to avoid the signal. On Linux, the only target, that is safe code. Where `/proc` is missing the command is as today, not worse.
+- **X2 never refuses a write that would have fitted**, since it predicts nothing: requirement 5 holds in every case.
 - **The generated program's trap** has the same exposure (follow-up 3). Until that is decided, a trapping program with standard error a file at its limit is ended by SIGXFSZ.
 - **Not established:**
   - Nothing was run as root.
@@ -358,6 +446,7 @@ Each amendment is in force once its answer is accepted, and not before. None of 
   - A blocked SIGXFSZ, as opposed to an ignored one, was not tried.
   - Other shells than dash and bash were not tried.
   - The leftover temporary file was not run.
+  - X2's cost was measured on the prototype, not on the command. Running `/proc/self/exe` after the command's file has been replaced or deleted was not tried.
 
 ## Validation
 For the record as proposed: it changes no code and no specification text, and `orchestration/checks.sh` passes. Its facts are the runs of "Context", whose scripts and outputs the handoff of VTX-025 lists.
@@ -367,4 +456,9 @@ For the acceptance of X1: the specification gains exactly the three texts quoted
 For X2's implementation: the tests of "Follow-up" 2, each shown to fail without the change, and the measurement it names.
 
 ## Review
-None yet. Each report, with what each revision changed for each finding, goes here.
+No agent has reported yet. Each report, with what each revision changed for each finding, goes here.
+
+**Before review, at `1a1ea29`**, the coordinator read the first revision and asked for an option it did not weigh: that the process deciding the status never writes a regular file itself. That revision's X1 said that (a2) was "the only safe way" to approach status 2 always, which was wrong. This revision:
+- adds that option as (g), with a safe prototype run under limits 0 and 512 bytes, the `prlimit` race, a limit on processes and an ignored SIGXFSZ, and its cost measured on 500 starts;
+- makes it X2, in place of the look, which stays as option (f) with the reason it is not taken;
+- corrects X1's reason accordingly, and the limitation statement, the tests of "Follow-up" 2 and "Consequences and risks" to match.
