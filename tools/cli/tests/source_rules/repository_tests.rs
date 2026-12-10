@@ -133,3 +133,94 @@ fn a_directory_that_cannot_be_read_is_a_finding() {
         .collect();
     assert_eq!(places, ["locked"]);
 }
+
+// The cases below were added after the mutation check of pull request #61:
+// each fails on a mutation of the walk that the cases above let through.
+
+/// The places of the walk's findings, sorted.
+fn refused(repository: &Repository) -> Vec<String> {
+    let mut places: Vec<String> = repository
+        .walk_findings
+        .iter()
+        .map(|finding| finding.place.clone())
+        .collect();
+    places.sort_unstable();
+    places
+}
+
+#[test]
+fn only_files_named_rs_and_cargo_toml_are_read() {
+    let scratch = tree(&[
+        ("Cargo.toml", "[workspace]\n"),
+        ("librs", "unsafe"),
+        ("a/xrs", "unsafe"),
+        ("a/fooCargo.toml", "[package]\n"),
+        ("a/Cargo.toml.txt", "[package]\n"),
+        ("a/b.rs", "pub fn f() {}\n"),
+    ]);
+
+    let repository = Repository::load(scratch.path());
+
+    let sources: Vec<&str> = repository.sources.keys().map(String::as_str).collect();
+    assert_eq!(sources, ["a/b.rs"]);
+    let manifests: Vec<&str> = repository.manifests.keys().map(String::as_str).collect();
+    assert_eq!(manifests, ["Cargo.toml"]);
+    assert!(repository.paths.contains("librs"));
+}
+
+#[test]
+fn a_link_into_the_roots_git_or_target_is_refused_and_one_to_a_directory_is_not_followed() {
+    let scratch = tree(&[
+        ("Cargo.toml", ""),
+        ("b/inner.rs", "unsafe"),
+        ("target/t.rs", ""),
+        (".git/g.rs", ""),
+    ]);
+    scratch.directory("a");
+    scratch.link("a/built.rs", "../target/t.rs");
+    scratch.link("a/kept.rs", "../.git/g.rs");
+    scratch.link("a/dir.rs", "../b");
+    scratch.link("a/Cargo.toml", "../b");
+
+    let repository = Repository::load(scratch.path());
+
+    assert_eq!(refused(&repository), ["a/built.rs", "a/kept.rs"]);
+    let sources: Vec<&str> = repository.sources.keys().map(String::as_str).collect();
+    assert_eq!(sources, ["b/inner.rs"]);
+    assert!(repository.manifests.keys().all(|path| path == "Cargo.toml"));
+}
+
+#[test]
+fn a_file_that_cannot_be_read_or_examined_is_a_finding() {
+    let scratch = tree(&[
+        ("Cargo.toml", ""),
+        ("closed.rs", "unsafe"),
+        ("listed/x.rs", "unsafe"),
+    ]);
+    if !permissions_are_enforced(&scratch) {
+        return;
+    }
+    fs::set_permissions(scratch.join("closed.rs"), fs::Permissions::from_mode(0o000))
+        .expect("chmod");
+    // Listed but not searchable: its names can be read, its entries not
+    // examined.
+    fs::set_permissions(scratch.join("listed"), fs::Permissions::from_mode(0o444)).expect("chmod");
+
+    let repository = Repository::load(scratch.path());
+
+    fs::set_permissions(scratch.join("listed"), fs::Permissions::from_mode(0o755))
+        .expect("chmod back");
+    assert_eq!(refused(&repository), ["closed.rs", "listed/x.rs"]);
+    assert!(repository.sources.is_empty(), "{:?}", repository.sources);
+}
+
+#[test]
+fn a_root_that_cannot_be_resolved_is_a_finding() {
+    let scratch = Scratch::new();
+    let missing = scratch.join("no such directory");
+
+    let repository = Repository::load(&missing);
+
+    assert_eq!(repository.walk_findings.len(), 1);
+    assert_eq!(repository.walk_findings[0].place, "");
+}

@@ -7,12 +7,12 @@ use super::pinned::PINNED;
 use super::repository::Repository;
 use super::rules;
 
-const ROOT: &str = "[workspace]\nmembers = [\"compiler\", \"tools/cli\"]\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\nmissing_docs = \"warn\"\n\n[workspace.lints.clippy]\ntodo = \"warn\"\n";
+pub(super) const ROOT: &str = "[workspace]\nmembers = [\"compiler\", \"tools/cli\"]\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\nmissing_docs = \"warn\"\n\n[workspace.lints.clippy]\ntodo = \"warn\"\n";
 const COMPILER: &str = "[package]\nname = \"vertex-compiler\"\n\n[lints]\nworkspace = true\n";
-const COMMAND: &str = "[package]\nname = \"vertex-cli\"\n\n[[bin]]\nname = \"vertex\"\npath = \"src/main.rs\"\n\n[lints]\nworkspace = true\n";
+pub(super) const COMMAND: &str = "[package]\nname = \"vertex-cli\"\n\n[[bin]]\nname = \"vertex\"\npath = \"src/main.rs\"\n\n[lints]\nworkspace = true\n";
 const XFSZ: &str = "[package]\nname = \"vertex-xfsz\"\n\n[lints.rust]\nunsafe_code = \"deny\"\nmissing_docs = \"warn\"\n\n[lints.clippy]\ntodo = \"warn\"\n";
 const LIB: &str = "//! The compiler.\n\n/// A function.\npub fn f() {}\n";
-const MAIN: &str = "//! The command.\n\nuse std::process::ExitCode;\n\nfn main() -> ExitCode {\n    vertex_xfsz::ignore_file_size_signal();\n    ExitCode::SUCCESS\n}\n";
+pub(super) const MAIN: &str = "//! The command.\n\nuse std::process::ExitCode;\n\nfn main() -> ExitCode {\n    vertex_xfsz::ignore_file_size_signal();\n    ExitCode::SUCCESS\n}\n";
 
 type Rule = fn(&Repository) -> Vec<Finding>;
 
@@ -29,7 +29,7 @@ const RULES: [(&str, Rule); 7] = [
 
 /// The repository that keeps every rule, with `changes` made to it: each
 /// a path and its new text, or `None` to take the file away.
-fn repository(changes: &[(&str, Option<&str>)]) -> Repository {
+pub(super) fn repository(changes: &[(&str, Option<&str>)]) -> Repository {
     let mut files = vec![
         ("Cargo.toml", ROOT.to_owned()),
         ("compiler/Cargo.toml", COMPILER.to_owned()),
@@ -53,7 +53,7 @@ fn repository(changes: &[(&str, Option<&str>)]) -> Repository {
 }
 
 /// The names of the rules that find something in `repository`.
-fn refusing(repository: &Repository) -> Vec<&'static str> {
+pub(super) fn refusing(repository: &Repository) -> Vec<&'static str> {
     RULES
         .iter()
         .filter(|(_, rule)| !rule(repository).is_empty())
@@ -62,7 +62,7 @@ fn refusing(repository: &Repository) -> Vec<&'static str> {
 }
 
 /// `compiler/lib.rs` with `code` added at its end.
-fn in_lib(code: &str) -> String {
+pub(super) fn in_lib(code: &str) -> String {
     format!("{LIB}{code}\n")
 }
 

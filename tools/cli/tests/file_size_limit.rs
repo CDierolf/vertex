@@ -59,19 +59,32 @@ fn mask_of(status: &str, field: &str) -> Option<u64> {
 /// test harness starts a thread; a run read `fffffffffffbfeff` there.
 const OWN_STATUS: &str = "/proc/thread-self/status";
 
+/// Why SIGXFSZ is not at its default in `status`, the text of a
+/// `/proc/.../status`, if it is not: bit 24 of `SigIgn` or of `SigBlk` set,
+/// or either line missing.
+fn sigxfsz_not_at_its_default(status: &str) -> Option<String> {
+    ["SigIgn", "SigBlk"]
+        .iter()
+        .find_map(|field| match mask_of(status, field) {
+            None => Some(format!("no {field} line")),
+            Some(mask) if mask & SIGXFSZ_BIT != 0 => {
+                Some(format!("SIGXFSZ in {field} ({mask:016x})"))
+            }
+            Some(_) => None,
+        })
+}
+
 /// Fails the test, saying why, if this process ignores SIGXFSZ or this
-/// thread blocks it.
+/// thread blocks it. Which file it reads ([`OWN_STATUS`]) no test can check
+/// in place: only a runner that blocks the signal in some thread shows it.
 fn require_sigxfsz_at_its_default() {
     let status = fs::read_to_string(OWN_STATUS)
         .unwrap_or_else(|error| panic!("{OWN_STATUS}, to check SIGXFSZ: {error}"));
-    for field in ["SigIgn", "SigBlk"] {
-        let mask = mask_of(&status, field)
-            .unwrap_or_else(|| panic!("no {field} in {OWN_STATUS}: {status}"));
-        assert!(
-            mask & SIGXFSZ_BIT == 0,
-            "this test process has SIGXFSZ in {field} ({mask:016x}); the command started from \
-             it would not be ended by the signal even without ADR-0011's change, so this test \
-             would prove nothing: run it where SIGXFSZ is neither ignored nor blocked"
+    if let Some(why) = sigxfsz_not_at_its_default(&status) {
+        panic!(
+            "{why} in {OWN_STATUS}; the command started from this test would not be ended by \
+             the signal even without ADR-0011's change, so the test would prove nothing: run it \
+             where SIGXFSZ is neither ignored nor blocked"
         );
     }
 }
@@ -407,6 +420,19 @@ fn test_11_a_usage_error_with_standard_error_a_file_under_limit_0_is_status_2() 
 }
 
 #[test]
+fn no_arguments_with_standard_error_a_file_under_limit_0_is_status_2() {
+    // A call made only when there are arguments is caught here by behaviour
+    // and not only by the check on the start of `main` (the mutation check
+    // of pull request #61).
+    require_sigxfsz_at_its_default();
+    let scratch = Scratch::new();
+
+    let run = shell_in(scratch.path(), "ulimit -f 0; exec \"$VERTEX\" 2>err");
+
+    assert_quiet(&run, USAGE_OR_IO, &scratch, "no arguments, 2>err");
+}
+
+#[test]
 fn test_12_fifty_diagnostics_under_a_limit_of_one_block_are_status_1_and_its_first_bytes() {
     require_sigxfsz_at_its_default();
     let scratch = Scratch::new();
@@ -511,12 +537,17 @@ fn test_15b_an_execute_only_copy_of_the_command_under_limit_0_is_status_2() {
     );
 }
 
+/// Whether `status` says SIGXFSZ is ignored: bit 24 of `SigIgn`.
+fn sigxfsz_ignored(status: &str) -> bool {
+    mask_of(status, "SigIgn").is_some_and(|mask| mask & SIGXFSZ_BIT != 0)
+}
+
 /// Whether bit 24 of `SigIgn` of process `pid` is set within ten seconds.
 fn ignores_sigxfsz_soon(pid: u32) -> bool {
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(10) {
         let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
-        if mask_of(&status, "SigIgn").is_some_and(|mask| mask & SIGXFSZ_BIT != 0) {
+        if sigxfsz_ignored(&status) {
             return true;
         }
         std::thread::sleep(Duration::from_millis(1));
@@ -572,6 +603,68 @@ fn a_sigxfsz_sent_by_another_process_is_ignored() {
     }
     assert_eq!(status, Some(0), "{}", String::from_utf8_lossy(&stderr));
     assert!(stderr.is_empty(), "{}", String::from_utf8_lossy(&stderr));
+}
+
+/// A status with `SigIgn` and `SigBlk` as given, among other lines.
+fn status_with(ignored: &str, blocked: &str) -> String {
+    format!(
+        "Name:\tvertex\nSigQ:\t0/127\nSigPnd:\t0000000000000000\nSigBlk:\t{blocked}\n\
+         SigIgn:\t{ignored}\nSigCgt:\t0000000000000000\n"
+    )
+}
+
+#[test]
+fn the_guard_passes_only_when_sigxfsz_is_neither_ignored_nor_blocked() {
+    let clear = "0000000000000000";
+    let bit_24 = "0000000001000000";
+    let bits_23_and_25 = "0000000002800000";
+    let all = "ffffffffffffffff";
+
+    assert_eq!(sigxfsz_not_at_its_default(&status_with(clear, clear)), None);
+    assert_eq!(
+        sigxfsz_not_at_its_default(&status_with(bits_23_and_25, bits_23_and_25)),
+        None
+    );
+    let ignored = sigxfsz_not_at_its_default(&status_with(bit_24, clear));
+    assert!(
+        ignored.as_deref().is_some_and(|why| why.contains("SigIgn")),
+        "{ignored:?}"
+    );
+    let blocked = sigxfsz_not_at_its_default(&status_with(clear, bit_24));
+    assert!(
+        blocked.as_deref().is_some_and(|why| why.contains("SigBlk")),
+        "{blocked:?}"
+    );
+    assert!(sigxfsz_not_at_its_default(&status_with(all, all)).is_some());
+    assert!(sigxfsz_not_at_its_default(&status_with(bit_24, bit_24)).is_some());
+}
+
+#[test]
+fn the_guard_fails_when_a_mask_is_missing() {
+    let without_ignored = "Name:\tvertex\nSigBlk:\t0000000000000000\n";
+    let without_blocked = "Name:\tvertex\nSigIgn:\t0000000000000000\n";
+
+    let missing = sigxfsz_not_at_its_default(without_ignored);
+    assert!(
+        missing.as_deref().is_some_and(|why| why.contains("SigIgn")),
+        "{missing:?}"
+    );
+    let missing = sigxfsz_not_at_its_default(without_blocked);
+    assert!(
+        missing.as_deref().is_some_and(|why| why.contains("SigBlk")),
+        "{missing:?}"
+    );
+    assert!(sigxfsz_not_at_its_default("").is_some());
+}
+
+#[test]
+fn a_mask_is_found_by_its_whole_name() {
+    let status = "SigIgnored:\tffffffffffffffff\nSigIgn:\t0000000001000000\n";
+
+    assert_eq!(mask_of(status, "SigIgn"), Some(SIGXFSZ_BIT));
+    assert!(sigxfsz_ignored(status));
+    assert!(!sigxfsz_ignored("SigIgn:\t0000000002800000\n"));
+    assert!(!sigxfsz_ignored("SigBlk:\t0000000001000000\n"));
 }
 
 #[test]

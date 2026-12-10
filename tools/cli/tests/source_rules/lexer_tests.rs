@@ -192,3 +192,116 @@ fn whitespace_rustc_accepts_separates_identifiers() {
         ["x", "include", "asm", "unsafe"]
     );
 }
+
+// The cases below were added after the mutation check of pull request #61:
+// each fails on a mutation of the lexer that the cases above let through.
+
+#[test]
+fn every_escape_rustc_accepts_in_a_character_ends_at_its_quote() {
+    for escape in [
+        "\\\"",
+        "\\'",
+        "\\n",
+        "\\\\",
+        "\\0",
+        "\\t",
+        "\\r",
+        "\\x41",
+        "\\x7f",
+        "\\u{41}",
+        "\\u{1_F600}",
+        "\\u{10FFFF}",
+    ] {
+        let source = format!("'{escape}' unsafe");
+        assert_eq!(
+            tokens(&source),
+            [
+                (Kind::Literal, format!("'{escape}'").as_str()),
+                (Kind::Ident { raw: false }, "unsafe")
+            ],
+            "{source}"
+        );
+        let byte = format!("b'{escape}' unsafe");
+        assert_eq!(idents(&byte), ["unsafe"], "{byte}");
+    }
+}
+
+#[test]
+fn a_character_of_several_bytes_is_one_literal() {
+    assert_eq!(
+        tokens("'é' 'a' '字' unsafe"),
+        [
+            (Kind::Literal, "'é'"),
+            (Kind::Literal, "'a'"),
+            (Kind::Literal, "'字'"),
+            (Kind::Ident { raw: false }, "unsafe")
+        ]
+    );
+}
+
+#[test]
+fn a_stray_quote_hides_nothing_after_it() {
+    assert_eq!(idents("'//unsafe\nasm"), ["asm"]);
+    assert_eq!(idents("x'/* unsafe */ asm"), ["x", "asm"]);
+}
+
+#[test]
+fn an_unterminated_block_comment_ending_in_a_marker_character_runs_to_the_end() {
+    for source in [
+        "asm /* unsafe *",
+        "asm /* unsafe /",
+        "asm /*",
+        "asm /* *",
+        "asm /**",
+    ] {
+        assert_eq!(idents(source), ["asm"], "{source:?}");
+    }
+}
+
+#[test]
+fn a_raw_string_ends_only_at_a_quote_and_its_hashes() {
+    assert_eq!(idents("r#\"a\" unsafe \"# asm"), ["asm"]);
+    assert_eq!(idents("br##\"a\"# unsafe \"## asm"), ["asm"]);
+}
+
+#[test]
+fn each_token_carries_the_line_it_starts_on() {
+    let lexed = lex("a\n\"x\n\ny\" b\n/** doc\n*/ c\n\n'\\n'\nr#\"\n\"# d\n//! e");
+    let lines: Vec<(Kind, usize)> = lexed.iter().map(|token| (token.kind, token.line)).collect();
+    assert_eq!(
+        lines,
+        [
+            (Kind::Ident { raw: false }, 1),
+            (Kind::Literal, 2),
+            (Kind::Ident { raw: false }, 4),
+            (Kind::BlockDoc, 5),
+            (Kind::Ident { raw: false }, 6),
+            (Kind::Literal, 8),
+            (Kind::Literal, 9),
+            (Kind::Ident { raw: false }, 10),
+            (Kind::InnerDoc, 11),
+        ]
+    );
+}
+
+#[test]
+fn the_two_marks_rustc_reads_as_whitespace_are_not_tokens() {
+    assert_eq!(
+        tokens("a\u{200e}b\u{200f}c"),
+        [
+            (Kind::Ident { raw: false }, "a"),
+            (Kind::Ident { raw: false }, "b"),
+            (Kind::Ident { raw: false }, "c")
+        ]
+    );
+}
+
+#[test]
+fn an_escape_rustc_rejects_ends_no_character_and_hides_nothing() {
+    assert_eq!(idents("'\\xZZ' unsafe"), ["xZZ", "unsafe"]);
+    assert_eq!(idents("'\\x4' unsafe"), ["x4", "unsafe"]);
+    assert_eq!(idents("'\\u{}' unsafe"), ["u", "unsafe"]);
+    assert_eq!(idents("'\\u{ asm }' unsafe"), ["u", "asm", "unsafe"]);
+    assert_eq!(idents("'\\u{41' unsafe"), ["u", "unsafe"]);
+    assert_eq!(idents("'\\u41' unsafe"), ["u41", "unsafe"]);
+}

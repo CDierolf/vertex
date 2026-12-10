@@ -66,11 +66,17 @@ impl Repository {
             .unwrap_or_else(|error| panic!("the root above {}: {error}", package.display()));
         let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
         assert!(
-            manifest.lines().any(|line| line.trim() == "[workspace]"),
+            Self::is_workspace_root(&manifest),
             "{} is not the workspace's root: its Cargo.toml has no [workspace]",
             root.display()
         );
         Self::load(&root)
+    }
+
+    /// Whether `manifest`, a `Cargo.toml`'s text, has a `[workspace]` line,
+    /// as the root of this repository's has.
+    pub fn is_workspace_root(manifest: &str) -> bool {
+        manifest.lines().any(|line| line.trim() == "[workspace]")
     }
 
     /// Reads the repository at `root`.
@@ -113,7 +119,8 @@ impl Repository {
         self.paths.insert(path);
     }
 
-    /// The names in `directory`, sorted, or none and a finding.
+    /// The names in `directory`, in the order the system gives them, or
+    /// none and a finding. Their order changes only the order of findings.
     fn entries(&mut self, root: &Path, directory: &str) -> Vec<String> {
         let read = fs::read_dir(root.join(directory)).and_then(|reader| {
             reader
@@ -121,10 +128,7 @@ impl Repository {
                 .collect::<Result<Vec<_>, _>>()
         });
         match read {
-            Ok(mut names) => {
-                names.sort_unstable();
-                names
-            }
+            Ok(names) => names,
             Err(error) => {
                 self.refuse(directory, &format!("the directory cannot be read: {error}"));
                 Vec::new()

@@ -3,7 +3,7 @@
 
 use super::Finding;
 use super::docs::compiled_blocks_in;
-use super::lexer::{Kind, Token, lex, normalize};
+use super::lexer::{Kind, Token, lex};
 use super::manifest::{self, Role, Table, Value};
 use super::pinned::{
     BINARY, BINARY_PATH, CALL, COMMAND_MANIFEST, EXCEPTION, EXCEPTION_MANIFEST, MAIN, PINNED,
@@ -22,10 +22,12 @@ const IN_THE_EXCEPTION: [(&str, usize); 2] = [("unsafe", 2), ("unsafe_code", 1)]
 const NOT_IN_ATTRIBUTES: [&str; 2] = ["path", "doc"];
 
 /// Each source's tokens, comments and literals set aside, with its path.
+/// A CR before a LF is whitespace to the lexer, so these rules, which read
+/// identifiers, punctuation and block doc comments, need no other reading
+/// of line ends.
 fn each_source(repository: &Repository, mut visit: impl FnMut(&str, &[Token<'_>])) {
     for (path, text) in &repository.sources {
-        let text = normalize(text);
-        visit(path, &lex(&text));
+        visit(path, &lex(text));
     }
 }
 
@@ -88,38 +90,38 @@ pub fn no_listed_identifier(repository: &Repository) -> Vec<Finding> {
     findings
 }
 
-/// The tokens of each attribute, `#[...]` or `#![...]`, brackets included.
-fn attributes<'t, 's>(tokens: &'t [Token<'s>]) -> Vec<&'t [Token<'s>]> {
+/// Whether each token is inside an attribute, `#[...]` or `#![...]`,
+/// brackets included, in one pass. An attribute runs to the bracket that
+/// closes its own, so an attribute inside it is inside it; one that does
+/// not end runs to the end of the file.
+fn in_attributes(tokens: &[Token<'_>]) -> Vec<bool> {
     let punct = |at: usize, text: &str| {
         tokens
             .get(at)
             .is_some_and(|token| token.kind == Kind::Punct && token.text == text)
     };
-    let mut found = Vec::new();
+    let mut inside = vec![false; tokens.len()];
+    let mut depth = 0_usize;
     let mut at = 0;
     while at < tokens.len() {
-        let open = if punct(at + 1, "!") { at + 2 } else { at + 1 };
-        if !punct(at, "#") || !punct(open, "[") {
-            at += 1;
-            continue;
-        }
-        let mut depth = 0_usize;
-        let mut end = tokens.len();
-        for (index, token) in tokens.iter().enumerate().skip(open) {
-            if token.kind == Kind::Punct && token.text == "[" {
-                depth += 1;
-            } else if token.kind == Kind::Punct && token.text == "]" {
-                depth -= 1;
-                if depth == 0 {
-                    end = index + 1;
-                    break;
-                }
+        if depth == 0 {
+            let open = if punct(at + 1, "!") { at + 2 } else { at + 1 };
+            if !punct(at, "#") || !punct(open, "[") {
+                at += 1;
+                continue;
             }
+            inside[at..open].fill(true);
+            at = open;
         }
-        found.push(&tokens[at..end]);
-        at = open + 1;
+        inside[at] = true;
+        if punct(at, "[") {
+            depth += 1;
+        } else if punct(at, "]") {
+            depth -= 1;
+        }
+        at += 1;
     }
-    found
+    inside
 }
 
 /// What in an attribute items 2 and 4 refuse, if `token` is that.
@@ -141,11 +143,9 @@ fn refused_in_an_attribute(token: &Token<'_>) -> Option<String> {
 pub fn no_path_or_doc_attribute(repository: &Repository) -> Vec<Finding> {
     let mut findings = Vec::new();
     each_source(repository, |path, tokens| {
-        for attribute in attributes(tokens) {
-            for token in attribute {
-                if let Some(what) = refused_in_an_attribute(token) {
-                    findings.push(Finding::at(path, token.line, what));
-                }
+        for (token, inside) in tokens.iter().zip(in_attributes(tokens)) {
+            if let Some(what) = refused_in_an_attribute(token).filter(|_| inside) {
+                findings.push(Finding::at(path, token.line, what));
             }
         }
     });
@@ -305,8 +305,7 @@ pub fn main_begins_with_the_call(repository: &Repository) -> Vec<Finding> {
         findings.push(Finding::new(MAIN, "main: the source is missing"));
         return findings;
     };
-    let text = normalize(text);
-    let tokens = lex(&text);
+    let tokens = lex(text);
     for name in CALL_NAMES {
         let count = tokens
             .iter()

@@ -259,24 +259,17 @@ impl<'s> Lexer<'s> {
         }
     }
 
-    /// A number with its suffix. A `.` belongs to it only when a digit
-    /// follows, so that in `1.field` the field is an identifier.
+    /// A number with its suffix, up to a `.`: in `1.5` the `.` is
+    /// punctuation and `5` a second number, which changes no identifier, and
+    /// in `1.field` the field is an identifier.
     fn number(&mut self) {
         let line = self.line;
         let rest = self.rest();
-        let bytes = rest.as_bytes();
-        let mut i = 0;
-        while i < bytes.len() {
-            let byte = bytes[i];
-            let fraction = byte == b'.' && bytes.get(i + 1).is_some_and(u8::is_ascii_digit);
-            if byte.is_ascii_alphanumeric() || byte == b'_' || fraction {
-                i += 1;
-            } else {
-                break;
-            }
-        }
-        self.advance(i);
-        self.push(Kind::Literal, &rest[..i], line);
+        let length = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(rest.len());
+        self.advance(length);
+        self.push(Kind::Literal, &rest[..length], line);
     }
 
     /// A character literal, a byte literal (`prefix` 1, after `b`) or a
@@ -341,12 +334,13 @@ fn escape_length(text: &str) -> Option<usize> {
             digits.chars().all(|c| c.is_ascii_hexdigit()).then_some(4)
         }
         'u' => {
+            // Read only as far as the digits go, so that a `'\u{` with no
+            // `}` does not make the lexer read the rest of the file again.
             let body = text.get(2..)?.strip_prefix('{')?;
-            let close = body.find('}')?;
-            let digits = &body[..close];
-            let valid =
-                !digits.is_empty() && digits.chars().all(|c| c.is_ascii_hexdigit() || c == '_');
-            valid.then_some(2 + 1 + close + 1)
+            let digits = body
+                .find(|c: char| !(c.is_ascii_hexdigit() || c == '_'))
+                .unwrap_or(body.len());
+            (digits > 0 && body[digits..].starts_with('}')).then_some(2 + 1 + digits + 1)
         }
         _ => None,
     }

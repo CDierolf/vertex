@@ -227,3 +227,144 @@ fn a_build_script_or_a_proc_macro_is_refused() {
         );
     }
 }
+
+// The cases below were added after the mutation check of pull request #61:
+// each fails on a mutation of the reader or of item 3's rules that the
+// cases above let through.
+
+#[test]
+fn the_root_given_unsafe_code_as_a_table_must_give_the_level_forbid() {
+    // Cargo 1.100.1 reads both forms: `{ level = "allow" }` lets an `unsafe`
+    // block compile, `{ level = "forbid" }` refuses it, as the text forms do.
+    let allowed = WORKSPACE.replace("\"forbid\"", "{ level = \"allow\" }");
+    assert_eq!(findings(&allowed, Role::Root).len(), 1);
+    let no_level = WORKSPACE.replace("\"forbid\"", "{ priority = 1 }");
+    assert_eq!(findings(&no_level, Role::Root).len(), 1);
+    let forbidden = WORKSPACE.replace("\"forbid\"", "{ level = \"forbid\" }");
+    assert_eq!(findings(&forbidden, Role::Root), [""; 0]);
+}
+
+#[test]
+fn a_package_at_the_root_takes_the_workspace_lints_too() {
+    let package = format!("{WORKSPACE}\n[package]\nname = \"root\"\n");
+    assert_eq!(findings(&package, Role::Root).len(), 1);
+    let with_lints = format!("{package}\n[lints]\nworkspace = true\n");
+    assert_eq!(findings(&with_lints, Role::Root), [""; 0]);
+}
+
+#[test]
+fn the_exception_needs_the_roots_workspace_lints() {
+    let root = parsed("[workspace]\nmembers = [\"a\"]\n");
+    let found = check(&parsed(EXCEPTION), Role::Exception, &root);
+    assert_eq!(found.len(), 1, "{found:?}");
+}
+
+#[test]
+fn a_proc_macro_is_refused_in_every_kind_of_target_and_false_is_not_one() {
+    for kind in ["bin", "example", "test", "bench"] {
+        let source = format!("{MEMBER}\n[[{kind}]]\nname = \"t\"\nproc-macro = true\n");
+        assert_eq!(findings(&source, Role::Other).len(), 1, "{kind}");
+    }
+    for addition in [
+        "[lib]\nproc-macro = false\n",
+        "[[bin]]\nname = \"t\"\nproc_macro = false\n",
+    ] {
+        assert_eq!(
+            findings(&format!("{MEMBER}{addition}"), Role::Other),
+            [""; 0],
+            "{addition}"
+        );
+    }
+}
+
+#[test]
+fn spaces_tabs_and_line_ends_as_toml_has_them() {
+    let table = parsed("[package]\r\nname\t=\t\"x\"\r\n\r\n[lints]\r\nworkspace = true\r\n");
+    assert_eq!(at(&table, &["package", "name"]), Some(&text("x")));
+    assert_eq!(
+        at(&table, &["lints", "workspace"]),
+        Some(&Value::Boolean(true))
+    );
+    assert_eq!(
+        at(&parsed("x = {}"), &["x"]),
+        Some(&Value::Table(Table::new()))
+    );
+    assert_eq!(
+        at(&parsed("x = { a = {}, b = [] }"), &["x", "a"]),
+        Some(&Value::Table(Table::new()))
+    );
+}
+
+#[test]
+fn every_escape_toml_has() {
+    let table = parsed("a = \"\\b\\t\\n\\f\\r\\\"\\\\\"\nb = \"\\u00e9\\U0001F600\"\n");
+    assert_eq!(at(&table, &["a"]), Some(&text("\u{8}\t\n\u{c}\r\"\\")));
+    assert_eq!(at(&table, &["b"]), Some(&text("é😀")));
+}
+
+#[test]
+fn multi_line_strings_end_at_three_to_five_quotes() {
+    let table = parsed(
+        "a = \"\"\"x\"\"\"\"\"\nb = '''y''''\nc = \"\"\"two \"\" quotes\"\"\"\nd = '''\none\ntwo\n'''\ne = \"\"\"a \\  \n   b\"\"\"\n",
+    );
+    assert_eq!(at(&table, &["a"]), Some(&text("x\"\"")));
+    assert_eq!(at(&table, &["b"]), Some(&text("y'")));
+    assert_eq!(at(&table, &["c"]), Some(&text("two \"\" quotes")));
+    assert_eq!(at(&table, &["d"]), Some(&text("one\ntwo\n")));
+    assert_eq!(at(&table, &["e"]), Some(&text("a b")));
+    assert!(
+        parse("a = \"\"\"x\"\"\"\"\"\"").is_err(),
+        "six quotes in a row"
+    );
+}
+
+#[test]
+fn dates_and_floats_are_values_of_their_own() {
+    let table = parsed("d = 1979-05-27T07:32:00Z\nf = 3.14\ng = -1e3\n");
+    assert_eq!(
+        at(&table, &["d"]),
+        Some(&Value::Other("1979-05-27T07:32:00Z".into()))
+    );
+    assert_eq!(at(&table, &["f"]), Some(&Value::Other("3.14".into())));
+    assert_eq!(at(&table, &["g"]), Some(&Value::Other("-1e3".into())));
+}
+
+#[test]
+fn nesting_is_read_to_128_and_refused_past_it() {
+    // The value after `a =` is at depth 0, and what an array or an inline
+    // table holds is one deeper: a value at depth 129 is refused. The empty
+    // innermost array of 129 nested arrays is at depth 128.
+    let arrays = |depth: usize| format!("a = {}{}", "[".repeat(depth), "]".repeat(depth));
+    assert!(parse(&arrays(129)).is_ok());
+    assert!(parse(&arrays(130)).is_err());
+    let inline = |depth: usize| {
+        let mut text = String::from("a = ");
+        text.push_str(&"{ b = ".repeat(depth));
+        text.push('1');
+        text.push_str(&" }".repeat(depth));
+        text
+    };
+    assert!(parse(&inline(128)).is_ok());
+    assert!(parse(&inline(129)).is_err());
+}
+
+#[test]
+fn what_toml_refuses_is_an_error_with_its_line() {
+    for source in [
+        "a = 1 junk",
+        "[a]\nx = 1\n[a]\n",
+        "a = \"\\q\"",
+        "a = \"one\ntwo\"",
+        "a = 'one\ntwo'",
+        "a = \"\\u00\"",
+        "a = \"\\u00zz\"",
+        "a = \"\\uD800\"",
+        "a = \"\\U0001F6\"",
+        "a = { b = 1 c = 2 }",
+        "a = [1]\n[[a]]\n",
+    ] {
+        assert!(parse(source).is_err(), "{source:?} was read");
+    }
+    let error = parse("a = 1\nb = 2\nc = = 3\n").expect_err("not TOML");
+    assert!(error.starts_with("line 3:"), "{error}");
+}

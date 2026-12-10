@@ -30,6 +30,7 @@ mod lexer_tests;
 mod manifest_tests;
 mod markdown_tests;
 mod repository_tests;
+mod rules_more_tests;
 mod rules_tests;
 
 use std::fmt;
