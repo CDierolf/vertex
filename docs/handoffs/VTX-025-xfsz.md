@@ -2,10 +2,10 @@
 
 Task ID: VTX-025
 Primary: Claude (implementer agent)
-Reviewer: none yet on this step. It is meant for a Claude reviewer agent that did not write it. Any review it gets is a same-vendor agent review, not an independent one.
+Reviewer: none yet on this head. On `f994de2` a mutation check, a prober and the guardian reported, and the coordinator's dispositions are comments on pull request #61. Any review this gets is a same-vendor agent review, not an independent one.
 Branch: `feat/vtx-025-xfsz`
 Base SHA: `823270a` (`main` when the step was claimed). The coordinator merged `main` at `33bf9ae` into the branch as `4a267a0`. That merge adds one bullet to `.claude/skills/vertex-review/SKILL.md` and nothing else, so compare against `33bf9ae` (`git diff 33bf9ae...HEAD`) to see this step alone.
-Head SHA: the commit that adds this handoff. The commits on the branch:
+Head SHA: the commit that adds this revision of the handoff. The commits on the branch:
 - `8adf315`: the coordinator's claim (VTX-025's board entry);
 - `c9da054`: tests 1 to 16 and the reader test 16 uses, written before the exception exists, and seen failing ("Red, then green");
 - `ccef95a`: the crate `vertex-xfsz`, the call first in `main`, and the five lines of `Cargo.lock`;
@@ -14,9 +14,17 @@ Head SHA: the commit that adds this handoff. The commits on the branch:
 - `0f364cd`: an attribute that holds a macro's metavariable is refused (v1, v2), tests first;
 - `4a267a0`: the coordinator's merge of `main`;
 - `cc73ae3`: ADR-0011 says X3 and X4 are implemented, and makes the corrections asked of this step;
-- the commit that adds this handoff.
+- `7d34534`: the first revision of this handoff;
+- `f994de2`: the coordinator's board entry naming that head;
+- round two, after the reports on `f994de2`:
+  - `a14e746`: the cases the mutation check found missing, the guard as a function of the status text, and `vertex` with no arguments under limit 0;
+  - `a8e13f0`: item 4's reader replaced by a smaller, linear one, tests first;
+  - `5b73226` and `2661638`: a `[workspace]` below the root passes item 3, as the record now says, and its formatting;
+  - `5ac31ee`: tests that kill the survivors of round two's mutation check, and three branches deleted that changed no verdict;
+  - `d5304e8`: ADR-0011 states every rule the test enforces, with its cost, point 8 as told at acceptance, and the route `#$g`;
+  - the commit that adds this revision.
 
-Status: third step, "Follow-up" (c) of ADR-0011, for review. X3 and X4 were accepted in pull request #57. This step implements both.
+Status: third step, "Follow-up" (c) of ADR-0011, round two, for review. X3 and X4 were accepted in pull request #57. This step implements both.
 
 ## Scope and acceptance criteria
 The board's acceptance of VTX-025 ends: "then the command changes, tests first. The task is done when the answer has been accepted and implemented". X3 and X4 are accepted, and this step is the implementation, under ADR-0011's "Follow-up" (c) and 2:
@@ -27,7 +35,7 @@ The board's acceptance of VTX-025 ends: "then the command changes, tests first. 
 - the gate: every probe test 16 lists fails the Rust test on a scratch copy;
 - the second computation: rustdoc's own count of doctests;
 - the measurement;
-- the record's corrections that the reports on `1c1f464` and on pull request #59 asked of this step.
+- the record's corrections that the reports on `1c1f464`, on pull request #59 and on `f994de2` asked of this step.
 
 `Cargo.lock` changes by the five lines its board entry allows, and by nothing else:
 
@@ -36,16 +44,16 @@ $ git diff --numstat 823270a cc73ae3 -- Cargo.lock
 5	0	Cargo.lock
 ```
 
-Nothing in `compiler/`, `.github/`, `orchestration/` (apart from the coordinator's claim) or `.claude/` is changed by this step. No specification text is changed. The root `Cargo.toml` is not changed, although its header's "Two packages" stops being true here ("Next ready tasks").
+Round two does not touch `Cargo.lock`. Nothing in `compiler/`, `.github/`, `orchestration/` (apart from the coordinator's claim and board entry) or `.claude/` is changed by this step. No specification text is changed. The root `Cargo.toml` is not changed, although its header's "Two packages" stops being true here ("Next ready tasks").
 
 ## Specification and ADR references
 - ADR-0011:
-  - X3 (form (i)), with "Why it is sound", and the check, "What `forbid` and the check are", items 1 to 4;
+  - X3 (form (i)), with "Why it is sound", and the check, "What `forbid` and the check are", items 1 to 4 and, from round two, items 6 and 7;
   - X4;
   - "Follow-up" 2: tests 1 to 16, "The guard", the gate, and "A second computation for item 4";
   - "Follow-up" (c).
 - ADR-0010 C2, C13 and row 2 of section 6.3's table, which X4 makes the command meet under a limit on file size. The specification's text is unchanged: X4 is a second-row answer with no text.
-- `.claude/skills/vertex-task/SKILL.md`, "Rules that hold everywhere", which states the rules the test enforces.
+- `.claude/skills/vertex-task/SKILL.md`, "Rules that hold everywhere", which states the rules the test enforces, as they stood before round two.
 
 ## Implementation and files changed
 The interface is one function:
@@ -61,18 +69,17 @@ The files:
 - `tools/cli/Cargo.toml`: a path dependency on `vertex-xfsz`.
 - `tools/cli/src/main.rs`: the call, as the first statement of `main`.
 - `Cargo.lock`: five lines.
-- `tools/cli/tests/file_size_limit.rs`: tests 1 to 15, the guard, its own unit test, and the SIGXFSZ from another process.
+- `tools/cli/tests/file_size_limit.rs`: tests 1 to 15, the guard, its unit tests, the SIGXFSZ from another process, and, from round two, `vertex` with no arguments under limit 0.
 - `tools/cli/tests/common/mod.rs`: `copy_while_none_starts`, which copies the command (for test 15's copy at mode 0111) while no child is being started, so that no child inherits the copy's open file.
 - `tools/cli/tests/unsafe_exception.rs`: test 16, as nine tests over the repository.
 - `tools/cli/tests/source_rules/`: the reader test 16 uses, with its unit tests. It has no external crates:
   - a Rust lexer, with rustc's rules for comments, literals, raw identifiers and lifetimes;
-  - a CommonMark block reader, as rustdoc reads a doc comment;
-  - rustdoc's way of taking indentation off a documentation;
+  - item 4's reader of doc comments, `markdown.rs` (196 lines) and `docs.rs` (34 lines), which replaced round one's CommonMark block reader and its reading of rustdoc's unindenting (567 and 376 lines at `f994de2`);
   - a TOML 1.0 reader for the manifests;
   - a walk of the repository.
 
   Wherever its reading could differ from the tool's, it refuses more.
-- `docs/decisions/0011-file-size-limit.md`: X3 and X4 implemented, and the corrections ("Review findings").
+- `docs/decisions/0011-file-size-limit.md`: X3 and X4 implemented, the corrections ("Review findings"), and round two's statement of every rule.
 
 ## Decisions (accepted vs proposed)
 Accepted, and not reopened: X3 in form (i), X4, the pinned text, items 1 to 4, and tests 1 to 16 as ADR-0011 lists them.
@@ -81,52 +88,98 @@ What this step decided, each for a reviewer to question. Each is said in the rec
 1. **The guard reads `/proc/thread-self/status`, not `/proc/self/status`.** The record said `/proc/self/status`. That file gives the main thread's `SigBlk`, which glibc's `pthread_create` sets to every signal while the harness starts a thread.
    - In `red-3`, test 13's guard failed on `SigBlk: fffffffffffbfeff`, every signal blocked but SIGKILL and SIGSTOP. In the same run, eleven other tests passed the guard and saw the command ended by signal 25.
    - `SigIgn` in `/proc/thread-self/status` is the process's, and `SigBlk` is that of the thread that starts the command. That is what a child inherits.
-   - The coordinator kept this, and asked for the record's sentence to be corrected ("The guard").
-2. **Test 16's check on `main` is stricter than "begins with the call".** `main`, `vertex_xfsz` and `ignore_file_size_signal` each occur once in `main.rs`, with comments and literals set aside, and the last two occur in no other source but the exception. Probes m4, m5 and m6 each passed the first version.
-   - m4 is a module `vertex_xfsz` in `main.rs`, and m6 is the same decoy reached through `use vertex_cli::*;`. Built, both exited 153 under `ulimit -f 0`, the call taken by the decoy.
-   - m5 is the real `main` under `#[cfg(any())]`, with a second made by `m!(main)`. Built, it exited 0 without making the call.
-3. **`r#unsafe` is counted as the keyword.** rustc reads it as an ordinary name: `let r#unsafe = 3u8;` compiles, and `m!(r#unsafe)` with a macro that writes `$k { 1u8 }` is parsed as a struct. Counting it refuses a name nobody needs.
-
-   Every other raw identifier is read as its name, as rustc reads it: `r#include!("x.txt")` compiles, and `#[allow(r#unsafe_code)]` under `forbid` is E0453.
-4. **Each documentation is also read with up to four columns fewer taken off** than rustdoc takes off when the item's lines stand alone. A macro can put `///` lines after a line indented less, or beside `#[doc]` fragments, and rustdoc then takes less off. The unit case `///   para`, `///`, `///      x` holds no code alone, and an indented code block once one column fewer is taken off. The cost is that a documentation whose every line is indented four columns or more is refused.
-5. **A `$` in any attribute is refused** (items 2 and 4).
-   - v1: `#[$a = "probe_mod.txt"] mod probe;` in a macro called as `m!(path)` compiled, and loaded as a module a `.txt` file that the test does not read.
-   - v2: `#[$a = "…"]` in a macro called as `d!(doc)`. rustdoc ran its fence as a doctest.
-   - Its cost: a `macro_rules!` that passes an attribute, or part of one, through a metavariable is refused (v3, `$(#[$m])*`). Today's sources have none, since the test passes at the head.
-   - The coordinator kept it as an added spelling, and asked for it to be written wherever the record lists the rules. **The change to `.claude/skills/vertex-task/SKILL.md`'s list is owed by the coordinator**, outside this task's paths.
-6. **What a narrowing needs** (coordinator's request, for the guardian to judge). Where (a1) weighed narrowing `asm` and `doc`, the record read as if a narrowing needed only a reviewed change to the test. Those lines now agree with (a1)'s claim and the gate: narrowing a rule is an amendment of X3 through the first row, and adding a spelling is an ordinary reviewed change.
+   - In round two the guard became a function of the status text, `sigxfsz_not_at_its_default`, with unit tests. Which file it reads stays untestable in place: only a runner that blocks the signal in some thread would show it.
+2. **Test 16's check on `main` is stricter than "begins with the call".** `main`, `vertex_xfsz` and `ignore_file_size_signal` each occur once in `main.rs`, with comments and literals set aside, and the last two occur in no other source but the exception. `tools/cli/Cargo.toml` declares exactly one `[[bin]]`, named `vertex`, at `src/main.rs`. Probes m4, m5 and m6 each passed the first version.
+3. **`r#unsafe` is counted as the keyword.** rustc reads it as an ordinary name. Counting it refuses a name nobody needs.
+4. **Item 4 reads each run of doc comments alone, by nine rules** (round two; this replaces round one's reading with up to four columns fewer taken off). The rules, in the record's words, are under "The reader's rules and what they cost" below. Two of them depart from wordings the coordinator decided on pull request #61 ("D"), and the coordinator should weigh both:
+   - **A tab anywhere in a doc comment is refused.** The coordinator's wording was that a tab advances to the next multiple of four columns. That holds only after rustdoc has taken its characters off: after `/// p` and a blank `///`, a line of `///`, three spaces, a tab and `assert!(true);` is a doctest to rustdoc 1.100.1, since one space is taken off and the tab then reaches column four; counted on the text after the marker, the tab ends at column four and one column off leaves three, no code. With `///` and the tab alone, rustdoc takes the tab itself off and finds no doctest. Refusing tabs needs no columns at all. No tracked `.rs` file holds a tab (117 files, `try-025c/r2/tabs-in-sources.txt`, empty).
+   - **A documentation split by an attribute is read as two runs.** The coordinator's wording was that it is read as rustdoc joins it. Each run is read alone, and the rules are chosen so that runs that each pass hold no code however rustdoc joins them. A `text` fence or a paragraph's continuation split by an attribute is therefore refused, although rustdoc joins it into no code. That is the rule's cost, pinned by `a_documentation_split_by_an_attribute_is_two_runs`. rustdoc's join was checked (`gate3b/r2-rustdoc-list/split-by-attribute.out`): a fence opened before `#[inline]` and closed after it is one fence to rustdoc.
+5. **A `$` in any attribute is refused** (items 2 and 4), for v1 and v2. Its cost is in the record.
+6. **What a narrowing needs.** Narrowing a rule is an amendment of X3 through the first row, and adding a spelling is an ordinary reviewed change. In round two F3 made "costs one reviewed change" say so too.
 7. **The SIGXFSZ from another process.** `check` reads its source from a FIFO. The test waits, for at most 10 s, until bit 24 of the command's `SigIgn` is set. It then sends the signal, and only then writes the source.
-8. **The block size of `ulimit -f` is found by trying**, not assumed: `trap '' XFSZ; ulimit -f 1; printf '%5000s' '' >probe` in `/bin/sh`.
+8. **The block size of `ulimit -f` is found by trying**, not assumed.
+9. **The root's `unsafe_code` as a table** (round two, A.2). Cargo 1.100.1 compiled an `unsafe` block under a root `unsafe_code = { level = "allow" }`, and refused it under `{ level = "forbid" }` and `{ level = "forbid", priority = 1 }` (`gate3b/r2-cargo-lints/results.txt`). The test accepts the string and the table with level `forbid`, refuses any other level or none, and refuses `unsafe-code` beside it, which Cargo reads as the same lint.
+10. **`build = false` is not a build script**, as Cargo reads it: with `build = false`, Cargo 1.100.1 did not compile a `build.rs` holding `compile_error!`, and with `build = true` it did (`gate3b/r2-build-false/`, `gate3b/r2-build-true/`). The test agrees, and still refuses a `build.rs` at a package's root whatever `build` says.
+11. **A `[workspace]` below the root is not refused by item 3**, and the record says the route is not closed. From the root, Cargo refused two workspace roots; from inside the package, it built an `unsafe` block under that package's own `unsafe_code = "allow"` (`gate3b/r2-nested-workspace/`). Items 1, 2 and 4 still read its sources. Pinned by `a_workspace_below_the_root_is_not_refused_by_item_3`.
+12. **A lifetime or label named `asm` or `include` is not an identifier in item 2's sense.** Pinned by a unit test in `rules_more_tests.rs`.
+
+### The reader's rules and what they cost
+In the record's words (ADR-0011, item 4 under (a1), and wherever the record lists the rules):
+
+> Item 4 reads each run of `///` lines, or of `//!` lines, with nothing between them but other comments and white space, on its own, whatever rustdoc joins it to, with one space taken off after each marker: every line with text begins with that space; no line holds a tab; a code fence, three or more backticks or tildes, is tagged exactly `text` once spaces are trimmed, is not opened on a list marker's line, holds no line indented less than its opening line, and is closed in its run by a line of the same character, at least as long, with nothing after it but spaces; no line that begins with a fence's marks, once its spaces and, outside a fence, its list markers are set aside, is indented four columns or more; and, outside a fence, no line begins with `<` or `>` once its spaces and list markers are set aside, no list marker is followed by five spaces or more and then text, a list marker being `-`, `+`, `*`, or one to nine digits and `.` or `)`, followed by a space; and a line indented four columns or more comes straight after a plain line of its run, one that begins, after its spaces, with a letter, or with a backtick that does not begin a fence.
+
+Why it is enough is argued in `markdown.rs`'s module documentation: rustdoc takes the same number of spaces off every line with text, at least one when each begins with a space; taking off more moves every line left alike; and each rule closes one way CommonMark opens a code block (a fence, an indented block, an indented block inside a list item, an HTML block, a block quote) in a way that no join with another run can reopen. Every fence closes within its run, and every indented line needs a plain line before it in its own run.
+
+What it costs, measured against rustdoc 1.100.1's own list of doctests (`rustdoc --test … --test-args --list`) on generated items, each set seeded and written into one scratch crate, `try-025c/r2/gen/lib.rs`, rewritten in place (`try-025c/r2/gen/gen.py`; outputs `*-<seed>.out`, items `items-*.tsv`):
+
+| Set | Items | Passed, no doctest | Refused, with a doctest | Refused, no doctest (cost) | Passed with a doctest |
+| --- | --- | --- | --- | --- | --- |
+| wide (every shape), seeds 20261213 to 20261215 | 9,000 | 668 | 5,516 | 2,816 | 0 |
+| shifted (wide, 1 to 4 spaces more on every line of an item), seeds 20261218, 20261219 | 6,000 | 274 | 3,709 | 2,017 | 0 |
+| near (lines the reader passes one by one, half shifted), seeds 20261220 to 20261222 | 12,000 | 384 | 6,803 | 4,813 | 0 |
+| near, shallower, seeds 20261223 to 20261225 | 12,000 | 1,612 | 4,460 | 5,928 | 0 |
+| today's shapes, seeds 20261216, 20261217 | 6,000 | 5,113 | 551 | 336 | 0 |
+
+Each item is one of four shapes: one run; two runs split by `#[inline]`; two runs with a plain comment between; and an outer run on `pub mod` with an inner run in its body. The cost in today's shapes is all of one rule, a deep-indented line after a table row, a list line or at the start of a run. In today's sources it costs nothing: the repository's test passes. The wide sets' costs by rule are in the outputs; the largest are lines beginning with `<` or `>` (about 280 a seed), tags other than `text` (about 170) and fences not closed in their run (about 120).
+
+Targeted checks with rustdoc (`gate3b/r2-tables/`, `gate3b/r2-tabs/`): a table's body row absorbs an indented line (no doctest, and the reader passes it after a row that begins with a letter); `- - -` after a paragraph is a thematic break, after which an indented line is code (doctest, refused).
 
 ## Exact test commands and observed results
-Every run of built code went through `orchestration/capped`. The evidence is in `/tmp/claude-1000/s/949422902579/scratchpad/try-025c/`, which is scratch and not in the repository.
+Every run of built code went through `orchestration/capped`. The evidence is in `/tmp/claude-1000/s/949422902579/scratchpad/try-025c/`, which is scratch and not in the repository. Round two's is under `try-025c/r2/` and `try-025c/gate3b/r2*`.
 
 **Red, then green.** Every expectation below was written by hand before the code that meets it existed.
-- **The reader's unit tests, against stubs** (`red-1-stubs-unsafe_exception.txt`): 57 of 71 failed. The 14 that passed expect no finding, which a stub that finds nothing gives.
-- **Test 16 at `c9da054`** (`red-2-…` and `red-5-unsafe_exception-today.txt`): `68 passed; 3 failed`. The three were:
-  - `the_exception_is_the_pinned_text`;
-  - `the_manifests_take_the_workspace_lints_and_cargo_reads_nothing_else`;
-  - `main_of_the_command_begins_with_the_call`.
-- **Tests 1 to 15 and the SIGXFSZ from another process at `c9da054`**, three runs (`red-4-file_size_limit-before-run{1,2,3}.txt`): each `5 passed; 13 failed`.
-  - The 12 tests that depend on SIGXFSZ (1, 2, 4 to 6, 9 to 14, and 15b) each failed with `signal: Some(25)` where a status was expected.
-  - The SIGXFSZ from another process failed with "bit 24 of SigIgn … was not set within 10 s".
-  - The five that passed are the guards 3, 7, 8 and 15a, and the guard's unit test.
-- **The workspace at `c9da054`** (`red-6-workspace-before.txt`): everything else passed.
-- **The decoys** (`red-7-main-decoys.txt`): the new cases of `main_must_begin_with_the_call` failed before `6cd0a7f`'s rule. **The metavariables** (`red-8-metavariable-attributes.txt`): `path_and_doc_in_an_attribute_are_refused` failed before `0f364cd`'s rule.
-- **Green.**
-  - At `ccef95a` (`green-1-workspace-after.txt`): `18 passed` for tests 1 to 15 and `71 passed` for test 16.
-  - After `6cd0a7f` and `0f364cd` (`green-2-…`, `green-3-…`): `71 passed`.
+- **Round one.** The reader's unit tests against stubs (`red-1-stubs-unsafe_exception.txt`): 57 of 71 failed, and the 14 that passed expect no finding. Test 16 at `c9da054`: 3 failed (`red-2`, `red-5`). Tests 1 to 15 and the SIGXFSZ from another process at `c9da054`: 13 failed in each of three runs (`red-4-…-run{1,2,3}.txt`), the 12 that depend on SIGXFSZ with `signal: Some(25)`. The decoys and the metavariables failed before their rules (`red-7`, `red-8`).
+- **Round two, the guard** (`r2/red-guard-1.txt`, `r2/green-guard-1.txt`): with stubs, the three new unit tests of the guard failed, and so did the SIGXFSZ from another process, whose wait reads the same function; `18 passed; 4 failed`. With the function, `22 passed`.
+- **Round two, the reader** (`r2/red-reader-1.txt`): `markdown_tests.rs` and `docs_tests.rs` were written first, against a stub `refused` and a stub `compiled_blocks_in` that find nothing: `86 passed; 16 failed`, every test of the reader that expects a finding, and the repository's own item 4 test case in `rules_tests.rs`. Some expectations were then corrected, after that run and before the reader was written, to what the rules as written give: a07b's code lines are not refused once its first line is, in both files; a07's two code lines are both refused; a fence line at four columns opens no fence, so nothing after it is read as fenced; the outer `<pre>`, not the inner indented line, is what is refused when outer and inner runs are read apart; and the list of lines that are not plain no longer holds a fence's opening line, whose fence the case left open. Green: `r2/green-reader-1.txt`, `102 passed`.
+- **Round two, the cases the mutation check found** (`r2/a1-first-run.txt`, `r2/a1-second-run.txt`): these test code that already behaves, so they pass at once; each kills a mutant that survived (below). One expectation was wrong as first written: 129 nested arrays are read and 130 are refused, since the innermost empty array is at depth 128.
+- **`vertex` with no arguments under limit 0** (`no_arguments_with_standard_error_a_file_under_limit_0_is_status_2`): the mutant that makes the call only when there are arguments survived `file_size_limit` at `f994de2` and is caught at `2661638` (`r2/mut/out-call-with-arguments-at-f994de2.txt`, `r2/mut/out-call-with-arguments.txt`).
+- **The head**: `unsafe_exception` `104 passed` (`r2/green-kills-1.txt`).
 
-**The gate, at `cc73ae3`.** Run by `gate3b/gate-final.py` (output `gate3b/final-pass-head-first.out` and `gate3b/final-2.out`). For each probe:
-1. a fresh `git archive` of the head goes into a new directory `gate3b/final-<probe>/`;
+**The mutation check, round two.** `orchestration/mutate.py` in a detached worktree, `gate3b/r2-mutation-wt`, lists in `r2/mut/`, outputs `r2/mut/out-*.txt`:
+
+| List | At | Run | Caught | Survived | Not applying |
+| --- | --- | --- | --- | --- | --- |
+| the new reader (`reader.json`), each branch and boundary | `2661638` | 67 | 63 | 4 | 0 |
+| round one's manifest survivors | `2661638` | 38 | 34 | 4 | 0 |
+| round one's lexer survivors | `2661638` | 31 | 19 | 8 | 4 |
+| round one's survivors in `rules.rs` and `repository.rs` | `2661638` | 38 | 28 | 0 | 10, code deleted |
+| the guard (`guard.json`, with round one's guard survivors), `file_size_limit` | `2661638` | 19 | 14 | 5 | 0 |
+| the call only with arguments, `file_size_limit` | `2661638` / `f994de2` | 1 / 1 | 1 / 0 | 0 / 1 | 0 |
+| all of the above that survived or changed, again (`round2b.json`) | `5ac31ee` | 139 | 128 | 5 | 6 |
+
+What became of each survivor:
+- **Killed by a test in `5ac31ee`:** the reader's `Text` compared without case (the fence-tag test closed each fence, so that the tag is what is refused, and asserts the reason), a blank line read only when empty (lines of white space, inside a fence too), a wide marker forgotten by a narrower one after it (`-     - x`); the manifest's line end accepting anything (`a = 1 b = 2`, `[a] b = 1`) and non-hex escape digits (`\u+0e9`, which `from_str_radix` reads as `0xe9`); the lexer's `b'` read with prefix 0 (`b'unsafe asm`), `\x` with one digit (`'\x4G'`), and an escape with no closing quote (`'\n"unsafe" asm`).
+- **Deleted, since they changed no verdict:** the reader's "not in a fence" in whether a line is plain (a line in a fence is followed by one in the fence or by the closing line, which is not plain); the manifest's dash spelling by `replace` (`unsafe-code` is the only other key that names the lint); the manifest's "short escape" error (fewer digits remain only at the end of the text, where the string is refused as not ending).
+- **Left, with the argument:**
+  - the manifest's `self.at += digits` for `+= hex.chars().count()`: they differ only at the end of the text, where the string is then refused as not ending, before any slice; the count keeps `at` within the text, which the slices at `manifest.rs` 336, 367 and 497 rely on;
+  - the lexer's line comment consuming its newline, a raw identifier as any word after `r#`, or starting with anything, and a digit after a quote not a lifetime: the mutation check's own argument, that on code rustc accepts the newline is whitespace and still counted, `r#` is always followed by a word, and a lifetime cannot start with a digit;
+  - the guard's "require guard never fails": the guard's logic is the tested function; the glue that reads the real file and panics cannot be made to see a blocked or ignored signal in place;
+  - the guard's three kill-test steps and "require guard not called in test 1": left as the coordinator decided on pull request #61;
+  - round one's product survivors (`publish`, `license`, `rust-version` of `vertex-xfsz`'s manifest) and the two "no change in behaviour" survivors of the paired list: left as the coordinator decided.
+
+**Timing of the reader.** The prober found the old reader quadratic on `- - - … x` and cubic in lines on nested list lines. The new one, timed through a scratch harness around the test's own `lexer.rs`, `markdown.rs` and `docs.rs`, built without optimisation as the test is (`r2/timing/timing.py`, `r2/timing/timing-debug.out`), best of three:
+
+| Shape | 256 KiB | 1 MiB | 4 MiB |
+| --- | --- | --- | --- |
+| code lines | 0.028 s | 0.113 s | 0.434 s |
+| doc lines | 0.014 s | 0.043 s | 0.175 s |
+| many items | 0.027 s | 0.095 s | 0.367 s |
+| `- - - x`, one line | 0.020 s | 0.061 s | 0.234 s |
+| nested list lines, two columns deeper each | 0.008 s | 0.027 s | 0.106 s |
+| `1. 1. 1. x`, one line | 0.016 s | 0.051 s | 0.187 s |
+
+Each step is about four times the last, so the time is linear in the bytes. For nested list lines the bytes grow as the square of the lines (507, 1,019 and 2,043 lines); the prober's 1,600 lines, which took 44 s before, are a unit test now (`reading_is_linear_in_the_length_of_a_run`).
+
+**The gate, at `d5304e8`.** Run by `gate3b/gate-r2b.py all` (output `gate3b/r2gate.out`), round one's `gate-final.py` with the route `#$g`'s four probes added as probes that must pass. For each probe:
+1. a fresh `git archive` of the head goes into a new directory `gate3b/r2gate-<probe>/`;
 2. the test `unsafe_exception` is built there, through `capped cargo test --locked -p vertex-cli --test unsafe_exception --no-run`, with `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`;
 3. that binary runs once before the edit, where it must pass;
 4. the probe's edit is made inside the copy;
 5. the same binary runs again.
 
-The binary reads the copy it was built in, since its root is its package's `CARGO_MANIFEST_DIR`. The only later commit adds this handoff, which test 16 does not read.
+The binary reads the copy it was built in, since its root is its package's `CARGO_MANIFEST_DIR`. The only later commit adds this revision of the handoff, which test 16 does not read.
 
-All 48 were as required: the 45 that must fail, and the 3 that must pass. In the table, "Before" and "After" are the test binary's exit statuses. The last column abbreviates the tests of `unsafe_exception.rs`: unsafe (`only_the_exception_names_unsafe_or_unsafe_code`), identifiers (`no_source_names_inline_assembly_include_or_an_exported_macro`), attributes (`no_attribute_names_path_or_doc`), manifests (`the_manifests_take_the_workspace_lints_and_cargo_reads_nothing_else`), doc blocks (`no_doc_comment_holds_a_block_rustdoc_would_compile`), main (`main_of_the_command_begins_with_the_call`) and pinned (`the_exception_is_the_pinned_text`). The probes' edits are in `gate3b/gate-final.py`. r06 to r20 are the reviewer of `2b1ce59`'s, o01a to o11b "the eleven others listed under (a1)", a01 to a13 the reviewer of `69c8895`'s and later reviewers', m1 to m3 the statement before the call, and m4 to m6 and v1 to v3 this step's.
+All 52 were as required: the 45 that must fail, and the 7 that must pass. "Before" and "After" are the test binary's exit statuses. The last column abbreviates the tests of `unsafe_exception.rs`: unsafe (`only_the_exception_names_unsafe_or_unsafe_code`), identifiers (`no_source_names_inline_assembly_include_or_an_exported_macro`), attributes (`no_attribute_names_path_or_doc`), manifests (`the_manifests_take_the_workspace_lints_and_cargo_reads_nothing_else`), doc blocks (`no_doc_comment_holds_a_block_rustdoc_would_compile`), main (`main_of_the_command_begins_with_the_call`) and pinned (`the_exception_is_the_pinned_text`). The probes' edits are in `gate3b/gate-r2b.py`. r06 to r20 are the reviewer of `2b1ce59`'s, o01a to o11b "the eleven others listed under (a1)", a01 to a13 the reviewer of `69c8895`'s and later reviewers', m1 to m3 the statement before the call, m4 to m6 and v1 to v3 this step's, and g1 and g2 the route `#$g`, which passes by design.
 
 | Probe | Must | Before | After | Tests of test 16 that failed after |
 | --- | --- | --- | --- | --- |
@@ -175,28 +228,36 @@ All 48 were as required: the 45 that must fail, and the 3 that must pass. In the
 | `v2-metavariable-doc-attribute` | fail | 0 | 101 | attributes |
 | `v3-forwarded-attribute` | fail | 0 | 101 | attributes |
 | `m3-call-after-the-arguments` | fail | 0 | 101 | main |
+| `pass-head` | pass | 0 | 0 | none |
+| `g1-hash-metavariable-path` | pass | 0 | 0 | none |
+| `g2-metavariable-hash-after-path` | pass | 0 | 0 | none |
+| `g1-hash-metavariable-doc` | pass | 0 | 0 | none |
+| `g2-metavariable-hash-after-doc` | pass | 0 | 0 | none |
 | `pass-r59-8-attribute-literals` | pass | 0 | 0 | none |
 | `pass-words-in-comments-and-literals` | pass | 0 | 0 | none |
-| `pass-head` | pass | 0 | 0 | none |
 
 
-**The second computation** (ADR-0011 N2): `capped cargo test --locked --doc --workspace` in the same copies, after the edit. rustdoc ran 0 doctests in each of `vertex_cli`, `vertex_compiler` and `vertex_xfsz` at the head, and 1 with each of the doctest probes:
+**The second computation** (ADR-0011 N2): `capped cargo test --locked --doc --workspace` in the same copies, after the edit. rustdoc ran 0 doctests in each of `vertex_cli`, `vertex_compiler` and `vertex_xfsz` at the head, and 1 with each of the doctest probes. With g1 and g2 it ran one too: the `#$g` route is open, as the record says, and the test passes it. The `path` forms' doctest is in the `.txt` file the macro loads as a module of `vertex_compiler`.
 
 | Copy | `vertex_cli` | `vertex_compiler` | `vertex_xfsz` |
 | --- | --- | --- | --- |
-| the head (`pass-head`) | 0 | 0 | 0 |
 | `o11a-doctest-unsafe-block` | 1 | 0 | 0 |
 | `o11b-doc-include_str` | 1 | 0 | 0 |
 | `a06-doctest-tilde-fence` | 1 | 0 | 0 |
 | `a07-doctest-indented` | 1 | 0 | 0 |
+| `a07b-doctest-indented-no-space` | 1, which fails with exit status 42, so Cargo stops there | not run | not run |
 | `a08-doctest-cfg_attr-doc` | 1 | 0 | 0 |
 | `a09-doctest-unclosed-fence-across-items` | 1 | 0 | 0 |
 | `v2-metavariable-doc-attribute` | 1 | 0 | 0 |
-| `a07b-doctest-indented-no-space` | 1, which fails with exit status 42, so Cargo stops there | not run | not run |
+| `pass-head` | 0 | 0 | 0 |
+| `g1-hash-metavariable-path` | 0 | 1 | 0 |
+| `g2-metavariable-hash-after-path` | 0 | 1 | 0 |
+| `g1-hash-metavariable-doc` | 1 | 0 | 0 |
+| `g2-metavariable-hash-after-doc` | 1 | 0 | 0 |
 
-The outputs are `gate3b/final-<probe>.doctests.txt`. The counts taken before the disk incident, in the first gate run at `ccef95a` (`doctests/`), agree.
+The outputs are `gate3b/r2gate-<probe>.doctests.txt`.
 
-**The measurement.** Release builds of `8adf315` (no call) and of the head (`measure/measure.txt`, `measure/measure.py`). The sources the binary is built from (`tools/cli/src/`, `tools/cli/xfsz/`, `compiler/`, the manifests and `Cargo.lock`) are unchanged from `ccef95a` to `cc73ae3`. There were 21 runs of each case, alternating the binaries, and the table gives medians:
+**The measurement.** Release builds of `8adf315` (no call) and of `cc73ae3` (`measure/measure.txt`, `measure/measure.py`). The sources the binary is built from (`tools/cli/src/`, `tools/cli/xfsz/`, `compiler/`, the manifests and `Cargo.lock`) are unchanged from `ccef95a` to the head: round two changed only tests and documentation. There were 21 runs of each case, alternating the binaries, and the table gives medians:
 
 | Case | 1000 statements (base / head) | 4000 statements (base / head) | 16000 statements (base / head) |
 | --- | --- | --- | --- |
@@ -208,64 +269,73 @@ The outputs are `gate3b/final-<probe>.doctests.txt`. The counts taken before the
 - The peak resident set of any child was 15404 KiB.
 - The call is one system call at the start. No difference above the runs' spread was seen.
 
-**The checks at the final head.**
-
-`orchestration/checks.sh` and `orchestration/capped cargo build --locked` are run at the commit that adds this handoff, which cannot hold their output. Their outputs are kept in `try-025c/checks-final.out` and `try-025c/build-locked-final.out`, and the report to the coordinator gives what they printed. The three probes that must pass are run again at that commit too (`gate3b/head-*`).
+**The checks at the final head.** `orchestration/checks.sh` is run at the commit that adds this revision, which cannot hold its output. It is kept in `try-025c/r2/checks-final.out`, and the report to the coordinator gives what it printed.
 
 ## Skipped tests and why
 - No test of this step is ignored. The ignored tests in the workspace are three earlier tasks' measurements: `compiler/codegen/x86_64/measure.rs`, `tools/cli/tests/limit.rs` and `tools/cli/tests/many.rs`.
 - **A SIGXFSZ sent before the call** still ends the command. It is not tested, since no test can tell that the command has not yet reached the call without depending on timing. That is argued, not run.
 - **The internal error's line under a limit** (status 3, `err` empty) is not one of tests 1 to 15, since the real command has no way to panic on purpose. It was shown on a scratch example before acceptance, not on this binary.
+- **Which file the guard reads** cannot be tested in place, as above.
 
 ## Correctness/security review notes
 - **The one `unsafe` call** is the pinned text: `signal(25, 1)` through a hand-written declaration, compiled only for Linux x86-64, as ADR-0011's "Why it is sound" argues. It is reachable from no input, and its arguments are constants. `main` begins with it, before any thread or write.
 - **Every other crate keeps `forbid`.** The exception's lint table is `deny`, so its `#[allow(unsafe_code)]` is accepted there and nowhere else. Test 16 checks the tables.
-- **Test 16 is test code.** No source program reaches it. It reads every `.rs` file and manifest of the repository once, in time linear in their size, The TOML reader refuses nesting deeper than 128. The other parts use loops and explicit stacks: a scan of the reader for functions that call themselves found none, though it did not look for mutual recursion.
-- **What test 16 does not stop**, as the record says: flags given outside the repository (`--cap-lints`, `-A`, `--force-warn`, linker arguments), and macro expansions from crates outside the workspace. It also does not stop a change to the test itself, or a spelling not on its list. Three routes it was not written to close:
-  - a path or git dependency on a crate outside the repository, whose sources it does not read;
-  - a `[workspace]` manifest nested below the root, which it reads as any other manifest;
-  - documentation assembled by a macro from several groups of `#[doc]` fragments, beyond what decision 4 covers. `doc` and `$` in attributes are refused, so no such group can be written today.
-
-  Review stands against those.
+- **Test 16 is test code.** No source program reaches it. It reads every `.rs` file and manifest of the repository once. Item 4's reader is linear (timing above). The TOML reader refuses nesting deeper than 128. The other parts use loops and explicit stacks.
+- **What test 16 does not stop**, as the record says: flags given outside the repository (`--cap-lints`, `-A`, `--force-warn`, linker arguments), macro expansions from crates outside the workspace, a change to the test itself, and a spelling not on its list. Named in the record since round two:
+  - **the route `#$g`**, a macro that writes `#` apart from a metavariable standing for the bracketed rest of an attribute. The coordinator ran `($g:tt) => { #$g mod x; }` with `m!([path = "x.txt"]);` (compiled under `forbid`) and its `[doc = …]` form (one doctest), in `verify-61/g1/`. I ran `($g:tt $h:tt) => { $h $g mod x; }` with `m!([path = "x.txt"] #)`: rustc 1.100.1 compiled it under `#![forbid(unsafe_code)]`, and its `doc` form gave one doctest (`gate3b/r2-g2/path/rustc.out`, `gate3b/r2-g2/doc/rustdoc.out`). The test passes all four by design (gate probes g1 and g2). No spelling was added;
+  - **a `[workspace]` manifest below the root** (decision 11).
+- Not named in the record, and not closed: a path or git dependency on a crate outside the repository, whose sources the test does not read.
 
 ## Known limitations and outstanding questions
-- **Not checked on CI.** If a runner ignores or blocks SIGXFSZ, the guard fails tests 1, 2, 4 to 6, 9 to 14 and 15b with a message saying so. It does not let them pass. Whether CI's runner does either is unchecked.
-- **Not relied on, and not checked:** whether the standard library resets the signal mask of the children it starts. The tests start the command through `/bin/sh`, and the guard reads the test's own state.
-- **The disk incident.**
-  - The earlier gate runs were at `ccef95a` (`gate/`), at `28c5f46` (`gate2/`, 45 of 45 as required) and at `0f364cd` (`gate3/`, 31 of 31 as required before it stopped). They left about 120 Cargo `target/` directories on a RAM-backed `/tmp` with a quota.
-  - `gate3/`'s build of a10n failed with a linker SIGBUS, and a rerun in `gate3b/` hit "Disk quota exceeded". The shell then stopped working, and I stopped and reported.
-  - The coordinator, with the owner's permission, deleted exactly those `target/` directories. I deleted nothing.
-  - The gate above was run once more at `cc73ae3`, with debug information off: about 12 MB a probe. `du -sh /tmp/claude-1000` printed 14G before it and 14G after it.
-  - That rerun supersedes every gate run before it. The first doctest counts were taken before the incident, at `ccef95a`, and were taken again in the rerun. The builds of the decoys m4 to m6 (`gate2/decoys-built.txt`) were made at `28c5f46` and not again. `main.rs` and the exception are the same at `28c5f46` as at the head. Each copy's commit was checked by comparing its test files with each commit's.
+- **Not checked on CI.** If a runner ignores or blocks SIGXFSZ, the guard fails tests 1, 2, 4 to 6, 9 to 14 and 15b with a message saying so. Whether CI's runner does either is unchecked.
+- **Not relied on, and not checked:** whether the standard library resets the signal mask of the children it starts.
+- **The reader's argument is argued, not proved.** 45,000 generated items found no defect; the generator's shapes are its own, and HTML inside a list item, footnotes and setext headings were generated only as its few fixed lines. Joins across files (`mod x;` and its file) were not generated, since the scratch crate is one file; the argument covers them as it covers an inline module.
+- **The disk incident** of round one: the earlier gate runs left about 120 Cargo `target/` directories on a RAM-backed `/tmp`; the coordinator, with the owner's permission, deleted exactly those. Round two's gate copies are about 12 MB each; `du -sh /tmp/claude-1000` printed 15G before round two's work and 16G after the gate.
+- **A first gate run of round two was cut short** by the cap's default ten minutes, after six probes (`gate3b/r2final.out`, all six as required). Its copies `gate3b/r2final-*` are left as they are; the run above used fresh names, `r2gate-*`, under `VERTEX_SECONDS=10800`.
 - **Spelling lists.** The test is a list of spellings, not a proof. Adding a spelling is an ordinary reviewed change. Narrowing one is an amendment of X3 through the first row.
 
 ## Review findings and resolution
-There are no reviews of this step yet. The corrections that the reports on `1c1f464`, and the reviewer of pull request #59, asked of this step are made in the record, at `cc73ae3`:
-- P4-1 and R4: what overruling X3 undoes after (a) and after (c).
-- P4-2: a narrowing needs all three steps of the first row.
-- P4-3 and R1: point 14's second bullet.
-- P4-4: line 218.
-- R2: what dash and bash were seen to do.
-- R3: the test is added, and its line under "What no test covers" is removed.
-- R5: a07b is quoted whole, and "a package of its own" is said of form (i) only.
-- R59-8: `doc` in attributes is read with comments and literals set aside.
+Round one's corrections (the reports on `1c1f464` and the reviewer of pull request #59) are in the record, at `cc73ae3`, and listed in its "Review".
 
-At the coordinator's request, for the guardian to judge:
-- the guard's file and why;
-- the reconciliation of what a narrowing needs;
-- the `$` rule written wherever the rules are listed, with its cost;
-- "a package of its own" in point 7;
-- the run of a linker argument by the reviewer agent of pull request #60, at `ff91a0c`, recorded as that agent's, where the record said the route was argued.
+Round two, the reports on `f994de2` and the coordinator's dispositions on pull request #61:
+- **A, the mutation check.** Every survivor sorted as a missing test has a test that kills it, at `a14e746` or `5ac31ee`; the rest are deleted or left with their argument, above. The root's `unsafe_code` as a table is decided by what Cargo accepts and tested both ways. `vertex` with no arguments under limit 0 is a test. The guard is a function of the status text, with unit tests for ignored only, blocked only, both, neither, bits 23 and 25, a missing line, and a field found by its whole name.
+- **B, the reader.** Replaced (decision 4); its rules are listed with their costs in the record; it passes today's sources and I2's lines, refuses a06, a07, a07b, a08 (through item 3's `doc` rule) and a09, which are unit tests now, as are the prober's fence cases; it is linear; and each branch has a test (the reader's 67 mutants are all caught or deleted).
+- **C, the guardian.** F1: every rule the test enforces is written wherever the record lists the rules, in the same words, with costs: items 2, 3 and 4, and new items 6 and 7, under (a1); the Amendments row; point 8; "Follow-up" 5; "Consequences and risks". The `[[bin]]` rule is under test 16's "start of `main`". F2: point 8 is restored to its text at `33bf9ae`, what the owner was told, and the additions follow it, marked as added by pull request #61. F3: a false refusal that needs a rule narrowed costs an amendment of X3 through the first row. P4: the Amendments row's list, the line on `kill -XFSZ`, and "Follow-up" 4 on VTX-011's board entry. The route `#$g` is under (a1).
+- **D, the wordings.** Each is in the record and pinned by a test: the fence's tag exactly `text` (`a_fence_must_be_tagged_text_and_nothing_else`); tabs, refused (`a_tab_anywhere_is_refused`), against the coordinator's wording (decision 4); `build = false` (`manifest_tests.rs`, unchanged test); lifetimes and labels (`rules_more_tests.rs`); a documentation split by an attribute, read as two runs (`a_documentation_split_by_an_attribute_is_two_runs`), against the coordinator's wording (decision 4); a `[workspace]` below the root, not closed (decision 11).
 
-The record's "Review" lists them under "The implementing step". Nothing changes what X3 or X4 decide.
+**What the test's code enforces, compared with the record** (F1, rule by rule; record places are ADR-0011's under (a1) unless said):
+
+| The code | Where | In the record |
+| --- | --- | --- |
+| reads `.rs` and `Cargo.toml` below the root, not the root's `target/` and `.git/`; reads a deeper `target/` | `repository.rs` | the paragraph before item 1 |
+| a link: nowhere, out, or into the root's `target/`/`.git/` refused; to a file read under its name; to a directory not followed | `repository.rs` `link_target` | item 7 |
+| a directory unreadable, an entry not examinable, a source or manifest unreadable or not a regular file | `repository.rs` `entries`, `visit`, `read` | item 7 |
+| the root has a `[workspace]` line, or the test stops | `repository.rs` `of_this_repository` | not a rule on the sources: a precondition of running at all |
+| bytes not UTF-8 are replaced, not refused | `repository.rs` `read` | not stated; rustc refuses such a source |
+| item 1, byte for byte; missing | `rules.rs` | item 1 |
+| `unsafe` at most 2 and `unsafe_code` at most 1 in the exception, none in any other source, each occurrence found at its line | `rules.rs` | item 2 |
+| `asm`, `global_asm`, `naked_asm`, `include`, `macro_export` nowhere as identifiers; raw identifiers as names; `r#unsafe` as the keyword; lifetimes not identifiers | `rules.rs`, `lexer.rs` | item 2 |
+| `path`, `doc` or `$` in an attribute (`#`, an optional `!`, `[`, to its matching `]`) | `rules.rs` | items 2 and 4 |
+| a manifest not read as TOML 1.0, or nested deeper than 128 | `manifest.rs` `parse` | item 7 |
+| root and exception manifests missing | `rules.rs` | item 3 ("the exception's lint table…"; "the root still forbids") |
+| every other manifest's `[lints]` is exactly `workspace = true`, the root's `[package]` included | `manifest.rs` | item 3 |
+| the exception's `[lints]` equals the root's `[workspace.lints]` with `rust.unsafe_code = "deny"`; the root must have `[workspace.lints]` | `manifest.rs` | item 3 |
+| the root's `unsafe_code` is `"forbid"` or `{ level = "forbid" }`; `unsafe-code` refused | `manifest.rs` | item 3 |
+| `build` other than `false`; a `build.rs` beside any `[package]` | `manifest.rs`, `rules.rs` | item 3 |
+| `proc-macro` or `proc_macro` other than `false`, or `crate-type`/`crate_type` naming it, in `[lib]` and each `[[bin]]`, `[[example]]`, `[[test]]`, `[[bench]]` | `manifest.rs` | item 3 ("a proc-macro crate") |
+| `.cargo/config` or `.cargo/config.toml` at any depth | `rules.rs` | item 3 |
+| a block doc comment; the reader's rules | `rules.rs`, `docs.rs`, `markdown.rs` | item 4 |
+| one `[[bin]]` named `vertex` at `src/main.rs` | `rules.rs` `binary_is_main` | "Follow-up" 2, test 16, "The start of `main`" |
+| `main`, `vertex_xfsz`, `ignore_file_size_signal` once each in `main.rs`; the last two nowhere else but the exception; `fn main`'s body begins with the call | `rules.rs` | item 6; test 16 |
 
 ## Next ready tasks and blockers
-- **The coordinator owes three changes**, outside this task's paths:
+- **The coordinator owes four changes**, outside this task's paths:
   - the root `Cargo.toml`'s header, whose "Two packages" is no longer true once this merges (ADR-0011 "Follow-up" 6);
-  - `.claude/skills/vertex-task/SKILL.md`'s list of the rules, which lacks the `$` rule;
+  - `.claude/skills/vertex-task/SKILL.md`'s list of the rules, which lacks the `$` rule and every rule round two writes into "Follow-up" 5;
+  - the owner told of point 8's additions, by the note on pull request #61 that F2 names;
   - the board's entry for VTX-025.
 - **VTX-011** waits for this task. With X3 and X4, the limitation for a user of v0.1 is the one ADR-0011's "The limitation for a user of v0.1" gives for that case.
 - **VTX-028**: its module cannot be named `asm`.
 
 ## Owner approval if applicable
-X3 is a first-row answer. The coordinator accepted it in pull request #57, on a guardian's report and a reviewer agent's approval, and told the owner in a report on that pull request. This step needs no further approval from the owner. The reconciliation in decision 6 is for the guardian to judge, and is not an amendment that narrows anything.
+X3 is a first-row answer. The coordinator accepted it in pull request #57, on a guardian's report and a reviewer agent's approval, and told the owner in a report on that pull request. Round two adds rules for the whole workspace after acceptance; point 8 marks them, and the coordinator tells the owner of them on pull request #61. Points 3, 9 and 14 of the same list were changed in round one (`cc73ae3`, the guardian of `1c1f464`'s P4-1 to P4-3) and are not marked as added: whether they need the same marking is the coordinator's to decide.
