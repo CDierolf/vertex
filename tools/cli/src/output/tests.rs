@@ -309,6 +309,66 @@ fn a_link_to_a_regular_file_or_to_nothing_is_replaced_itself() {
 }
 
 #[test]
+fn a_link_through_a_directory_that_may_not_be_searched_is_replaced_itself() {
+    // Following the link fails with EACCES; the entry itself is a link, so
+    // it is replaced as C9 says, and the file behind is left alone.
+    let scratch = Scratch::new("output");
+    let locked = scratch.0.join("locked");
+    fs::create_dir(&locked).expect("a directory");
+    fs::write(locked.join("t"), b"behind").expect("a file behind it");
+    symlink("locked/t", scratch.0.join("out")).expect("a link");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).expect("chmod");
+    let enforced = fs::metadata(locked.join("t")).is_err();
+
+    let written = enforced.then(|| refusal(&scratch.0.join("out"), elsewhere()));
+
+    // The mode goes back before anything is asserted, so that the
+    // directory can be removed whatever happens.
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("chmod");
+    let Some(written) = written else {
+        return; // permissions are not enforced, as for root
+    };
+    assert_eq!(written, None);
+    let out = fs::symlink_metadata(scratch.0.join("out")).expect("out");
+    assert!(out.is_file(), "{out:?}");
+    assert_eq!(fs::read(locked.join("t")).expect("locked/t"), b"behind");
+    assert_eq!(scratch.names(), ["locked", "out"]);
+}
+
+#[test]
+fn an_output_whose_own_entry_cannot_be_examined_is_refused_before_the_rename() {
+    // C18, answer (a): following the output path fails for a reason other
+    // than that nothing is there, and the entry itself cannot be examined
+    // either, so what the path names cannot be told. It is refused, as C8
+    // and C9 would refuse what they cannot rule out. The cases: a regular
+    // file and the source, each with a trailing slash (ENOTDIR), and a name
+    // longer than the file system allows (ENAMETOOLONG). The rename would
+    // fail on each as well; the reason shows that the look refused first.
+    let scratch = Scratch::new("output");
+    fs::write(scratch.0.join("file"), b"kept").expect("a file");
+    fs::write(scratch.0.join("a.vtx"), b"fn main").expect("a source");
+    let source = read_from(&scratch.0.join("a.vtx"));
+    let long = "o".repeat(300);
+    let cases = [
+        ("file/", "Not a directory (os error 20)"),
+        ("a.vtx/", "Not a directory (os error 20)"),
+        (long.as_str(), "File name too long (os error 36)"),
+    ];
+    for (name, error) in cases {
+        let refused = refusal(&scratch.0.join(name), source);
+
+        let expected = format!("it cannot be examined: {error}");
+        assert_eq!(refused.as_deref(), Some(expected.as_str()), "{name}");
+    }
+    assert_eq!(fs::read(scratch.0.join("file")).expect("file"), b"kept");
+    assert_eq!(
+        fs::read(scratch.0.join("a.vtx")).expect("a.vtx"),
+        b"fn main"
+    );
+    assert_eq!(scratch.names(), ["a.vtx", "file"]);
+}
+
+#[test]
 fn random_names_are_hidden_and_differ() {
     let names: Vec<OsString> = random_names().take(1_000).collect();
     let mut sorted = names.clone();
