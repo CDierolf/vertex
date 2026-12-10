@@ -217,7 +217,7 @@ On pull request #45, at `147a98d`. The reports are there in full, and the record
 
 On the same pull request, at `fa24065`, the head that says Accepted and the one that merged. Both are same-vendor agent reviews, not independent ones.
 - **The guardian:** no objection to merging with the twelve answers Accepted. The acceptance commit changes only the status wording, the date line and the two lines for the reports and the pull request.
-- **The reviewer:** approved. It reran its own text script on the corrected quotations (720 orders, byte for byte), 65 usage errors that each wrote nothing to standard output, and the memory sweep.
+- **The reviewer:** approved. It reran its own text script on the corrected quotations (720 orders, byte for byte) and the memory sweep, and ran 65 usage errors that each wrote nothing to standard output.
 - **G1 (P4), from both:** the record's "Supersedes" line says O6 stands as written until VTX-024, although the twelve already amend it; "Amendments" states it correctly. Deferred to VTX-024, whose acceptance on the board names it.
 - CI passed both jobs on `fa24065` (run 48444643622). The coordinator session merged it, squashed, as `01d1d33`.
 
