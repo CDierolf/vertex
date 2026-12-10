@@ -16,11 +16,19 @@
 mod common;
 
 use common::{
-    INVALID_TOKEN, Kept, RETURNS_7, Scratch, execute, permissions_are_enforced, run_in, shell_in,
+    INVALID_TOKEN, Kept, RETURNS_7, Run, Scratch, execute, permissions_are_enforced, shell_in,
+    wait_at_most,
 };
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
+
+/// How long one build here may take. A command that opened a FIFO with no
+/// reader would wait for one for ever; under this limit it is killed and
+/// the test fails, and its scratch directory is still removed.
+const LIMIT: Duration = Duration::from_secs(10);
 
 /// A directory with the valid source `ok.vtx`.
 fn with_source() -> Scratch {
@@ -29,12 +37,29 @@ fn with_source() -> Scratch {
     scratch
 }
 
+/// `vertex build <source> -o out` in `scratch`, with nothing on standard
+/// input and both standard streams kept, killed and failed after [`LIMIT`].
+fn build_to_out(scratch: &Scratch, source: &str, what: &str) -> Run {
+    let mut child = common::forking(|| {
+        common::vertex()
+            .args(["build", source, "-o", "out"])
+            .current_dir(scratch.path())
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    })
+    .expect("vertex starts");
+    wait_at_most(&mut child, LIMIT, what);
+    Run::of(child.wait_with_output().expect("vertex is waited for"))
+}
+
 /// Builds `ok.vtx` to `out` and requires status 2, the line of an output
 /// that cannot be written, and the entries `kept` as they were.
 fn assert_refused(scratch: &Scratch, kept: &[&str], what: &str) {
     let before = Kept::of(scratch, kept);
 
-    let run = run_in(scratch.path(), ["build", "ok.vtx", "-o", "out"]);
+    let run = build_to_out(scratch, "ok.vtx", what);
 
     run.assert_unwritable("out", what);
     before.assert_unchanged(scratch, what);
@@ -43,7 +68,7 @@ fn assert_refused(scratch: &Scratch, kept: &[&str], what: &str) {
 /// Builds `ok.vtx` to `out` and requires success, `out` now a regular file
 /// holding the executable, and the directory as `expected`.
 fn assert_replaced(scratch: &Scratch, expected: &[(&str, char)], what: &str) {
-    let run = run_in(scratch.path(), ["build", "ok.vtx", "-o", "out"]);
+    let run = build_to_out(scratch, "ok.vtx", what);
 
     run.assert_success(what);
     let out = fs::symlink_metadata(scratch.join("out")).expect("out");
@@ -249,7 +274,7 @@ fn a_rejected_source_leaves_each_such_output_as_it_was() {
         setup(&scratch);
         let before = Kept::of(&scratch, &["out"]);
 
-        let run = run_in(scratch.path(), ["build", "bad.vtx", "-o", "out"]);
+        let run = build_to_out(&scratch, "bad.vtx", what);
 
         run.assert_rejected("bad.vtx", (2, 14), "invalid-token", what);
         before.assert_unchanged(&scratch, what);
