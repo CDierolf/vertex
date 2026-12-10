@@ -305,7 +305,7 @@
       "status": "independent_review",
       "base_sha": "7167ab9",
       "branch": "docs/adr-0010-accept-as-is",
-      "head_sha": "5ba4535",
+      "head_sha": "2879696",
       "review": null,
       "blocker": null
     },
