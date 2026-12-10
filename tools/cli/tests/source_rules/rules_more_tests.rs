@@ -114,16 +114,32 @@ fn a_build_script_is_refused_beside_every_package_and_only_there() {
         ("build.rs", Some("fn main() {}\n")),
     ]);
     assert_eq!(
-        places(&rules::manifests_and_configuration(&package_at_the_root)),
+        build_scripts(&rules::manifests_and_configuration(&package_at_the_root)),
         ["build.rs"]
     );
     // Beside a manifest that declares no package, `build.rs` is no build
-    // script: Cargo builds no package there.
+    // script: Cargo builds no package there. It is still a Rust source
+    // directly in the root, which another of item 3's rules refuses (the
+    // reviewer of `a156f5c`'s R61-7).
     let virtual_root = repository(&[("build.rs", Some("fn main() {}\n"))]);
-    assert_eq!(
-        rules::manifests_and_configuration(&virtual_root),
-        [] as [Finding; 0]
+    let findings = rules::manifests_and_configuration(&virtual_root);
+    assert_eq!(build_scripts(&findings), [""; 0]);
+    assert_eq!(places(&findings), ["build.rs"]);
+    assert!(
+        findings[0]
+            .what
+            .contains("directly in the repository's root"),
+        "{findings:?}"
     );
+}
+
+/// The places of the findings that name a build script.
+fn build_scripts(findings: &[Finding]) -> Vec<&str> {
+    findings
+        .iter()
+        .filter(|finding| finding.what.contains("build script"))
+        .map(|finding| finding.place.as_str())
+        .collect()
 }
 
 #[test]

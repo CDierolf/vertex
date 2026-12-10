@@ -80,7 +80,7 @@ pub fn check(manifest: &Table, role: Role, root: &Table) -> Vec<String> {
     }
     no_build_script(manifest, &mut findings);
     no_proc_macro(manifest, &mut findings);
-    target_paths(manifest, &mut findings);
+    target_paths(manifest, role, &mut findings);
     findings
 }
 
@@ -291,12 +291,31 @@ fn is_rust_source_below(path: &str) -> bool {
             .all(|part| !matches!(part, ".." | "target" | ".git"))
 }
 
+/// Whether `path` names a file in the manifest's own directory, with no
+/// directory before it but `.`.
+fn is_in_the_manifests_directory(path: &str) -> bool {
+    path.split('/')
+        .filter(|part| !matches!(*part, "" | "."))
+        .count()
+        == 1
+}
+
 /// Every target's `path` names a Rust source below the manifest, which the
-/// rules read (the reviewer of `6be7420`'s R61-1).
-fn target_paths(manifest: &Table, findings: &mut Vec<String>) {
+/// rules read (the reviewer of `6be7420`'s R61-1). In the root's manifest it
+/// names none directly in the root, where no Rust source may lie (the
+/// reviewer of `a156f5c`'s R61-7).
+fn target_paths(manifest: &Table, role: Role, findings: &mut Vec<String>) {
     for target in targets(manifest) {
         match target.get("path") {
             None => {}
+            Some(Value::Text(path))
+                if role == Role::Root && is_in_the_manifests_directory(path) =>
+            {
+                findings.push(format!(
+                    "item 3: a target's `path`, {path:?}, that names a file directly in the \
+                     repository's root, where no Rust source may lie"
+                ));
+            }
             Some(Value::Text(path)) if is_rust_source_below(path) => {}
             Some(path) => findings.push(format!(
                 "item 3: a target's `path`, {path:?}, that is not a relative `.rs` file below \

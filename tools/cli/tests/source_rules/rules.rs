@@ -266,12 +266,29 @@ pub fn manifests_and_configuration(repository: &Repository) -> Vec<Finding> {
         }
     }
     for path in &repository.paths {
+        let name = path
+            .rsplit_once('/')
+            .map_or(path.as_str(), |(_, name)| name);
         if path == ".cargo/config"
             || path == ".cargo/config.toml"
             || path.ends_with("/.cargo/config")
             || path.ends_with("/.cargo/config.toml")
         {
             findings.push(Finding::new(path, "item 3: a Cargo configuration"));
+        }
+        if matches!(name, "rust-toolchain" | "rust-toolchain.toml") {
+            findings.push(Finding::new(
+                path,
+                "item 3: a toolchain file, which rustup reads before the toolchain the checks \
+                 are run with",
+            ));
+        }
+        if !path.contains('/') && path.ends_with(".rs") {
+            findings.push(Finding::new(
+                path,
+                "item 3: a Rust source directly in the repository's root, whose `mod` \
+                 declarations may reach the root's `target/`, which the test does not read",
+            ));
         }
     }
     findings
