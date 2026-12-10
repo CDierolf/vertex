@@ -132,10 +132,9 @@ fn root_forbids(manifest: &Table, findings: &mut Vec<String>) {
     let forbids = rust
         .get("unsafe_code")
         .is_some_and(|value| is_level(value, "forbid"));
-    let others = rust
-        .keys()
-        .any(|key| key != "unsafe_code" && key.replace('-', "_") == "unsafe_code");
-    if !forbids || others {
+    // Cargo reads `unsafe-code` as the same lint, the one other key that
+    // names it.
+    if !forbids || rust.contains_key("unsafe-code") {
         findings.push(
             "item 3: the root does not forbid `unsafe_code` in `[workspace.lints.rust]`, and only that"
                 .to_owned(),
@@ -449,14 +448,16 @@ impl Parser {
             'U' => 8,
             other => return Err(format!("the escape `\\{other}`")),
         };
-        let end = self.at + digits;
+        // Fewer digits are left only at the end of the text, where the
+        // string does not end, which is refused.
         let hex: String = self
             .chars
-            .get(self.at..end)
-            .ok_or("a short escape")?
+            .get(self.at..)
+            .unwrap_or_default()
             .iter()
+            .take(digits)
             .collect();
-        self.at = end;
+        self.at += hex.chars().count();
         u32::from_str_radix(&hex, 16)
             .ok()
             .filter(|_| hex.chars().all(|c| c.is_ascii_hexdigit()))

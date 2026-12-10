@@ -37,6 +37,10 @@ fn plain_documentation_and_text_fences_pass() {
     assert_eq!(at(&[" | a | b |", " | --- | --- |", " | c | d |"]), NONE);
     assert_eq!(at(&[]), NONE);
     assert_eq!(at(&["", "   ", " \u{3000}"]), NONE);
+    // A line of nothing but white space is blank, however long, whether
+    // it begins with a space or not, inside a fence too.
+    assert_eq!(at(&[" a", "", "          ", "\u{3000}"]), NONE);
+    assert_eq!(at(&["   ```text", "   x", " ", "   ```"]), NONE);
 }
 
 #[test]
@@ -59,26 +63,28 @@ fn every_line_with_text_begins_with_a_space() {
 
 #[test]
 fn a_fence_must_be_tagged_text_and_nothing_else() {
-    for opener in [
-        " ```",
-        " ~~~",
-        " ```rust",
-        " ```text,rust",
-        " ```text rust",
-        " ```text, rust",
-        " ```text,ignore",
-        " ```Text",
-        " ```ignore",
-        " ~~~text,no_run",
-        " ```te`xt",
+    // Each fence is closed, so that what is refused is the tag. rustdoc
+    // compiles `text,rust`, `text rust` and `text, rust` (the prober of
+    // pull request #61, checked); the others it does not compile are
+    // refused all the same.
+    for (opener, closer) in [
+        (" ```", " ```"),
+        (" ~~~", " ~~~"),
+        (" ```rust", " ```"),
+        (" ```text,rust", " ```"),
+        (" ```text rust", " ```"),
+        (" ```text, rust", " ```"),
+        (" ```text,ignore", " ```"),
+        (" ```Text", " ```"),
+        (" ```TEXT", " ```"),
+        (" ```ignore", " ```"),
+        (" ~~~text,no_run", " ~~~"),
+        (" ~~~Text", " ~~~"),
+        (" ```te`xt", " ```"),
     ] {
         assert_eq!(
-            at(&[
-                opener,
-                " x",
-                opener.trim_end_matches(|c: char| c.is_alphabetic() || ",` _".contains(c))
-            ]),
-            [0],
+            why(&[opener, " x", closer]),
+            ["a code fence tagged other than `text`"],
             "{opener}"
         );
     }
@@ -190,6 +196,9 @@ fn a_list_marker_is_followed_by_at_most_four_spaces_before_its_text() {
     assert_eq!(at(&[" -    four"]), NONE);
     assert_eq!(at(&[" -     "]), NONE);
     assert_eq!(at(&[" - - - - - x"]), NONE);
+    // A wide marker is refused even when a narrow one follows it: the
+    // second marker is then code in the first item.
+    assert_eq!(at(&[" -     - x"]), [0]);
     assert_eq!(at(&[" 123456789. x"]), NONE);
     // Nine digits make a marker, ten do not; `)` as `.`; a marker needs a
     // space after it.

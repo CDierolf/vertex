@@ -304,4 +304,11 @@ fn an_escape_rustc_rejects_ends_no_character_and_hides_nothing() {
     assert_eq!(idents("'\\u{ asm }' unsafe"), ["u", "asm", "unsafe"]);
     assert_eq!(idents("'\\u{41' unsafe"), ["u", "unsafe"]);
     assert_eq!(idents("'\\u41' unsafe"), ["u41", "unsafe"]);
+    // `\x` takes two hex digits, not one.
+    assert_eq!(idents("'\\x4G' unsafe"), ["x4G", "unsafe"]);
+    // An escape with no quote after it ends no character, so the string
+    // after it is a string.
+    assert_eq!(idents("'\\n\"unsafe\" asm"), ["n", "asm"]);
+    // A `b'` that begins no byte is a quote, and what follows is read.
+    assert_eq!(idents("b'unsafe asm"), ["unsafe", "asm"]);
 }

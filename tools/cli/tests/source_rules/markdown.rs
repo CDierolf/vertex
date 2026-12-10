@@ -47,7 +47,9 @@ pub fn refused(lines: &[&str]) -> Vec<(usize, String)> {
     let mut after_plain = false;
     for (index, text) in lines.iter().enumerate() {
         let refusal = line(index, text, &mut fence, after_plain);
-        after_plain = refusal.is_none() && fence.is_none() && is_plain(text);
+        // A line in a fence never makes the next line's case: the next is
+        // in the fence too, or follows the closing line, which is not plain.
+        after_plain = refusal.is_none() && is_plain(text);
         if let Some(what) = refusal {
             found.push((index, what.to_owned()));
         }

@@ -362,6 +362,9 @@ fn what_toml_refuses_is_an_error_with_its_line() {
         "a = \"\\U0001F6\"",
         "a = { b = 1 c = 2 }",
         "a = [1]\n[[a]]\n",
+        "a = 1 b = 2",
+        "[a] b = 1",
+        "a = \"\\u+0e9\"",
     ] {
         assert!(parse(source).is_err(), "{source:?} was read");
     }
