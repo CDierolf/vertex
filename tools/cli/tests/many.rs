@@ -182,7 +182,10 @@ fn a_mebibyte_of_errors_gives_a_hundred_and_one_lines() {
 
 /// The most errors a source can have: [`LIMIT`] bytes of `@`. The phases
 /// still collect every diagnostic, so this needs about 1.8 GiB and is
-/// ignored by default; the handoff of VTX-024 records what it cost. Run it:
+/// ignored by default. Measured for VTX-024 in a debug build: 2.4 s, and
+/// 1,853,680 KiB at most resident for the command (GNU `time`); without
+/// the cap the same source took 17.1 s and wrote 1,146,516,801 bytes of
+/// standard error. Run it:
 ///
 /// ```text
 /// orchestration/capped cargo test --locked -p vertex-cli --test many \
