@@ -2,7 +2,7 @@
 
 Task ID: VTX-024
 Primary: Claude (implementer agent)
-Reviewer: not yet; a Claude reviewer agent, chosen by the coordinator. Any review is a same-vendor agent review, not an independent one.
+Reviewer: a Claude specification guardian agent and a Claude reviewer agent, on pull request #53, at `a454fab`, `fa8fb9b` and `7e5b45e`. Both are same-vendor agent reviews, not independent ones.
 Branch: `feat/VTX-024-command-changes`
 Base SHA: `108f541` (`main`, the first step merged). Commits on the branch:
 - `aa223d6`: the coordinator's claim;
@@ -24,15 +24,20 @@ Base SHA: `108f541` (`main`, the first step merged). Commits on the branch:
 - `44050cd`, `ab28039`, `4a08678`, `fa8fb9b`: the coordinator's, C17 and C18 accepted and that acceptance reverted (net nothing), and board entries;
 - `bb0ae76`: tests that an output whose own entry cannot be examined is refused by the look, failing (`test:`, C18 answer (a));
 - `3f32bd8`: the second look and the refusal, with unit tests of the function that decides (`fix:`);
-- the commit that rewrites C18 in the record with answer (a) and adds this revision of the handoff.
+- `83073f0`: C18 rewritten in the record with answer (a), C17's wording, and this handoff brought up to date (`docs:`);
+- `7e5b45e`: the coordinator's board entry, the head both agents reported on last.
 
-Head SHA: the commit that adds this revision of the handoff; the coordinator records it in `orchestration/tasks/board.json`.
-Status: second step implemented. The specification guardian reported on pull request #53 at `a454fab`; its corrections are made here (see "Review findings and resolution"). The reviewer agent's report on `a454fab` asked for changes, F1 to F4; they are made here too. The guardian's report on `fa8fb9b` found that C18 as first proposed, "the rename decides", gave up C8's and C9's guard when the look fails; the coordinator took its answer (a), refuse, and the command, the tests and the record now follow (a). The command follows C17 and C18 as proposed. Nothing is pushed.
+Pull request #53 merged `7e5b45e` into `main` as `f9cb929`, a squash with the same tree, on 2026-12-09. After the merge, on the branch `chore/done-024` from `f9cb929`: one commit that puts C17 and C18 forward for acceptance in the record and adds this revision of the handoff (see "After the merge").
+
+Head SHA: `7e5b45e`, the reviewed head of pull request #53, merged as `f9cb929`. The change on `chore/done-024` has a head of its own, which the coordinator records.
+Status: second step merged, as `f9cb929`, at the reviewed head `7e5b45e`. The specification guardian and the reviewer agent reported on `a454fab`, `fa8fb9b` and `7e5b45e`; every finding has a disposition, and the reviewer's verdict on `7e5b45e` was "approved with nonblocking suggestions" (see "Review findings and resolution"). C17 and C18 merged as Proposed: the command follows C18 as proposed, and for C17's case it follows section 6.3, which C17 reads. The change on `chore/done-024` puts both forward for acceptance, with the guardian's sentence for C18, the reviewer's F6, the guardian's fix to C17's status line, and the guardian's report on `fa8fb9b` in "Decision evidence"; it accepts neither. That change is committed on `chore/done-024` and not pushed.
 
 ## Scope and acceptance criteria
 The board's acceptance, second step: each accepted answer (C2, C6, C8 and C9, all accepted in pull request #50) implemented in `tools/cli/`, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it; and the comment on `FORKS` in `tools/cli/tests/common/mod.rs` given VTX-022's reason.
 
 Paths written: `tools/cli/` (source and tests), `docs/decisions/0010-command-behaviour.md`, and this file. In the record: the interval paragraph, the sentence on the end of the interval, this step's Review entry, and C17 and C18 with their lines, at the coordinator's direction after the guardian's report. Nothing under `docs/specification/`, `compiler/`, the board or the README.
+
+After the merge, the change on `chore/done-024` writes only `docs/decisions/0010-command-behaviour.md` and this file: no code, no board, no specification.
 
 ## Specification and ADR references
 - `docs/specification/language-v0.1.md`, section 6.1 (the bullets of C1 to C4, C8 and C9, O1, O2, O7 and the line on looking and renaming), 6.2 (C5's paragraph, O5) and 6.3 (rows 0 and 2, C13).
@@ -92,10 +97,23 @@ The FIFO of the unit tests is the reading end of a pipe of the test process, nam
 - **C17** (the device and inode of the open source cannot be read) and **C18** (the output path's own entry cannot be examined), second row, each with `**Status:** Proposed.` on its status line and on its line in the header. Each also has a row in the table of questions and a paragraph in "Follow-up" and "Amendments", and is in the header's lists of second-row answers, evidence and "Supersedes". The command follows both as proposed.
 - No existing quotation, answer or status line changed.
 
+### After the merge: C17 and C18 put forward for acceptance (`chore/done-024`)
+The coordinator's dispositions on `7e5b45e` deferred three wording changes to the change that puts C17 and C18 forward for acceptance. This change makes them in the record, with nothing else that binds:
+- **C18's sentence**, the guardian's on `7e5b45e`, in its words, where the answer says that an entry that cannot be examined either is refused: "Its status 2 is section 6.3's, for a failure to write the output that the operating system reports, the sentence C17 reads for the source; C18 adds no ground of refusal to section 6.1." The answer also says that the command's line, `cannot write the output: it cannot be examined: <reason>`, says the same. C18's table row, status line, option (a), "Supersedes", "Follow-up" and "Amendments" now say what the sentence says where they called the case a refusal in a way that read as a ground of section 6.1, and "Decision authority" says that C18 is of the second row with it.
+- **F6**, the reviewer's on `7e5b45e`: C18's "What a user would see change" now says that the reason changes in three of the four cases found and not in `locked/out`, where creating the temporary file fails first.
+- **C17's status line**, the guardian's optional fix on `7e5b45e`: the command follows section 6.3 itself, which C17 reads, and not a proposed answer under the third row of the skill's table. The table's row for C17 and the note under the table say the same. C17's "Today" said that no failure of `fstat` had been produced; it now says none has been without fault injection, and gives the reviewer's injection on `fa8fb9b`.
+- **Worded for acceptance**, as the record was for C2, C6, C8 and C9 before pull request #50 accepted them: C17 and C18 keep `Proposed.` on their header lines and status lines, and the header's line for them, the Date, "Reviewers" (three entries for pull request #53), "Decision authority", "Decision evidence" (the reports on `a454fab`, `fa8fb9b` and `7e5b45e`, and a line for the acceptance), the two rows of the table and the note under it, "Follow-up", "Amendments" and "Supersedes" read true before and after those four words change.
+- **The interval**: one sentence in "Consequences and risks", that pull request #53 merged on 2026-12-09 as `f9cb929`, so the interval is over. What the paragraph says the departures were is unchanged.
+- **Review** gains "Reports at `a454fab`, `fa8fb9b` and `7e5b45e`, pull request #53" and "VTX-024: C17 and C18 put forward for acceptance".
+
+No quotation of specification text, no accepted answer and no status line but those of C17 and C18 changes.
+
+**What the coordinator changes to accept.** For each answer accepted, `Proposed.` becomes `Accepted on <date> in pull request #<n>.` on its line in the header (`- C17: Proposed.`, `- C18: Proposed.`) and on its status line (`**Status:** Proposed. Second row: …` under C17 and under C18). Until the acceptance, `grep -n -E '^  - C1[78]: Proposed\.$|^\*\*Status:\*\* Proposed\.' docs/decisions/0010-command-behaviour.md` finds exactly those four lines. The number of the acceptance's pull request also goes in one place, the last line of "Decision evidence", in place of the placeholder `#NNN`; until then `grep -n '#N[N]N' docs/decisions/0010-command-behaviour.md` finds that one line. Nothing else changes. A copy of the record edited that way differed from it on exactly those five lines.
+
 ## Decisions (accepted vs proposed)
 Accepted, and implemented here: C2, C6, C8, C9 (pull request #50); C16 and C5 (pull request #45), which say where the look falls and how the new lines are escaped.
 
-**Proposed, and followed as proposed** (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`): C17 and C18, which this step puts forward in ADR-0010 at the guardian's request. Choices 2 and 3 below are those two answers. If either is refused, the command changes (the record's "Follow-up").
+**Proposed, and followed as proposed** (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`): C17 and C18, which this step puts forward in ADR-0010 at the guardian's request. Choices 2 and 3 below are those two answers. If either is refused, the command changes (the record's "Follow-up"). Pull request #53 merged with both Proposed. Since the change on `chore/done-024`, the record says more exactly what the command follows for C17: C17 records a reading of section 6.3, so for its case the command follows section 6.3 itself, and not a proposed answer under the third row (the guardian's optional fix on `7e5b45e`). C18 is followed as proposed until it is accepted.
 
 Implementation choices a reviewer should question:
 1. **One `stat`, links followed, for both C8 and C9**, as the record's "Cost of the check" describes; an `lstat` only after that `stat` has failed for a reason other than `ENOENT` (C18). `stat` and `lstat` differ only in the last component, so a `stat` that fails where the entry exists means a link that cannot be followed (replaced, C9) or an entry that cannot be examined at all (refused, C18).
@@ -299,6 +317,23 @@ Peak memory is unchanged and linear in the source: the phases still collect ever
 
 C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not measured.
 
+### After the merge (`chore/done-024`, from `f9cb929`)
+Run in the worktree of `chore/done-024`, as uid 1000, everything built run through `orchestration/capped`. The files are in `/tmp/claude-1000/s/949422902579/scratchpad/try-done-024/`, a scratch directory of the session, not in the repository.
+- **F6, on the command of `f9cb929`.** `orchestration/capped cargo build --locked -p vertex-cli` (exit 0), then `orchestration/capped /usr/bin/bash f6-cases.sh <binary> <scratch>` (`f6-cases.out`). The script runs the four cases of C18's "What the command did before this answer", each with `ok.vtx` and with a rejected source, and traces the calls on the output path with `strace`:
+
+  | `-o` | Status | Reason | Calls on the output path |
+  | --- | --- | --- | --- |
+  | a 300-byte name | 2 | `it cannot be examined: File name too long (os error 36)` | the temporary file made; `statx`, then `statx` with `AT_SYMLINK_NOFOLLOW`, both `ENAMETOOLONG`; no `rename`; the temporary file removed |
+  | `locked/out`, `locked` of mode 000 | 2 | `Permission denied (os error 13)` | the temporary file's `openat` fails with `EACCES`; no look and no `rename` |
+  | `file/`, `file` a regular file | 2 | `it cannot be examined: Not a directory (os error 20)` | as the first, with `ENOTDIR` |
+  | `ok.vtx/` | 2 | `it cannot be examined: Not a directory (os error 20)` | as the first, with `ENOTDIR` |
+
+  In each, the scratch directory, the source and `file` were unchanged and no temporary file was left, and with a rejected source each gave 1. That `fa8fb9b` gave the rename's reason in the three others and `Permission denied` in `locked/out` is read from its `output.rs`, which also creates the temporary file before the look; its binary was not run.
+- **The quotations.** `orchestration/capped /usr/bin/python3 -I apply.py <worktree> 7167ab9 64035ae f9cb929` and the same with `WORKTREE` (`apply-f9cb929.out`, `apply-worktree.out`; `apply.py` is the first step's, in `try-024/`). The two outputs are the same apart from the name of the head and one timing: 38 texts, old texts and anchors extracted, C2, C6, C8 and C9 applied to the specification at `64035ae` give the specification on `main` in all 24 orders, every subset in every order (65 runs) without a fault, and all 362,880 orders of the nine units with text applied to `7167ab9` give it too. `/usr/bin/python3 -I quotes.py <worktree> f9cb929 pr53-comments.txt` (`quotes.out`): the 19 blockquote lines of the record are those of `f9cb929`, in order; every quotation under a "Specification text" is in the specification on disk but C4's wording without C2, which C2's acceptance replaced; and every double-quoted string new in the record is in the record at `f9cb929`, in the specification or, for the guardian's sentence, verbatim in its report on pull request #53. The first step's `cases.py` was not run: no code changed.
+- **Scope.** `git diff --stat` names only the record and this file, and `git diff f9cb929 -- docs/specification/` is empty.
+- **The acceptance edit**, simulated on a copy of the record with `sed`: the four `Proposed.` and the placeholder, and nothing else, changed (5 lines).
+- **`orchestration/checks.sh`**: its run on the commit that adds this revision is in the report to the coordinator.
+
 ## Skipped tests and why
 - **Standard output closed at the start**: no test, as the Follow-up says (C2 allows 0 or 2). Probed: 0.
 - **`--help >/dev/full`**: not used. The brief allows `/dev/null` as the only `/dev` path a test names as an output, and I read that strictly. `EFBIG` (`ulimit -f 0`, SIGXFSZ ignored) and `EPIPE` (a reader gone) stand in, through the same code path.
@@ -320,7 +355,7 @@ C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not m
 
 ## Known limitations and outstanding questions
 1. **The output's own entry cannot be examined** (not through a link): section 6.1 does not say. Here it is refused, status 2, after a second look (C18, answer (a)). ADR-0010 proposes this, and the command follows it as proposed; it binds only once accepted. A link to the source whose target cannot be examined at the moment of the look is replaced (the link, not the source), as C9 says; the look cannot tell where it leads.
-2. **`fstat` failing on the source**: section 6.1 does not say what "the file the source was read from" is then. Here the source is unreadable, status 2, for both commands (choice 3). ADR-0010 now proposes this as C17, on the reading that section 6.3's "any other failure to read the source" already decides it; the command follows it as proposed.
+2. **`fstat` failing on the source**: section 6.1 does not say what "the file the source was read from" is then. Here the source is unreadable, status 2, for both commands (choice 3). ADR-0010 now proposes this as C17, on the reading that section 6.3's "any other failure to read the source" already decides it; the command follows it as proposed. Since the change on `chore/done-024`, the record words this as the command following section 6.3, which C17 reads.
 3. **The `/dev/stdout` residual**: a link to standard output, while that is a regular file, is replaced. C9 accepts this in words; `not_regular.rs` pins it.
 4. **The window between look and rename** is open, as the specification says.
 5. **SIGXFSZ** (VTX-025) is unchanged: a file-size limit at its default still kills the command and leaves a temporary file. That includes a `--help` whose standard output is a file under the limit; the tests ignore SIGXFSZ.
@@ -329,7 +364,7 @@ C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not m
 8. **The pipe tests are Linux-specific.** They name a pipe as `/proc/self/fd/<n>`: the unit tests name one of the test process, and `same_file.rs` names the command's own standard input. The tests that read `/dev/stdin` depend on Linux in the same way, because there `/dev/stdin` is a link to `/proc/self/fd/0`. The unit tests of `decide` name errors by Linux's numbers, and the C18 tests expect Linux's messages for `ENOTDIR` and `ENAMETOOLONG`.
 
 ## Review findings and resolution
-The mutator and the prober ran at `1749dd8`, and my rerun of the mutation list at `8ca6b35`. The mutator's list was run again at `3f32bd8`, after `4d2a911` (`report::help`) and `3f32bd8` (the second look), in the same scratch worktree as my C18 entries (`mutate-list-3f32bd8.out`). It printed `43 caught, 5 survived, 14 not applying or not compiling, of 62 run at 3f32bd8`. The five that survive are five of the six argued below; the sixth, the refusal's kind, no longer applies. The 14 that do not apply name code that has changed: the look, `refused`'s signature, `help()`, and the two device entries, as before. Six of them, ported to the present code (`mut-c18-ported.json`), gave 5 caught and 1 surviving, the refusal's kind again (`mutate-ported-3f32bd8.out`). The specification guardian and a reviewer agent reported on pull request #53 at `a454fab`. Both are same-vendor agent reports, not independent reviews.
+The mutator and the prober ran at `1749dd8`, and my rerun of the mutation list at `8ca6b35`. The mutator's list was run again at `3f32bd8`, after `4d2a911` (`report::help`) and `3f32bd8` (the second look), in the same scratch worktree as my C18 entries (`mutate-list-3f32bd8.out`). It printed `43 caught, 5 survived, 14 not applying or not compiling, of 62 run at 3f32bd8`. The five that survive are five of the six argued below; the sixth, the refusal's kind, no longer applies. The 14 that do not apply name code that has changed: the look, `refused`'s signature, `help()`, and the two device entries, as before. Six of them, ported to the present code (`mut-c18-ported.json`), gave 5 caught and 1 surviving, the refusal's kind again (`mutate-ported-3f32bd8.out`). The specification guardian and a reviewer agent reported on pull request #53 at `a454fab`, `fa8fb9b` and `7e5b45e`; the last table of this section gives every finding with its disposition. Both are same-vendor agent reports, not independent reviews.
 
 ### The specification guardian (pull request #53, at `a454fab`)
 Its verdict: an ADR is needed, second row, for two cases the specification leaves open, and it has no objection once the named corrections are made. Each point, and what this revision did:
@@ -405,11 +440,53 @@ Its verdict: an ADR is needed for C17 and C18, second row, and they are recorded
 - **C18 weighed unfairly**: (b) gave up C8's and C9's guard exactly when it cannot be checked, to save one system call. The coordinator took answer (a). The command (`3f32bd8`), its tests (`bb0ae76`) and the record's C18 now follow it. The record gives (a) as the answer and (b) as the option declined, each with its cost, and says that the guardian of pull request #50 offered (a)'s substance and that only its wording was declined.
 - **The interval sentence's clause** ("except where the output path's own entry cannot be examined and the rename over it succeeds"): with (a) that case is refused, so the clause is not needed. How that was checked is under "C18, answer (a)" above.
 
+### The reviewer agent (pull request #53, at `fa8fb9b`): approved with nonblocking suggestions
+The coordinator did not use this approval to merge: the guardian's report on the same commit changed C18's answer and the code, so the head moved and went back to both agents.
+- **F1 to F4**: resolved, each checked again. Among the checks: every state of standard output for `--help` and `-h`, `strace` of the duplicate of descriptor 1, and an `EMFILE` injected into that duplicate, which gives status 2.
+- **F5 (P3)**: the header and the paragraph after "Question" said the specification decides neither C17 nor C18, against C17's row, its option (a) and "Amendments". The same point as the guardian's on wording; reworded in `83073f0`.
+- **N2**, a mutation that takes a failed duplicate for a usage written, survives: no test can reach it without fault injection, and the injected `EMFILE` shows the code right. It joins the survivors argued above.
+- Also: C17 matches the code under an injected failure of `fstat` (`EIO`); C18's four cases match the code; 74 of 83 mutations caught, the survivors the six above, its own R3 and R15, and N2.
+
+### The specification guardian (pull request #53, at `7e5b45e`): no objection to merging
+An ADR is needed, second row, with C17 and C18 Proposed and the command following them. For acceptance, C17 leaves the meaning of the language alone as written, and C18 does once one sentence is added.
+- **The sentence for C18**: without it, C18's "refused" reads as a new ground of refusal in section 6.1, which would be specification text, of the first row. The coordinator took it as a condition of acceptance, not of the merge, and deferred it to the change that puts C17 and C18 forward. Made there (see "After the merge").
+- **C17's status line** (optional): it cited the third row of the skill's table, for undecided cases, while C17 is a reading of section 6.3. Deferred and made the same way.
+- The interval sentence is true without the clause, and the sentence on `--help` under a file-size limit is in the right place. Nothing else to change.
+
+### The reviewer agent (pull request #53, at `7e5b45e`): approved with nonblocking suggestions
+- **F6 (P4)**: C18's "What a user would see change" was untrue of `locked/out`, whose reason does not change, since creating the temporary file fails before any look. Deferred by the coordinator to the change that puts C17 and C18 forward, and made there, checked on the command of `f9cb929` (see "After the merge").
+- It would approve C17 and C18 for acceptance as worded once F6 is fixed, and asked that the acceptance add the guardian's report on `fa8fb9b` to "Decision evidence". Made the same way.
+- Also: 28 outputs, each with an accepted and a rejected source, on the binaries of `7e5b45e` and `fa8fb9b`, the same status in every case; every branch of C18 by an `EIO` injected into `statx`; C16's order with three outputs that C18 refuses; 89 of 98 mutations caught, the 9 survivors all argued before (the six above, R3, R15 and N2).
+- Not checked by it: anything as root; FUSE, NFS or overlayfs; the transient and two-failure branches other than by fault injection.
+
+### The merge
+The coordinator merged `7e5b45e` as `f9cb929` on 2026-12-09, with C17 and C18 Proposed, on the reviewer's verdict on that exact commit, CI passing on it and no blocking finding open. F6 was deferred with a disposition.
+
+### Every finding on pull request #53, and its disposition
+
+| Finding | From, at | Disposition |
+| --- | --- | --- |
+| C2: a standard output open only for reading gives 0 (guardian point 3; reviewer F1, P2, blocking) | both, `a454fab` | fixed, tests first: `d1cc4c7` failing, `4d2a911`; `268fbc5` adds the reviewer's probe. Confirmed by both at `fa8fb9b` |
+| Two cases the specification leaves open (guardian point 4) | guardian, `a454fab` | recorded as C17 and C18, Proposed, second row (`19f2302`) |
+| The Review entry: the count of `same_file.rs`, and which tests were run before the change (guardian point 1; reviewer F2, P3) | both, `a454fab` | corrected in `19f2302`, after every integration test was run on the command of `108f541` |
+| The interval ends with the merge of pull request #53 (guardian point 1) | guardian, `a454fab` | added in `19f2302` |
+| F3 (P3): a unit test's directory without a guard | reviewer, `a454fab` | `2ffc1fe` |
+| F4 (P3): the FIFO cases without a time limit | reviewer, `a454fab` | `a8da0ba` |
+| `--help >file` under a file-size limit is killed by SIGXFSZ | guardian, `fa8fb9b` | in the record's open question (`83073f0`); VTX-025's board entry is the coordinator's |
+| The wording of C17 and C18 (guardian; reviewer F5, P3) | both, `fa8fb9b` | reworded in `83073f0`; confirmed by both at `7e5b45e` |
+| C18 weighed unfairly: answer (b) gave up C8's and C9's guard | guardian, `fa8fb9b` | the coordinator took (a): `bb0ae76` failing, `3f32bd8`, `83073f0` |
+| A clause for the interval sentence | guardian, `fa8fb9b` | not needed with (a); the guardian agreed at `7e5b45e` |
+| N2, a mutation that survives | reviewer, `fa8fb9b` | argued: untestable without fault injection; the injected `EMFILE` shows the code right |
+| The sentence for C18 | guardian, `7e5b45e` | a condition of acceptance; made in the change on `chore/done-024` |
+| C17's status line (optional) | guardian, `7e5b45e` | made in the change on `chore/done-024` |
+| F6 (P4): `locked/out` in C18's "What a user would see change" | reviewer, `7e5b45e` | made in the change on `chore/done-024`, checked on the command of `f9cb929` |
+| The guardian's report on `fa8fb9b` in "Decision evidence" | reviewer, `7e5b45e` | made in the change on `chore/done-024` |
+
 ## Next ready tasks and blockers
 - **VTX-011** (conformance) depends on VTX-024. Its fixtures for C2, C8 and C9 can rely on this command once this merges. No fixture should assert an empty standard error for `--help`, a status with standard output closed, or anything of C6.
 - **VTX-025** (the file-size limit) depends on VTX-024.
-- With this merged, the interval paragraph of "Consequences and risks" describes the past. Rewording it is the coordinator's call.
-- **C17 and C18** wait for acceptance, by the second row. If either is refused, the record's "Follow-up" says what changes in the command.
+- With this merged, the interval paragraph of "Consequences and risks" describes the past. Since the change on `chore/done-024`, it ends by saying that pull request #53 merged on 2026-12-09 as `f9cb929`, so the interval is over; what it says the departures were is unchanged.
+- **C17 and C18** merged Proposed and are put forward for acceptance, by the second row, by the change on `chore/done-024`. To accept, the coordinator changes the four words and the one number that "After the merge" names. If either is refused, the record's "Follow-up" says what changes in the command.
 - **VTX-026** (a standard stream closed when the compiler starts) is unchanged by this step: `check /dev/stdin` with standard input closed still gives 1.
 - **VTX-025** (the file-size limit): the guardian of pull request #53 found that `vertex --help >file` under a file-size limit is killed by SIGXFSZ at its default, which is new with C2, since the usage now goes to standard output. Checked here under dash (`xfsz-help-probe.txt`): `ulimit -f 0; exec vertex --help >usage.txt` ends with 153 and an empty file; with SIGXFSZ ignored, 2. The record's open question now says so; the board entry is the coordinator's.
 
