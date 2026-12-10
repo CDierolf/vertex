@@ -31,8 +31,8 @@ check() {
     fi
 }
 
-check "no tracked build output" orchestration/check_tracked_target.sh
-grep -E '^tracked under target/: 0$' "$log/out" | sed 's/^/      /'
+check "before cargo"  orchestration/check_before_cargo.sh
+grep -E '^(tracked under target/|Cargo configurations): 0$' "$log/out" | sed 's/^/      /'
 check "format"        orchestration/capped cargo fmt --all --check
 check "lint"          orchestration/capped cargo clippy --workspace --all-targets --locked -- -D warnings
 check "test"          orchestration/capped cargo test --workspace --locked

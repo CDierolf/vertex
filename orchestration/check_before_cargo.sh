@@ -1,0 +1,70 @@
+#!/bin/sh
+# What must hold before Cargo is run, asked of git and of the directory, not
+# of anything Cargo builds: a file that steers the build can also switch off
+# a test that Cargo runs.
+#
+# 1. Git tracks nothing under target/ at the root of the checkout.
+#    Cargo builds into target/, and .gitignore leaves it out. A file added
+#    there by force is a build output that comes with the checkout: in a
+#    fresh clone Cargo took such outputs of a crate as fresh, where git wrote
+#    them after the crate's sources, as it writes target/ after compiler/,
+#    and did not compile those sources, so every check passed on code that no
+#    tracked source holds (found by the implementing step of VTX-025, pull
+#    request #61). target/ at the root is where orchestration/checks.sh and
+#    CI make Cargo build: both set CARGO_TARGET_DIR and
+#    CARGO_BUILD_BUILD_DIR, and with both set a Cargo configuration's
+#    build.target-dir and build.build-dir moved nothing (Cargo 1.100.1, run
+#    by the coordinator).
+#
+# 2. There is no Cargo configuration: git tracks no .cargo/config.toml and
+#    no .cargo/config at any depth, and neither file exists at the root,
+#    tracked or not.
+#    The test of the sources that ADR-0011 adds refuses such a file, but
+#    Cargo reads the file before it runs the test: a configuration whose
+#    runner passes --skip to every test binary left that refusal out, and
+#    every check passed (the reviewer agent of f153629, pull request #63).
+#    Other keys can run a tracked script on every compile, or move rustc's
+#    incremental cache. Git is asked first, so that the file cannot answer
+#    for itself.
+#
+# It reads the index, so a file that is staged and not yet committed counts.
+# It builds and runs nothing, so it needs no limits. It looks at no Cargo
+# configuration above the root of the checkout or in CARGO_HOME: what is set
+# outside the repository is outside every check.
+set -u
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root" || exit 2
+failed=0
+
+if ! outputs=$(git ls-files -- target); then
+    echo "git ls-files failed: cannot tell what is tracked under target/"
+    exit 2
+fi
+if [ -n "$outputs" ]; then
+    echo "tracked under target/, which must hold only what a build makes:"
+    printf '%s\n' "$outputs" | sed 's/^/  /'
+    failed=1
+else
+    echo "tracked under target/: 0"
+fi
+
+if ! configurations=$(git ls-files -- \
+    ':(glob)**/.cargo/config' ':(glob)**/.cargo/config.toml' \
+    ':(glob)**/.cargo'); then
+    echo "git ls-files failed: cannot tell whether a Cargo configuration is tracked"
+    exit 2
+fi
+for file in .cargo/config .cargo/config.toml; do
+    if [ -e "$file" ] || [ -L "$file" ]; then
+        configurations=$(printf '%s\n%s (in the directory)' "$configurations" "$file")
+    fi
+done
+configurations=$(printf '%s\n' "$configurations" | sed '/^$/d')
+if [ -n "$configurations" ]; then
+    echo "a Cargo configuration, which Cargo would read before any test runs:"
+    printf '%s\n' "$configurations" | sed 's/^/  /'
+    failed=1
+else
+    echo "Cargo configurations: 0"
+fi
+exit "$failed"
