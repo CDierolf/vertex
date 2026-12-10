@@ -203,6 +203,15 @@ pub fn reader_gone() -> PipeWriter {
     writer
 }
 
+/// Copies the file `from` to `to` while no process of these tests is
+/// started, so that no child holds `to` open for writing when `to` is run
+/// ("text file busy"): a child gets a copy of every descriptor open when it
+/// is forked (see [`FORKS`]).
+pub fn copy_while_none_starts(from: &Path, to: &Path) {
+    let _exclusive = FORKS.write().unwrap_or_else(PoisonError::into_inner);
+    fs::copy(from, to).unwrap_or_else(|error| panic!("{} copied: {error}", from.display()));
+}
+
 /// Starts `command` with its standard output and error captured, through
 /// [`forking`], and waits for it.
 pub fn output_of(command: &mut Command) -> Output {
