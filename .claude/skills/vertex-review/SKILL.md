@@ -28,13 +28,13 @@ The reviewer is never the agent that wrote the change, and never an agent contin
   - a doc comment that rustdoc would compile as a test;
   - a build script, a proc-macro crate, a new dependency, a `.cargo/` configuration, a new lint table, or a manifest that stops taking the workspace's lints;
   - a lint level lowered by an attribute or by a flag in CI, `orchestration/` or the environment (`--cap-lints`, `-A`, `--force-warn`, `RUSTFLAGS`), and arguments passed to the linker;
-  - a change to the test of the sources itself, to the exception's pinned text or pinned manifest, or to what comes before the call in `main` of the command;
+  - a change to the test of the sources itself, which is `tools/cli/tests/unsafe_exception.rs` with `tools/cli/tests/source_rules/` and `tools/cli/tests/common/`, the helpers every test of the command compiles in: a test added to any of them can end the process with a result line of its own, and the checks read that line. Likewise a change to the exception's pinned text or pinned manifest, or to what comes before the call in `main` of the command;
   - the routes the record names as not stopped by the test, which pass every check and are review's alone to stop:
     - an attribute that a macro assembles from its arguments, `#$g` called with `[path = "x.txt"]`, or a macro that takes the `#` itself as an argument: it loads as a module a file the test does not read. The `doc` forms make a doctest, which `orchestration/check_doctests.sh` refuses;
     - a `[workspace]` in a manifest below the root, whose package takes that workspace's lints and not this one's;
     - a dependency on a registry or a git repository, which `--locked` refuses only if `Cargo.lock` does not change with it;
     - a change to `orchestration/check_before_cargo.sh`, `orchestration/check_sources_test.sh`, `orchestration/checks.sh` or CI's steps and environment: a Cargo configuration, a toolchain file or a manifest can keep the test of the sources from running or from refusing, and those checks are all that notices (ADR-0011, "What happens when the test is not run");
-    - any file the test does not read that rustc or Cargo can still be brought to compile: the record does not claim that the files the test reads are all that is compiled. The reviews of pull request #61 found five such inputs after the mutation checks had passed the test; they are refused now, and the kind is not exhausted.
+    - any file the test does not read that rustc or Cargo can still be brought to compile: the record does not claim that the files the test reads are all that is compiled. The reviews of pull request #61 found five inputs that passed the test and every other check after the mutation checks had passed it, some in files the test did not read and some in files it misread; they are refused now, and the kind is not exhausted.
 
   The list is what earlier reviews found, not all there is: the record expects more routes than it names.
 - **Tests**: would each one fail if the code were wrong? A test that restates the implementation proves nothing.
