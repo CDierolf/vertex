@@ -22,6 +22,15 @@ The reviewer is never the agent that wrote the change, and never an agent contin
 - **Size and depth**: growth faster than the input; recursion on input; allocation on malformed input.
 - **Determinism**: the same input gives the same output and the same diagnostics in the same order.
 - **Native code, when present**: encodings against the manual and not against the encoder's own tests, stack alignment at every call, registers that live across calls, branch distances, the ELF header fields against the specification of the format. Run what is built and compare what it does, never only that it runs.
+- **`unsafe`, by any route**: the workspace forbids it, with the one exception ADR-0011 accepted, one call in the crate `vertex-xfsz` (`.claude/skills/vertex-task/SKILL.md`, "Rules that hold everywhere"; until VTX-025's code lands there is no exception and no test of the sources). `forbid` and that test are tripwires against an addition nobody meant or nobody read, and review is what stands against a route they do not name (`docs/decisions/0011-file-size-limit.md`, "What `forbid` and the check are"). Read every change for code reached another way:
+  - a macro defined in one crate and used in another, whose expansion the using crate's `forbid` does not see;
+  - an alias or re-export of `asm!`, `global_asm!`, `naked_asm!` or `include!`, and `#[path]`, bare or inside `cfg_attr`;
+  - a doc comment that rustdoc would compile as a test;
+  - a build script, a proc-macro crate, a new dependency, a `.cargo/` configuration, a new lint table, or a manifest that stops taking the workspace's lints;
+  - a lint level lowered by an attribute or by a flag in CI, `orchestration/` or the environment (`--cap-lints`, `-A`, `--force-warn`, `RUSTFLAGS`), and arguments passed to the linker;
+  - a change to the test of the sources itself, to the exception's pinned text, or to what comes before the call in `main` of the command.
+
+  The list is what earlier reviews found, not all there is: the record expects more routes than it names.
 - **Tests**: would each one fail if the code were wrong? A test that restates the implementation proves nothing.
 - **The handoff**: every number and count in it.
 
