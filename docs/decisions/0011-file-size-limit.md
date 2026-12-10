@@ -1,15 +1,15 @@
 # ADR-0011 — A limit on file size: what `vertex` does when a write would pass it
 Status: by answer. Each answer has its own status line, so that they can be accepted one by one. X1 and X2 of the revision reviewed at `1087ea8` are withdrawn (see "Review"). Their letters are not reused, and the answers are now X3 to X6.
-- X3, one function, in the `vertex` command's `main.rs`, may use `unsafe`: Proposed.
+- X3, one function, in a crate of its own, may use `unsafe`: Proposed.
 - X4, the command ignores SIGXFSZ: Proposed, together with X3.
 - X5, what the specification says if X3 is refused: Proposed, for that case only.
 - X6, what the command does if X3 is refused: Proposed, for that case only.
 
-Date: 2026-12-10. Proposed, and revised four times the same day: before review, to weigh option (g); after the reviews of `1087ea8`; after the reviews of `2b1ce59`, which changed X3's form and what the record says the project can claim about `unsafe`; and at the coordinator's request before those reviewers saw `bbc4cba`, which changed X3's form again, to one inside the task's paths (see "Review").
+Date: 2026-12-10. Proposed, and revised five times the same day: before review, to weigh option (g); after the reviews of `1087ea8`; after the reviews of `2b1ce59`, which changed X3's form and what the record says the project can claim about `unsafe`; at the coordinator's request before those reviewers saw `bbc4cba`, which changed X3's form to (iii); and after the reviews of `69c8895`, which narrowed what the record claims about `unsafe` to what a tripwire gives, and took X3 back to form (i) on the merits (see "Review").
 Authors: Claude (Claude Code; implementer agent; task VTX-025)
-Reviewers: a Claude specification guardian agent and a Claude reviewer agent, who reported on `1087ea8` and on `2b1ce59` (see "Review"). Both are same-vendor agent reviews, not independent ones. Neither has reported on this revision.
+Reviewers: a Claude specification guardian agent and a Claude reviewer agent, who reported on `1087ea8`, on `2b1ce59` and on `69c8895` (see "Review"). Both are same-vendor agent reviews, not independent ones. Neither has reported on this revision.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
-- X3 relaxes the project's rule against `unsafe` for one function, in the command's binary crate. It leaves the language's meaning alone. It is the first row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The guardian of `2b1ce59` holds that row required, since the ban is a boundary around code that reads untrusted input, and that X3 is the coordinator's to accept with the owner told, not the owner's alone. The rule is also written in two files of the harness, outside this task's paths; that guardian finds changing them is not a change of governance (see "Follow-up" 5).
+- X3 relaxes the project's rule against `unsafe` for one function, in a crate of its own, and adds rules for the workspace's sources that bind other tasks' modules (see "Amendments"). It leaves the language's meaning alone. It is the first row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The guardian of `2b1ce59` holds that row required, since the ban is a boundary around code that reads untrusted input, and that X3 is the coordinator's to accept with the owner told, not the owner's alone. The rule is also written in two files of the harness, outside this task's paths; that guardian finds changing them is not a change of governance (see "Follow-up" 5).
 - X4 adds no specification text. Under either reading of what the accepted text says for `build` and `--help`, the outcome X4 produces is the accepted one, and for standard error it is what C13 requires. It is the second row: a specification guardian's verdict that it leaves the meaning alone, and a reviewer agent's approval. It is accepted only with X3.
 - X5 adds specification text, qualifies every status of sections 6.1 and 6.3, and withdraws C13's guarantee under a limit on file size. It is the first row, with a report to the owner, who may overrule it. It is put forward only for the case that X3 is refused.
 - X6 adds no specification text beyond X5's. It is the second row, and is put forward only with X5.
@@ -17,7 +17,7 @@ Decision authority (owner or delegated agents): the coordinator, under GOVERNANC
 Decision evidence (PR and reviewed SHA): none yet. The record merges as Proposed in a pull request of its own (the board's acceptance of VTX-025). Its acceptance is a later pull request, with X5's text only if X5 is accepted, and any code is a third.
 
 Supersedes: none. Once accepted, and not before:
-- X3 amends VTX-003's decision 3, under which the workspace forbids `unsafe`, for one crate, the `vertex` command's binary, and qualifies ADR-0010's requirement 6 ("as the compiler must be").
+- X3 amends VTX-003's decision 3, under which the workspace forbids `unsafe`, for one new crate, and qualifies ADR-0010's requirement 6 ("as the compiler must be").
 - X4 makes this command give the accepted statuses under either reading of ADR-0010's open question "a limit on file size". It does not choose a reading for any other compiler.
 - X5 would amend ADR-0010 C2, C4, C8, C9, C13, C17 and C18, ADR-0006 O6 and O7, and ADR-0009 Z4 (see "Amendments").
 
@@ -83,7 +83,7 @@ write(3, "]\303L\215\5\210\0\0"..., 227) = -1 EFBIG (File too large)
 - With SIGXFSZ ignored, the same `write` returns `EFBIG`. The command reports it, removes the temporary file and exits 2, as section 6.3 says.
 - In the same trace, the runtime's only `rt_sigaction` for SIGPIPE or SIGXFSZ sets SIGPIPE to `SIG_IGN`.
 
-**A blocked SIGXFSZ** gives the "ignored" column too. That was run by the reviewer of `2b1ce59`, not by me: with the signal blocked in the parent (`pthread_sigmask`) before the command starts, today's command gave the "ignored" column in all 12 limited cases the reviewer ran (`build` under 0, 512 and 738 bytes, `--help` and `-h`, a usage cut at 69 bytes, append, offset 0, and standard error), and (a1) gave the same.
+**A blocked SIGXFSZ** gives the "ignored" column too. That was run by the reviewer of `2b1ce59`, not by me: with the signal blocked in the parent (`pthread_sigmask`) before the command starts, today's command gave the "ignored" column in all 14 limited cases the reviewer ran (`build` under 0, 512 and 738 bytes, `--help` and `-h`, a usage cut at 69 bytes, append, offset 0, and standard error), and (a1) gave the same.
 
 ### Every other write that the limit reaches
 The command writes regular files in three places: the temporary file of `build`, standard output for `--help` and `-h`, and standard error. Reading the source is not limited.
@@ -165,12 +165,17 @@ Each crate takes the workspace's `unsafe_code = "forbid"`. Probed on scratch cop
 - **`RUSTFLAGS="--cap-lints=allow"` or `"--cap-lints=warn"` does lower it.** The same stray block then compiled (exit 0), with no message or with a warning. `RUSTFLAGS="--force-warn unsafe_code"` does not: a stray block in `compiler/lib.rs` was refused. Cargo passes the table's level as `--forbid=unsafe_code`, before `RUSTFLAGS` on rustc's command line (`cargo check -v`).
 - **It does not reach doctests.** Each code block of a doc comment that rustdoc compiles is a crate of its own, outside the package's lint table. A doctest holding an `unsafe` block, added to `tools/cli/src/lib.rs` on a scratch copy, passed `cargo test --doc`. Today the workspace has no doctest that compiles: every code block in its doc comments is marked `text`.
 - **It does not fire on the expansion of a macro defined in another crate.** The reviewer of `2b1ce59` added to `compiler/lib.rs` a `macro_rules!` whose expansion is an `unsafe` block, used it from `tools/cli/src/lib.rs` with `forbid` everywhere, and it compiled and ran. Inside one crate, the lint does fire on a local macro's expansion (that reviewer's probe 17).
+- **It does not see `global_asm!` reached through a re-export and another crate's macro.** This is the reviewer of `69c8895`'s probe a01:
+  - `compiler/lib.rs` re-exports `core::arch::global_asm` under another name, and exports a macro that uses it to put a function in `.init_array`;
+  - `tools/cli/src/lib.rs` invokes that macro.
+
+  I ran it on today's sources, with today's lint tables, through `capped`. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc` each exit 0. The command builds, and `vertex --help` exits 42 before `main`.
 - **It cannot see code that holds no `unsafe` at all**, such as an object file a linker argument (`-C link-arg`) brings in. That is argued, not run.
 
-So "the project has no `unsafe` anywhere, and the compiler checks it" is not wholly true today. What is true today:
-- every crate forbids `unsafe_code`, and the compiler enforces it against attributes and `-A` for the code each crate writes itself, doctests apart;
+So "the project has no `unsafe` anywhere, and the compiler checks it" is not true today. `forbid` is a tripwire against `unsafe` that nobody meant or nobody read, in a crate's own code. It is not a proof that the program holds no other `unsafe`. What stands against a deliberate route today is review. What is true today:
+- every crate forbids `unsafe_code`, and the compiler applies it against attributes and `-A` to the code each crate writes itself, doctests apart;
 - the workspace's Rust sources hold the word `unsafe` only in three comments, and no `unsafe_code` attribute, `asm!`, `global_asm!` or doctest that compiles (read by the stand-in described under (a1));
-- nothing checks the sources as a whole, so the macro route, a doctest, `--cap-lints` and linker arguments are seen by no check.
+- nothing checks the sources as a whole, so the macro route, an alias, a doctest, `--cap-lints` and linker arguments are seen by no check.
 
 ### What other compilers do
 Run here under dash's `ulimit -f`, each over an existing output `prog`, with `TMPDIR` in the case's directory:
@@ -248,16 +253,18 @@ pub fn ignore_file_size_signal() {
 pub fn ignore_file_size_signal() {}
 ```
 
-and `fn main() -> ExitCode { vertex_xfsz::ignore_file_size_signal(); … }`, before `vertex_cli::run`. In the form X3 now proposes, form (iii), the same two definitions without `pub` follow `main` in `tools/cli/src/main.rs`, and `main` begins `ignore_file_size_signal();`. The comments are shortened here from the scratch copies', whose code is otherwise the same.
+and `fn main() -> ExitCode { vertex_xfsz::ignore_file_size_signal(); … }`, before `vertex_cli::run`. That is form (i), the form X3 takes. In form (iii), the same two definitions without `pub` follow `main` in `tools/cli/src/main.rs`, and `main` begins `ignore_file_size_signal();`. The comments are shortened here from the scratch copies', whose code is otherwise the same.
 
 **Three forms.** A crate that takes the workspace's lints cannot allow `unsafe` anywhere, since `forbid` cannot be overridden in it. Cargo does not let `[lints] workspace = true` be mixed with a lint of the crate's own. So the exception needs a crate with a lint table of its own, and there are three ways to have one:
-- **(i) A crate of its own, `vertex-xfsz`, at `tools/cli/xfsz/`** (X3's form at `bbc4cba`).
+- **(i) A crate of its own, `vertex-xfsz`, at `tools/cli/xfsz/`** (X3's form, as at `bbc4cba`).
   - Its `Cargo.toml` has `[lints.rust]` with `unsafe_code = "deny"` and `missing_docs = "warn"`, and `[lints.clippy]` with the workspace's six clippy lints, each as the workspace sets it. Its `src/lib.rs` is the function above and nothing else.
   - `tools/cli/Cargo.toml` gains `vertex-xfsz = { path = "xfsz" }` and keeps `[lints] workspace = true`. So the command's library and its binary, `main.rs`, keep `forbid`, and so does the compiler.
   - Cargo makes a path dependency inside the workspace's directory a member by itself. On the scratch copy `cargo metadata` listed three members, and the root `Cargo.toml` was unchanged.
-  - **`Cargo.lock` changes**: one `[[package]]` entry for `vertex-xfsz` and one line in `vertex-cli`'s dependencies, five lines added. `cargo build --locked` refuses until it is updated ("cannot update the lock file … because --locked was passed"). `Cargo.lock` is a root file, outside VTX-025's `allowed_paths`. Widening a task's paths is the owner's to allow, not the coordinator's. So this form needs the owner's word, or a task of its own for the crate, added by a reviewed change to the board.
+  - **`Cargo.lock` changes**: one `[[package]]` entry for `vertex-xfsz` and one line in `vertex-cli`'s dependencies, five lines added. `cargo build --locked` refuses until it is updated ("cannot update the lock file … because --locked was passed"). `Cargo.lock` is a root file, outside VTX-025's `allowed_paths`.
+  - **The repository's rule for that.** `.claude/skills/vertex-next/SKILL.md` says "A task that cannot be done inside its `allowed_paths` needs its own reviewed pull request that changes the paths, before the code". `GOVERNANCE.md` says "Other scope changes require review".
+  - So this form needs a reviewed pull request of its own that adds `Cargo.lock` to VTX-025's `allowed_paths`, before the code. The coordinator has said it will make no change to this task's paths without telling the owner first.
 - **(ii) The command's own table** (this record's form at `2b1ce59`), inside the task's paths. `tools/cli/Cargo.toml` replaces `[lints] workspace = true` by the same table with `unsafe_code = "deny"`. `tools/cli/src/lib.rs` adds `#![forbid(unsafe_code)]`, which keeps the library at `forbid`. The function lives in `main.rs`. The binary, and the package's tests and examples, are left at `deny`. `Cargo.lock` and the root `Cargo.toml` are unchanged.
-- **(iii) The command's own table, and `forbid` at every other crate root of the package** (X3's form), inside the task's paths.
+- **(iii) The command's own table, and `forbid` at every other crate root of the package** (X3's form at `48ab4e0`), inside the task's paths.
   - As in (ii), `tools/cli/Cargo.toml` has the workspace's table with `unsafe_code = "deny"`, and the function is in `main.rs`.
   - Every other crate root of the package opens with `#![forbid(unsafe_code)]`, after its inner doc comments: `src/lib.rs` and each of the fifteen files directly in `tools/cli/tests/`. The package has no example, bench or other binary. `tests/common/mod.rs` is a module that the test files include, not a crate root.
   - So `main.rs` is the one crate of the workspace at `deny`, and the test pins it whole: `main` and the function, 44 lines on the scratch copy. `Cargo.lock` and the root `Cargo.toml` are unchanged.
@@ -285,6 +292,8 @@ and `fn main() -> ExitCode { vertex_xfsz::ignore_file_size_signal(); … }`, bef
 
   A stray block in `tests/common/mod.rs` was refused too: that module is compiled inside each test crate that includes it, under that crate's `forbid`.
 - **One build flag lowers the inner attribute and not the table.** Under `RUSTFLAGS="--force-warn unsafe_code"`, a stray block in `lib.rs` compiled with a warning (exit 0), while the same block in `compiler/lib.rs`, under the table, was refused (exit 101). `--cap-lints=allow` and `--cap-lints=warn` lowered both. Why a command-line `--forbid` holds against `--force-warn` and an inner attribute does not was observed, not looked into.
+  - **A `.cargo/config.toml` written in the repository can carry that flag.** The reviewer of `69c8895` showed it: a stray block in `lib.rs` compiled with a warning (a12), and the same block in `compiler/lib.rs` was refused (a12b).
+  - The check's item 3 refuses such a file, so in form (iii) that route is closed by the test, not by the compiler.
 - **In every form, the one crate at `deny` can be lowered the same ways.** In form (iii), `main.rs` has the same table as in (ii), and the reviewer's routes were not rerun there. In form (i) that crate holds only the pinned function, and in form (iii) only `main` and the function, so anything added to it changes the text the check compares (below). In form (ii) only the function is pinned.
 
 **Why it is sound.**
@@ -307,15 +316,32 @@ and `fn main() -> ExitCode { vertex_xfsz::ignore_file_size_signal(); … }`, bef
   - it runs a build script of its own at build time (`build = "build.rs"` in its manifest).
 - **The choice here**: the declaration is written here, for three items that are checked against `libc`'s own source and that the check below pins byte for byte. The owner is told that this goes against the letter of `PILLARS.md` line 17 (X3, "What the owner is told").
 
-**What the project can claim about `unsafe`, and the check that pins it.** The compiler alone cannot pin the exception in any form. In form (i) it enforces `forbid` in every crate but one. In form (iii) it does too, as long as each crate root of the package other than `main.rs` opens with the attribute. In form (ii) it enforces nothing in `main.rs` that an attribute or a flag cannot lower. And, as today, it sees neither macros from another crate, nor doctests, nor build flags. So the claim rests on a test in `tools/cli/tests/` that reads every Rust source and manifest of the workspace, `compiler/` included, and fails unless all of these hold:
-1. The exception's text equals the test's copy of it, byte for byte. In form (iii) that is the whole of `tools/cli/src/main.rs`. In form (i) it is the whole of `tools/cli/xfsz/src/lib.rs`. In form (ii) it is both definitions of `ignore_file_size_signal`, from the first doc comment to the end of the second.
-2. With comments, string and character literals set aside, every Rust source of the workspace holds no more than the exception holds:
-   - the keyword `unsafe` occurs only as often as in the exception, twice: the `unsafe extern` block and the call;
-   - the identifier `unsafe_code` occurs only as often as in the exception (once, in its `allow`), plus, in form (ii), once in `lib.rs`'s `#![forbid(unsafe_code)]`, and in form (iii), once in each crate root's. That catches a lint attribute naming it at any level and in any form: `allow`, `expect`, `warn`, `deny`, inner or outer, inside `cfg_attr` or a macro's arguments;
-   - `asm!`, `global_asm!` and `naked_asm!` occur nowhere;
-   - `include!` and `#[path]` occur nowhere, so that no code comes from a file the test does not read.
-3. Every manifest except the exception's takes the workspace's lints (`[lints] workspace = true`). The exception's lint table is the workspace's with `unsafe_code = "deny"`, so the two cannot drift. The root still forbids `unsafe_code`. No manifest declares a proc-macro crate or a build script, no package has a `build.rs` at its root, and the repository has no `.cargo/config.toml` or `.cargo/config`.
-4. No doc comment opens a code block that rustdoc would compile: each block opens with `text`. No source has a `#[doc]` attribute or a block doc comment, which the test would not read.
+**What `forbid` and the check are, and what the project can claim about `unsafe`.**
+
+Both are tripwires against an addition that nobody meant or nobody read.
+- **`forbid`** is what the compiler looks at in one crate's own code.
+- **The check** is a list of spellings.
+
+Neither proves that the sources hold no other `unsafe`. Rust has more ways to reach code than either names, and each round of review has found another: another crate's macro (H1), a doctest (found by this record), and an alias of `global_asm!`, an alias of `include!` and `path` inside `cfg_attr` (the reviewer of `69c8895`'s a01 to a03). a01 gets past today's `forbid` and every check the project runs (Context). Adding spellings will not end the list. What stands against a deliberate route is review, today and after X3.
+
+The compiler alone cannot pin the exception in any form:
+- in form (i), it applies `forbid` in every crate but one;
+- in form (iii), it does too, as long as each crate root of the package other than `main.rs` opens with the attribute;
+- in form (ii), it applies nothing in `main.rs` that an attribute or a flag cannot lower.
+
+So the exception is pinned by a test in `tools/cli/tests/`. It reads every `.rs` file and every manifest in the repository, `compiler/` included, except under the root's `target/` and `.git/`. It fails unless all of these hold:
+1. The exception's text equals the test's copy of it, byte for byte. In form (i) that is the whole of `tools/cli/xfsz/src/lib.rs`. In form (iii) it is the whole of `tools/cli/src/main.rs`. In form (ii) it is both definitions of `ignore_file_size_signal`, from the first doc comment to the end of the second.
+2. With comments and every literal set aside, every Rust source of the workspace holds no more than the exception holds. "Every literal" means strings, raw strings, byte and C strings and their raw forms, characters and bytes.
+   - The keyword `unsafe` occurs only as often as in the exception: twice, for the `unsafe extern` block and the call.
+   - The identifier `unsafe_code` occurs only as often as in the exception (once, in its `allow`). Form (ii) adds one for `lib.rs`'s `#![forbid(unsafe_code)]`, and form (iii) one for each crate root's. That catches a lint attribute naming it at any level and in any form: `allow`, `expect`, `warn` or `deny`, inner or outer, inside `cfg_attr` or a macro's arguments.
+   - The identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere, in any position: not as a macro's name, an alias, a re-export or a path segment. This is the reviewer of `69c8895`'s rule (J1).
+   - `path` occurs in no attribute, inside `cfg_attr` included.
+3. Every manifest except the exception's takes the workspace's lints (`[lints] workspace = true`). The exception's lint table is the workspace's with `unsafe_code = "deny"`, so the two cannot drift. The root still forbids `unsafe_code`. No manifest declares a proc-macro crate (`proc-macro = true` or a `crate-type` naming it) or a build script, and no package has a `build.rs` at its root. There is no `.cargo/config.toml` or `.cargo/config` anywhere in the repository, at the root or below it.
+4. No doc comment holds a code block that rustdoc would compile.
+   - A fenced block, opened with backticks or with tildes, opens with `text`.
+   - There is no indented code block.
+   - Each item's documentation is read on its own, as rustdoc reads it.
+   - `doc` occurs in no attribute, inside `cfg_attr` included, and no source has a block doc comment.
 5. In form (iii), every crate root of the package other than `main.rs` opens with `#![forbid(unsafe_code)]`, once comments are set aside. That covers `src/lib.rs`, each file directly in `tests/`, and any `main.rs` in a directory of `tests/`, and so would cover any binary, example or bench. The manifest declares no target but the library and the one binary, and turns off no automatic discovery of targets.
 
 **The check, tried as a stand-in.** A Python script, `check_unsafe.py`, stands in for that test; it is not the test. It was run on scratch copies:
@@ -343,23 +369,49 @@ and `fn main() -> ExitCode { vertex_xfsz::ignore_file_size_signal(); … }`, bef
 
   Its first version tested only that the attribute's line was present somewhere in each crate root. That version passed the attribute moved into a module, so item 5 says "opens with".
 - In form (i), the probes on the attribute and on `main.rs` do not apply, or pass as they should. Form (ii)'s stand-in passes a comment added to `main.rs` outside the function, as it should, and four more: a new test file, a second binary or an example, each left at `deny`, and `lib.rs`'s attribute moved into a module, since (ii)'s rule asks only that the line be present.
+- **The reviewer of `69c8895`'s J1 rule, in the stand-in.** I changed it for item 2's identifiers and `path` (`check-standin-d`).
+  - It still passes on all three forms. On today's sources it finds none of those identifiers, and no `path` in an attribute, so the rule costs nothing today.
+  - It fails on a01, a02 and a03, in forms (i) and (iii). It also fails on the same aliases used directly in one crate (a01c, a01d, a02c), which the compiler refuses too.
+  - The stand-in before the change passed all six.
+- **Probes the Rust test must fail on** (the reviewer of `69c8895`'s J2). The words of items 2 to 4 now cover each. The stand-in passes each one, or fails it only for another reason, because its reading is its own:
+  - a04, `mod target;` with `compiler/target/mod.rs` holding the macro, a directory git does not ignore. The stand-in skips every directory named `target`.
+  - a05, a raw byte string `br"\"`, after which the stand-in's lexer reads code as string text.
+  - Doctests holding an `unsafe` block, each of which `cargo test --doc` compiled and passed:
+    - a06, a `~~~` fence;
+    - a07, an indented code block;
+    - a08, `#[cfg_attr(all(), doc = "…")]` holding a fence;
+    - a09, a plain fence in one item's documentation, after another item left a `text` fence unclosed.
+  - a10 and a11, `tools/cli/.cargo/config.toml` with `--cap-lints=allow` or `--force-warn unsafe_code`, which Cargo applies when it runs from `tools/cli/`. The stand-in looks only at the root, and fails these only through the stray block's `unsafe` keyword.
+- **What the rule does not cover**, named plainly:
+  - of a04 to a11, nothing: the words cover each;
+  - any spelling that is not on the list. That is why the claim below is narrowed, and why review, not the list, is what stands against a deliberate route;
+  - `crate-type = ["proc-macro"]` and a raw C string (`cr"…"`). Item 3's and item 2's words cover them, but the stand-in does not read them (the reviewer of `69c8895`, from its code; not run).
 
 **What a test that reads the sources cannot see:**
-- **Build flags given outside the repository.** `RUSTFLAGS` with `--cap-lints` lowers even `forbid` (shown above, today too). `--force-warn unsafe_code` lowers an inner `#![forbid(unsafe_code)]`, in form (iii)'s library and test crates, but not the table's. `-A unsafe_code` lowers `deny`. Code written with the `unsafe` keyword is still counted, but a linker argument can bring in code with none. Cargo configuration in the user's home or in a directory above the workspace is applied too, and was not tried.
+- **Build flags given outside the repository.**
+  - `RUSTFLAGS` with `--cap-lints` lowers even `forbid` (shown above, today too).
+  - `--force-warn unsafe_code` lowers an inner `#![forbid(unsafe_code)]`, which only form (iii) has, but not the table's.
+  - `-A unsafe_code` lowers `deny`.
+  - Code written with the `unsafe` keyword is still counted, but a linker argument can bring in code with none.
+  - Cargo configuration in the user's home or in a directory above the repository is applied too, and was not tried. Configuration inside the repository is item 3's.
 - **Macro expansions from crates outside the workspace.** Today that means the standard library's, as it does today.
+- **Any spelling not on its list.**
 - **What happens when the test is not run.** The compiler's `forbid` is checked on every build. The test is checked when `cargo test` runs it, as `orchestration/checks.sh` and CI do.
 
-**So, with X3 in form (iii) and the check, the project can claim:**
-- every crate of the workspace except the command's binary forbids `unsafe_code`, enforced by the compiler. The compiler takes it from the workspace's table, as today. The command's library and its test crates take it from `#![forbid(unsafe_code)]` at their roots, which the test requires;
-- the command's binary, `main.rs`, holds `main` and one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)` with constant arguments, and nothing else, which the test pins whole;
-- no other `unsafe` keyword, `unsafe_code` attribute, inline assembly, included file, compiled doctest, build script or proc-macro is in the workspace's sources, also pinned by the test. That closes the route through another crate's macro, and through a doctest, which nothing checks today.
+**So, with X3 in form (i) and the check, the project can claim, and no more:**
+- every crate of the workspace except `vertex-xfsz` takes the workspace's `forbid`, which the compiler applies on every build to `unsafe` written in that crate's own code, as today;
+- `vertex-xfsz` holds one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)` with constant arguments, and nothing else, and any change to its text fails the test;
+- any of the spellings the check lists, added anywhere in the workspace's sources, fails the test.
+
+Each is a tripwire against an addition that nobody meant or nobody read.
 
 **It cannot claim:**
-- "no `unsafe` anywhere";
+- that the sources hold no other `unsafe`;
+- that `forbid` or the test stands against a deliberate route: that is review's to stop, today and after X3;
 - that a test is as strong as the compiler: it reads text, and its lexing is its own;
-- anything about build flags or Cargo configuration outside the repository, which is no worse than today.
+- anything about build flags or Cargo configuration outside the repository. In form (i) that is no worse than today.
 
-**In form (i)**, the same claims hold with the crate `vertex-xfsz` in place of `main.rs`. The compiler, not the test, keeps `forbid` on every crate root of `vertex-cli`, new ones included. No attribute in its sources lowers it there, nor any flag tried but `--cap-lints`. An edit to `tools/cli/Cargo.toml` would lower it, and item 3 of the test catches that edit.
+**In form (iii)**, the same claims hold with `main.rs` in place of `vertex-xfsz`. The command's library and test crates take `forbid` from attributes at their roots, which the test requires. `--force-warn unsafe_code` lowers those attributes where the table holds. In a `.cargo/config.toml` in the repository, item 3 refuses it. In `RUSTFLAGS`, nothing sees it. So for build flags, (iii) is worse than today by that one flag, which does what `--cap-lints` already does.
 
 **In form (ii)**, the same claims hold for every crate but the command's binary, where everything rests on the test, and `RUSTFLAGS` can lower `deny` in `main.rs`.
 
@@ -528,18 +580,18 @@ In each of these, a parent that is writing while a temporary file exists can be 
 | Requirement 1, O2 | yes | yes | yes | yes | yes |
 | Requirement 2, C13 | yes | except in those cases | except in those cases | except in those cases | no |
 | Requirement 3, no `unsafe` | **no: needs X3** | yes | yes | yes | yes |
-| What the project can claim about `unsafe` afterwards | `forbid` in every crate but the command's binary, by the compiler (in the command's library and tests through an attribute the test requires); `main.rs`'s text with its one call, and the absence of any other `unsafe`, asm, allowance, included file, compiled doctest, build script or proc-macro in the sources, by a test; nothing about build flags, as today | as today: `forbid` in every crate, by the compiler; nothing about another crate's macros or build flags (the check of (a1), without an exception, would add the first) | as today | as today | as today |
-| Requirement 4, the open case said | nothing open | X5 | X5 | X5, and the mode's sentence | X5 |
+| What the project can claim about `unsafe` afterwards | tripwires, not a proof: `forbid` in every crate but `vertex-xfsz`, by the compiler; that crate's pinned text, and a list of spellings refused anywhere in the sources, by a test; review against a deliberate route; nothing about build flags, as today | as today: `forbid` in every crate, by the compiler, a tripwire that another crate's macro and an alias get past; nothing about build flags (the check of (a1), without an exception, would add its list) | as today | as today | as today |
+| Requirement 4, the open case said | nothing open for v0.1; ADR-0010's question stays open, unsaid, for any other compiler (X4) | X5 | X5 | X5, and the mode's sentence | X5 |
 | Requirement 5, no false status 2 | yes | yes | **no**, in a race | yes, with the acknowledgement | yes |
 | Requirement 6, ordinary cost | yes: not measurable over 500 starts | yes with the variant: one read of about 4.5 µs; 1.1 ms under a limit | yes: not measurable | only with the variant: about 4.5 µs; 0.7 ms per write under a limit | yes |
 | Specification text | none | X5 | X5 | X5, and a first-row sentence in 6.1 for the mode | X5 |
-| Depends on | the C library's `signal`, already linked; the command's own lint table, an attribute at each other crate root of the command, and a test that pins `main.rs` | `/bin/sh`, `/proc`, the path of its own file | `/proc` | `/proc`, its own file readable, a second process | nothing |
+| Depends on | the C library's `signal`, already linked; a crate of one function, and a test that pins it | `/bin/sh`, `/proc`, the path of its own file | `/proc` | `/proc`, its own file readable, a second process | nothing |
 
 **By `PILLARS.md`'s order:**
 - **Security and correctness.**
   - (a1) gives the accepted status in every case found, and needs no text that withdraws a guarantee.
-  - Its cost to security is one `unsafe` call, with constant arguments, reachable from no input, outside the code that reads the source. The compiler no longer enforces "no `unsafe`" alone. In form (iii), as in (i), it still enforces `forbid` in every other crate, and a test pins the exception and the rest of the sources. That test sees what no check sees today: the route through another crate's macro, and a doctest. Neither today's lint nor the test sees build flags.
-  - In form (iii), the command's library and test crates keep `forbid` through an attribute whose presence rests on the test, and `--force-warn` lowers it where the table's holds. In form (i), the compiler keeps it there by the table.
+  - Its cost to security is one `unsafe` call, with constant arguments, reachable from no input, outside the code that reads the source. One crate leaves the compiler's tripwire, and the test's pin of its text takes its place there. In form (i) the compiler keeps `forbid` in every other crate. The test adds a tripwire for spellings no check looks for today: aliases and exported macros of inline assembly and `include!`, `path` attributes, doctests, build scripts. Neither today's lint nor the test sees build flags, and neither stands against a deliberate route; review does.
+  - In form (iii), the command's library and test crates keep `forbid` through an attribute whose presence rests on the test, and `--force-warn` lowers it where the table's holds.
   - In form (ii), the command's binary rests on the test alone, and `RUSTFLAGS` can lower `deny` there.
   - (a2) reaches the same state through an outside program, and only where that program and `/proc` are present.
   - (f) can refuse a write that fits.
@@ -548,32 +600,43 @@ In each of these, a parent that is writing while a temporary file exists can be 
 - **Performance.** All are free for an ordinary run: (a1), (f) and (d) as they are, (a2) and (g) with the variant.
 - **Developer experience.** (a1) and (f) give status 2 and a line, and nothing else changes. (a2) changes `argv[0]` in the re-executed process. (g) adds processes.
 - **Reliability and maintainability.**
-  - (a1), in form (iii), is one function in `main.rs`, the command's own lint table, sixteen lines of `#![forbid(unsafe_code)]`, and a test that reads the workspace's sources. The test pins `main.rs` whole, so every change to `main.rs` changes the test's copy too, and every new crate root of the command must carry the attribute. Form (i) puts the function in a crate of one file instead, and changes `Cargo.lock`. Form (ii) costs the compiler's enforcement in the command's tests and examples, and pins only the function.
+  - (a1), in form (i), is one function in a crate of one file with its own lint table, five lines of `Cargo.lock`, and a test that reads the workspace's sources. Form (iii) saves the crate and the lock's lines, and adds sixteen lines of `#![forbid(unsafe_code)]`, a rule that every new crate root of the command carries one, and a pin of all of `main.rs`. Form (ii) costs the compiler's tripwire in the command's tests and examples, and pins only the function.
+  - The test adds rules for every module of the workspace, other tasks' included (see "Amendments").
   - (a2) is about forty lines and the parsing of two files of `/proc`.
   - (f) puts a look in every writer, and its failures can be shown only with a pause put in for the test.
   - (g) adds a mode, an acknowledgement and a sentence of the specification.
 - **Independence.** (a1) uses a function the binary already imports, declared here rather than taken from the `libc` crate. (a2) depends on `/bin/sh`.
 
-**Weighed again with the weaker guarantee stated**, X3 still wins on the first pillar:
-- What it gives up is the compiler's sole enforcement of "no `unsafe`", which was never complete: another crate's macros and `--cap-lints` get past it today.
-- It gives up that enforcement for one pinned call. In forms (i) and (iii) the compiler keeps enforcing `forbid` everywhere else, and the test closes routes nothing checks today.
-- What refusing it gives up is a guarantee of the accepted specification (C13), and, under X6, a command that depends on `/bin/sh` and still has residual cases.
+**Weighed again with the claim as small as it is**, X3 still wins on the first pillar:
+- **The claim was never larger.** `forbid` today is a tripwire that another crate's macro, an alias of `global_asm!` (a01, run on today's sources) and `--cap-lints` get past. "No `unsafe` anywhere, and the compiler checks it" was not true before X3. Review was what stood against a deliberate route, and still is.
+- **What X3 changes in that.** One crate, holding one call, moves from the compiler's tripwire to the test's pin of its text. The test adds a tripwire for spellings no check looks for today. The record says what both are, which today's root `Cargo.toml` alone does not.
+- **What refusing it gives up**: a guarantee of the accepted specification (C13), and, under X6, a command that depends on `/bin/sh` and still has residual cases.
 
-**Which form.** Form (iii) is the form to take.
+So the honest statement after X3 is no smaller than the honest statement today, and C13 is kept.
+
+**Which form.** Form (i), weighed on its merits by `PILLARS.md`'s order. The paths are not a merit: either form is a reviewed change, and (i)'s includes a pull request that adds `Cargo.lock` to the task's paths.
 - **Form (ii) is out.** It leaves `main.rs` at `deny` with only the function pinned, and the command's tests and examples at `deny`.
-- **In the code that ships, (iii) is as strong as (i) on every route written in the repository.** The `vertex` binary is three crates.
-  - The compiler crate is under the workspace's table in both forms.
-  - The command's library has `forbid` in both. In (iii) it comes from an inner attribute, which refused every route the table refused.
-  - The binary's own crate is at `deny` in both, and the test pins it whole in both. In (i) that crate is `vertex-xfsz`, in (iii) `main.rs`. Anything added to it changes the pinned text.
-  - In each form, one edit turns the compiler's guard off, and the test catches it. In (i) that edit is to `tools/cli/Cargo.toml`, in (iii) to the attribute's line.
-- **What (iii) gives up against (i):**
-  - **A new crate root of the command without the attribute**, a test file, an example, a bench or a second binary, is held at `deny` by the compiler, not `forbid`, until the test is run. The test then fails and names the file. In (i) the table covers it at once. Shared modules such as `tests/common/mod.rs` are covered by the `forbid` of each test crate that includes them.
-  - **`RUSTFLAGS="--force-warn unsafe_code"`**, given outside the repository, lowers the library's and the tests' `forbid` to a warning, where the table's holds. It adds no route that `--cap-lints`, which lowers both, does not already give, and it adds no code: any `unsafe` keyword is still counted by the test.
-  - **Every change to `main.rs` changes the test's copy of it.** In (i), `main.rs` is free and `vertex-xfsz` is pinned instead.
-- **What (i) costs that (iii) does not:** `Cargo.lock`, outside VTX-025's `allowed_paths`. Widening a task's paths is the owner's to allow, not the coordinator's. So (i) would need the owner's word, or a task of its own for the crate added by a reviewed change to the board, and a crate added to the workspace for one function.
-- **Doctests are outside every form's `forbid`**, as they are outside today's. The test closes that route in every form (item 4).
+- **Where (i) and (iii) are the same.** The `vertex` binary is three crates.
+  - The compiler crate is under the workspace's table in both.
+  - The command's library has `forbid` in both. In (iii) it comes from an inner attribute, which refused every route written in the sources that the table refused.
+  - The binary's own crate is at `deny` in both, and the test pins it whole in both. In (i) that crate is `vertex-xfsz`, in (iii) `main.rs`.
+  - In each, one edit turns the compiler's tripwire off, and the test catches it: in (i) an edit to `tools/cli/Cargo.toml`, in (iii) one to an attribute's line.
+- **Security and correctness: (i) is stronger in two places.**
+  - **A new crate root of the command without the attribute**, a test file, an example, a bench or a second binary, is held at `deny` by the compiler in (iii), not `forbid`, until the test is run. The test then fails and names the file. In (i) the table covers it at once. Shared modules such as `tests/common/mod.rs` are covered in both.
+  - **`--force-warn unsafe_code` lowers (iii)'s attributes**, the library's included, where (i)'s table holds.
+    - Given in `RUSTFLAGS`, it does what `--cap-lints` already does in both forms.
+    - Given in a `.cargo/config.toml` written in the repository (the reviewer of `69c8895`'s a12), it is refused by the test, not by the compiler.
 
-(i) is stronger than (iii) in two places. The command's crates that do not ship rely on the compiler rather than the test. In the library, which ships, `forbid` holds against `--force-warn`, a flag set outside the repository. (iii) is inside the task's paths. So X3 takes (iii), and the owner is told that (i) remains open to them.
+    So "as strong as (i) on every route written in the repository" was true of (iii)'s test, not of its compiler.
+
+  Both differences are small: each is caught before merging, by the test that `orchestration/checks.sh` and CI run. But in each, (i) has the compiler where (iii) has the test.
+- **Performance: no difference.**
+- **Developer experience: (i) is better.** In (iii), every new test file must open with the attribute, and every edit to `main.rs` changes the test's copy of it. In (i), neither is needed: `main.rs` is free, and `vertex-xfsz` is pinned instead.
+- **Reliability and maintainability: (i) costs a package**, two files and five lines of `Cargo.lock`. (iii) costs sixteen attribute lines, and an item of the check (item 5) whose first version had a hole, the attribute moved into a module. Neither is clearly smaller.
+- **Independence: no difference.** Neither adds an outside dependency: `vertex-xfsz` is a path dependency inside the workspace.
+- **Doctests are outside every form's `forbid`**, as they are outside today's. The test closes the spellings of item 4 in every form.
+
+(i) is stronger on the first pillar and no weaker on any other. Its cost is a package, five lines of `Cargo.lock` and a reviewed pull request that changes the task's paths. A cost of process or size does not outweigh a difference in the first pillar ("never knowingly sacrifice security or correctness for speed or convenience"). So X3 takes (i).
 
 **The coordinator's reading**, which they gave as a reading and not an instruction, was that (g) has lost its case: it needs a handshake and specification text to do what (f) does without either, and (a1), if permitted, makes X1 unnecessary and closes every case. On the evidence above I agree about (g) and (a1).
 - I differ on one point. (f) does not do all that (g) does: it misses the two races, and it can refuse a write that fits.
@@ -582,45 +645,56 @@ In each of these, a parent that is writing while a temporary file exists can be 
 ## The answers
 Each is weighed as above. The specification text, where there is any, is quoted exactly as it would be applied in the commit that accepts it.
 
-### X3 — One function, in the `vertex` command's `main.rs`, may use `unsafe`
-**Status:** Proposed. First row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The coordinator accepts it, with the owner told; it is not reserved to the owner. Its form has been revised twice:
+### X3 — One function, in a crate of its own, may use `unsafe`
+**Status:** Proposed. First row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The coordinator accepts it, with the owner told; it is not reserved to the owner. Its form has been revised three times:
 - after the reviews of `2b1ce59`, from the command's own lint table, form (ii), to a crate of its own, form (i);
-- at the coordinator's request, before those reviewers saw `bbc4cba`, from form (i) to form (iii), which stays inside the task's paths.
+- at the coordinator's request, before those reviewers saw `bbc4cba`, from (i) to form (iii);
+- after the reviews of `69c8895`, back to (i), weighed on the merits alone ("Which form").
 
 **Question.** May the workspace hold one function that uses `unsafe`, called first in `main` of the `vertex` command, to ignore SIGXFSZ?
 
-**Answer: yes, in form (iii) of (a1), and nothing more.**
-- `tools/cli/src/main.rs` holds `main` and `ignore_file_size_signal`, and nothing else. `main` calls the function first.
-  - The function alone carries `#[allow(unsafe_code)]`.
-  - It is compiled only for Linux x86-64. It holds one `unsafe extern "C"` declaration of the C library's `signal` and one call, `signal(SIGXFSZ, SIG_IGN)`, and elsewhere it does nothing.
-- `tools/cli/Cargo.toml` has the workspace's lint table with `unsafe_code = "deny"`, in place of `[lints] workspace = true`.
-- Every other crate root of the package opens with `#![forbid(unsafe_code)]`: `src/lib.rs`, each test file, and any later example, bench or binary. `vertex-compiler` keeps the workspace's lints, so `forbid`.
-- A test in `tools/cli/tests/` pins `main.rs` whole, requires those attributes, and checks the workspace's sources and manifests as (a1)'s "What the project can claim about `unsafe`" describes.
-- The root `Cargo.toml` keeps `unsafe_code = "forbid"` for the workspace. Nothing outside `tools/cli/` changes, and `Cargo.lock` stays as it is.
-- Form (i), a crate of its own, is stronger in the two places "Which form" names. It needs `Cargo.lock`, outside VTX-025's `allowed_paths`. Widening a task's paths is the owner's to allow, not the coordinator's. So (i) needs the owner's word, or a task of its own for the crate added by a reviewed change to the board, and this answer revised.
+**Answer: yes, in form (i) of (a1), and nothing more.**
+- A crate `vertex-xfsz` at `tools/cli/xfsz/` holds `ignore_file_size_signal` and nothing else.
+  - Its lint table is the workspace's with `unsafe_code = "deny"`, and the function alone carries `#[allow(unsafe_code)]`.
+  - The function is compiled only for Linux x86-64. It holds one `unsafe extern "C"` declaration of the C library's `signal` and one call, `signal(SIGXFSZ, SIG_IGN)`, and elsewhere it does nothing.
+- `vertex-cli` depends on it by path and calls it first in `main`. `vertex-cli` and `vertex-compiler` keep the workspace's lints, so `forbid`.
+- A test in `tools/cli/tests/` pins the crate's text, and checks the workspace's sources and manifests for the spellings that (a1)'s "What `forbid` and the check are" lists.
+- The root `Cargo.toml` keeps `unsafe_code = "forbid"` for the workspace.
+- `Cargo.lock` gains the crate's entry, five lines. `Cargo.lock` is outside VTX-025's `allowed_paths`. Under `.claude/skills/vertex-next/SKILL.md` ("A task that cannot be done inside its `allowed_paths` needs its own reviewed pull request that changes the paths, before the code"), a reviewed pull request of its own adds it to them before the code. The coordinator has said it will make no change to this task's paths without telling the owner first.
 
 Any other `unsafe` needs a decision of its own.
 
 **Why the first row.** The table's first row names "a security boundary". The guardian of `2b1ce59` found the ban on `unsafe` to be one, around code that reads untrusted input, and held the first row required. X3 reverses an accepted decision, VTX-003's decision 3, which expected "a reviewed change to the root `Cargo.toml`". The root `Cargo.toml` is left saying `forbid`, which stays true of every crate but one.
 
-**What the project can and cannot claim afterwards** is set out under (a1), "What the project can claim about `unsafe`". In short:
-- **It can claim** `forbid` in every crate but one, enforced by the compiler. In the command's library and test crates it comes from an attribute the test requires. It can also claim one pinned call, with no other `unsafe`, asm, allowance, included file, compiled doctest, build script or proc-macro in the sources, enforced by a test.
-- **It cannot claim** "no `unsafe` anywhere", nor anything about build flags given outside the repository. The second is no worse than today.
+**What the project can and cannot claim afterwards** is set out under (a1), "What `forbid` and the check are". In short:
+- **It can claim tripwires against an addition that nobody meant or nobody read:**
+  - `forbid` in every crate but `vertex-xfsz`, applied by the compiler to each crate's own code, as today;
+  - that crate's text, pinned by a test;
+  - a list of spellings that the test refuses anywhere in the sources.
+- **It cannot claim** that the sources hold no other `unsafe`, nor that `forbid` or the test stands against a deliberate route, which is review's to stop. It cannot claim anything about build flags given outside the repository, which in form (i) is no worse than today.
 
-**What the owner is told at acceptance.** This is the guardian of `2b1ce59`'s list, corrected for this revision:
-1. X3 permits one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)`, in `main.rs` of the `vertex` command, called first in `main`. That one crate is at `deny`, and a test pins its whole text. The compiler keeps `forbid` by the workspace's table. The command's library and test crates keep it by `#![forbid(unsafe_code)]` at their roots, which the test requires. A test, not the compiler, pins the exception, requires those attributes, and checks that the sources hold no other `unsafe`.
-2. It reverses VTX-003's decision 3, accepted in pull request #11, for that crate, and qualifies ADR-0010's requirement 6, "as the compiler must be". The root `Cargo.toml` still says `forbid`, and `Cargo.lock` does not change.
-3. Only (a1) gives the accepted statuses in every case found. Refusing it means X5 and X6: C13's guarantee is withdrawn under a limit on file size, every status of sections 6.1 and 6.3 is qualified, and the command re-executes itself through `/bin/sh` when a limit is set, with residual cases.
-4. It uses a declaration written here rather than the `libc` crate, against the letter of `PILLARS.md` line 17 ("Prefer audited dependencies over unsafe reinvention"). The crate's `signal` is itself `unsafe` to call, so the crate would not remove the exception. It would be the first external crate, and it runs a build script.
-5. It is a precedent. ADR-0010 left C2's closed standard output open for the same reason, the absence of `unsafe`, and a later case may ask for the same.
-6. What the project can and cannot claim afterwards, as above. "No `unsafe` anywhere, and the compiler checks it" was not wholly true before X3 either: another crate's macros, doctests and `--cap-lints` get past `forbid` today.
-7. The form. Form (i), a crate of its own, would keep `forbid` on every crate root of the command by the compiler, new test files included, and against `RUSTFLAGS="--force-warn unsafe_code"`, which lowers an inner attribute. It needs `Cargo.lock` changed, outside the task's paths, and widening them is the owner's to allow. Form (iii) was taken because it stays inside the paths and is as strong in the code that ships on every route written in the repository. The owner may prefer (i).
-8. It rests on same-vendor agent reviews only.
+**What the owner is told at acceptance.** This is the guardian of `69c8895`'s eleven points, corrected for form (i) and for the narrowed claim:
+1. **The call.** X3 permits one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)`, in a crate of its own, `vertex-xfsz`, called first in `main` of the `vertex` command.
+   - That crate is at `deny`, and a test pins its whole text.
+   - The compiler crate, the command's library and its binary keep `forbid` through the workspace's table.
+2. **What it reverses.** It reverses VTX-003's decision 3, accepted in pull request #11, for that crate, and qualifies ADR-0010's requirement 6, "as the compiler must be". The root `Cargo.toml` still says `forbid`, and gets a comment later ("Follow-up" 6).
+3. **Refusing it** means X5 and X6:
+   - C13's guarantee is withdrawn under a limit on file size;
+   - every status of sections 6.1 and 6.3 is qualified;
+   - the command re-executes itself through `/bin/sh` when a limit is set, with residual cases.
+4. **The declaration is written in the repository** rather than taken from the `libc` crate, against the letter of `PILLARS.md` line 17 ("Prefer audited dependencies over unsafe reinvention"). The crate's `signal` is itself `unsafe` to call, so the crate would not remove the exception. It would be the first external crate, and it runs a build script.
+5. **It is a precedent.** ADR-0010 left C2's closed standard output open for the same reason, the absence of `unsafe`, and a later case may ask for the same.
+6. **The claims, narrowed.** `forbid` and the test are tripwires against an addition that nobody meant or nobody read, not a proof that the sources hold no other `unsafe`. What stands against a deliberate route is review.
+   - `forbid` was no more than that before X3. Another crate's macro, an alias of `global_asm!` (a01, which passes fmt, clippy and rustdoc on today's lint tables), doctests and `--cap-lints` all get past it today.
+7. **The form.** (i) was taken over (iii) on the first pillar. In (iii), new crate roots of the command and `--force-warn` rest on the test rather than the compiler. (i) needs a reviewed pull request that adds `Cargo.lock` to the task's paths.
+8. **New rules for the whole workspace**, other tasks' modules included ("Amendments"). They would touch ADR-0010 C2's option (c), a build script for a version line.
+9. **The safeguard is so far a stand-in.** The Rust test comes with the implementation, and must fail on the probes "Follow-up" 2 lists.
+10. **The coordinator's follow-up pull requests**: the harness ("Follow-up" 5), the root `Cargo.toml`'s comment ("Follow-up" 6), and the one that adds `Cargo.lock` to the task's paths ("Follow-up" 1).
+11. **The reviews.** It rests on same-vendor agent reviews only.
 
 **What would change it:**
 - the owner's overruling;
-- the owner allowing `Cargo.lock` into the task's paths, or a task of its own for the crate, and preferring form (i);
-- a route found inside the repository that lowers an inner `#![forbid(unsafe_code)]` and not the table's;
+- the pull request that adds `Cargo.lock` to the task's paths not being approved, which would leave form (iii) for the coordinator to weigh again, with what it gives up stated in "Which form";
 - a standard library that gains a safe way to ignore a signal, which would make X3 unnecessary;
 - evidence that the call is unsound on the target.
 
@@ -629,13 +703,21 @@ Any other `unsafe` needs a decision of its own.
 
 **Question.** Should the command keep SIGXFSZ from ending it, and how?
 
-**Answer: yes, by option (a1), in X3's form.** `main` calls `ignore_file_size_signal`, defined after it in `main.rs`, before anything else, so a write past the limit fails with `EFBIG` and is reported like any other:
+**Answer: yes, by option (a1), in X3's form.** `main` calls `vertex_xfsz::ignore_file_size_signal` before anything else, so a write past the limit fails with `EFBIG` and is reported like any other:
 - `build`: status 2 after the four phases and after code generation (C16), `vertex: <output>: cannot write the output: <reason>`, and the temporary file removed. The wording is not normative (C5).
 - `--help` and `-h`: status 2, with what fitted left in the file.
 - Standard error: what does not fit is lost, and the status is unchanged (C13).
 - The internal error's line: status 3 (O6, C12).
 
-It ends the command's departure from C13. For `build` and `--help`, it gives the accepted outcome under either reading of "What the accepted text says": nothing then ends the process, so whether being ended would have departed no longer arises for this command. It does not choose a reading. ADR-0010's open question stays open in the text for any other compiler. This record does not decide it, and deciding it would be a question of the first row. For a user of v0.1 nothing is left open (requirement 4).
+It ends the command's departure from C13. For `build` and `--help`, it gives the accepted outcome under either reading of "What the accepted text says": nothing then ends the process, so whether being ended would have departed no longer arises for this command. It does not choose a reading. ADR-0010's open question stays open in the text for any other compiler. This record does not decide it, and deciding it would be a question of the first row.
+
+**Requirement 4 is met for a user of v0.1, and knowingly not met in the text.**
+- With X4, the specification's text leaves ADR-0010's question open for any compiler other than this one, and does not say so. Requirement 4 asks that it say so.
+- I do not propose a sentence for it:
+  - v0.1 has one compiler. For its users nothing is left open: X4 gives the accepted outcome under both readings, and the limitation statement says what the command does.
+  - A sentence saying the case is open would bound what conforming means for every compiler under a limit on file size. That is first-row text, for a reader v0.1 does not have.
+  - The question stays recorded where a later compiler's author, or VTX-011, would look for it: ADR-0010's "Open question: a limit on file size" and this record.
+- **What would change this:** a second compiler, or a conformance test that runs one other than this command. Either would need the sentence, at the first row.
 
 **What a user would see change:**
 - `build` under a limit smaller than the executable: status 2 and a line, and no temporary file, where today it is ended (153) and leaves one.
@@ -776,11 +858,13 @@ The statement for VTX-011 is (d)'s, with those two sentences added.
 Under the board's acceptance of VTX-025, the record merges as Proposed. Then its acceptance merges, before any code is written. Then the command changes, tests first.
 
 **1. The acceptance** (VTX-025): one pull request.
-- If X3 is accepted, it has X3 and X4, and touches only this record. There is no specification text. Before X4 is implemented, the coordinator changes the harness ("Follow-up" 5). Form (iii) needs nothing outside `tools/cli/`. Form (i) would need `Cargo.lock`, outside VTX-025's `allowed_paths`. Widening them is the owner's to allow, not the coordinator's, so (i) would need the owner's word, or a task of its own for the crate added by a reviewed change to the board.
+- If X3 is accepted, it has X3 and X4, and touches only this record. There is no specification text. Before X4 is implemented:
+  - the coordinator changes the harness ("Follow-up" 5);
+  - a reviewed pull request of its own adds `Cargo.lock` to VTX-025's `allowed_paths`. `.claude/skills/vertex-next/SKILL.md` asks for that before the code, and the coordinator has said it will make no change to this task's paths without telling the owner first.
 - If X3 is refused, it has X5 and X6, and touches this record and the specification, with X5's text applied as the scratch copy shows.
 - The owner is told of X3, or of X5, and may overrule it. An answer that is not accepted is not implemented.
 
-**2. The command, under X4** (VTX-025, `tools/cli/` only), only once X3 and X4 are accepted. The tests are written first, and each is shown to fail without the change. The outcome each has at `cc85c8b` is the one observed above. Each runs `vertex` through `/bin/sh`; `"$VERTEX"` is the command.
+**2. The command, under X4** (VTX-025, `tools/cli/` and, once the paths are changed, `Cargo.lock`), only once X3 and X4 are accepted. The tests are written first, and each is shown to fail without the change. The outcome each has at `cc85c8b` is the one observed above. Each runs `vertex` through `/bin/sh`; `"$VERTEX"` is the command.
 
 **The guard.** Neither a shell nor safe Rust can reset a signal that was ignored when it started, or unblock one. So on a runner that ignores or blocks SIGXFSZ, the tests that fail today would pass without the change. Each test that depends on SIGXFSZ being at its default first reads `/proc/self/status`, and fails with a message saying why if bit 24 of `SigIgn` or of `SigBlk` is set. Those tests are 1, 2, 4 to 6, 9 to 14, and the limited half of 15.
 - **The executable**:
@@ -803,13 +887,20 @@ Under the board's acceptance of VTX-025, the record merges as Proposed. Then its
 - **F1's case**:
   15. A copy of the command at mode 0111: `build` with no limit gives status 0 and the executable, and under limit 0 status 2 with nothing left. Today: 0, and 153 with a 0-byte temporary file.
 - **The rule's exception**:
-  16. The check of (a1), "What the project can claim about `unsafe`", items 1 to 5, over every Rust source and manifest of the workspace. Today it fails: there is no exception, and no crate root of the command opens with the attribute. `check_unsafe.py`, its stand-in, gave 21 findings on today's sources with form (iii)'s rules. The stand-in fails on each of the reviewer of `2b1ce59`'s probes 06, 07, 13 and 20. It also fails on a test file without the attribute, and on the attribute moved into a module. The implementing step shows the same of the Rust test, each probe applied to a scratch copy, and says so in its handoff.
+  16. The check of (a1), "What `forbid` and the check are", items 1 to 4, over every Rust source and manifest of the repository. Today it fails, since there is no exception (`check_unsafe.py`, its stand-in, gave four findings on today's sources for form (i)).
+      - **The probes it must fail on**, each applied to a scratch copy:
+        - the reviewer of `2b1ce59`'s 06, 07, 13 and 20;
+        - the eleven others listed under (a1);
+        - the reviewer of `69c8895`'s a01, a02 and a03, which the stand-in fails since its change;
+        - a04 to a11, which it does not. The Rust test must fail on those too.
+      - **The implementing step** shows each of them failing against the Rust test, and says so in its handoff. It also says plainly any probe the test passes.
+      - **Passing them is still a tripwire, not a proof** (see (a1)).
 - **Unchanged**: `output.rs::a_write_that_fails_leaves_the_old_output_and_no_temporary_file` and `help.rs::a_usage_that_cannot_be_written_to_a_file_is_status_2`, which ignore SIGXFSZ in the shell, keep passing.
 - **What no test covers, and why:**
   - **The internal error's line under a limit.** The real binary has no stand-in that panics, and the call is in `main`, not in `vertex_cli::run`. It is shown on the scratch example only, and the handoff of that step must say so.
   - **A limit lowered by another process during the run.** It needs a pause the command does not have.
   - **A PID namespace.** Tests need not depend on `unshare`, which was shown on the scratch copy only.
-  - **Build flags and Cargo configuration outside the repository**, which no test of the sources can see. The compiler's own refusals in form (iii), of a stray `unsafe` or a second allowance in `lib.rs` or a test file, are shown on scratch copies and are not tests.
+  - **Build flags and Cargo configuration outside the repository**, which no test of the sources can see. The compiler's own refusals in form (i), of a stray `unsafe` or a second allowance in `main.rs`, are shown on scratch copies and are not tests.
 - **Measured**: the time of `build`, and of `check` with standard error a file, with and without the call, on sources at three sizes a factor of four apart, as `.claude/skills/vertex-task/SKILL.md` asks.
 
 `ulimit -f` counts 512-byte blocks in dash. From memory, and not checked here, bash run as `sh` counts 512-byte blocks too; bash run as `bash` counts 1,024 (observed). A test that depends on the unit should use limit 0, a size that is a whole number of 512-byte blocks, or `prlimit`. Whether `prlimit` is installed on the CI runners was not checked.
@@ -818,7 +909,7 @@ Under the board's acceptance of VTX-025, the record merges as Proposed. Then its
 - Tests 1 to 14 as above, each under a limit set before `vertex` starts, with the same guard on `SigIgn` and `SigBlk`.
 - With the guard variable set by the test: today's outcome (153), as X5 allows.
 - With no limit: no second start. Not observable from outside without a trace, so it is argued in the handoff.
-- **Unit tests, written by hand:** the parsing of `/proc/self/limits` (unlimited, a number, a missing line) and of `SigIgn` (bit 24 set and clear).
+- **Unit tests, written by hand:** the parsing of `/proc/self/limits` (unlimited, a number, a missing line), and of `SigIgn` and `SigBlk` (bit 24 set and clear in each, and set in one only).
 
 **3. The generated program's trap** is now VTX-028 on the board (added by the coordinator in `de8b690`). Nothing in X3 to X6 reaches section 5.2 or code generation. The trap's own fix would block SIGXFSZ with SIGPIPE in its one `rt_sigprocmask`. That blocking the signal makes the `write` fail with `EFBIG` was not run here, and is VTX-028's to show.
 
@@ -829,16 +920,17 @@ Under the board's acceptance of VTX-025, the record merges as Proposed. Then its
 - The guardian of `2b1ce59` finds this is not a change of governance. `.claude/README.md` says: "A change to who may review, merge or decide is a change of governance and needs the owner's approval", and this changes none of those.
 - The change is outside this task's paths.
 
-**6. The root `Cargo.toml`, if X3 is accepted.** VTX-003's decision 3 expected "a reviewed change to the root `Cargo.toml`". X3 leaves it saying `unsafe_code = "forbid"`, which stays true of every crate but the command's binary. A comment there naming the exception and ADR-0011 is the coordinator's to make, in a pull request of its own, outside this task's paths.
+**6. The root `Cargo.toml`, if X3 is accepted.** VTX-003's decision 3 expected "a reviewed change to the root `Cargo.toml`". X3 leaves it saying `unsafe_code = "forbid"`, which stays true of every crate but `vertex-xfsz`. A comment there naming the exception and ADR-0011 is the coordinator's to make, in a pull request of its own, outside this task's paths.
 
-**7. The check, whatever is accepted.** Without an exception, the check of (a1) would close a route that nothing checks today: `unsafe` in a macro of one crate of the workspace, used from another, gets past `forbid`. Under X5 and X6 it could be added with an empty exception. Whether to add it then is the coordinator's; it would be a test in `tools/cli/tests/`, inside this task's paths.
+**7. The check, whatever is accepted.** Without an exception, the check of (a1) would add a tripwire that nothing gives today. Under today's `forbid`, `unsafe` in a macro of one crate of the workspace, used from another, gets past, and so does an alias of `global_asm!` (a01). Under X5 and X6 the check could be added with an empty exception, and with the rules of "Amendments". Whether to add it then is the coordinator's; it would be a test in `tools/cli/tests/`, inside this task's paths.
 
 ## Amendments
 Each amendment is in force once its answer is accepted, and not before. None of these records is edited.
 
 | Answer | Amends | How |
 | --- | --- | --- |
-| X3 | VTX-003's decision 3 (the workspace forbids `unsafe`; pull request #11) | One crate, the `vertex` command's binary (`tools/cli/src/main.rs`), denies it instead, with one allowed function, and a test pins the file whole. The root `Cargo.toml` keeps `forbid`. Every other crate keeps it: the compiler by the workspace's table, and the command's library and test crates by `#![forbid(unsafe_code)]` at their roots. |
+| X3 | VTX-003's decision 3 (the workspace forbids `unsafe`; pull request #11) | One crate, `vertex-xfsz`, denies it instead, with one allowed function that a test pins. The root `Cargo.toml` keeps `forbid`, and every other crate takes it. |
+| X3 | Every module of the workspace, other tasks' included (`compiler/` and `tools/cli/`), which no record binds this way today | New rules, which the test enforces over every Rust source and manifest of the repository: no compiled doctest, no `doc` in an attribute and no block doc comment; no `include!` and no `path` in an attribute; no build script and no proc-macro crate; no `.cargo/config.toml` or `.cargo/config` anywhere in the repository; and the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` nowhere. None of these occurs today. ADR-0010 C2's option (c), not chosen, would print the git revision through a build script, so a later decision that takes it would need this test changed. |
 | X3 | ADR-0010's requirement 6, "Each answer can be built with the standard library alone and without `unsafe`, as the compiler must be" | "As the compiler must be" no longer holds without exception: the compiler has one pinned `unsafe` call. The requirement still binds ADR-0010's own answers, which were weighed under it. |
 | X4 | nothing | It makes this command give the accepted statuses under either reading of ADR-0010's open question "a limit on file size". The question stays open in the text for any other compiler. |
 | X5 | ADR-0010 C13 | "The status does not depend on whether standard error can be written" holds for the compiler only when a limit on file size does not end it. |
@@ -852,14 +944,15 @@ Each amendment is in force once its answer is accepted, and not before. None of 
 | X6 | nothing | |
 
 ## Consequences and risks
-- **X3 makes "no `unsafe` anywhere" untrue for one function, in one crate.**
-  - Every other crate keeps `forbid`, which the compiler enforces against attributes and `-A`. In the command's library and test crates it is an attribute at the crate's root. The test requires that attribute, and `--force-warn unsafe_code` lowers it where the table's `forbid` holds.
-  - The exception and the absence of any other `unsafe` in the sources rest on a test that reads text. A change to the test is visible to its reviewer, but the test is not the compiler.
+- **X3 puts one `unsafe` call, in one crate, into the program.**
+  - Every other crate keeps `forbid`, which the compiler applies against attributes and `-A` to each crate's own code.
+  - `forbid` and the test are tripwires against an addition that nobody meant or nobody read. Neither proves that the sources hold no other `unsafe`; review stands against a deliberate route, as it does today.
+  - The test reads text, and is a list of spellings. A change to the test is visible to its reviewer, but the test is not the compiler.
   - The function is reachable from no input, and its arguments are constants.
-- **Build flags stay outside every check**, as today: `--cap-lints` lowers `forbid`, and a linker argument needs no `unsafe`. X3 neither opens nor closes that, beyond `--force-warn` above.
-- **The command's lint table repeats the workspace's.** A lint later added to the workspace would not reach the command's library, binary and tests unless the table is changed too. The check compares the two tables, so they cannot drift silently.
-- **Every new crate root of the command must open with `#![forbid(unsafe_code)]`**: a test file, an example, a bench or a second binary. Without it the compiler holds that crate at `deny` only, and the test fails and names the file.
-- **Every change to `main.rs` changes the test's copy of it**, since the test pins it whole.
+- **Build flags stay outside every check**, as today: `--cap-lints` lowers `forbid`, and a linker argument needs no `unsafe`. In form (i), X3 neither opens nor closes that.
+- **The crate's lint table repeats the workspace's.** A lint later added to the workspace would not reach `vertex-xfsz` unless the table is changed too. The check compares the two tables, so they cannot drift silently.
+- **A crate is added to the workspace** for one function, with its entry in `Cargo.lock`, through a reviewed pull request that adds `Cargo.lock` to the task's paths.
+- **The test binds other tasks' modules.** Its rules ("Amendments") apply to `compiler/` as much as to `tools/cli/`. A later task that wants a build script, a doctest that compiles, an `include!`, a `#[path]` module, an exported macro or Cargo configuration in the repository must change the test, in a reviewed change. ADR-0010 C2's option (c), a build script for a version line, is one such case.
 - **X4 changes a disposition that any child would inherit.** The command starts none. A later change that starts one, a linker for example, inherits SIGXFSZ ignored. For a writer such as GNU ld, that is the "ignored" column of "What other compilers do": it fails with "File too large" instead of being ended.
 - **Under X5, the specification admits an outcome outside the four statuses** for one named limit, and withdraws C13's guarantee there. It already admits one for memory (C12, "not specified"), and for a signal in O2. A user who sets `ulimit -f` must read 153 as "ended by the limit".
 - **The leftover temporary file** stays possible under X5 in X6's residual cases, and under (d) wherever the limit ends `build`. C10 keeps its name not normative. Its "what would change it" names exactly this: "reports of leftover files that users cannot attribute, including the file a SIGXFSZ leaves behind".
@@ -874,9 +967,13 @@ Each amendment is in force once its answer is accepted, and not before. None of 
   - (a1) was built only as debug builds of scratch copies, and run only on this host. In every form `cargo test` was run for `vertex-cli` alone, and clippy and rustdoc for the whole workspace. The reviewer of `2b1ce59` ran the whole workspace's tests on form (ii). A release build was not tried.
   - The binaries of forms (i) and (iii) were each run in five limited cases and with no limit, not in every row of (a1)'s table.
   - The inner `#![forbid(unsafe_code)]` was compared with the table's only on the routes named under (a1), and only with `cargo check`. No other flag or attribute was searched for that lowers one and not the other. Why `--force-warn` lowers the attribute and not the command-line `--forbid` was not looked into.
-  - That rustdoc compiles only the doctests the stand-in's rule refuses (a block not marked `text`) was taken from rustdoc's behaviour on one probe and today's fences, not from its documentation.
-  - The check exists only as a Python stand-in, `check_unsafe.py`, run on source copies. Its lexing of comments and literals is its own, and the Rust test's would need the same care. The stand-in was not run against a built probe, only against sources. That the probes it catches also compile under form (ii) is the reviewer of `2b1ce59`'s finding.
-  - `--cap-lints` was shown to lower `forbid`. That a linker argument can bring in code with no `unsafe`, and that Cargo configuration above the workspace or in the user's home applies, are argued, not run.
+  - **Which code blocks rustdoc compiles.** The earlier revision took this from one probe and today's fences, and was wrong. The reviewer of `69c8895` showed that rustdoc compiles more kinds of block than the stand-in's rule refused: a `~~~` fence, an indented block, a `cfg_attr` doc attribute, and a fence after an unclosed one in another item (a06 to a09). Item 4 now names those kinds. Whether rustdoc compiles any other kind was not looked up in its documentation.
+  - **The check exists only as a Python stand-in**, `check_unsafe.py`, run on source copies.
+    - Its lexing of comments and literals is its own, and the reviewer of `69c8895`'s a05 shows it is wrong for a raw byte string. The Rust test's would need the care item 2 states.
+    - It does not implement item 4's newer kinds of block, nor the walk of item 3 below the root (a04, a06 to a11).
+    - It was not run against a built probe, only against sources. That the probes it catches also compile is the reviewers' finding: of `2b1ce59` for form (ii), and of `69c8895` for form (iii).
+  - **The identifier rule's reach.** That none of the listed identifiers, and no `path` in an attribute, occurs in today's workspace rests on the stand-in, run on a copy at `69c8895`, and on the reviewer's grep. That no `doc` occurs inside a `cfg_attr` rests on a grep of today's `cfg_attr` attributes, in seven files, each of which sets `ignore` on a test.
+  - `--cap-lints` was shown to lower `forbid`, by `RUSTFLAGS` here and by a `.cargo/config.toml` in the repository by the reviewer of `69c8895` (a10). That a linker argument can bring in code with no `unsafe`, and that Cargo configuration above the repository or in the user's home applies, are argued, not run.
   - `kill -XFSZ` against (a1) was run once, on a `check` waiting on a FIFO.
   - Under (a1), a limit lowered during the run, and the internal error's line in the real binary, were argued, or shown on a scratch example only.
   - The constants 25 and 1 were checked on this host and in the `libc` crate's source. Other architectures were not checked. glibc's `signal` was seen only through `strace`, as `rt_sigaction` with `SA_RESTART` (the reviewer's observation).
@@ -952,9 +1049,36 @@ Both are same-vendor agent reviews, not independent ones. This revision changes 
 - **The guardian's list of what the owner must be told about X3.** It is under X3 as "What the owner is told at acceptance", corrected: the crate's form, `Cargo.lock`, the `libc` weighing, and what the project can and cannot claim, including that today's `forbid` was not complete either.
 
 **At the coordinator's request, before the reviewers saw `bbc4cba`.** This request came from the coordinator, not from a review. Two changes:
-- **Who may widen a task's paths.** `bbc4cba` said in several places that the coordinator would add `Cargo.lock` to VTX-025's `allowed_paths`. The coordinator may not: widening a task's paths is the owner's to allow, not the coordinator's. Every such sentence now says so, here and in the handoff. Form (i) would need the owner's word, or a task of its own for the crate added by a reviewed change to the board.
-- **Form (iii), weighed and taken.** It was built on a scratch copy and passed fmt, clippy, rustdoc and `vertex-cli`'s tests, with `Cargo.lock` unchanged. Its binary gave the same statuses as form (i)'s.
+- **Who may change a task's paths.** `bbc4cba` said that the coordinator would add `Cargo.lock` to VTX-025's `allowed_paths`. `48ab4e0` replaced that by a claim about who may decide, which the guardian of `69c8895` found false (L1, below). It is withdrawn, and the repository's rule is stated in its place.
+- **Form (iii), weighed and taken** at `48ab4e0`, and given up after the reviews of `69c8895` (below). It was built on a scratch copy and passed fmt, clippy, rustdoc and `vertex-cli`'s tests, with `Cargo.lock` unchanged. Its binary gave the same statuses as form (i)'s.
   - An inner `#![forbid(unsafe_code)]` in `lib.rs` and in a test file refused every route the table's `forbid` refused. Its one difference, `RUSTFLAGS="--force-warn unsafe_code"`, is recorded.
   - The stand-in, given form (iii)'s rules, still fails on probes 06, 07, 13, 20 and the eleven others. It also fails on eleven new probes: nine of a crate root whose attribute is missing or misplaced, or of an edit to `main.rs`, and two of a doctest.
   - Doctests were found to be outside `forbid` today, and the check now refuses a compiled doctest in every form.
   - "Which form" compares (i), (ii) and (iii) and says what (iii) gives up against (i).
+
+**The reviews of `69c8895`** (`48ab4e0` with the coordinator's board commit):
+- **The guardian:** may merge as Proposed once L1 is corrected; L2 to L6.
+- **The reviewer:** CHANGES REQUESTED on J1; J2 to J4.
+
+Both are same-vendor agent reviews, not independent ones. The coordinator asked for a change of stance on L1 and J1, not another patch. This revision changes this for each:
+- **L1 (who may change a task's paths).** The claim about who decides a change of a task's paths is gone from the record and the handoff.
+  - The repository's rule is stated with its sources: `.claude/skills/vertex-next/SKILL.md` ("A task that cannot be done inside its `allowed_paths` needs its own reviewed pull request that changes the paths, before the code") and `GOVERNANCE.md` ("Other scope changes require review"). The coordinator has said it will make no change to this task's paths without telling the owner first.
+  - Forms (i) and (iii) were weighed again on their merits alone, by `PILLARS.md`'s order ("Which form"). (i) is stronger on the first pillar, where (iii) has the test instead of the compiler, and no weaker on any other. X3 takes (i).
+- **J1 (the check's spellings; the claims).**
+  - Item 2 takes the reviewer's rule: the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` nowhere, and `path` in no attribute, `cfg_attr` included.
+  - On a copy of today's sources, the changed stand-in finds none of them. It fails a01, a02 and a03 in forms (i) and (iii).
+  - Every claim is narrowed to what the check is: a tripwire against an addition that nobody meant or nobody read, written as a list of spellings, and not a proof that the sources hold no other `unsafe`. The same is said of `forbid`, today and after X3. I ran a01 on today's sources: it passes fmt, clippy `-D warnings` and rustdoc `-D warnings`, and `vertex --help` exits 42 before `main`. What stands against a deliberate route is review.
+  - The narrowing is applied in "What `forbid` checks today", (a1)'s claims, the table, the bullets by pillar, X3's claims, the owner's list and the Consequences. "Weighed again" says why X3 is still worth it: the claim was never larger before X3, and C13 is kept.
+- **J2 (a04 to a11).**
+  - The words of items 2 to 4 now cover each of them:
+    - every `.rs` file except under the root's `target/` and `.git/`;
+    - every form of literal;
+    - every kind of code block, read item by item, and `doc` in no attribute;
+    - Cargo configuration anywhere in the repository.
+  - "Follow-up" 16 lists them as probes the Rust test must fail on. The stand-in still passes most of them, which (a1) says plainly. Old line 877, on which blocks rustdoc compiles, is corrected.
+- **J3 and L6 (`--force-warn`).** A `.cargo/config.toml` written in the repository can carry `--force-warn` (a12, a12b). So in form (iii), that route is closed by the test, not by the compiler, and "as strong as (i) on every route written in the repository" was true of the test only. "No worse than today" for build flags now holds for form (i) and is qualified for (iii).
+- **J4.** "All 14 limited cases", not 12.
+- **L2 (rules for other tasks' modules).** The check's workspace-wide rules are listed as rules in the Amendments, the Consequences and the owner's list. ADR-0010 C2's option (c), a build script for a version line, is named as something they would touch.
+- **L3 (the owner's list).** It is now the guardian of `69c8895`'s eleven points, corrected for form (i) and for the narrowed claim.
+- **L4 (requirement 4 against X4).** X4 now says that requirement 4 is met for a user of v0.1, and knowingly not met in the text, which leaves ADR-0010's question open for any other compiler without saying so. It says why no sentence is proposed, and what would call for one. The table's row says the same.
+- **L5.** X6's unit tests parse `SigBlk` as well as `SigIgn`.
