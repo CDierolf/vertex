@@ -20,3 +20,4 @@ workspace = true
 
 [dependencies]
 vertex-compiler = { path = "../../compiler" }
+vertex-xfsz = { path = "xfsz" }

@@ -7,8 +7,13 @@ name = "vertex-cli"
 version = "0.1.0"
 dependencies = [
  "vertex-compiler",
+ "vertex-xfsz",
 ]
 
 [[package]]
 name = "vertex-compiler"
+version = "0.1.0"
+
+[[package]]
+name = "vertex-xfsz"
 version = "0.1.0"
