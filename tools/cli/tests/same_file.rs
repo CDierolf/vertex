@@ -99,6 +99,31 @@ fn a_source_read_through_dev_stdin_from_the_output_is_refused() {
 }
 
 #[test]
+fn a_pipe_that_is_both_source_and_output_is_refused_as_the_source() {
+    // The source is read from a pipe through `/dev/stdin`, and the output
+    // is a link to that pipe (`/proc/self/fd/0`, which is what `/dev/stdin`
+    // is on Linux). It is the source (C8) and not a regular file (C9): the
+    // reason given is the source's. The wording is not normative (C5), so
+    // only that the reason speaks of the source is checked.
+    let scratch = with_source();
+    scratch.link("in.link", "/proc/self/fd/0");
+    let before = Kept::of(&scratch, &["same.vtx", "in.link"]);
+
+    let run = shell_in(
+        scratch.path(),
+        "cat same.vtx | exec \"$VERTEX\" build /dev/stdin -o in.link",
+    );
+
+    run.assert_unwritable("in.link", "a pipe as source and output");
+    let line = &run.lines()[0];
+    let reason = line
+        .strip_prefix("vertex: in.link: cannot write the output: ")
+        .unwrap_or_else(|| panic!("{line:?}"));
+    assert!(reason.contains("source"), "{line:?}");
+    before.assert_unchanged(&scratch, "a pipe as source and output");
+}
+
+#[test]
 fn a_source_read_from_a_pipe_still_builds() {
     let scratch = with_source();
 

@@ -156,12 +156,13 @@ mod tests {
     fn at_most_a_hundred_headers_are_written_then_the_number_left_out() {
         // Written by hand from C6: 100 headers, then one line, only when
         // more than 100 were found.
-        let cases: [(usize, usize, Option<&str>); 6] = [
+        let cases: [(usize, usize, Option<&str>); 7] = [
             (0, 0, None),
             (1, 1, None),
             (99, 99, None),
             (100, 100, None),
             (101, 100, Some("vertex: 1 more error not shown")),
+            (102, 100, Some("vertex: 2 more errors not shown")),
             (250, 100, Some("vertex: 150 more errors not shown")),
         ];
         for (count, headers, closing) in cases {
@@ -202,6 +203,28 @@ mod tests {
             help_unwritten_line(&io::Error::other("full\non two lines")),
             "vertex: cannot write the usage: full\\u{a}on two lines"
         );
+    }
+
+    #[test]
+    fn a_usage_whose_flush_fails_is_an_error() {
+        // A writer that keeps what it is given and fails only when flushed,
+        // as a buffered standard output on a full device would: the
+        // failure is the usage's, not lost when the buffer is dropped.
+        struct FailsWhenFlushed;
+
+        impl Write for FailsWhenFlushed {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                Ok(bytes.len())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Err(io::Error::other("no space left when flushed"))
+            }
+        }
+
+        let error = help_to(FailsWhenFlushed).expect_err("the flush fails");
+
+        assert_eq!(error.to_string(), "no space left when flushed");
     }
 
     /// A writer that refuses every write, as a closed standard error or a

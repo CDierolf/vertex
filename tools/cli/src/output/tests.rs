@@ -6,7 +6,8 @@ use super::{Temporary, random_names, write};
 use crate::source::Identity;
 use std::ffi::OsString;
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::fs::{FileTypeExt, PermissionsExt, symlink};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -227,6 +228,39 @@ fn refusal(output: &Path, source: Identity) -> Option<String> {
         .map(|error| error.to_string())
 }
 
+/// A FIFO that nothing can block on: the reading end of a pipe of this
+/// process, open for as long as the file returned lives, and the path that
+/// names it, `/proc/self/fd/<n>`. The standard library cannot make a FIFO
+/// with a name, and these tests start no process to make one; a link to
+/// this path is a link to a FIFO for every `stat` this process makes.
+fn pipe() -> (fs::File, PathBuf) {
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(writer);
+    let file = fs::File::from(OwnedFd::from(reader));
+    let path = PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd()));
+    assert!(
+        fs::metadata(&path).expect("the pipe").file_type().is_fifo(),
+        "{}",
+        path.display()
+    );
+    (file, path)
+}
+
+#[test]
+fn an_output_that_is_the_source_and_a_fifo_is_refused_as_the_source() {
+    // C8 is decided before C9: what is both the source and not a regular
+    // file is refused because it is the source.
+    let scratch = Scratch::new();
+    let (source, path) = pipe();
+    symlink(&path, scratch.0.join("out")).expect("a link");
+    let identity = Identity::of(&source.metadata().expect("fstat"));
+
+    let refused = refusal(&scratch.0.join("out"), identity);
+
+    assert_eq!(refused.as_deref(), Some("it is the source file"));
+    assert_eq!(scratch.names(), ["out"]);
+}
+
 #[test]
 fn the_source_is_not_replaced_by_any_name_and_no_temporary_file_is_left() {
     let scratch = Scratch::new();
@@ -259,6 +293,8 @@ fn what_is_not_a_regular_file_is_not_replaced_directly_or_through_a_link() {
     symlink("s", scratch.0.join("to-s")).expect("a link");
     symlink("/dev/null", scratch.0.join("to-null")).expect("a link");
     symlink("to-null", scratch.0.join("to-to-null")).expect("a link");
+    let (_pipe, pipe_path) = pipe();
+    symlink(&pipe_path, scratch.0.join("to-fifo")).expect("a link");
     let before = scratch.names();
     let cases = [
         ("d", "it is a directory, not a regular file"),
@@ -267,6 +303,7 @@ fn what_is_not_a_regular_file_is_not_replaced_directly_or_through_a_link() {
         ("to-s", "it is a socket, not a regular file"),
         ("to-null", "it is a device, not a regular file"),
         ("to-to-null", "it is a device, not a regular file"),
+        ("to-fifo", "it is a FIFO, not a regular file"),
     ];
     for (name, reason) in cases {
         let refused = refusal(&scratch.0.join(name), elsewhere());
@@ -274,7 +311,7 @@ fn what_is_not_a_regular_file_is_not_replaced_directly_or_through_a_link() {
         assert_eq!(refused.as_deref(), Some(reason), "{name}");
     }
     assert_eq!(scratch.names(), before);
-    for link in ["to-d", "to-s", "to-null", "to-to-null"] {
+    for link in ["to-d", "to-s", "to-null", "to-to-null", "to-fifo"] {
         let metadata = fs::symlink_metadata(scratch.0.join(link)).expect("the link");
         assert!(metadata.is_symlink(), "{link}");
     }

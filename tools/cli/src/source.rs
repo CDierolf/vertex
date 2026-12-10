@@ -79,7 +79,48 @@ mod tests {
     use super::{Identity, READ_AT_MOST, read, read_from};
     use std::fs;
     use std::io::{self, Read};
-    use std::os::unix::fs::symlink;
+    use std::os::unix::fs::{MetadataExt, symlink};
+
+    #[test]
+    fn an_identity_is_the_device_that_holds_the_file_and_its_inode() {
+        // `test -ef` compares `st_dev` and `st_ino`: the device of the file
+        // system that holds the file, not the device a device node stands
+        // for (`st_rdev`), and the inode. A regular file has an `st_rdev`
+        // of 0 and an `st_dev` that is not, so taking either half wrongly
+        // gives another identity here.
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+        let metadata = fs::metadata(file).expect("this package's manifest");
+        assert_ne!(metadata.dev(), 0, "a device number to tell apart");
+        assert_ne!(metadata.dev(), metadata.rdev(), "{file}");
+
+        assert_eq!(
+            Identity::of(&metadata),
+            Identity {
+                device: metadata.dev(),
+                inode: metadata.ino()
+            }
+        );
+        // Both halves count: the same inode on another device, or another
+        // inode on the same device, is another file.
+        let one = Identity {
+            device: 1,
+            inode: 7,
+        };
+        assert_ne!(
+            one,
+            Identity {
+                device: 2,
+                inode: 7
+            }
+        );
+        assert_ne!(
+            one,
+            Identity {
+                device: 1,
+                inode: 8
+            }
+        );
+    }
 
     #[test]
     fn the_identity_is_that_of_the_file_read_by_any_name() {
