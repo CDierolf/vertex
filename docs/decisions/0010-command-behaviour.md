@@ -1,15 +1,15 @@
 # ADR-0010 — Command behaviour: what the specification does not decide, and five changes to what it does
 Status: by answer. Each answer has its own status line, so that answers can be accepted one by one.
-- C1, C3, C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16: Proposed. Put forward for acceptance by VTX-023, whose change also applies the specification text of C1, C3, C4, C5, C12, C13 and C14.
+- C1, C3, C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16: Accepted on 2026-12-09 in pull request #45. Put forward for acceptance by VTX-023, whose change also applies the specification text of C1, C3, C4, C5, C12, C13 and C14.
 - C2, C6, C8 and C9: Proposed. They change the command, and VTX-024 puts them forward in a pull request of its own before any code for them is written.
 
-Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers put forward for acceptance the same day, by VTX-023)
+Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers accepted the same day, in pull request #45, by VTX-023)
 Authors: Claude (Claude Code; implementer agent; tasks VTX-021 and VTX-023)
 Reviewers: a Claude specification guardian agent and a Claude reviewer agent. Both are same-vendor agent reviews, not independent ones.
 - At `9e47f0e`: the guardian had no objection to merging as Proposed once corrections were made, with first-row acceptance for C2, C3, C8 and C9; the reviewer requested changes, R1 to R7.
 - At `d7ed120`: the guardian had no objection to merging as Proposed, with first-row acceptance for C2, C3, C8, C9 and C12; the reviewer approved with suggestions, S1 to S3.
 - At `0560e71`, which merged as `9fa4443` with every answer Proposed: the guardian had no objection, with first-row acceptance for C2, C3, C8, C9 and C12; the reviewer approved with suggestions, N1 to N3.
-- On VTX-023's change, which puts twelve answers forward for acceptance: none yet.
+- At `147a98d`, on pull request #45 (VTX-023): the guardian had no objection to accepting the twelve answers and offered two corrections, to C5 and to C12, both taken; the reviewer approved with one suggestion, F1, the same point as the first correction. The head that says Accepted merges only with both agents' confirmation of it, on that pull request.
 
 "Review" at the end says what each revision changed for each finding.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
@@ -20,7 +20,7 @@ Decision authority (owner or delegated agents): the coordinator, under GOVERNANC
 
 Decision evidence (PR and reviewed SHA):
 - The record as proposed: pull request #41, with reports on `9e47f0e`, `d7ed120` and `0560e71`.
-- The acceptance of the twelve answers of VTX-023: that task's pull request. No reports yet.
+- The acceptance of the twelve answers of VTX-023: pull request #45, with reports on `147a98d` and on the head that says Accepted.
 
 Supersedes: none. Each answer amends earlier records, without editing them, once it is accepted and not before:
 - the twelve answers that VTX-023 puts forward amend ADR-0006 O6, O7, its rationale ("status 1 whatever `-o` names"), its amendment on escapes and its consequence on status 3, one cell of the table in section 6.2 that ADR-0006 O8 refers to, and the last sentence of ADR-0009 Z4;
@@ -148,7 +148,7 @@ Each answer is weighed against the ordered priorities of `PILLARS.md`:
 The specification text of each answer is quoted exactly, as it would be applied in the commit that accepts the answer. Where a text is placed after the text of another answer that is not accepted, it goes where that other text would have gone.
 
 ### C1 — The forms of the command line (question 1)
-**Status:** Proposed. First row, since it adds text: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. Put forward by VTX-023, whose change adds its text to section 6.1. Fills a case the accepted text does not decide, and is what the command does.
+**Status:** Accepted on 2026-12-09 in pull request #45. First row, since it adds text: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. Put forward by VTX-023, whose change adds its text to section 6.1. Fills a case the accepted text does not decide, and is what the command does.
 
 **Question.** May a v0.1 compiler accept other spellings or orders of the two command lines of section 6.1?
 
@@ -262,7 +262,7 @@ Follow-up: see "Follow-up", once accepted.
 - If C4 was accepted before C2, section 6.1: C4's bullet in its wording without C2 is replaced by its wording with C2, both quoted under C4 (rule 3). VTX-023 puts C4's bullet in the specification in its wording without C2, so C2's acceptance makes this replacement.
 
 ### C3 — Operands that begin with `-` (question 3)
-**Status:** Proposed. First row, with a report to the owner, who may overrule it, and **together with C4**. Put forward by VTX-023, whose change adds its text to section 6.1. **Changes accepted text**: section 6.1 read literally, under which `check -x.vtx` is an instance of `check <source>` and `check -` checks a file named `-`. The command already refuses them, as this answer says, so nothing is to be implemented.
+**Status:** Accepted on 2026-12-09 in pull request #45. First row, with a report to the owner, who may overrule it, and **together with C4**. Put forward by VTX-023, whose change adds its text to section 6.1. **Changes accepted text**: section 6.1 read literally, under which `check -x.vtx` is an instance of `check <source>` and `check -` checks a file named `-`. The command already refuses them, as this answer says, so nothing is to be implemented.
 
 **Question.** Should an operand that begins with `-` be a usage error, a path, or, for `-`, standard input or standard output?
 
@@ -310,7 +310,7 @@ If C3 is not accepted, the command departs from the accepted text and must chang
 > - An operand that begins with `-` is not a path, so a command line with one is of neither form, and `-` does not stand for standard input or standard output. A file whose name begins with `-` is named with a directory part, as in `./-x.vtx` (C3).
 
 ### C4 — A usage error comes before everything else (question 4)
-**Status:** Proposed. First row, since it adds text, and **together with C3**. Put forward by VTX-023, whose change adds its text to section 6.1 in its wording without C2. Fills a case the accepted text does not decide (gap 5), and is what the command does. With C3, it reconciles the command with O7: `build bad.vtx -o -out` exits 2 while `check bad.vtx` exits 1, and it is not a command line of the two forms.
+**Status:** Accepted on 2026-12-09 in pull request #45. First row, since it adds text, and **together with C3**. Put forward by VTX-023, whose change adds its text to section 6.1 in its wording without C2. Fills a case the accepted text does not decide (gap 5), and is what the command does. With C3, it reconciles the command with O7: `build bad.vtx -o -out` exits 2 while `check bad.vtx` exits 1, and it is not a command line of the two forms.
 
 **Question.** When a command line is of neither form and names a source that would be rejected, is the status 2 or 1? Should the order "usage error before reading the source" be stated?
 
@@ -350,7 +350,7 @@ If C2 is not accepted, or not yet:
 If C2 is accepted after C4, C2's acceptance commit replaces the second wording by the first (rule 3). Left as it is, the second wording would make `vertex --help` a usage error, against C2. VTX-023 puts the second wording in the specification.
 
 ### C5 — The lines that are not diagnostics (questions 5 and 6)
-**Status:** Proposed. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.2. Fills a case the accepted text does not decide, and is what the command does.
+**Status:** Accepted on 2026-12-09 in pull request #45. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.2. Fills a case the accepted text does not decide, and is what the command does.
 
 **Question.** Is the form of the command's other lines normative? Should the escapes of section 6.2 be specified for them? The other lines are those for a usage error, an unreadable source, an unwritable output and an internal error.
 
@@ -435,7 +435,7 @@ Different from VTX-010. **What a user would see change:** a source whose failing
 **Specification text.** None. O5 already allows any number from one to all.
 
 ### C7 — An output path that names no file (question 8)
-**Status:** Proposed. Second row: no specification text. Put forward by VTX-023. The accepted text already decides the case (O7), and the command does what it says.
+**Status:** Accepted on 2026-12-09 in pull request #45. Second row: no specification text. Put forward by VTX-023. The accepted text already decides the case (O7), and the command does what it says.
 
 **Question.** Is an output path that names no file a usage error ("bad arguments") or "an output that cannot be written"? Such paths are `""`, `.`, `x/..`, `x/.` and `out/`. The status is 2 either way; only the time of the report differs.
 
@@ -645,7 +645,7 @@ Follow-up: see "Follow-up", once accepted.
 "Unless another bullet of this section refuses it" gives way to C8 for a symbolic link to the source, which is a regular file. It holds whether or not C8 is accepted.
 
 ### C10 — The temporary file's name (question 11)
-**Status:** Proposed. Second row: no specification text. Put forward by VTX-023. Fills a case the accepted text does not decide, and is what the command does.
+**Status:** Accepted on 2026-12-09 in pull request #45. Second row: no specification text. Put forward by VTX-023. Fills a case the accepted text does not decide, and is what the command does.
 
 **Question.** Should the temporary file's name be specified?
 
@@ -668,7 +668,7 @@ Follow-up: see "Follow-up", once accepted.
 **Specification text.** None.
 
 ### C11 — Flushing before the rename (question 12)
-**Status:** Proposed. Second row: no specification text. Put forward by VTX-023. The accepted text needs what this does (6.3 row 0, "the output was written"), and the command does it.
+**Status:** Accepted on 2026-12-09 in pull request #45. Second row: no specification text. Put forward by VTX-023. The accepted text needs what this does (6.3 row 0, "the output was written"), and the command does it.
 
 **Question.** Is the cost of `sync_all` before the rename wanted?
 
@@ -693,7 +693,7 @@ The cost was not measured on a disk. `/tmp` here is a `tmpfs`, where `fsync` doe
 **Specification text.** None.
 
 ### C12 — A thread that cannot start (question 13)
-**Status:** Proposed. First row, with a report to the owner, who may overrule it, like C2, C3, C8 and C9. Put forward by VTX-023, whose change puts its text in section 6.3. It fills a case the accepted text does not decide, a thread that cannot start. **It also changes accepted text**, the last sentence of ADR-0009 Z4, which section 6.3 stated: "The memory and the time a compiler needs are not specified, and neither is what happens when it runs out of memory." Under that sentence a compiler that exited 1 on running out of memory conformed. Under C12's "if it cannot finish its work for want of them, it does not exit with status 0 or 1", it would not.
+**Status:** Accepted on 2026-12-09 in pull request #45. First row, with a report to the owner, who may overrule it, like C2, C3, C8 and C9. Put forward by VTX-023, whose change puts its text in section 6.3. It fills a case the accepted text does not decide, a thread that cannot start. **It also changes accepted text**, the last sentence of ADR-0009 Z4, which section 6.3 stated: "The memory and the time a compiler needs are not specified, and neither is what happens when it runs out of memory." Under that sentence a compiler that exited 1 on running out of memory conformed. Under C12's "if it cannot finish its work for want of them, it does not exit with status 0 or 1", it would not.
 
 The command already meets it: observed under `ulimit -v`, `check` of 4 MiB of `@` exits 3 at 20,000 KiB (the thread cannot start) and 134 (an abort) at 60,000 and 150,000 KiB. So nothing is to be implemented. No conformance fixture could produce "not status 0 or 1".
 
@@ -737,7 +737,7 @@ The sentence does not forbid status 0 or 1 to a compiler that meets a limit, rec
 > The memory and the time a compiler needs, and the threads and processes it starts, are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that, if it cannot finish its work for want of them, it does not exit with status 0 or 1 (C12). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.
 
 ### C13 — A standard error that cannot be written (questions 14 and 15)
-**Status:** Proposed. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.3. Fills a case the accepted text does not decide, and is what the command does.
+**Status:** Accepted on 2026-12-09 in pull request #45. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.3. Fills a case the accepted text does not decide, and is what the command does.
 
 **Question.** What status do `check` and `build` give when standard error cannot be written?
 
@@ -763,7 +763,7 @@ The sentence does not forbid status 0 or 1 to a compiler that meets a limit, rec
 > The status does not depend on whether standard error can be written. When it is closed, or is a pipe whose reader has gone, the compiler exits with the status it would otherwise have exited with, and what it could not write is lost; a write that blocks makes the compiler wait, as any write would (C13). This is the rule of section 5.2 for a trap.
 
 ### C14 — The position of invalid UTF-8 (question 16)
-**Status:** Proposed. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.2. Fills a case the accepted text does not decide (its wording allowed two readings), and is what the lexer does.
+**Status:** Accepted on 2026-12-09 in pull request #45. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.2. Fills a case the accepted text does not decide (its wording allowed two readings), and is what the lexer does.
 
 **Question.** When a sequence begins with a valid lead byte and a later byte is wrong, is the position "the first byte at which the source stops being valid UTF-8" the lead byte or the wrong byte?
 
@@ -800,7 +800,7 @@ Section 6.2, a new sentence directly after the table, before "The compiler must 
 The table keeps its rows. Only the third cell of an existing row changes, and the test of the kinds reads the first. No kind is added.
 
 ### C15 — The umask (gap 4)
-**Status:** Proposed. Second row: no specification text. Put forward by VTX-023. The accepted text already decides the case (O3), and the command does what it says.
+**Status:** Accepted on 2026-12-09 in pull request #45. Second row: no specification text. Put forward by VTX-023. The accepted text already decides the case (O3), and the command does what it says.
 
 **Question.** Is it acceptable that a umask masking the execute bits, such as 0177, gives an output that cannot be run?
 
@@ -819,7 +819,7 @@ Same as implemented.
 **Specification text.** None.
 
 ### C16 — Status 3 from code generation before the output's status 2 (asked by the guardian)
-**Status:** Proposed. Second row: no specification text. Put forward by VTX-023. The accepted text decides the order, once C8's and C9's texts say when `build` looks. The command does this.
+**Status:** Accepted on 2026-12-09 in pull request #45. Second row: no specification text. Put forward by VTX-023. The accepted text decides the order, once C8's and C9's texts say when `build` looks. The command does this.
 
 **Question.** When a valid program makes code generation or IR verification fail (status 3), and the output is also one that C8 or C9 refuses (status 2), which status does `build` give?
 
