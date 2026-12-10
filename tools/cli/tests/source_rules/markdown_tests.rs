@@ -218,6 +218,9 @@ fn a_line_indented_four_columns_follows_a_plain_line() {
     assert_eq!(at(&[" Ω", "     b"]), NONE);
     assert_eq!(at(&[" 日本", "     b"]), NONE);
     assert_eq!(at(&[" `code`", "     b"]), NONE);
+    // A table's row that begins with a letter is plain; one that begins
+    // with `|` is not (`| c | d |` is in the list below).
+    assert_eq!(at(&[" a | b", " --- | ---", " c | d", "     e"]), NONE);
     // After anything else, refused.
     for before in [
         " # A heading",
