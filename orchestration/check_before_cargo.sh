@@ -27,6 +27,17 @@
 #    incremental cache. Git is asked first, so that the file cannot answer
 #    for itself.
 #
+# 3. There is no toolchain file: git tracks no rust-toolchain.toml and no
+#    rust-toolchain at any depth, and neither exists at the root, tracked or
+#    not.
+#    rustup reads such a file before it starts Cargo. One whose [toolchain]
+#    path is absolute made rustup 1.29.3 run a program of the file's choosing
+#    in Cargo's place, which printed a passing result (the reviewer agent of
+#    42e37e7, pull request #63, on a scratch package). CI's checkout path is
+#    known, so a tracked program could stand in for every Cargo step there,
+#    and the test of the sources, which refuses such a file, would never
+#    run.
+#
 # It reads the index, so a file that is staged and not yet committed counts.
 # It builds and runs nothing, so it needs no limits. It looks at no Cargo
 # configuration above the root of the checkout or in CARGO_HOME: what is set
@@ -66,5 +77,24 @@ if [ -n "$configurations" ]; then
     failed=1
 else
     echo "Cargo configurations: 0"
+fi
+
+if ! toolchains=$(git ls-files -- \
+    ':(glob)**/rust-toolchain' ':(glob)**/rust-toolchain.toml'); then
+    echo "git ls-files failed: cannot tell whether a toolchain file is tracked"
+    exit 2
+fi
+for file in rust-toolchain rust-toolchain.toml; do
+    if [ -e "$file" ] || [ -L "$file" ]; then
+        toolchains=$(printf '%s\n%s (in the directory)' "$toolchains" "$file")
+    fi
+done
+toolchains=$(printf '%s\n' "$toolchains" | sed '/^$/d')
+if [ -n "$toolchains" ]; then
+    echo "a toolchain file, which rustup would read before Cargo starts:"
+    printf '%s\n' "$toolchains" | sed 's/^/  /'
+    failed=1
+else
+    echo "toolchain files: 0"
 fi
 exit "$failed"

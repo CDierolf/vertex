@@ -33,6 +33,7 @@ The reviewer is never the agent that wrote the change, and never an agent contin
     - an attribute that a macro assembles from its arguments, `#$g` called with `[path = "x.txt"]`, or a macro that takes the `#` itself as an argument: it loads as a module a file the test does not read. The `doc` forms make a doctest, which `orchestration/check_doctests.sh` refuses;
     - a `[workspace]` in a manifest below the root, whose package takes that workspace's lints and not this one's;
     - a dependency on a registry or a git repository, which `--locked` refuses only if `Cargo.lock` does not change with it;
+    - a change to `orchestration/check_before_cargo.sh`, `orchestration/check_sources_test.sh`, `orchestration/checks.sh` or CI's steps and environment: a Cargo configuration, a toolchain file or a manifest can keep the test of the sources from running or from refusing, and those checks are all that notices (ADR-0011, "What happens when the test is not run");
     - any file the test does not read that rustc or Cargo can still be brought to compile: the record does not claim that the files the test reads are all that is compiled. The reviews of pull request #61 found five such inputs after the mutation checks had passed the test; they are refused now, and the kind is not exhausted.
 
   The list is what earlier reviews found, not all there is: the record expects more routes than it names.

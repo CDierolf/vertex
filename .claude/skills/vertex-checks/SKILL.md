@@ -11,10 +11,11 @@ runs, each with limits, and prints one line for each plus the revision:
 
 | Check | Command |
 | --- | --- |
-| before cargo | `orchestration/check_before_cargo.sh`, which asks git and builds nothing: nothing is tracked under the root's `target/`, since Cargo takes a build output that comes with the checkout as fresh when git writes it after the sources, as it writes `target/` after `compiler/`, and then does not compile the sources it stands for; and there is no Cargo configuration, tracked at any depth or present at the root, since Cargo reads one before it runs the test of the sources that refuses it |
+| before cargo | `orchestration/check_before_cargo.sh`, which asks git and builds nothing: nothing is tracked under the root's `target/`, since Cargo takes a build output that comes with the checkout as fresh when git writes it after the sources, as it writes `target/` after `compiler/`, and then does not compile the sources it stands for; there is no Cargo configuration, tracked at any depth or present at the root, since Cargo reads one before it runs the test of the sources that refuses it; and there is no toolchain file, `rust-toolchain.toml` or `rust-toolchain`, tracked at any depth or present at the root, since rustup reads one before it starts Cargo |
 | format | `cargo fmt --all --check` |
 | lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | test | `cargo test --workspace --locked` |
+| test of the sources | `orchestration/capped orchestration/check_sources_test.sh`: `cargo test -p vertex-cli --test unsafe_exception --locked` must run `tests/unsafe_exception.rs` and report every test in it passed, none ignored or filtered out (ADR-0011's exception rests on that test, and `cargo test --workspace` says nothing when a manifest stops running it) |
 | documentation | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS="-D warnings"` |
 | no doctests | `orchestration/capped orchestration/check_doctests.sh`: `cargo test --doc --workspace --locked` must report 0 doctests in every crate, none filtered out (ADR-0011: every code block in a doc comment is tagged `text`) |
 | task board | `python3 -I orchestration/check_board.py` |
