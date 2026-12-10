@@ -22,12 +22,11 @@ Decision evidence (PR and reviewed SHA):
 - The record as proposed: pull request #41, with reports on `9e47f0e`, `d7ed120` and `0560e71`.
 - The acceptance of the twelve answers of VTX-023: that task's pull request. No reports yet.
 
-Supersedes: none. If accepted, it amends these records without editing them:
-- ADR-0006 O1, O2, O6, O7, its rationale ("status 1 whatever `-o` names") and its amendment on escapes;
-- the last sentence of ADR-0009 Z4;
-- one cell of the table in section 6.2 that ADR-0006 O8 refers to.
+Supersedes: none. Each answer amends earlier records, without editing them, once it is accepted and not before:
+- the twelve answers that VTX-023 puts forward amend ADR-0006 O6, O7, its rationale ("status 1 whatever `-o` names"), its amendment on escapes and its consequence on status 3, one cell of the table in section 6.2 that ADR-0006 O8 refers to, and the last sentence of ADR-0009 Z4;
+- C2, C8 and C9, which stay Proposed until VTX-024, would amend ADR-0006 O1, O2 and O6. Until then those stand as written.
 
-"Amendments" at the end says which answer amends what.
+"Amendments" at the end says which answer amends what, and which amendments are in force.
 
 ## Question
 What should the `vertex` command do in the cases that VTX-010 and the review of pull request #39 found? The question has two halves:
@@ -87,7 +86,7 @@ The last column names the task that puts the answer forward for acceptance. VTX-
 | 10 | An existing output that is not a regular file | F2 | C9: refused when it is neither a regular file nor a symbolic link, or is a symbolic link that leads to one of those (a directory included); a link to a regular file, to nothing or to a target that cannot be examined is replaced | changes the text (O1, O2, O6) | no | yes | **no** | VTX-024 |
 | 11 | The temporary file's name | decision 7 | C10: not normative; kept | fills a gap | yes | none | yes | VTX-023 |
 | 12 | `sync_all` before the rename | decision 8 | C11: kept | decided (6.3 row 0) | yes | none | yes | VTX-023 |
-| 13 | A thread that cannot start | decision 9 | C12: unspecified with memory, time and processes, but never status 0 or 1; status 3 kept | fills a gap for threads; changes the text for memory (Z4) | yes | yes | **no** fixture | VTX-023 |
+| 13 | A thread that cannot start | decision 9 | C12: unspecified with memory, time and processes, but never status 0 or 1 when the work cannot be finished; status 3 kept | fills a gap for threads; changes the text for memory (Z4) | yes | yes | **no** fixture | VTX-023 |
 | 14 | A standard error that cannot be written | decision 10 | C13: the status is unchanged | fills a gap | yes | yes, with 15 | yes | VTX-023 |
 | 15 | The same, as a gap | gap 1 | C13 | fills a gap | yes | yes | yes | VTX-023 |
 | 16 | The position of invalid UTF-8 | gap 3 | C14: the first byte after the longest valid prefix | fills a gap (wording) | yes (the lexer, VTX-004) | yes | yes | VTX-023 |
@@ -382,13 +381,15 @@ The tests of VTX-010 cover line feeds, ESC, U+202E and invalid UTF-8 in paths, a
 
 **Answer: (a).** The list in the text is an example, not a closed list, so it also covers C6's closing line and the lines of C8 and C9, whichever of those are accepted. Usage-error lines come from a command line of neither form, which is neither `check` nor `build`, so the text speaks of "the compiler", not of the two commands.
 
-Same as implemented, since every line is already escaped this way.
+For the same reason, the sentence on standard output names a usage error beside `check` and `build`. Without it, nothing would say whether a usage error may write there (the reviewer's F1 and the guardian, pull request #45). It holds with C2: `vertex --help` and `vertex -h` are a command line of their own and not a usage error, by C4's wording with C2, so C2's usage on standard output is not covered by this sentence.
+
+Same as implemented, since every line is already escaped this way, and no line goes to standard output.
 
 **What would change it:** a structured output for tools, which would have its own rules.
 
 **Specification text.** Section 6.2, "Escapes in a diagnostic". A new paragraph goes after "Text in a right-to-left script is still laid out by the terminal's own bidirectional rules." and before the table of kinds:
 
-> The compiler's other lines are escaped the same way (C5). `check` and `build` write nothing to standard output. Every line the compiler writes to standard error that is not part of a diagnostic, such as one that reports a usage error, a source that cannot be read, an output that cannot be written or an internal error, has wording that is not normative, and is escaped: a path or other command-line argument that it quotes by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
+> The compiler's other lines are escaped the same way (C5). `check`, `build` and a usage error write nothing to standard output. Every line the compiler writes to standard error that is not part of a diagnostic, such as one that reports a usage error, a source that cannot be read, an output that cannot be written or an internal error, has wording that is not normative, and is escaped: a path or other command-line argument that it quotes by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
 
 The paragraph adds no table row beginning with `` | ` ``. The test that holds the table of kinds equal to the compiler's list (`compiler/diagnostics/tests.rs`, `kinds_match_the_table_in_the_specification_file`) reads exactly those rows, so it is unaffected. No kind is added.
 
@@ -692,7 +693,7 @@ The cost was not measured on a disk. `/tmp` here is a `tmpfs`, where `fsync` doe
 **Specification text.** None.
 
 ### C12 — A thread that cannot start (question 13)
-**Status:** Proposed. First row, with a report to the owner, who may overrule it, like C2, C3, C8 and C9. Put forward by VTX-023, whose change puts its text in section 6.3. It fills a case the accepted text does not decide, a thread that cannot start. **It also changes accepted text**, the last sentence of ADR-0009 Z4, which section 6.3 stated: "The memory and the time a compiler needs are not specified, and neither is what happens when it runs out of memory." Under that sentence a compiler that exited 1 on running out of memory conformed. Under C12's "except that it does not then exit with status 0 or 1", it would not.
+**Status:** Proposed. First row, with a report to the owner, who may overrule it, like C2, C3, C8 and C9. Put forward by VTX-023, whose change puts its text in section 6.3. It fills a case the accepted text does not decide, a thread that cannot start. **It also changes accepted text**, the last sentence of ADR-0009 Z4, which section 6.3 stated: "The memory and the time a compiler needs are not specified, and neither is what happens when it runs out of memory." Under that sentence a compiler that exited 1 on running out of memory conformed. Under C12's "if it cannot finish its work for want of them, it does not exit with status 0 or 1", it would not.
 
 The command already meets it: observed under `ulimit -v`, `check` of 4 MiB of `@` exits 3 at 20,000 KiB (the thread cannot start) and 134 (an abort) at 60,000 and 150,000 KiB. So nothing is to be implemented. No conformance fixture could produce "not status 0 or 1".
 
@@ -706,7 +707,7 @@ The command already meets it: observed under `ulimit -v`, `check` of 4 MiB of `@
   - The line names the cause.
   - But nothing is defective, and ADR-0009 objected to calling something that is not a defect an internal error.
 - **(b) Status 2.** Status 2 means bad arguments or unreadable or unwritable files. Calling a refusal by the operating system "bad arguments" would mislead.
-- **(c) Unspecified, as running out of memory already is, but never status 0 or 1; the implementation keeps (a).**
+- **(c) Unspecified, as running out of memory already is, but never status 0 or 1 when the work cannot be finished; the implementation keeps (a).**
   - The thread fails for the same reasons as an allocation: memory for its stack, or a limit on processes.
   - Section 6.3 already leaves "what happens when it runs out of memory" open, and in this implementation that is an abort, outside the four statuses.
   - Specifying 3 for the thread while memory stays open would be uneven.
@@ -725,13 +726,15 @@ A limit on open files could not be shown giving status 2 here. With 3 descriptor
 
 A limit on file size kills the command with SIGXFSZ rather than reporting an error, so it is outside this sentence. It is recorded as an open question below and not decided here.
 
-**Answer: (c).** The specification says plainly that it does not decide the case, except that the status is neither 0 nor 1, and the command keeps status 3 and its line. Same as implemented.
+**Answer: (c).** The specification says plainly that it does not decide the case, except that the status is neither 0 nor 1 when the compiler cannot finish its work for want of memory, time, threads or processes, and the command keeps status 3 and its line. Same as implemented.
+
+The sentence does not forbid status 0 or 1 to a compiler that meets a limit, recovers and finishes its work. The words "if it cannot finish its work for want of them" are the guardian's, on pull request #45. The earlier "it does not then exit with status 0 or 1" could be read to forbid that.
 
 **What would change it:** a decision to give resource exhaustion its own status, which would then cover memory too.
 
 **Specification text.** Section 6.3, the last sentence. The old words "The memory and the time a compiler needs are not specified, and neither is what happens when it runs out of memory." become:
 
-> The memory and the time a compiler needs, and the threads and processes it starts, are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that it does not then exit with status 0 or 1 (C12). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.
+> The memory and the time a compiler needs, and the threads and processes it starts, are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that, if it cannot finish its work for want of them, it does not exit with status 0 or 1 (C12). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.
 
 ### C13 — A standard error that cannot be written (questions 14 and 15)
 **Status:** Proposed. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.3. Fills a case the accepted text does not decide, and is what the command does.
@@ -895,18 +898,26 @@ I propose these tasks for the coordinator to add. Their numbers are the coordina
 **VTX-011** (conformance) depends on this task. While the answers are proposed, it may add fixtures for C1, C5, C7, C13, C14 and C15, and for C4 where it does not rest on C3 (`build bad.vtx` without `-o` gives 2). Fixtures for C2, C3, C8, C9 and C12, and for `build bad.vtx -o -out`, wait for acceptance. C6 is not normative, so no fixture relies on it at all. Its paths are `tests/conformance/` and `examples/`.
 
 ## Amendments
-If accepted, the answers amend these earlier records. None of them is edited by this task.
+An answer amends these earlier records once it is accepted, and not before. None of them is edited.
+
+**The twelve answers that VTX-023 puts forward.** Once they are accepted, these amendments are in force:
 
 | Answer | Amends | How |
 | --- | --- | --- |
 | C1, C3, C4 | ADR-0006 O6, O7 and its rationale | O6's "bad arguments" gets a definition: a command line of neither form, or one with an operand that begins with `-`. O7's guarantee, and the rationale's "a rejected program gives status 1 whatever `-o` names", are said of command lines of the two forms. `build bad.vtx -o -out` is not one, and exits 2. |
-| C2 | ADR-0006 O6 | Status 0 gains a second meaning, `vertex --help` or `vertex -h` with the usage written, and status 2 covers a usage that cannot be written. The command writes standard output for that alone. |
-| C5 | ADR-0006, its amendment on escapes | The escapes extend from diagnostics to every line the compiler writes to standard error. |
-| C8, C9 | ADR-0006 O1, O2, O6 | O1's "An existing file is replaced" gains exceptions: the source, and an output that is not a regular file or a link to one. O2's "no operation on the output path except the rename" gains a look at what the path names. O6's status 2 covers an output `build` may not replace (row 2 of 6.3 restates O6). |
-| C12 | ADR-0009 Z4 | Its last sentence, "what happens when it runs out of memory is not specified", extends to time, threads and processes, and gains "not status 0 or 1". That last part narrows it: a compiler that exited 1 on running out of memory conformed under Z4 and would not under C12. |
+| C5 | ADR-0006, its amendment on escapes | The escapes extend from diagnostics to every line the compiler writes to standard error. It also says that `check`, `build` and a usage error write nothing to standard output, on which ADR-0006 is silent. |
+| C12 | ADR-0009 Z4; ADR-0006's consequences | Z4's last sentence, "what happens when it runs out of memory is not specified", extends to time, threads and processes, and gains "if it cannot finish its work for want of them, it does not exit with status 0 or 1". That last part narrows it: a compiler that exited 1 because it ran out of memory conformed under Z4 and would not under C12. ADR-0006's consequence "Status 3 after a clean `check` is a compiler defect by definition" no longer holds in every case: a limit on memory, time, threads or processes may also give status 3 after a clean `check`, as a thread that cannot start does in this command, and that is not a defect. C12's option (a) weighs the same point against row 3 of section 6.3, "internal compiler error". |
 | C13 | ADR-0006 O6 | The status does not depend on whether standard error can be written. |
 | C14 | ADR-0006 O8 | A cell of the table O8 refers to is worded exactly. No record states the position in other words. |
-| C6, C7, C10, C11, C15, C16 | nothing | |
+| C7, C10, C11, C15, C16 | nothing | |
+
+**The answers that stay Proposed, for VTX-024.** Their amendments are not in force. Until C2 is accepted, O6 gives status 0 no second meaning; until C8 or C9 is accepted, O1's "An existing file is replaced" and O2's "no operation on the output path other than that rename" stand as written.
+
+| Answer | Would amend | How |
+| --- | --- | --- |
+| C2 | ADR-0006 O6 | Status 0 gains a second meaning, `vertex --help` or `vertex -h` with the usage written, and status 2 covers a usage that cannot be written. The command writes standard output for that alone. |
+| C8, C9 | ADR-0006 O1, O2, O6 | O1's "An existing file is replaced" gains exceptions: the source, and an output that is not a regular file or a link to one. O2's "no operation on the output path except the rename" gains a look at what the path names. O6's status 2 covers an output `build` may not replace (row 2 of 6.3 restates O6). |
+| C6 | nothing | |
 
 ADR-0006 O3 is not amended. The first revision listed it, but no answer changes what it says (`-o` required, no default name, executable subject to the umask).
 
@@ -1042,3 +1053,14 @@ This change puts forward the answers that are what the command already does: C1,
 - **N3:** C1's instruction now reads "directly before the bullets of C2, C3 and C4 if any of them is there, and directly before "- `-o` is required…" otherwise", like those of C2 and C3.
 - **The texts that remain**, of C2, C8 and C9, are unchanged. "Applying the texts" now says where C2's bullet goes among those that are there, that C2's acceptance replaces C4's wording, and that the header does not change again. The check of the rules is under that heading.
 - **The command** was run against each sentence the specification gains: 81 cases, none in disagreement. The handoff of VTX-023 lists them.
+
+### Reports at `147a98d`, pull request #45
+**The specification guardian**: no objection to accepting all twelve, by the first row for C1, C3 with C4, C5, C12, C13 and C14 and by the second for C7, C10, C11, C15 and C16. Two optional corrections, both taken:
+- **C5:** "`check` and `build` write nothing to standard output" left a usage error uncovered, since a usage error is neither command. The quotation and the specification now read "`check`, `build` and a usage error write nothing to standard output". This holds with C2, whose `--help` and `-h` are not a usage error by C4's wording with C2.
+- **C12:** "it does not then exit with status 0 or 1" could be read to forbid a compiler that recovers from a shortage and finishes. The quotation and the specification now read "if it cannot finish its work for want of them, it does not exit with status 0 or 1". C12's status line, its option (c), its answer and the table of questions say the same.
+- **On the record:** "Amendments" now gives C12's effect on ADR-0006's consequence "Status 3 after a clean `check` is a compiler defect by definition". It also separates the amendments in force once the twelve are accepted from those of C2, C8 and C9, which stay proposed, and the header's "Supersedes" says the same.
+
+**The reviewer**: approved with one suggestion.
+- **F1 (P3):** the same gap as the guardian's first correction. The reviewer proposed to close it in VTX-024; the coordinator took the guardian's wording now instead, so that the accepted text does not leave the case open in the meantime.
+
+The command was run again for the new sentence on standard output: 32 usage errors, each with standard output a pipe and then a regular file, all status 2 with nothing written. The texts were applied again with the corrected quotations. The handoff of VTX-023 gives both.

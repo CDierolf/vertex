@@ -350,7 +350,7 @@ The table does not try to make different paths look different, which no list can
 It keeps a diagnostic on the lines the compiler meant, keeps terminal control sequences and the characters that explicitly direct reordering out of it, and lets the written path be read back.
 Text in a right-to-left script is still laid out by the terminal's own bidirectional rules.
 
-The compiler's other lines are escaped the same way (C5). `check` and `build` write nothing to standard output. Every line the compiler writes to standard error that is not part of a diagnostic, such as one that reports a usage error, a source that cannot be read, an output that cannot be written or an internal error, has wording that is not normative, and is escaped: a path or other command-line argument that it quotes by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
+The compiler's other lines are escaped the same way (C5). `check`, `build` and a usage error write nothing to standard output. Every line the compiler writes to standard error that is not part of a diagnostic, such as one that reports a usage error, a source that cannot be read, an output that cannot be written or an internal error, has wording that is not normative, and is escaped: a path or other command-line argument that it quotes by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
 
 | Kind | Reported for | Position |
 | --- | --- | --- |
@@ -398,7 +398,7 @@ The compiler turns a Rust panic into status 3; left alone a panic exits 101 (O6)
 
 No limit of code generation is a limit of the language (Z4).
 `build` must not refuse a program that passed the four phases because its code, a frame or the executable is too large to encode: the limit of section 2.1 is there so that this cannot happen, and a compiler in which it does has a defect and exits with status 3.
-The memory and the time a compiler needs, and the threads and processes it starts, are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that it does not then exit with status 0 or 1 (C12). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.
+The memory and the time a compiler needs, and the threads and processes it starts, are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that, if it cannot finish its work for want of them, it does not exit with status 0 or 1 (C12). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.
 
 ## 7. Future features (non-normative)
 Ownership/borrowing or alternative memory management; structured async concurrency; Result and Option; aggregates and generics; entity, component, state, render, server/client action, reactive and sql blocks.

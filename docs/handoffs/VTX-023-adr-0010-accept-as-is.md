@@ -2,14 +2,18 @@
 
 Task ID: VTX-023
 Primary: Claude (implementer agent)
-Reviewer: a Claude specification guardian agent and a Claude reviewer agent, not yet dispatched. Both are same-vendor agent reviews, not independent ones.
+Reviewer: a Claude specification guardian agent and a Claude reviewer agent, on pull request #45. Both are same-vendor agent reviews, not independent ones.
 Branch: `docs/adr-0010-accept-as-is`
 Base SHA: `7167ab9` (`main`). Earlier commits on the branch:
 - `cd83935`: the coordinator's claim;
-- `5ba4535`: the specification text and the record.
+- `5ba4535`: the specification text and the record;
+- `6f7da3d`: this handoff;
+- `b7e10ca`: the coordinator's merge of `main` (VTX-022's test fix, no code of the command);
+- `147a98d`: the coordinator's board entry, the revision both agents reported on;
+- the second revision, which answers those reports (see "Second revision").
 
-Head SHA: the commit that adds this handoff. The coordinator records it in the board's `head_sha` of VTX-023.
-Status: ready for review. Every answer of ADR-0010 is still `Proposed`. The acceptance is the coordinator's, after the guardian's report and the reviewer's approval of this change.
+Head SHA: recorded in `orchestration/tasks/board.json`, field `head_sha` of VTX-023.
+Status: second revision, after the guardian's report (no objection to all twelve) and the reviewer's approval at `147a98d`. Every answer of ADR-0010 is still `Proposed`. The acceptance is the coordinator's.
 
 ## Scope and acceptance criteria
 The board's acceptance, in short: put C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16 forward for acceptance, each by the row of `.claude/skills/vertex-rfc/SKILL.md` its status line gives; the specification gains exactly the text the record quotes, in the same change; the reviewer's N3 on pull request #41 is made; no behaviour of the command changes.
@@ -26,19 +30,31 @@ This change prepares the acceptance and stops short of it:
 - `docs/handoffs/VTX-021-command-behaviour.md`, for the earlier checks of the texts.
 
 ## Implementation and files changed
+### Second revision, after pull request #45
+The guardian had no objection to all twelve and the reviewer approved, both at `147a98d`. This revision makes what the coordinator took from their reports, in one commit:
+- **C5** (the reviewer's F1, the guardian's first correction): the quotation and the specification read "`check`, `build` and a usage error write nothing to standard output". C5's answer says why, and that it holds with C2.
+- **C12** (the guardian's second correction): the quotation and the specification read "…except that, if it cannot finish its work for want of them, it does not exit with status 0 or 1 (C12)." C12's status line, its option (c), its answer and row 13 of the table of questions now agree with it.
+- **"Amendments"**, and the header's "Supersedes", give C12's effect on ADR-0006's consequence "Status 3 after a clean `check` is a compiler defect by definition". They also separate the amendments in force once the twelve are accepted from those of C2, C8 and C9, which stay proposed.
+- **"Review"** gains the reports at `147a98d`.
+- **This handoff:** the head is the board's; this section; the reruns; two literal invisible characters in the table of cases (U+202E and U+200B, which I had written unescaped) replaced by `\u202e` and `\u200b`.
+
+**C2 against the new C5 sentence, checked by reading.** C2's bullet puts the usage of `vertex --help` and `vertex -h` on standard output. C4's wording with C2, which C2's acceptance puts in place (rule 3), says a usage error is a command line "that is neither of the two forms nor `vertex --help` or `vertex -h`". So help is not a usage error, and the new sentence does not cover it. When help's usage cannot be written, row 2 with C2's words calls that an I/O error ("the usage of `--help` or `-h` when it cannot be written"), not bad arguments. Nothing in C2 contradicts the sentence, and nothing in C2 changed. The mechanical check below applies C2's texts on top of the corrected specification in every order.
+
+Every status line still begins `**Status:** Proposed.` C12's status line changed only in the phrase it quotes from C12's text.
+
 ### The specification, section by section
 - **Header.** "the Claude coordinator for ADR-0009." becomes "… for ADR-0009 and ADR-0010."; "ADR-0002 to ADR-0006, ADR-0008 and ADR-0009" becomes "ADR-0002 to ADR-0006 and ADR-0008 to ADR-0010".
 - **6.1 Commands.** Three new bullets, in this order, directly before "- `-o` is required for `build`; …":
   - C1: in each form the words come in the order shown, and `-o` is the only option, where it is shown;
   - C3: an operand that begins with `-` is not a path, and `-` is not standard input or output;
   - C4, without C2: every other command line is a usage error, status 2, read before any source; O7 is said of the two forms.
-- **6.2, "Escapes in a diagnostic".** A new paragraph before the table of kinds (C5): `check` and `build` write nothing to standard output, and every other line on standard error has wording that is not normative and is escaped as a diagnostic is.
+- **6.2, "Escapes in a diagnostic".** A new paragraph before the table of kinds (C5): `check`, `build` and a usage error write nothing to standard output, and every other line on standard error has wording that is not normative and is escaped as a diagnostic is.
 - **6.2, the table of kinds.** One cell of `invalid-token`, column "Position" (C14): "the first byte at which the source stops being valid UTF-8" becomes "the first byte after the longest prefix of the source that is valid UTF-8".
 - **6.2, after the table.** A new paragraph (C14): in `C3 28` the position is the `C3`, and the same rule places a cut-off sequence, a surrogate and an overlong encoding at their first byte.
 - **6.3, after the table of statuses.** A new paragraph (C13): the status does not depend on whether standard error can be written.
-- **6.3, the last sentence.** Z4's sentence on memory and time becomes C12's: memory, time, threads and processes are not specified, nor what happens when the compiler cannot have them or exceeds a limit on them, except that it does not then exit 0 or 1; any other failure the operating system reports in reading the source or writing the output is status 2.
+- **6.3, the last sentence.** Z4's sentence on memory and time becomes C12's: memory, time, threads and processes are not specified, nor what happens when the compiler cannot have them or exceeds a limit on them, except that, if it cannot finish its work for want of them, it does not exit 0 or 1; any other failure the operating system reports in reading the source or writing the output is status 2.
 
-The exact diff is `git diff 7167ab9 5ba4535 -- docs/specification/language-v0.1.md`: 4 lines changed and 9 added, 3 of them blank. Each new paragraph is one line, as the record quotes it, though most of the specification puts one sentence on a line.
+The exact diff is `git diff 7167ab9 HEAD -- docs/specification/language-v0.1.md`: 4 lines changed and 9 added, 3 of them blank. Each new paragraph is one line, as the record quotes it, though most of the specification puts one sentence on a line.
 
 ### The record
 - **Header:** a status line for each group of answers; the third reports at `0560e71`; the evidence of this change.
@@ -52,7 +68,7 @@ The exact diff is `git diff 7167ab9 5ba4535 -- docs/specification/language-v0.1.
 ### What the coordinator changes to accept
 In `docs/decisions/0010-command-behaviour.md` at this head, replace `Proposed.` by `Accepted on <date> in pull request #<n>.` on 13 lines:
 - line 3, the header's group "- C1, C3, C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16: Proposed. …";
-- the twelve status lines, each beginning `**Status:** Proposed.` and naming VTX-023: lines 152 (C1), 266 (C3), 314 (C4), 354 (C5), 437 (C7), 647 (C10), 670 (C11), 695 (C12), 737 (C13), 763 (C14), 800 (C15) and 819 (C16).
+- the twelve status lines, each beginning `**Status:** Proposed.` and naming VTX-023: lines 151 (C1), 265 (C3), 313 (C4), 353 (C5), 438 (C7), 648 (C10), 671 (C11), 696 (C12), 740 (C13), 766 (C14), 803 (C15) and 822 (C16), as of the second revision.
 
 `grep -n '^\*\*Status:\*\* Proposed\..*VTX-023'` finds exactly those twelve; the status lines of C2, C6, C8 and C9 do not name VTX-023. Lines 12 and 23, "none yet" and "No reports yet", are where the reports on this change and its pull request go.
 
@@ -76,8 +92,8 @@ Every answer is Proposed. The rows, as the task's acceptance gives them:
 - **In the specification:** it now says what the command does: the closed set of forms; usage errors before any source is read; the escapes and the empty standard output; the status with an unwritable standard error; the statuses under resource limits; the position of invalid UTF-8.
 - **Two things the accepted text allowed are now errors by the text:**
   - an operand that begins with `-`, as a path: read literally, `vertex check -x.vtx` checked the file `-x.vtx`, and `check -` a file named `-`. Both are now usage errors, status 2, which is what the command already did;
-  - a compiler that exits with status 1 (or 0) when it runs out of memory: Z4 left that open, and C12 forbids it.
-- **Cases the text left open that are now closed,** for another implementation rather than for this command: accepting another spelling such as `build -o out a.vtx` (C1); running the phases before judging the command line (C4); changing the status with the state of standard error (C13); placing invalid UTF-8 at the byte after the lead byte (C14).
+  - a compiler that exits with status 1 (or 0) when it cannot finish its work for want of memory: Z4 left that open, and C12 forbids it. A compiler that recovers and finishes is not affected.
+- **Cases the text left open that are now closed,** for another implementation rather than for this command: accepting another spelling such as `build -o out a.vtx` (C1); running the phases before judging the command line, or exiting 1 for `vertex build bad.vtx` without `-o` (C4); writing to standard output from `check`, `build` or a usage error, or a raw path in an I/O line (C5); changing the status with the state of standard error (C13); placing invalid UTF-8 at the byte after the lead byte (C14).
 - **O7 is said of the two forms** (C4). `build bad.vtx -o -out` exits 2 while `check bad.vtx` exits 1, and that is no longer a departure, since the first is not a line of the two forms.
 
 **Choices a reviewer should question:**
@@ -87,6 +103,32 @@ Every answer is Proposed. The rows, as the task's acceptance gives them:
 4. The table gained a column instead of a changed "May be followed before acceptance" column, which stays as the record of VTX-021's rule.
 
 ## Exact test commands and observed results
+**The texts, second revision.** The same script, changed in two ways. It now names the quotations that differ from the record at `7167ab9`, and it counts every anchor both bare and as a line, as the reviewer suggested. On the second revision's commit it printed:
+
+```text
+record at HEAD: 36 quoted texts, old texts and anchors extracted
+identical to the record at 7167ab9: 34 of 36; changed: ['C5', 'C12']
+  C5: ' and `build`' -> ', `build` and a usage error'
+  C12: ' it does not then' -> ', if it cannot finish its work for want of them, it does not'
+kinds in the specification at 7167ab9: 14
+VTX-023 units ['C1', 'C3+C4', 'C5', 'C12', 'C13', 'C14'] in the order of numbers: faults none
+  result equals the specification at HEAD: True
+  kinds unchanged: True
+  all 720 orders of the six units: 0 with a fault or a different result
+remaining old texts and anchors in the specification at HEAD:
+  ROW0_OLD: 1
+  C2ROW2_OLD: 1
+  C3: 1
+  C4_WITHOUT: 1
+  O1_OLD: 1
+  O2_OLD: 1
+  STEPS_ANCHOR: 1
+  ROW2_OLD: 1
+  UMASK: 1
+remaining C2, C6, C8, C9: 16 subsets, 65 orders; runs with a fault 0; subsets ending differently by order 0
+all four on top equals all nine units applied to 7167ab9's specification: True
+```
+
 **The texts.** `/usr/bin/python3 -I try-023/apply.py <worktree> 7167ab9 HEAD` (a scratch directory of the session, not in the repository). It extracts every quoted text, old text and anchor from the record by its headings and quotation marks: 36 of them. It then applies them as "Applying the texts" says. At `5ba4535` it printed:
 
 ```text
@@ -113,6 +155,10 @@ all four on top equals all nine units applied to 7167ab9's specification: True
 
 The specification was edited by hand first, and the script then reproduced it from `7167ab9`, so the two are separate computations. The 34 extracted texts and anchors that VTX-021's `apply3.py` also has are equal to its constants.
 
+**The command, second revision.** The command was built again at `147a98d` with `orchestration/capped cargo build --locked -p vertex-cli`. Its code differs from `7167ab9`'s only in VTX-022's test code. Two runs followed:
+- `orchestration/capped /usr/bin/python3 -I try-023/stdout.py <binary> <scratch dir>` ran 32 usage errors. Each ran twice, with standard output a pipe and then a regular file, and each gave status 2 with 0 bytes on standard output. They were no argument, `''`, `frob`, `frob ok.vtx`, `help`, `--help`, `-h`, `--version`, `CHECK ok.vtx`, `check`, `check ok.vtx extra`, `check ok.vtx -o out`, `check --help`, `check -`, `check -x.vtx`, `check --`, `build`, `build ok.vtx`, `build bad.vtx`, `build missing.vtx`, the five other spellings of C1, `build ok.vtx -o`, `build ok.vtx -o -`, `build bad.vtx -o -out`, `build -x.vtx -o out`, `build ok.vtx -o /dev/stdout x`, `$'fr\nob\e'` and `check $'-\n\xff'`. Seven other outcomes, for contrast, also wrote nothing there: 0, 1, 0, 1, 2, 2 and 3.
+- `cases.py` ran again: 81 cases, all as the specification says.
+
 **The command.** `orchestration/capped cargo build --locked -p vertex-cli` in the worktree at `cd83935`, debug profile, Rust 1.100.1; it printed `Finished`. The code is `7167ab9`'s, since the claim changed only the board. Then `orchestration/capped /usr/bin/python3 -I try-023/cases.py <copy of the binary> <scratch dir>`, on Linux 7.0.0-43, x86-64, uid 1000. It printed 81 cases, every one as the specification says. Here `ok.vtx` returns 0, `bad.vtx` has an unknown name, and `-x.vtx` is a copy of `ok.vtx`.
 
 | Sentence | Command lines | Result |
@@ -125,9 +171,9 @@ The specification was edited by hand first, and the script then reproduced it fr
 | C4 | `build fifo.vtx` and `check fifo.vtx extra`, with a FIFO that has no writer | 2 in 0.00 s each: the FIFO was not opened |
 | C4 | under `strace -f`: `build bad.vtx`; `build bad.vtx -o -out`; `check bad.vtx extra`; `build bad.vtx -o out x` | no system call names `bad.vtx`, and none creates, renames or removes a file; `check bad.vtx`, the control, opens it |
 | C4 (O7) | `build bad.vtx -o out` | 1, the same standard error as `check bad.vtx`, no `out` |
-| C5 | `check $'a\nb\e[31m‮c\xff\\d.vtx'` (no such file) | 2, one line: `vertex: a\u{a}b\u{1b}[31m\u{202e}c\x{ff}\u{5c}d.vtx: cannot read the source: No such file or directory (os error 2)` |
+| C5 | `check $'a\nb\e[31m\u202ec\xff\\d.vtx'` (no such file) | 2, one line: `vertex: a\u{a}b\u{1b}[31m\u{202e}c\x{ff}\u{5c}d.vtx: cannot read the source: No such file or directory (os error 2)` |
 | C5 | `$'fr\nob\e\\'`; `check $'-\n\e\xff.vtx'` | 2 each, three lines; the argument is written `` `fr\u{a}ob\u{1b}\u{5c}` `` and `` `-\u{a}\u{1b}\x{ff}.vtx` `` |
-| C5 | `build ok.vtx -o $'no\ndir/​out'` | 2, one line, `no\u{a}dir/\u{200b}out: cannot write the output: …` |
+| C5 | `build ok.vtx -o $'no\ndir/\u200bout'` | 2, one line, `no\u{a}dir/\u{200b}out: cannot write the output: …` |
 | C5 | `check ok.vtx` under `ulimit -p 1` | 3, one line, `vertex: internal error: cannot start the compiler's thread: Resource temporarily unavailable (os error 11)` |
 | C5 | `check bad.vtx`; `build ok.vtx -o out`, and every case above | standard output empty |
 | C12 | `check ok.vtx` and `build ok.vtx -o out` under `ulimit -p 1` | 3 and 3; no `out` |
@@ -157,15 +203,19 @@ A standard error closed with `2>&-` is not a write that fails in this command. T
 
 ## Known limitations and outstanding questions
 For the coordinator:
-1. The 13 lines above, and lines 12 and 23 for the reports.
+1. The 13 lines above, and lines 12 and 23 for the reports. Line 12 still says "none yet", although there are now reports at `147a98d`. I left it for the acceptance commit, which both agents asked to change only those lines.
 2. If C3 and C4 are not accepted, the record's second follow-up applies, and VTX-011 depends on it.
 
-For the guardian:
-1. Whether each status line gives the row you would.
-2. Whether the second "Proposed" group in the header should also carry its reason (C2, C6, C8 and C9 change the command).
+For the guardian and the reviewer, on this revision:
+1. Whether the two corrected sentences read as you meant them, in the specification and in the record.
+2. Whether "Amendments" now states which amendments are in force clearly enough.
 
 ## Review findings and resolution
-None yet on this change. N3 of pull request #41 is made. N1 and N2 are VTX-024's.
+On pull request #45, at `147a98d`. The reports are there in full, and the record's "Review" summarises them.
+- **The guardian:** no objection to accepting all twelve. Both optional corrections are made: C5's standard output and C12's wording. Its point on "Amendments" is made too.
+- **The reviewer:** approved. F1 (P3), on standard output for a usage error, is made now by the guardian's wording, at the coordinator's decision, rather than in VTX-024.
+
+From pull request #41: N3 is made, and N1 and N2 are VTX-024's.
 
 ## Next ready tasks and blockers
 - **VTX-024:** C2, C6, C8 and C9, with N1 and N2. It depends on this task.
