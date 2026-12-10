@@ -13,7 +13,7 @@ Base SHA: `7167ab9` (`main`). Earlier commits on the branch:
 - the second revision, which answers those reports (see "Second revision").
 
 Head SHA: recorded in `orchestration/tasks/board.json`, field `head_sha` of VTX-023.
-Status: second revision, after the guardian's report (no objection to all twelve) and the reviewer's approval at `147a98d`. Every answer of ADR-0010 is still `Proposed`. The acceptance is the coordinator's.
+Status: `independent_review`. The implementer's second revision, `76c0894`, followed the guardian's report (no objection to all twelve) and the reviewer's approval at `147a98d`, and left every answer `Proposed`. The coordinator's commit `2879696` then set the twelve answers to Accepted; what this file says below about status lines that read `Proposed` describes the revisions before that commit.
 
 ## Scope and acceptance criteria
 The board's acceptance, in short: put C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16 forward for acceptance, each by the row of `.claude/skills/vertex-rfc/SKILL.md` its status line gives; the specification gains exactly the text the record quotes, in the same change; the reviewer's N3 on pull request #41 is made; no behaviour of the command changes.
