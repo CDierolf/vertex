@@ -719,7 +719,7 @@ Any other `unsafe` needs a decision of its own.
   - a list of spellings that the test refuses anywhere in the sources.
 - **It cannot claim** that the sources hold no other `unsafe`, nor that `forbid` or the test stands against a deliberate route, which is review's to stop. It cannot claim anything about build flags given outside the repository, which in form (i) is no worse than today.
 
-**What the owner is told at acceptance.** This is the guardian of `69c8895`'s eleven points, corrected for form (i) and for the narrowed claim, with the guardian of `192061e`'s changes to points 8 to 10 and its points 12 and 13, and the guardian of `e85f2f1`'s additions to points 3 and 7 and its points 14 and 15:
+**What the owner is told at acceptance.** This is the guardian of `69c8895`'s eleven points, corrected for form (i) and for the narrowed claim, with the guardian of `192061e`'s changes to points 8 to 10 and its points 12 and 13, and the guardian of `e85f2f1`'s additions to points 3 and 7 and its points 14 and 15. Points 3, 9 and 14 were corrected in pull request #61, after acceptance, as the guardian and the reviewer of `1c1f464` asked (P4-1, P4-2, P4-3 and R1, R4). The coordinator's report to the owner on pull request #57, posted at the merge, already gave each of the three as corrected, so the owner was told them in that form. What pull request #61 adds beyond that is marked under point 8:
 1. **The call.** X3 permits one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)`, in a crate of its own, `vertex-xfsz`, called first in `main` of the `vertex` command.
    - That crate is at `deny`, and a test pins its whole text.
    - The compiler crate, the command's library and its binary keep `forbid` through the workspace's table.
