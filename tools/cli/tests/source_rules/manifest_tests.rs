@@ -376,6 +376,7 @@ fn a_workspace_below_the_root_is_not_refused_by_item_3() {
     // Cargo run at the root refuses two workspace roots; Cargo run inside it
     // builds it with `unsafe_code` allowed. Its sources are read by items 1,
     // 2 and 4 all the same, so an `unsafe` in them is refused there.
-    let nested = format!("{MEMBER}\n[workspace]\n\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n");
+    let nested =
+        format!("{MEMBER}\n[workspace]\n\n[workspace.lints.rust]\nunsafe_code = \"allow\"\n");
     assert_eq!(findings(&nested, Role::Other), [""; 0]);
 }
