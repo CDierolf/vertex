@@ -56,41 +56,6 @@ fn only_the_root_target_and_git_directories_are_skipped() {
 }
 
 #[test]
-fn a_link_is_read_where_it_points_inside_the_repository_and_refused_outside() {
-    let scratch = tree(&[
-        ("Cargo.toml", ""),
-        ("b/real.txt", "pub fn f() {}\n"),
-        ("target/t.rs", ""),
-    ]);
-    let outside = Scratch::new();
-    outside.write("o.rs", "unsafe");
-    scratch.directory("a");
-    scratch.link("a/inside.rs", "../b/real.txt");
-    scratch.link("a/dir", "../b");
-    scratch.link("a/out.rs", outside.join("o.rs"));
-    scratch.link("a/out", outside.path());
-    scratch.link("a/built.rs", "../target/t.rs");
-    scratch.link("a/dangling.rs", "../nowhere.rs");
-
-    let repository = Repository::load(scratch.path());
-
-    assert_eq!(
-        repository.sources.get("a/inside.rs").map(String::as_str),
-        Some("pub fn f() {}\n")
-    );
-    let mut refused: Vec<&str> = repository
-        .walk_findings
-        .iter()
-        .map(|finding| finding.place.as_str())
-        .collect();
-    refused.sort_unstable();
-    assert_eq!(
-        refused,
-        ["a/built.rs", "a/dangling.rs", "a/out", "a/out.rs"]
-    );
-}
-
-#[test]
 fn a_fifo_named_like_a_source_is_refused_without_being_opened() {
     let scratch = tree(&[("Cargo.toml", "")]);
     scratch.fifo("x.rs");
@@ -166,28 +131,6 @@ fn only_files_named_rs_and_cargo_toml_are_read() {
     let manifests: Vec<&str> = repository.manifests.keys().map(String::as_str).collect();
     assert_eq!(manifests, ["Cargo.toml"]);
     assert!(repository.paths.contains("librs"));
-}
-
-#[test]
-fn a_link_into_the_roots_git_or_target_is_refused_and_one_to_a_directory_is_not_followed() {
-    let scratch = tree(&[
-        ("Cargo.toml", ""),
-        ("b/inner.rs", "unsafe"),
-        ("target/t.rs", ""),
-        (".git/g.rs", ""),
-    ]);
-    scratch.directory("a");
-    scratch.link("a/built.rs", "../target/t.rs");
-    scratch.link("a/kept.rs", "../.git/g.rs");
-    scratch.link("a/dir.rs", "../b");
-    scratch.link("a/Cargo.toml", "../b");
-
-    let repository = Repository::load(scratch.path());
-
-    assert_eq!(refused(&repository), ["a/built.rs", "a/kept.rs"]);
-    let sources: Vec<&str> = repository.sources.keys().map(String::as_str).collect();
-    assert_eq!(sources, ["b/inner.rs"]);
-    assert!(repository.manifests.keys().all(|path| path == "Cargo.toml"));
 }
 
 #[test]

@@ -3,7 +3,7 @@
 //! code and which are inside a comment or a literal, so most cases put a
 //! word after a tricky literal and require it to be seen as code.
 
-use super::lexer::{Kind, Token, lex, normalize};
+use super::lexer::{Kind, Token, is_shebang, lex, normalize};
 
 /// The identifiers of `source`, `r#` taken off, in order.
 fn idents(source: &str) -> Vec<&str> {
@@ -311,4 +311,48 @@ fn an_escape_rustc_rejects_ends_no_character_and_hides_nothing() {
     assert_eq!(idents("'\\n\"unsafe\" asm"), ["n", "asm"]);
     // A `b'` that begins no byte is a quote, and what follows is read.
     assert_eq!(idents("b'unsafe asm"), ["unsafe", "asm"]);
+}
+
+#[test]
+fn a_first_line_is_a_shebang_where_rustc_1_100_1_takes_it_as_one() {
+    // Each case was compiled by rustc 1.100.1 with `[cfg(any())]` and a
+    // `compile_error!` after it: where `#!` began an inner attribute the
+    // crate compiled to nothing; where the line was a shebang it was left
+    // out (the reviewer of `6be7420`'s R61-2; `try-025c/gate3b/r4-shebang/`).
+    let shebangs = [
+        "#! /*\n",
+        "#!/// c\n[",
+        "#!\u{a0}[",
+        "#!/*! d */[",
+        "#!/bin/sh\n",
+        "#!/* c\n[",
+        "#!\u{3000}[",
+        "#!",
+        "#!\n//! a module\n",
+    ];
+    for source in shebangs {
+        assert!(is_shebang(source), "{source:?}");
+    }
+    let attributes = [
+        "#!\n[",
+        "#!// c\n[",
+        "#!/* c */[",
+        "#!\u{200e}[",
+        "#!\t[",
+        "#!\r\n[",
+        "#!\r[",
+        "#!\u{85}[",
+        "#!/**/[",
+        "#!/*** c */[",
+        "#!//// c\n[",
+        "#!\u{2028}[",
+        "#!/* a /* b */ c */[",
+        "#![allow(dead_code)]",
+    ];
+    for source in attributes {
+        assert!(!is_shebang(source), "{source:?}");
+    }
+    for source in ["", "//! A module.\n", "#[test]", " #! /*", "\u{feff}#! /*"] {
+        assert!(!is_shebang(source), "{source:?}");
+    }
 }

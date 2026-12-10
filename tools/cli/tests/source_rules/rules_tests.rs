@@ -3,22 +3,22 @@
 //! which one rule must refuse. Written by hand before the rules existed.
 
 use super::Finding;
-use super::pinned::PINNED;
+use super::pinned::{PINNED, PINNED_MANIFEST};
 use super::repository::Repository;
 use super::rules;
 
-pub(super) const ROOT: &str = "[workspace]\nmembers = [\"compiler\", \"tools/cli\"]\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\nmissing_docs = \"warn\"\n\n[workspace.lints.clippy]\ntodo = \"warn\"\n";
+pub(super) const ROOT: &str = "[workspace]\nmembers = [\"compiler\", \"tools/cli\"]\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\nmissing_docs = \"warn\"\n\n[workspace.lints.clippy]\ncast_possible_truncation = \"warn\"\ncast_possible_wrap = \"warn\"\ncast_sign_loss = \"warn\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\nunimplemented = \"warn\"\n";
 const COMPILER: &str = "[package]\nname = \"vertex-compiler\"\n\n[lints]\nworkspace = true\n";
 pub(super) const COMMAND: &str = "[package]\nname = \"vertex-cli\"\n\n[[bin]]\nname = \"vertex\"\npath = \"src/main.rs\"\n\n[lints]\nworkspace = true\n";
-const XFSZ: &str = "[package]\nname = \"vertex-xfsz\"\n\n[lints.rust]\nunsafe_code = \"deny\"\nmissing_docs = \"warn\"\n\n[lints.clippy]\ntodo = \"warn\"\n";
 const LIB: &str = "//! The compiler.\n\n/// A function.\npub fn f() {}\n";
 pub(super) const MAIN: &str = "//! The command.\n\nuse std::process::ExitCode;\n\nfn main() -> ExitCode {\n    vertex_xfsz::ignore_file_size_signal();\n    ExitCode::SUCCESS\n}\n";
 
 type Rule = fn(&Repository) -> Vec<Finding>;
 
 /// Every rule, by name.
-const RULES: [(&str, Rule); 7] = [
+const RULES: [(&str, Rule); 8] = [
     ("item 1", rules::exception_is_pinned),
+    ("item 2, as rustc reads it", rules::read_as_rustc_reads_it),
     ("item 2, unsafe", rules::unsafe_only_in_the_exception),
     ("item 2, identifiers", rules::no_listed_identifier),
     ("items 2 and 4, attributes", rules::no_path_or_doc_attribute),
@@ -36,7 +36,7 @@ pub(super) fn repository(changes: &[(&str, Option<&str>)]) -> Repository {
         ("compiler/lib.rs", LIB.to_owned()),
         ("tools/cli/Cargo.toml", COMMAND.to_owned()),
         ("tools/cli/src/main.rs", MAIN.to_owned()),
-        ("tools/cli/xfsz/Cargo.toml", XFSZ.to_owned()),
+        ("tools/cli/xfsz/Cargo.toml", PINNED_MANIFEST.to_owned()),
         ("tools/cli/xfsz/src/lib.rs", PINNED.to_owned()),
     ];
     for (name, text) in changes {
@@ -187,19 +187,30 @@ fn the_manifests_and_the_files_cargo_reads_are_checked() {
         "[lints]\nworkspace = true\n",
         "[lints.rust]\nunsafe_code = \"allow\"\n",
     );
-    let changes: [(&str, Option<&str>); 6] = [
+    let changes: [(&str, Option<&str>); 4] = [
         ("compiler/Cargo.toml", Some(&with_rust_table)),
         (
             ".cargo/config.toml",
             Some("[build]\nrustflags = [\"--cap-lints=allow\"]\n"),
         ),
         ("tools/cli/.cargo/config", Some("[build]\n")),
-        ("tools/cli/xfsz/Cargo.toml", Some(COMPILER)),
-        ("tools/cli/xfsz/Cargo.toml", None),
         ("Cargo.toml", Some(&ROOT.replace("forbid", "deny"))),
     ];
     for change in changes {
         assert_eq!(refusing(&repository(&[change])), ["item 3"], "{change:?}");
+    }
+    // Since the reviewer of `6be7420`'s R61-1 the exception's manifest is
+    // pinned too, so item 1 refuses it as well.
+    let changes: [(&str, Option<&str>); 2] = [
+        ("tools/cli/xfsz/Cargo.toml", Some(COMPILER)),
+        ("tools/cli/xfsz/Cargo.toml", None),
+    ];
+    for change in changes {
+        assert_eq!(
+            refusing(&repository(&[change])),
+            ["item 1", "item 3"],
+            "{change:?}"
+        );
     }
     // A build script is a Rust source too, so its words are read as well;
     // this one has none.

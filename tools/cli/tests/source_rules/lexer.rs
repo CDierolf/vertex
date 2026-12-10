@@ -142,14 +142,7 @@ impl<'s> Lexer<'s> {
         let rest = self.rest();
         let length = rest.find('\n').unwrap_or(rest.len());
         let comment = &rest[..length];
-        let kind = if comment.starts_with("///") && !comment.starts_with("////") {
-            Some(Kind::OuterDoc)
-        } else if comment.starts_with("//!") {
-            Some(Kind::InnerDoc)
-        } else {
-            None
-        };
-        if let Some(kind) = kind {
+        if let Some(kind) = line_doc(comment) {
             self.push(kind, &comment[3..], self.line);
         }
         self.advance(length);
@@ -158,30 +151,9 @@ impl<'s> Lexer<'s> {
     /// A block comment, which nests. Quotes and `//` mean nothing in it.
     fn block_comment(&mut self) {
         let rest = self.rest();
-        let bytes = rest.as_bytes();
-        let mut depth = 0_usize;
-        let mut end = rest.len();
-        let mut i = 0;
-        while i + 1 < bytes.len() {
-            if bytes[i] == b'/' && bytes[i + 1] == b'*' {
-                depth += 1;
-                i += 2;
-            } else if bytes[i] == b'*' && bytes[i + 1] == b'/' {
-                depth -= 1;
-                i += 2;
-                if depth == 0 {
-                    end = i;
-                    break;
-                }
-            } else {
-                i += 1;
-            }
-        }
+        let end = block_comment_length(rest);
         let comment = &rest[..end];
-        let outer = comment.starts_with("/**")
-            && !comment.starts_with("/***")
-            && !comment.starts_with("/**/");
-        if outer || comment.starts_with("/*!") {
+        if is_block_doc(comment) {
             self.push(Kind::BlockDoc, comment, self.line);
         }
         self.advance(end);
@@ -318,6 +290,97 @@ impl<'s> Lexer<'s> {
 /// `char::is_whitespace` does not count.
 fn is_rust_space(c: char) -> bool {
     matches!(c, '\u{200e}' | '\u{200f}')
+}
+
+/// Whitespace to rustc's lexer (`rustc_lexer::is_whitespace`), and nothing
+/// else: a no-break space, for one, is not.
+fn is_rustc_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n'
+            | '\u{b}'
+            | '\u{c}'
+            | '\r'
+            | ' '
+            | '\u{85}'
+            | '\u{200e}'
+            | '\u{200f}'
+            | '\u{2028}'
+            | '\u{2029}'
+    )
+}
+
+/// The kind of doc comment the line comment `comment` is, if it is one:
+/// `///` but not `////`, or `//!`.
+fn line_doc(comment: &str) -> Option<Kind> {
+    if comment.starts_with("///") && !comment.starts_with("////") {
+        Some(Kind::OuterDoc)
+    } else if comment.starts_with("//!") {
+        Some(Kind::InnerDoc)
+    } else {
+        None
+    }
+}
+
+/// The length in bytes of the block comment `text` begins with, which
+/// nests; one that does not end runs to the end of `text`.
+fn block_comment_length(text: &str) -> usize {
+    let bytes = text.as_bytes();
+    let mut depth = 0_usize;
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            depth += 1;
+            i += 2;
+        } else if bytes[i] == b'*' && bytes[i + 1] == b'/' {
+            depth -= 1;
+            i += 2;
+            if depth == 0 {
+                return i;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    text.len()
+}
+
+/// Whether the block comment `comment` is a doc comment: `/**` but not
+/// `/***` or `/**/`, or `/*!`.
+fn is_block_doc(comment: &str) -> bool {
+    let outer =
+        comment.starts_with("/**") && !comment.starts_with("/***") && !comment.starts_with("/**/");
+    outer || comment.starts_with("/*!")
+}
+
+/// Whether rustc takes the first line of `source` as a shebang and does not
+/// compile it (`rustc_lexer::strip_shebang`, rustc 1.100.1): the line begins
+/// with `#!`, and what follows, rustc's whitespace and comments that are not
+/// doc comments set aside, is not `[`. A doc comment, a comment that does
+/// not end, or anything else there makes it one; only `[` makes `#!` the
+/// start of an inner attribute, on that line or a later one.
+pub fn is_shebang(source: &str) -> bool {
+    let Some(mut rest) = source.strip_prefix("#!") else {
+        return false;
+    };
+    loop {
+        rest = rest.trim_start_matches(is_rustc_whitespace);
+        if rest.starts_with("//") {
+            let length = rest.find('\n').unwrap_or(rest.len());
+            if line_doc(&rest[..length]).is_some() {
+                return true;
+            }
+            rest = &rest[length..];
+        } else if rest.starts_with("/*") {
+            let length = block_comment_length(rest);
+            if is_block_doc(&rest[..length]) {
+                return true;
+            }
+            rest = &rest[length..];
+        } else {
+            return !rest.starts_with('[');
+        }
+    }
 }
 
 /// The length in bytes of the escape `text` starts with, a backslash and

@@ -3,10 +3,11 @@
 
 use super::Finding;
 use super::docs::compiled_blocks_in;
-use super::lexer::{Kind, Token, lex};
+use super::lexer::{Kind, Token, is_shebang, lex};
 use super::manifest::{self, Role, Table, Value};
 use super::pinned::{
     BINARY, BINARY_PATH, CALL, COMMAND_MANIFEST, EXCEPTION, EXCEPTION_MANIFEST, MAIN, PINNED,
+    PINNED_MANIFEST,
 };
 use super::repository::Repository;
 use std::collections::BTreeMap;
@@ -35,16 +36,55 @@ fn is_identifier(token: &Token<'_>, name: &str) -> bool {
     matches!(token.kind, Kind::Ident { .. }) && token.text == name
 }
 
-/// Item 1: the exception is the pinned text, byte for byte.
+/// Item 1: the exception and its manifest are the pinned texts, byte for
+/// byte, so that the manifest names no other file for Cargo to compile.
 pub fn exception_is_pinned(repository: &Repository) -> Vec<Finding> {
-    match repository.sources.get(EXCEPTION) {
-        Some(text) if text == PINNED => Vec::new(),
-        Some(_) => vec![Finding::new(
-            EXCEPTION,
-            "item 1: not the pinned text, byte for byte",
-        )],
-        None => vec![Finding::new(EXCEPTION, "item 1: the exception is missing")],
+    let mut findings = Vec::new();
+    let pins = [
+        (EXCEPTION, repository.sources.get(EXCEPTION), PINNED),
+        (
+            EXCEPTION_MANIFEST,
+            repository.manifests.get(EXCEPTION_MANIFEST),
+            PINNED_MANIFEST,
+        ),
+    ];
+    for (path, text, pinned) in pins {
+        match text {
+            Some(text) if text == pinned => {}
+            Some(_) => findings.push(Finding::new(
+                path,
+                "item 1: not the pinned text, byte for byte",
+            )),
+            None => findings.push(Finding::new(path, "item 1: the file is missing")),
+        }
     }
+    findings
+}
+
+/// Item 2: every source is read as rustc reads it. None begins with a
+/// byte-order mark, which rustc takes off, or with a first line that rustc
+/// takes as a shebang and does not compile (the reviewer of `6be7420`'s
+/// R61-2): the rules would read that line, and what it opens, as rustc does
+/// not.
+pub fn read_as_rustc_reads_it(repository: &Repository) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (path, text) in &repository.sources {
+        if text.starts_with('\u{feff}') {
+            findings.push(Finding::at(
+                path,
+                1,
+                "item 2: a byte-order mark, which rustc takes off",
+            ));
+        }
+        if is_shebang(text) {
+            findings.push(Finding::at(
+                path,
+                1,
+                "item 2: a first line that rustc takes as a shebang and does not compile",
+            ));
+        }
+    }
+    findings
 }
 
 /// Item 2: `unsafe` and `unsafe_code` occur only in the exception, and

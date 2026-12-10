@@ -5,19 +5,18 @@
 //! `target/` or `.git/` deeper down is read like any other directory, so
 //! that a Rust source cannot hide in one (the reviewer of `1c1f464`'s a04).
 //!
-//! A symbolic link is read as what it points to, under its own name, when
-//! that is a file inside what is read. A link that leads nowhere, out of
-//! the root, or into the root's `target/` or `.git/` is a finding, since
-//! rustc and Cargo would follow it and the rules would not. A link to a
-//! directory inside is not followed, since that directory is read where it
-//! is. A source or manifest that is not a regular file, a FIFO for one, is
-//! a finding and is not opened, so the walk cannot block. A directory that
-//! cannot be read is a finding.
+//! Every symbolic link below the root is a finding, whatever it leads to,
+//! and nothing is read through one: rustc and Cargo follow links, and a
+//! rule that matches paths by name, such as item 3's on `.cargo/`, would
+//! not see what a link named `.cargo` leads to (the reviewer of `6be7420`'s
+//! R61-3). The repository tracks none. A source or manifest that is not a
+//! regular file, a FIFO for one, is a finding and is not opened, so the walk
+//! cannot block. A directory that cannot be read is a finding.
 
 use super::Finding;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The directories at the root that are not read.
 const SKIPPED: [&str; 2] = ["target", ".git"];
@@ -148,58 +147,22 @@ impl Repository {
             }
         };
         self.paths.insert(path.to_owned());
+        if metadata.file_type().is_symlink() {
+            self.refuse(path, "a symbolic link, which rustc and Cargo would follow");
+            return false;
+        }
         if metadata.is_dir() {
             return true;
         }
-        let target = if metadata.file_type().is_symlink() {
-            match self.link_target(root, path, &full) {
-                Some(target) => target,
-                None => return false,
-            }
-        } else {
-            full
-        };
         if is_source(path) || is_manifest(path) {
-            self.read(path, &target);
+            self.read(path, &full);
         }
         false
     }
 
-    /// Where the link at `path` leads, if it is a file inside what is read.
-    fn link_target(&mut self, root: &Path, path: &str, full: &Path) -> Option<PathBuf> {
-        let target = match full.canonicalize() {
-            Ok(target) => target,
-            Err(error) => {
-                self.refuse(path, &format!("a link that leads nowhere: {error}"));
-                return None;
-            }
-        };
-        let inside = target
-            .strip_prefix(root)
-            .ok()
-            .filter(|relative| {
-                let first = relative.components().next();
-                !first.is_some_and(|first| {
-                    SKIPPED.iter().any(|skipped| first.as_os_str() == *skipped)
-                })
-            })
-            .is_some();
-        if !inside {
-            self.refuse(
-                path,
-                &format!("a link out of what is read, to {}", target.display()),
-            );
-            return None;
-        }
-        if target.is_dir() {
-            return None;
-        }
-        Some(target)
-    }
-
     /// Reads the source or manifest at `path`, whose file is `file`.
     fn read(&mut self, path: &str, file: &Path) {
-        match fs::metadata(file) {
+        match fs::symlink_metadata(file) {
             Ok(metadata) if metadata.is_file() => {}
             Ok(_) => {
                 self.refuse(path, "a source or manifest that is not a regular file");

@@ -331,12 +331,14 @@ fn dates_and_floats_are_values_of_their_own() {
 
 #[test]
 fn nesting_is_read_to_128_and_refused_past_it() {
-    // The value after `a =` is at depth 0, and what an array or an inline
-    // table holds is one deeper: a value at depth 129 is refused. The empty
-    // innermost array of 129 nested arrays is at depth 128.
+    // The value after `a =` is at depth 1, its key's, and what an array
+    // holds is one deeper: a value at depth 129 is refused. The empty
+    // innermost array of 128 nested arrays is at depth 128. (Before the
+    // reviewer of `6be7420`'s R61-5 keys did not count, and the bound was
+    // one array further.)
     let arrays = |depth: usize| format!("a = {}{}", "[".repeat(depth), "]".repeat(depth));
-    assert!(parse(&arrays(129)).is_ok());
-    assert!(parse(&arrays(130)).is_err());
+    assert!(parse(&arrays(128)).is_ok());
+    assert!(parse(&arrays(129)).is_err());
     let inline = |depth: usize| {
         let mut text = String::from("a = ");
         text.push_str(&"{ b = ".repeat(depth));
@@ -344,8 +346,10 @@ fn nesting_is_read_to_128_and_refused_past_it() {
         text.push_str(&" }".repeat(depth));
         text
     };
-    assert!(parse(&inline(128)).is_ok());
-    assert!(parse(&inline(129)).is_err());
+    // In an inline table its keys count: `1` under `a` and 127 `b`s is at
+    // depth 128.
+    assert!(parse(&inline(127)).is_ok());
+    assert!(parse(&inline(128)).is_err());
 }
 
 #[test]
@@ -429,8 +433,8 @@ fn keys_count_toward_the_depth_at_the_bound_below_it_and_above_it() {
     assert!(parse(&arrays(1, 127)).is_ok());
     assert!(parse(&arrays(1, 128)).is_ok());
     assert!(parse(&arrays(1, 129)).is_err());
-    assert!(parse(&arrays(100, 28)).is_ok());
-    assert!(parse(&arrays(100, 29)).is_err());
+    assert!(parse(&arrays(100, 29)).is_ok());
+    assert!(parse(&arrays(100, 30)).is_err());
     // Inside an inline table, its keys count.
     let inline = format!("{} = {{ {} = 1 }}\n", keys(100), keys(28));
     assert!(parse(&inline).is_ok());

@@ -5,12 +5,17 @@
 //! the four kinds of string with their escapes, arrays, inline tables and
 //! booleans. Numbers and dates are kept as their text. What TOML 1.0 does
 //! not allow, it refuses, so that a manifest Cargo might read in a way this
-//! does not is a finding rather than a pass. Nesting deeper than
-//! [`DEEPEST`] is refused too, so that no manifest can exhaust the stack.
+//! does not is a finding rather than a pass. A value nested deeper than
+//! [`DEEPEST`] is refused too, every key of a table header or a dotted key
+//! counting as one level and every array as one, so that no manifest can
+//! exhaust the stack in reading or in dropping what was read.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The deepest nesting of arrays and inline tables read.
+/// The deepest a value is read: the number of keys above it, its table
+/// header's and its own dotted key's, inside an inline table too, and of
+/// arrays around it. `a = 1` is at depth 1; an array of tables counts as its
+/// key.
 const DEEPEST: usize = 128;
 
 /// A TOML value.
@@ -68,8 +73,14 @@ pub fn check(manifest: &Table, role: Role, root: &Table) -> Vec<String> {
         Role::Exception => exception_lints(manifest, root, &mut findings),
         Role::Other => takes_workspace_lints(manifest, &mut findings),
     }
+    if manifest.contains_key("project") {
+        findings.push(
+            "item 3: a `[project]` table, which Cargo 1.100.1 reads as `[package]`".to_owned(),
+        );
+    }
     no_build_script(manifest, &mut findings);
     no_proc_macro(manifest, &mut findings);
+    target_paths(manifest, &mut findings);
     findings
 }
 
@@ -168,6 +179,32 @@ fn targets(manifest: &Table) -> Vec<&Table> {
     found
 }
 
+/// Whether `path`, a target's `path`, is a relative `.rs` file below the
+/// manifest's directory: no `..`, no root, and no directory named `target`
+/// or `.git` on the way.
+fn is_rust_source_below(path: &str) -> bool {
+    path.ends_with(".rs")
+        && !path.starts_with('/')
+        && path
+            .split('/')
+            .all(|part| !matches!(part, ".." | "target" | ".git"))
+}
+
+/// Every target's `path` names a Rust source below the manifest, which the
+/// rules read (the reviewer of `6be7420`'s R61-1).
+fn target_paths(manifest: &Table, findings: &mut Vec<String>) {
+    for target in targets(manifest) {
+        match target.get("path") {
+            None => {}
+            Some(Value::Text(path)) if is_rust_source_below(path) => {}
+            Some(path) => findings.push(format!(
+                "item 3: a target's `path`, {path:?}, that is not a relative `.rs` file below \
+                 the manifest, outside `target` and `.git`"
+            )),
+        }
+    }
+}
+
 fn no_proc_macro(manifest: &Table, findings: &mut Vec<String>) {
     let proc_macro = Value::Text("proc-macro".to_owned());
     for target in targets(manifest) {
@@ -183,6 +220,11 @@ fn no_proc_macro(manifest: &Table, findings: &mut Vec<String>) {
             findings.push(format!("item 3: a proc-macro crate, {target:?}"));
         }
     }
+}
+
+/// Why a value too deep is refused.
+fn deeper() -> String {
+    format!("keys and arrays nested deeper than {DEEPEST}")
 }
 
 struct Parser {
@@ -282,34 +324,38 @@ impl Parser {
             }
             if self.starts("[[") {
                 self.at += 2;
-                current = self.dotted_key()?;
+                current = self.dotted_key(0)?;
                 self.expect(']')?;
                 self.expect(']')?;
                 append_table(&mut root, &current)?;
             } else if self.peek(0) == Some('[') {
                 self.at += 1;
-                current = self.dotted_key()?;
+                current = self.dotted_key(0)?;
                 self.expect(']')?;
                 if !headers.insert(current.clone()) {
                     return Err(format!("the table {current:?} defined twice"));
                 }
                 table_at(&mut root, &current)?;
             } else {
-                let keys = self.dotted_key()?;
+                let keys = self.dotted_key(current.len())?;
                 self.expect('=')?;
-                let value = self.value(0)?;
+                let value = self.value(current.len() + keys.len())?;
                 insert(table_at(&mut root, &current)?, &keys, value)?;
             }
             self.line_end()?;
         }
     }
 
-    /// A key and its dots, spaces around them included.
-    fn dotted_key(&mut self) -> Read<Vec<String>> {
+    /// A key and its dots, spaces around them included, under `above` keys
+    /// and arrays.
+    fn dotted_key(&mut self, above: usize) -> Read<Vec<String>> {
         let mut keys = Vec::new();
         loop {
             self.spaces();
             keys.push(self.key()?);
+            if above + keys.len() > DEEPEST {
+                return Err(deeper());
+            }
             self.spaces();
             if self.peek(0) != Some('.') {
                 return Ok(keys);
@@ -338,11 +384,10 @@ impl Parser {
         }
     }
 
+    /// A value at `depth`, as [`DEEPEST`] counts it.
     fn value(&mut self, depth: usize) -> Read<Value> {
         if depth > DEEPEST {
-            return Err(format!(
-                "arrays and inline tables nested deeper than {DEEPEST}"
-            ));
+            return Err(deeper());
         }
         self.spaces();
         match self.peek(0) {
@@ -401,9 +446,9 @@ impl Parser {
             return Ok(Value::Table(table));
         }
         loop {
-            let keys = self.dotted_key()?;
+            let keys = self.dotted_key(depth)?;
             self.expect('=')?;
-            let value = self.value(depth + 1)?;
+            let value = self.value(depth + keys.len())?;
             insert(&mut table, &keys, value)?;
             self.spaces();
             match self.peek(0) {

@@ -3,15 +3,9 @@
 //! 3 refuse (R61-1, R61-2 and R61-4), and the forms beside them. Written by
 //! hand before the rules that refuse them.
 
-use super::pinned::PINNED;
+use super::pinned::{PINNED, PINNED_MANIFEST as XFSZ};
 use super::repository::Repository;
-use super::rules_tests::{MAIN, refusing};
-
-/// The workspace's manifest, its lint tables as the repository's are.
-const ROOT: &str = "[workspace]\nresolver = \"3\"\nmembers = [\"compiler\", \"tools/cli\"]\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\nmissing_docs = \"warn\"\n\n[workspace.lints.clippy]\ncast_possible_truncation = \"warn\"\ncast_possible_wrap = \"warn\"\ncast_sign_loss = \"warn\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\nunimplemented = \"warn\"\n";
-
-/// `tools/cli/xfsz/Cargo.toml` as it is.
-const XFSZ: &str = "[package]\nname = \"vertex-xfsz\"\ndescription = \"One call to the C library, to ignore SIGXFSZ, for the `vertex` command (ADR-0011).\"\nversion.workspace = true\nedition.workspace = true\nrust-version.workspace = true\nlicense.workspace = true\npublish.workspace = true\n\n# The workspace's lints, except `unsafe_code`: the workspace forbids it, and\n# this crate denies it so that its one function may allow it (ADR-0011). A\n# table of the crate's own replaces the workspace's entirely, so the\n# workspace's other lints are repeated here; a test compares the two.\n[lints.rust]\nunsafe_code = \"deny\"\nmissing_docs = \"warn\"\n\n[lints.clippy]\ncast_possible_truncation = \"warn\"\ncast_possible_wrap = \"warn\"\ncast_sign_loss = \"warn\"\ndbg_macro = \"warn\"\ntodo = \"warn\"\nunimplemented = \"warn\"\n";
+use super::rules_tests::{MAIN, ROOT, refusing};
 
 const COMPILER: &str = "[package]\nname = \"vertex-compiler\"\n\n[lib]\npath = \"lib.rs\"\n\n[lints]\nworkspace = true\n";
 const COMMAND: &str = "[package]\nname = \"vertex-cli\"\n\n[lib]\nname = \"vertex_cli\"\npath = \"src/lib.rs\"\n\n[[bin]]\nname = \"vertex\"\npath = \"src/main.rs\"\n\n[lints]\nworkspace = true\n";
