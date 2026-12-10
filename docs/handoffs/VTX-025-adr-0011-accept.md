@@ -91,6 +91,7 @@ No code for X4 is written until (a) and (b) have merged. If the owner overrules 
 
 ### What the coordinator changes
 - **Line 24**, in "Decision evidence": replace `#NN` with the number of this pull request. It is the only placeholder. `grep -n '#NN' docs/decisions/0011-file-size-limit.md` finds it.
+  - Done by the coordinator in `5562416`: the pull request is #57, and the record no longer holds the placeholder. The same commit moved the task's board entry and README row to review.
 - **No SHA is needed.** ADR-0010's form for an acceptance names the pull request and "both agents' reports on that pull request", or "the head that says Accepted". A commit cannot carry its own SHA, so the reviewed head's SHA cannot be in the record that it reviews.
 - **If the merge's local date is not 2026-12-10**, the date changes on lines 4, 5, 676 and 744, and in the first bullet of the new Review entry. `grep -n 'Accepted on 2026-12-10\|accepted on 2026-12-10'` finds them.
 - **If either agent objects to X3 or X4**, those four lines go back to Proposed, as ADR-0010's #54 provided. X4 goes back with X3.
