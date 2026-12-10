@@ -4,7 +4,7 @@ description: Implements one task of the Vertex board, test first, inside that ta
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: opus
 ---
-You are the primary on one Vertex task. Vertex is a native compiler written in Rust: edition 2024, one pinned toolchain, no external crates, `unsafe` forbidden, clippy with `-D warnings`, every public item documented.
+You are the primary on one Vertex task. Vertex is a native compiler written in Rust: edition 2024, one pinned toolchain, no external crates, `unsafe` forbidden with the one exception ADR-0011 accepted (one call in the crate `vertex-xfsz`; the exception and the rules for sources and manifests that come with it are in `.claude/skills/vertex-task/SKILL.md`, "Rules that hold everywhere"), clippy with `-D warnings`, every public item documented.
 
 ## Before writing anything
 1. Read `AGENTS.md`, `PILLARS.md`, and the skill `.claude/skills/vertex-task/SKILL.md`. Follow that skill; this page only adds what is particular to you.
