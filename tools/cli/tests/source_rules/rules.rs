@@ -1,0 +1,305 @@
+//! Items 1 to 4 of ADR-0011's check and the start of `main`, each a
+//! function from the repository to what it refuses.
+
+use super::Finding;
+use super::docs::compiled_blocks_in;
+use super::lexer::{Kind, Token, lex, normalize};
+use super::manifest::{self, Role, Table, Value};
+use super::pinned::{
+    BINARY, BINARY_PATH, CALL, COMMAND_MANIFEST, EXCEPTION, EXCEPTION_MANIFEST, MAIN, PINNED,
+};
+use super::repository::Repository;
+use std::collections::BTreeMap;
+
+/// The identifiers that occur nowhere (item 2).
+const LISTED: [&str; 5] = ["asm", "global_asm", "naked_asm", "include", "macro_export"];
+
+/// How often the exception holds the keyword `unsafe` and the identifier
+/// `unsafe_code` (item 2).
+const IN_THE_EXCEPTION: [(&str, usize); 2] = [("unsafe", 2), ("unsafe_code", 1)];
+
+/// The identifiers that occur in no attribute (items 2 and 4).
+const NOT_IN_ATTRIBUTES: [&str; 2] = ["path", "doc"];
+
+/// Each source's tokens, comments and literals set aside, with its path.
+fn each_source(repository: &Repository, mut visit: impl FnMut(&str, &[Token<'_>])) {
+    for (path, text) in &repository.sources {
+        let text = normalize(text);
+        visit(path, &lex(&text));
+    }
+}
+
+fn is_identifier(token: &Token<'_>, name: &str) -> bool {
+    matches!(token.kind, Kind::Ident { .. }) && token.text == name
+}
+
+/// Item 1: the exception is the pinned text, byte for byte.
+pub fn exception_is_pinned(repository: &Repository) -> Vec<Finding> {
+    match repository.sources.get(EXCEPTION) {
+        Some(text) if text == PINNED => Vec::new(),
+        Some(_) => vec![Finding::new(
+            EXCEPTION,
+            "item 1: not the pinned text, byte for byte",
+        )],
+        None => vec![Finding::new(EXCEPTION, "item 1: the exception is missing")],
+    }
+}
+
+/// Item 2: `unsafe` and `unsafe_code` occur only in the exception, and
+/// there only as often as in the pinned text.
+pub fn unsafe_only_in_the_exception(repository: &Repository) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    each_source(repository, |path, tokens| {
+        for (name, allowed) in IN_THE_EXCEPTION {
+            let allowed = if path == EXCEPTION { allowed } else { 0 };
+            let found: Vec<&Token<'_>> = tokens
+                .iter()
+                .filter(|token| is_identifier(token, name))
+                .collect();
+            if found.len() > allowed {
+                findings.extend(found.iter().map(|token| {
+                    let what = format!(
+                        "item 2: `{name}`, {} time(s) here, {allowed} allowed",
+                        found.len()
+                    );
+                    Finding::at(path, token.line, what)
+                }));
+            }
+        }
+    });
+    findings
+}
+
+/// Item 2: `asm`, `global_asm`, `naked_asm`, `include` and `macro_export`
+/// occur nowhere, in any position.
+pub fn no_listed_identifier(repository: &Repository) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    each_source(repository, |path, tokens| {
+        for token in tokens {
+            if LISTED.iter().any(|name| is_identifier(token, name)) {
+                findings.push(Finding::at(
+                    path,
+                    token.line,
+                    format!("item 2: `{}`", token.text),
+                ));
+            }
+        }
+    });
+    findings
+}
+
+/// The tokens of each attribute, `#[...]` or `#![...]`, brackets included.
+fn attributes<'t, 's>(tokens: &'t [Token<'s>]) -> Vec<&'t [Token<'s>]> {
+    let punct = |at: usize, text: &str| {
+        tokens
+            .get(at)
+            .is_some_and(|token| token.kind == Kind::Punct && token.text == text)
+    };
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at < tokens.len() {
+        let open = if punct(at + 1, "!") { at + 2 } else { at + 1 };
+        if !punct(at, "#") || !punct(open, "[") {
+            at += 1;
+            continue;
+        }
+        let mut depth = 0_usize;
+        let mut end = tokens.len();
+        for (index, token) in tokens.iter().enumerate().skip(open) {
+            if token.kind == Kind::Punct && token.text == "[" {
+                depth += 1;
+            } else if token.kind == Kind::Punct && token.text == "]" {
+                depth -= 1;
+                if depth == 0 {
+                    end = index + 1;
+                    break;
+                }
+            }
+        }
+        found.push(&tokens[at..end]);
+        at = open + 1;
+    }
+    found
+}
+
+/// Items 2 and 4: `path` and `doc` occur in no attribute.
+pub fn no_path_or_doc_attribute(repository: &Repository) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    each_source(repository, |path, tokens| {
+        for attribute in attributes(tokens) {
+            for token in attribute {
+                if NOT_IN_ATTRIBUTES
+                    .iter()
+                    .any(|name| is_identifier(token, name))
+                {
+                    let what = format!("items 2 and 4: `{}` in an attribute", token.text);
+                    findings.push(Finding::at(path, token.line, what));
+                }
+            }
+        }
+    });
+    findings
+}
+
+/// The manifests, read, and a finding for each that cannot be.
+fn parsed_manifests(
+    repository: &Repository,
+    findings: &mut Vec<Finding>,
+) -> BTreeMap<String, Table> {
+    let mut parsed = BTreeMap::new();
+    for (path, text) in &repository.manifests {
+        match manifest::parse(text) {
+            Ok(table) => {
+                parsed.insert(path.clone(), table);
+            }
+            Err(error) => findings.push(Finding::new(
+                path,
+                format!("item 3: not read as TOML: {error}"),
+            )),
+        }
+    }
+    parsed
+}
+
+/// Item 3: the manifests take the workspace's lints, the exception's is
+/// the workspace's with `deny`, the root forbids; no build script, no
+/// proc-macro crate, no Cargo configuration.
+pub fn manifests_and_configuration(repository: &Repository) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let manifests = parsed_manifests(repository, &mut findings);
+    let empty = Table::new();
+    let root = manifests.get("Cargo.toml").unwrap_or(&empty);
+    for required in ["Cargo.toml", EXCEPTION_MANIFEST] {
+        if !repository.manifests.contains_key(required) {
+            findings.push(Finding::new(required, "item 3: the manifest is missing"));
+        }
+    }
+    for (path, table) in &manifests {
+        let role = match path.as_str() {
+            "Cargo.toml" => Role::Root,
+            EXCEPTION_MANIFEST => Role::Exception,
+            _ => Role::Other,
+        };
+        findings.extend(
+            manifest::check(table, role, root)
+                .into_iter()
+                .map(|what| Finding::new(path, what)),
+        );
+        if table.contains_key("package") {
+            let build = match path.rsplit_once('/') {
+                Some((directory, _)) => format!("{directory}/build.rs"),
+                None => "build.rs".to_owned(),
+            };
+            if repository.paths.contains(&build) {
+                findings.push(Finding::new(
+                    build,
+                    "item 3: a build script at a package's root",
+                ));
+            }
+        }
+    }
+    for path in &repository.paths {
+        if path == ".cargo/config"
+            || path == ".cargo/config.toml"
+            || path.ends_with("/.cargo/config")
+            || path.ends_with("/.cargo/config.toml")
+        {
+            findings.push(Finding::new(path, "item 3: a Cargo configuration"));
+        }
+    }
+    findings
+}
+
+/// Item 4: no block doc comment, and no documentation that opens a code
+/// block rustdoc would compile.
+pub fn no_compiled_doc_block(repository: &Repository) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    each_source(repository, |path, tokens| {
+        for token in tokens.iter().filter(|token| token.kind == Kind::BlockDoc) {
+            findings.push(Finding::at(path, token.line, "item 4: a block doc comment"));
+        }
+    });
+    findings.extend(compiled_blocks_in(&repository.sources));
+    findings
+}
+
+/// Whether [`COMMAND_MANIFEST`] makes [`MAIN`] the binary [`BINARY`].
+fn binary_is_main(repository: &Repository) -> Option<Finding> {
+    let parsed = repository
+        .manifests
+        .get(COMMAND_MANIFEST)
+        .map(|text| manifest::parse(text));
+    let Some(Ok(table)) = parsed else {
+        return Some(Finding::new(
+            COMMAND_MANIFEST,
+            "main: the manifest is missing or not TOML",
+        ));
+    };
+    let name = Value::Text(BINARY.to_owned());
+    let path = Value::Text(BINARY_PATH.to_owned());
+    let binaries: Vec<&Table> = match table.get("bin") {
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                Value::Table(binary) if binary.get("name") == Some(&name) => Some(binary),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    match binaries.as_slice() {
+        [binary] if binary.get("path") == Some(&path) => None,
+        _ => Some(Finding::new(
+            COMMAND_MANIFEST,
+            format!("main: not one `[[bin]]` named `{BINARY}` at `{BINARY_PATH}`"),
+        )),
+    }
+}
+
+/// `main` of the command begins with the call of the exception: the
+/// manifest makes [`MAIN`] the binary, it defines `main` once, and the
+/// first statement of its body, comments set aside, is the call.
+pub fn main_begins_with_the_call(repository: &Repository) -> Vec<Finding> {
+    let mut findings: Vec<Finding> = binary_is_main(repository).into_iter().collect();
+    let Some(text) = repository.sources.get(MAIN) else {
+        findings.push(Finding::new(MAIN, "main: the source is missing"));
+        return findings;
+    };
+    let text = normalize(text);
+    let tokens = lex(&text);
+    let mains: Vec<usize> = tokens
+        .windows(2)
+        .enumerate()
+        .filter(|(_, pair)| is_identifier(&pair[0], "fn") && is_identifier(&pair[1], "main"))
+        .map(|(at, _)| at)
+        .collect();
+    let [at] = mains.as_slice() else {
+        findings.push(Finding::new(
+            MAIN,
+            format!("main: `fn main` {} time(s), not once", mains.len()),
+        ));
+        return findings;
+    };
+    let body = tokens[*at..]
+        .iter()
+        .position(|token| token.kind == Kind::Punct && token.text == "{")
+        .map(|offset| at + offset + 1);
+    let first: Vec<&str> = body
+        .map(|start| {
+            tokens[start..]
+                .iter()
+                .take(CALL.len())
+                .map(|token| token.text)
+                .collect()
+        })
+        .unwrap_or_default();
+    if first != CALL {
+        let line = tokens[*at].line;
+        findings.push(Finding::at(
+            MAIN,
+            line,
+            format!("main: does not begin with `{}`", CALL.concat()),
+        ));
+    }
+    findings
+}

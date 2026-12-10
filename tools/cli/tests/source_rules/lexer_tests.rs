@@ -1,0 +1,194 @@
+//! The lexer's cases, each written by hand from what rustc 1.100.1 does,
+//! before the lexer existed. What matters for the rules is which words are
+//! code and which are inside a comment or a literal, so most cases put a
+//! word after a tricky literal and require it to be seen as code.
+
+use super::lexer::{Kind, Token, lex, normalize};
+
+/// The identifiers of `source`, `r#` taken off, in order.
+fn idents(source: &str) -> Vec<&str> {
+    lex(source)
+        .into_iter()
+        .filter(|token| matches!(token.kind, Kind::Ident { .. }))
+        .map(|token| token.text)
+        .collect()
+}
+
+/// The kinds and texts of every token of `source`.
+fn tokens(source: &str) -> Vec<(Kind, &str)> {
+    lex(source)
+        .into_iter()
+        .map(|Token { kind, text, .. }| (kind, text))
+        .collect()
+}
+
+#[test]
+fn a_keyword_and_identifiers_are_identifiers() {
+    assert_eq!(idents("unsafe { asm!(\"\") }"), ["unsafe", "asm"]);
+    assert_eq!(
+        idents("let asm_text = include_paths;"),
+        ["let", "asm_text", "include_paths"]
+    );
+    assert_eq!(idents("_ _x x_1"), ["_", "_x", "x_1"]);
+}
+
+#[test]
+fn line_and_block_comments_are_set_aside_and_block_comments_nest() {
+    assert_eq!(idents("// unsafe\nasm"), ["asm"]);
+    assert_eq!(
+        idents("/* unsafe /* nested unsafe */ still */ asm"),
+        ["asm"]
+    );
+    assert_eq!(idents("/* a /* b */ c */ d /* e */"), ["d"]);
+    // Inside a comment, quotes and line comment markers mean nothing.
+    assert_eq!(idents("/* \" */ unsafe"), ["unsafe"]);
+    assert_eq!(idents("/* // */ unsafe"), ["unsafe"]);
+    assert_eq!(idents("// /* \nunsafe"), ["unsafe"]);
+}
+
+#[test]
+fn strings_are_set_aside_with_their_escapes() {
+    assert_eq!(idents("\"unsafe \\\" include\" asm"), ["asm"]);
+    assert_eq!(idents("\"\\\\\" asm"), ["asm"]);
+    assert_eq!(idents("b\"\\\\\" asm"), ["asm"]);
+    assert_eq!(idents("c\"x\\\"y\" asm"), ["asm"]);
+    assert_eq!(idents("\"line one\nunsafe\" asm"), ["asm"]);
+    // Inside a string a comment marker is text.
+    assert_eq!(idents("\"/*\" unsafe \"*/\""), ["unsafe"]);
+    assert_eq!(idents("\"//\" unsafe"), ["unsafe"]);
+}
+
+#[test]
+fn raw_strings_end_at_a_quote_and_as_many_hashes() {
+    assert_eq!(idents("r\"\\\" asm"), ["asm"]);
+    assert_eq!(idents("r#\"a \"\" unsafe\"# asm"), ["asm"]);
+    assert_eq!(idents("r##\"a \"# unsafe\"## asm"), ["asm"]);
+    // a05: a raw byte string ends at its second quote; a backslash in it
+    // escapes nothing.
+    assert_eq!(idents("br\"\\\" asm b\"\\\"\""), ["asm"]);
+    assert_eq!(idents("br#\"\"\"# asm"), ["asm"]);
+    assert_eq!(idents("cr\"\\\" asm"), ["asm"]);
+    assert_eq!(idents("cr##\"\"#\"## asm"), ["asm"]);
+}
+
+#[test]
+fn a_prefix_only_counts_at_the_start_of_a_token() {
+    // `xr"…"` is not a raw string: it is a reserved prefix, an error; the
+    // lexer must not take the word apart into `x` and a raw string.
+    assert_eq!(idents("r = 1; br; cr; b; c;"), ["r", "br", "cr", "b", "c"]);
+    assert_eq!(idents("for r in x {}"), ["for", "r", "in", "x"]);
+}
+
+#[test]
+fn a_character_literal_is_not_a_lifetime() {
+    assert_eq!(idents("'\"' unsafe"), ["unsafe"]);
+    assert_eq!(idents("'\\'' unsafe"), ["unsafe"]);
+    assert_eq!(idents("'\\\\' unsafe"), ["unsafe"]);
+    assert_eq!(idents("'\\u{1F600}' unsafe '\\x7f' asm"), ["unsafe", "asm"]);
+    assert_eq!(idents("'é' unsafe"), ["unsafe"]);
+    assert_eq!(idents("b'\"' unsafe b'\\'' asm"), ["unsafe", "asm"]);
+    assert_eq!(
+        tokens("'a' 'a 'static"),
+        [
+            (Kind::Literal, "'a'"),
+            (Kind::Lifetime, "a"),
+            (Kind::Lifetime, "static")
+        ]
+    );
+    assert_eq!(
+        idents("fn f<'a>(x: &'a str) -> char { 'a' }"),
+        ["fn", "f", "x", "str", "char"]
+    );
+}
+
+#[test]
+fn a_lifetime_or_a_label_is_not_an_identifier() {
+    assert_eq!(
+        idents("'include: loop { break 'include; }"),
+        ["loop", "break"]
+    );
+    assert_eq!(tokens("'r#asm"), [(Kind::Lifetime, "asm")]);
+}
+
+#[test]
+fn a_raw_identifier_is_the_identifier_of_its_name() {
+    // rustc 1.100.1 compiles `r#include!("x.txt")` as `include!`, and
+    // reads `#[allow(r#unsafe_code)]` as the lint `unsafe_code`.
+    assert_eq!(
+        tokens("r#include!(\"x\")"),
+        [
+            (Kind::Ident { raw: true }, "include"),
+            (Kind::Punct, "!"),
+            (Kind::Punct, "("),
+            (Kind::Literal, "\"x\""),
+            (Kind::Punct, ")"),
+        ]
+    );
+    assert_eq!(
+        idents("r#unsafe_code r#unsafe r#asm"),
+        ["unsafe_code", "unsafe", "asm"]
+    );
+}
+
+#[test]
+fn doc_comments_are_tokens_with_the_text_after_the_marker() {
+    assert_eq!(
+        tokens("/// a\n//! b\n//// not doc\n///\n//!x"),
+        [
+            (Kind::OuterDoc, " a"),
+            (Kind::InnerDoc, " b"),
+            (Kind::OuterDoc, ""),
+            (Kind::InnerDoc, "x"),
+        ]
+    );
+}
+
+#[test]
+fn block_doc_comments_are_tokens_and_other_block_comments_are_not() {
+    assert_eq!(
+        tokens("/** a */ /*! b */ /**/ /*** c */ /* d */"),
+        [(Kind::BlockDoc, "/** a */"), (Kind::BlockDoc, "/*! b */")]
+    );
+}
+
+#[test]
+fn numbers_keep_their_suffix_and_a_field_after_a_dot_is_an_identifier() {
+    assert_eq!(
+        idents("1.include 0x1f_u8 asm 1e10 2.5f64 x.0.unsafe"),
+        ["include", "asm", "x", "unsafe"]
+    );
+}
+
+#[test]
+fn an_unterminated_literal_or_comment_runs_to_the_end() {
+    assert_eq!(idents("asm \"unsafe"), ["asm"]);
+    assert_eq!(idents("asm /* unsafe"), ["asm"]);
+    assert_eq!(idents("asm r#\"unsafe\""), ["asm"]);
+}
+
+#[test]
+fn a_quote_that_starts_no_literal_is_punctuation_and_what_follows_is_code() {
+    // Not one character between the quotes: rustc rejects it, so nothing
+    // after it may be hidden from the rules.
+    assert_eq!(idents("' unsafe"), ["unsafe"]);
+    assert_eq!(idents("'\\q' unsafe"), ["q", "unsafe"]);
+}
+
+#[test]
+fn lines_are_counted_and_crlf_is_read_as_rustc_reads_it() {
+    let text = normalize("/// a\r\nunsafe\r\n\"x\ny\" asm");
+    let lexed = lex(&text);
+    assert_eq!(lexed[0].kind, Kind::OuterDoc);
+    assert_eq!(lexed[0].text, " a");
+    assert_eq!((lexed[1].text, lexed[1].line), ("unsafe", 2));
+    assert_eq!((lexed[3].text, lexed[3].line), ("asm", 4));
+}
+
+#[test]
+fn whitespace_rustc_accepts_separates_identifiers() {
+    // U+0085, U+200E and U+2028 are whitespace to rustc.
+    assert_eq!(
+        idents("x\u{85}include\u{200e}asm\u{2028}unsafe"),
+        ["x", "include", "asm", "unsafe"]
+    );
+}
