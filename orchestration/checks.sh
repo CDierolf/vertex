@@ -11,6 +11,10 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root" || exit 2
 CARGO_TARGET_DIR=$root/target
 export CARGO_TARGET_DIR
+# A Cargo configuration's build.build-dir moves Cargo's intermediate files
+# even when CARGO_TARGET_DIR is set; the environment decides this one too.
+CARGO_BUILD_BUILD_DIR=$root/target
+export CARGO_BUILD_BUILD_DIR
 log=$(mktemp -d)
 trap 'rm -rf "$log"' EXIT
 failed=0
@@ -27,6 +31,8 @@ check() {
     fi
 }
 
+check "before cargo"  orchestration/check_before_cargo.sh
+grep -E '^(tracked under target/|Cargo configurations): 0$' "$log/out" | sed 's/^/      /'
 check "format"        orchestration/capped cargo fmt --all --check
 check "lint"          orchestration/capped cargo clippy --workspace --all-targets --locked -- -D warnings
 check "test"          orchestration/capped cargo test --workspace --locked

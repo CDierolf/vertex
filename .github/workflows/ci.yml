@@ -19,6 +19,14 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
+  # Where Cargo builds, as orchestration/checks.sh sets it: with both set, a
+  # Cargo configuration's build.target-dir and build.build-dir move nothing
+  # (Cargo 1.100.1), so orchestration/check_before_cargo.sh looks where Cargo
+  # builds. Both are needed: build.build-dir moves Cargo's intermediate
+  # files when only CARGO_TARGET_DIR is set. Other keys of a configuration
+  # still steer a build, which is why that script refuses the file itself.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+  CARGO_BUILD_BUILD_DIR: ${{ github.workspace }}/target
   # The one supported toolchain. Keep rust-version in Cargo.toml in step.
   RUST_TOOLCHAIN: "1.100.1"
 
@@ -32,6 +40,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Before Cargo
+        run: orchestration/check_before_cargo.sh
       - name: Install the pinned toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy --no-self-update
