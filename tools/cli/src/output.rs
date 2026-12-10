@@ -23,7 +23,7 @@
 //!   the link itself.
 //!
 //! Only when the `stat` fails for another reason is there a second look, an
-//! `lstat` of the output path's own entry (C18 of ADR-0010, proposed):
+//! `lstat` of the output path's own entry (C18 of ADR-0010):
 //! - a link, which cannot be followed (a loop, a directory that may not be
 //!   searched, a regular file on the way): replaced, the link itself (C9);
 //! - nothing: replaced, as above;
@@ -88,7 +88,7 @@ pub fn write(output: &Path, bytes: &[u8], source: Identity) -> io::Result<()> {
 
 /// Looks at what `output` names, links followed, and refuses what may not
 /// be replaced: the file `source` (C8), anything but a regular file (C9),
-/// and an entry that cannot be examined (C18, proposed). See [`decide`].
+/// and an entry that cannot be examined (C18). See [`decide`].
 fn look(output: &Path, source: Identity) -> io::Result<()> {
     decide(
         fs::metadata(output),
