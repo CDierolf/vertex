@@ -2,7 +2,7 @@
 
 Task ID: VTX-025
 Primary: Claude (implementer agent)
-Reviewer: none yet on this head. On `f994de2`, and again on `190bf2a`, a mutation check, a prober and the guardian reported; on `6be7420` a reviewer agent requested changes; on `a156f5c` the guardian reported, a reviewer agent requested changes and the mutation agent reported. The coordinator's dispositions are comments on pull request #61. Any review this gets is a same-vendor agent review, not an independent one.
+Reviewer: none yet on this head. On `f994de2`, and again on `190bf2a`, a mutation check, a prober and the guardian reported; on `6be7420` a reviewer agent requested changes; on `a156f5c` the guardian reported, a reviewer agent requested changes and the mutation agent reported; on `786abad` the guardian reported, a reviewer agent approved, with two suggestions, and the mutation agent reported. The coordinator's dispositions are comments on pull request #61. Any review this gets is a same-vendor agent review, not an independent one.
 Branch: `feat/vtx-025-xfsz`
 Base SHA: `823270a` (`main` when the step was claimed). The coordinator merged `main` at `33bf9ae` into the branch as `4a267a0`. That merge adds one bullet to `.claude/skills/vertex-review/SKILL.md` and nothing else, so compare against `33bf9ae` (`git diff 33bf9ae...HEAD`) to see this step alone.
 Head SHA: the commit that adds this revision of the handoff. The commits on the branch:
@@ -45,9 +45,14 @@ Head SHA: the commit that adds this revision of the handoff. The commits on the 
   - `1bf29f0`: the cases the mutation check of `a156f5c` found missing;
   - `53c2a84`: the shebang reader's loop takes one character a pass;
   - `d3957a7`: ADR-0011's round-five edits, and the module documentation's sentence on the two directories; the gate ran at this commit;
-  - the commit that revises this handoff for round five, with the gate's result, the head. It changes this file alone.
+  - `2db7c79`: this handoff's revision for round five, with the gate's result;
+- the coordinator's, between rounds: `786abad`, the board; `cec128b` and `1d93a67`, sentences of the record and this handoff's owed list, after the guardian's and the reviewer's reports on `786abad` (R61-9, R61-10);
+- round six, after the reports on `786abad`, tests only:
+  - `d7c0329`: the nine cases the mutation check of `786abad` found missing;
+  - `f21a40f`: a second input in the ninth, which tells its mutant apart;
+  - the commit that revises this handoff for round six, the head. It changes this file alone.
 
-Status: third step, "Follow-up" (c) of ADR-0011, round five, for review. X3 and X4 were accepted in pull request #57. This step implements both.
+Status: third step, "Follow-up" (c) of ADR-0011, round six, for review. X3 and X4 were accepted in pull request #57. This step implements both.
 
 ## Scope and acceptance criteria
 The board's acceptance of VTX-025 ends: "then the command changes, tests first. The task is done when the answer has been accepted and implemented". X3 and X4 are accepted, and this step is the implementation, under ADR-0011's "Follow-up" (c) and 2:
@@ -60,7 +65,8 @@ The board's acceptance of VTX-025 ends: "then the command changes, tests first. 
 - the measurement;
 - the record's corrections that the reports on `1c1f464`, on pull request #59, on `f994de2` and on `190bf2a` asked of this step;
 - round four: the reviewer of `6be7420`'s R61-1 to R61-6, as the coordinator disposed of them, and a survey of inputs of the same kind;
-- round five: the reviewer of `a156f5c`'s R61-7 and R61-8, the mutation check's missing tests, and every way I know that rustc, rustdoc or Cargo can be made by a tracked file to read under the root's `target/` or `.git/`.
+- round five: the reviewer of `a156f5c`'s R61-7 and R61-8, the mutation check's missing tests, and every way I know that rustc, rustdoc or Cargo can be made by a tracked file to read under the root's `target/` or `.git/`;
+- round six: the nine cases the mutation check of `786abad` found missing.
 
 `Cargo.lock` changes by the five lines its board entry allows, and by nothing else:
 
@@ -69,7 +75,7 @@ $ git diff --numstat 823270a cc73ae3 -- Cargo.lock
 5	0	Cargo.lock
 ```
 
-Rounds two to five do not touch `Cargo.lock`. Nothing in `compiler/`, `.github/`, `orchestration/` (apart from the coordinator's claim and board entry) or `.claude/` is changed by this step. No specification text is changed. The root `Cargo.toml` is not changed, although its header's "Two packages" stops being true here ("Next ready tasks").
+Rounds two to six do not touch `Cargo.lock`. Nothing in `compiler/`, `.github/`, `orchestration/` (apart from the coordinator's claim and board entry) or `.claude/` is changed by this step. No specification text is changed. The root `Cargo.toml` is not changed, although its header's "Two packages" stops being true here ("Next ready tasks").
 
 ## Specification and ADR references
 - ADR-0011:
@@ -250,6 +256,8 @@ Every survivor left, with the argument the coordinator accepted (the mutation ag
 
 Each step is about four times the last, so the time is linear in the bytes. For nested list lines the bytes grow as the square of the lines (507, 1,019 and 2,043 lines); the prober's 1,600 lines, which took 44 s before, are a unit test now (`reading_is_linear_in_the_length_of_a_run`).
 
+**No gate in round six.** Round six changes tests only: `git diff d3957a7 HEAD -- tools/ compiler/ Cargo.toml Cargo.lock` changes `lexer_tests.rs` and `rules_cargo_tests.rs` alone, so no probe's verdict can differ. The gate last ran at `d3957a7`, below.
+
 **The gate and the doctest counts, round five.** Run once by `gate3b/gate-r5.py all` at `d3957a7`, the head but for this file: round four's script with fresh copies named `r5gate-<probe>`, under `VERTEX_SECONDS=14400`. The result, `gate3b/r5gate.out`: **74 of 74 as required**, 66 that must fail and fail, each before its edit passing, and the 8 that must pass passing. It adds four probes that must fail: the reviewer of `a156f5c`'s ROOTPKG and its inline form, each built from the texts of its `drive.py` (both findings: the root manifest's target `lib.rs`, and `lib.rs` as a source directly in the root), its TOOLCHAIN ("a toolchain file"), and a `rust-toolchain` in `compiler/`. rustdoc's counts (`gate3b/r5gate-<probe>.doctests.txt`) are round four's, probe for probe. `du -sh /tmp/claude-1000`: 7.5G before, 8.3G after.
 
 **The gate and the doctest counts, round four.** Run once by `gate3b/gate-r4.py all` at `24d8b9d`, the head but for this file: round three's script with fresh copies named `r4gate2-<probe>`, under `VERTEX_SECONDS=14400`. A first run at `a30f3a9` was stopped after eleven probes, all as required, to change a doc comment of the lexer; its output is `gate3b/r4gate-a30f3a9-stopped.out`, and its copies `r4gate-*` are left. The result, `gate3b/r4gate2.out`: **70 of 70 as required**, 69 that must fail and fail, each before its edit passing, and the head and the probes that must pass passing. The new probes' first findings: S1, "a first line that rustc takes as a shebang"; S1 after a byte-order mark, "a byte-order mark"; S2, ".cargo: the walk: a symbolic link"; S3, "a `[project]` table"; S4 and the three forms, "a target's `path`"; S4b, items 1 and 3; the deep manifest, "keys and arrays nested deeper than 128", a finding and no abort; m16 to m38, "leads to no manifest the test reads"; w05c, "a name that is not UTF-8". rustdoc's counts (`gate3b/r4gate2-<probe>.doctests.txt`) are round three's, probe for probe: 0 in each of the three crates at the head; 1 in one crate for o11a, o11b, a06 to a09, a07b, v2 and the `doc` forms of g1 and g2; and 1 for the `path` forms of g1 and g2, whose `.txt` module holds a doc block. `du -sh /tmp/claude-1000`: 6.0G before, 6.7G after. It adds these probes that must fail: the reviewer of `6be7420`'s S1, S1 after a byte-order mark, S2, S3, S4, S4b and its manifest of 20,000 dotted segments, each built from the probe texts the reviewer left (`review-61/wt/target/graveyard/`); the forms of R61-1 the coordinator named, a target `path` with `..` into the root's `target/`, an absolute one, and `src/lib.RS`; and the survey's m16, m21 to m23, m37b, m38 and w05c. It adds one that must pass: `#!` on one line and `[allow(dead_code)]` on the next, which rustc reads as an inner attribute. Round three's run, at `87c7314`, is `gate3b/r3gate.out`: 52 of 52 as required. The tables below are round two's, at `d5304e8`.
@@ -353,7 +361,7 @@ The outputs are `gate3b/r2gate-<probe>.doctests.txt`.
 - The peak resident set of any child was 15404 KiB.
 - The call is one system call at the start. No difference above the runs' spread was seen.
 
-**The checks at the final head.** `orchestration/checks.sh` is run at the head, which cannot hold its output. It is kept in `try-025c/r5/checks-final.out`, and the report to the coordinator gives what it printed. Since the merge of `b013f86` it has seven checks, the seventh rustdoc's count of doctests.
+**The checks at the final head.** `orchestration/checks.sh` is run at the head, which cannot hold its output. It is kept in `try-025c/r6/checks-final.out`, and the report to the coordinator gives what it printed. Since the merge of `b013f86` it has seven checks, the seventh rustdoc's count of doctests.
 
 ## Skipped tests and why
 - No test of this step is ignored. The ignored tests in the workspace are three earlier tasks' measurements: `compiler/codegen/x86_64/measure.rs`, `tools/cli/tests/limit.rs` and `tools/cli/tests/many.rs`.
@@ -533,6 +541,13 @@ Round five, the reports on `a156f5c` and the coordinator's dispositions on pull 
 The last row, in place and then in a fresh clone:
 - **In place** (`gate3b/r5plant.sh`, `r5plant-2.out`, on a copy of `a924050`, `r5plant-a`): `compiler/lib.rs` was given a constant and checked, given its text back with every file of `compiler/` dated before the build, and the command's library made to use the constant. The test passed (`121 passed`), and `cargo check -v` showed `Fresh vertex-compiler` and compiled the command's library against the constant no source holds. After `touch compiler/lib.rs`, E0425.
 - **In a clone, as CI makes one** (`gate3b/r5plant-git.sh` and `r5plant-git-2.sh`, outputs `.out`): a copy of `53c2a84`, `r5plant-b`, was built as `checks.sh` builds (clippy, `test --no-run`, `doc`) with a function `probe_planted` in `compiler/lib.rs` that the command's library calls; `compiler/lib.rs` got the head's text back; the 180 files under `target/` whose paths name the compiler were added by force and committed; `r5plant-e` is a clone of that commit. In the clone git wrote `compiler/lib.rs` before those files and `tools/cli/src/lib.rs` after them (the modification times are in the output). `cargo fmt --check`, clippy with `-D warnings`, `cargo test --workspace` (with `unsafe_exception`: `133 passed`), `cargo doc` with `-D warnings`, and `check_doctests.sh` (`doctests: 0 in each of 3 crate(s)`) each passed, with `Fresh vertex-compiler`, though no tracked source holds `probe_planted`. After `touch compiler/lib.rs`, `cargo check` failed with E0425 on it. `git status` then showed 7 tracked files under `target/doc/` changed, which `checks.sh` would report as "NOT the revision alone" and CI does not look at; planting nothing under `target/doc/` would change that, which I did not run. The first script stopped at its commit for want of an e-mail address, leaving `r5plant-b` built and `r5plant-c` an empty clone.
+
+Round six, the reports on `786abad` and the coordinator's dispositions on pull request #61. The reviewer agent approved `786abad`, with two suggestions, R61-9 and R61-10, which the coordinator made in the record in `1d93a67`. The mutation agent found no rule removable and nine cases without a test. Each now has its test, with the agent's smallest input (`d7c0329`), and each test was run against its mutant, the agent's entry in `lists/r6.json` applied alone to the worktree and the file put back byte for byte (`r6/mutants.py`, `r6/mut/summary.txt`; `r6/mutants-2.py`, `r6/mut2/summary.txt`):
+- **Red against its mutant, seven:** `rust-toolchain.txt` passes; `old-rust-toolchain` passes; the finding for `a/rust-toolchain` names that path; a file `bars` in the root passes; `.hidden.rs` in the root is refused; `a.b.rs` in the root is refused (by this test and the last); the root manifest's `path = ".//lib.rs"` is refused.
+- **`#!`, a no-break space, `//c`, and `[x]` on the next line is a shebang**, as rustc 1.100.1 read it (`gate3b/r6-shebang/`). The agent's input did not catch its mutant, which takes Unicode white space off before it looks for a comment: the mutant's skip, measured on the shortened text, ends on the comment's second `/`, which is not `[`. `#!`, a no-break space, `//`, and `[x]` on the next line catches it, and is added to the same test in `f21a40f`; rustc 1.100.1 took it as a shebang too.
+- **`#!//c` with `[allow(x)]` straight after the newline is an attribute**, as rustc 1.100.1 read it (it warned of the unknown lint `x`). The test passes, and its mutant, a line comment that skips one character more, passes it too. I found no input that tells them apart: the character after a line comment is the newline that ends it, white space to rustc and to the loop, so skipping it changes nothing, and at the end of the text there is none. I take it to be no difference, against the agent's sorting; the test is kept, since it pins rustc's reading.
+
+Nothing else changed: no code but tests, and no sentence of the record. `unsafe_exception` at `f21a40f`: `142 passed` (`r6/green-2.out`), ten of them the tests of `unsafe_exception.rs` itself and the rest the reader's; clippy with `-D warnings` clean (`r6/clippy-2.out`).
 
 **What the test's code enforces, compared with the record** (F1, rule by rule; record places are ADR-0011's under (a1) unless said):
 
