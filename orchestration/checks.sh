@@ -32,6 +32,8 @@ check "lint"          orchestration/capped cargo clippy --workspace --all-target
 check "test"          orchestration/capped cargo test --workspace --locked
 grep -E '^test result:' "$log/out" | sed 's/^/      /'
 check "documentation" env RUSTDOCFLAGS="-D warnings" orchestration/capped cargo doc --workspace --no-deps --locked
+check "no doctests"   orchestration/capped orchestration/check_doctests.sh
+grep -E '^doctests:' "$log/out" | sed 's/^/      /'
 check "task board"    python3 -I orchestration/check_board.py
 check "harness"       python3 -I orchestration/check_harness.py
 
