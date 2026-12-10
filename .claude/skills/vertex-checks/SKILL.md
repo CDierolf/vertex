@@ -15,6 +15,7 @@ runs, each with limits, and prints one line for each plus the revision:
 | lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | test | `cargo test --workspace --locked` |
 | documentation | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS="-D warnings"` |
+| no doctests | `orchestration/check_doctests.sh`: `cargo test --doc --workspace --locked` must report 0 doctests in every crate (ADR-0011: every code block in a doc comment is tagged `text`) |
 | task board | `python3 -I orchestration/check_board.py` |
 | harness | `python3 -I orchestration/check_harness.py` |
 
