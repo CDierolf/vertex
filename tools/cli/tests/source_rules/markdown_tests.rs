@@ -40,6 +40,12 @@ fn plain_documentation_and_text_fences_pass() {
     // A line of nothing but white space is blank, however long, whether
     // it begins with a space or not, inside a fence too.
     assert_eq!(at(&[" a", "", "          ", "\u{3000}"]), NONE);
+    // White space is Unicode's, as `str::trim` has it: a line of no-break
+    // spaces, form feeds or other such characters alone is blank.
+    assert_eq!(
+        at(&["\u{a0}", " \u{a0}\u{a0}", "\u{2003}", "\u{c}", "\u{b}"]),
+        NONE
+    );
     assert_eq!(at(&["   ```text", "   x", " ", "   ```"]), NONE);
 }
 
@@ -66,8 +72,13 @@ fn a_fence_must_be_tagged_text_and_nothing_else() {
     // Each fence is closed, so that what is refused is the tag. rustdoc
     // compiles `text,rust`, `text rust` and `text, rust` (the prober of
     // pull request #61, checked); the others it does not compile are
-    // refused all the same.
+    // refused all the same: `ignore`, alone or after `text,`, because the
+    // tag is not exactly `text`; a tag that only ends with `text` (the
+    // mutation check of `190bf2a`) for the same reason.
     for (opener, closer) in [
+        (" ```rust text", " ```"),
+        (" ```ignoretext", " ```"),
+        (" ~~~rust text", " ~~~"),
         (" ```", " ```"),
         (" ~~~", " ~~~"),
         (" ```rust", " ```"),
@@ -134,6 +145,49 @@ fn a_fence_holds_no_line_indented_less_than_its_opening_line() {
     assert_eq!(at(&["   ```text", " x", "   ```"]), [1]);
     assert_eq!(at(&["   ```text", "   x", "", "    y", "   ```"]), NONE);
     assert_eq!(at(&["   ```text", "   x", " ```"]), [2]);
+    // One column less is enough: the opening line at one column, the line
+    // at none (the mutation check of `190bf2a`).
+    assert_eq!(at(&["  ```text", " x", "  ```"]), [1]);
+    assert_eq!(at(&["  ```text", "  x", "  ```"]), NONE);
+}
+
+#[test]
+fn a_fence_is_a_run_of_one_character() {
+    // `` `~` `` is no closing line for a fence of backticks, so the fence
+    // is left open; nor does `~`~` open one (the mutation check of
+    // `190bf2a`).
+    assert_eq!(at(&[" ```text", " `~`", " ```"]), NONE);
+    assert_eq!(
+        why(&[" ```text", " `~`"]),
+        ["a code fence not closed in its run of doc comments"]
+    );
+    assert_eq!(at(&[" ~`~"]), NONE);
+    assert_eq!(at(&[" ~~`", " x"]), NONE);
+}
+
+#[test]
+fn the_rule_on_fence_lines_counts_columns_after_the_one_space() {
+    // It holds for a closing line too: at four columns it is refused and
+    // closes nothing, so the fence is not closed either (the prober of
+    // `190bf2a`'s smallest input).
+    assert_eq!(at(&[" ```  text", " let x", "     ```"]), [2, 0]);
+    assert_eq!(
+        why(&[" ```  text", " let x", "     ```"]),
+        [
+            "a code fence line indented four columns or more",
+            "a code fence not closed in its run of doc comments"
+        ]
+    );
+    assert_eq!(at(&[" ````  text", " let x", "     ````"]), [2, 0]);
+    // Four spaces after `///` are three columns once the one is taken off.
+    assert_eq!(at(&[" ```  text", " let x", "    ```"]), NONE);
+}
+
+#[test]
+fn a_line_in_a_text_fence_needs_no_plain_line_before_it() {
+    assert_eq!(at(&[" ```text", "     let x = 1;", " ```"]), NONE);
+    assert_eq!(at(&[" ```text", "", "     x", "     y", " ```"]), NONE);
+    assert_eq!(at(&[" ```text", " }", "     x", " ```"]), NONE);
 }
 
 #[test]
@@ -159,7 +213,11 @@ fn a_line_indented_four_columns_follows_a_plain_line() {
     assert_eq!(at(&[" a", "", "    b"]), NONE);
     // After a plain line, a paragraph's next line.
     assert_eq!(at(&[" a", "     b", "         c"]), NONE);
+    // A letter is what `char::is_alphabetic` says, Unicode's Alphabetic.
     assert_eq!(at(&[" é", "     b"]), NONE);
+    assert_eq!(at(&[" Ω", "     b"]), NONE);
+    assert_eq!(at(&[" 日本", "     b"]), NONE);
+    assert_eq!(at(&[" `code`", "     b"]), NONE);
     // After anything else, refused.
     for before in [
         " # A heading",
@@ -179,6 +237,10 @@ fn a_line_indented_four_columns_follows_a_plain_line() {
         " 1 apple",
         " (a)",
         " \u{3000}a",
+        " \u{a0}a",
+        " 1",
+        " ٣ three",
+        " \u{a0}\u{a0}",
     ] {
         let lines = [before, "     code"];
         let found = at(&lines);
@@ -215,7 +277,8 @@ fn a_list_marker_is_followed_by_at_most_four_spaces_before_its_text() {
 fn reading_is_linear_in_the_length_of_a_run() {
     // The prober's shapes, at a size that took 15 s or more before: one line
     // of 20,000 list markers, and 1,600 list lines each indented two
-    // columns more than the last.
+    // columns more than the last. There is no bound on the depth of lists:
+    // the 20,000 markers pass.
     let markers = format!(" {}x", "- ".repeat(20_000));
     assert_eq!(at(&[&markers]), NONE);
     let nested: Vec<String> = (0..1_600)

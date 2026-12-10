@@ -75,12 +75,19 @@ fn sigxfsz_not_at_its_default(status: &str) -> Option<String> {
 }
 
 /// Fails the test, saying why, if this process ignores SIGXFSZ or this
-/// thread blocks it. Which file it reads ([`OWN_STATUS`]) no test can check
-/// in place: only a runner that blocks the signal in some thread shows it.
+/// thread blocks it. Which file it reads ([`OWN_STATUS`]), and whether a
+/// test calls it, no test can check in place: only a runner that ignores
+/// or blocks the signal shows either.
 fn require_sigxfsz_at_its_default() {
     let status = fs::read_to_string(OWN_STATUS)
         .unwrap_or_else(|error| panic!("{OWN_STATUS}, to check SIGXFSZ: {error}"));
-    if let Some(why) = sigxfsz_not_at_its_default(&status) {
+    require_sigxfsz_at_its_default_in(&status);
+}
+
+/// Fails the test, saying why, if `status`, the text of [`OWN_STATUS`],
+/// shows SIGXFSZ ignored or blocked, or lacks either mask.
+fn require_sigxfsz_at_its_default_in(status: &str) {
+    if let Some(why) = sigxfsz_not_at_its_default(status) {
         panic!(
             "{why} in {OWN_STATUS}; the command started from this test would not be ended by \
              the signal even without ADR-0011's change, so the test would prove nothing: run it \
@@ -637,6 +644,29 @@ fn the_guard_passes_only_when_sigxfsz_is_neither_ignored_nor_blocked() {
     );
     assert!(sigxfsz_not_at_its_default(&status_with(all, all)).is_some());
     assert!(sigxfsz_not_at_its_default(&status_with(bit_24, bit_24)).is_some());
+}
+
+#[test]
+#[should_panic(expected = "SIGXFSZ in SigBlk (0000000001000000) in ")]
+fn the_guard_fails_the_test_when_sigxfsz_is_blocked() {
+    require_sigxfsz_at_its_default_in(&status_with("0000000000000000", "0000000001000000"));
+}
+
+#[test]
+#[should_panic(expected = "SIGXFSZ in SigIgn (0000000001000000) in ")]
+fn the_guard_fails_the_test_when_sigxfsz_is_ignored() {
+    require_sigxfsz_at_its_default_in(&status_with("0000000001000000", "0000000000000000"));
+}
+
+#[test]
+#[should_panic(expected = "no SigBlk line in ")]
+fn the_guard_fails_the_test_when_a_mask_is_missing() {
+    require_sigxfsz_at_its_default_in("Name:\tvertex\nSigIgn:\t0000000000000000\n");
+}
+
+#[test]
+fn the_guard_lets_the_test_run_when_sigxfsz_is_at_its_default() {
+    require_sigxfsz_at_its_default_in(&status_with("0000000002800000", "0000000002800000"));
 }
 
 #[test]
