@@ -2,19 +2,19 @@
 Status: by answer. Each answer has its own status line, so that answers can be accepted one by one.
 - C1, C3, C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16: Accepted on 2026-12-09 in pull request #45. Put forward for acceptance by VTX-023, whose change also applies the specification text of C1, C3, C4, C5, C12, C13 and C14.
 - C2, C6, C8 and C9 change the command. VTX-024 puts them forward in a pull request of its own, before any code for them is written, and that change also applies the specification text of each of C2, C8 and C9 that is accepted. Its second pull request implements the answers that are accepted. Each has its own line:
-  - C2: Proposed.
-  - C6: Proposed.
-  - C8: Proposed.
-  - C9: Proposed.
+  - C2: Accepted on 2026-12-09 in pull request #50.
+  - C6: Accepted on 2026-12-09 in pull request #50.
+  - C8: Accepted on 2026-12-09 in pull request #50.
+  - C9: Accepted on 2026-12-09 in pull request #50.
 
-Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers accepted the same day, in pull request #45, by VTX-023; C2, C6, C8 and C9 put forward the same day by VTX-024)
+Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers accepted the same day, in pull request #45, by VTX-023; C2, C6, C8 and C9 put forward the same day by VTX-024 and accepted on 2026-12-09, in pull request #50)
 Authors: Claude (Claude Code; implementer agent; tasks VTX-021, VTX-023 and VTX-024)
 Reviewers: a Claude specification guardian agent and a Claude reviewer agent. Both are same-vendor agent reviews, not independent ones.
 - At `9e47f0e`: the guardian had no objection to merging as Proposed once corrections were made, with first-row acceptance for C2, C3, C8 and C9; the reviewer requested changes, R1 to R7.
 - At `d7ed120`: the guardian had no objection to merging as Proposed, with first-row acceptance for C2, C3, C8, C9 and C12; the reviewer approved with suggestions, S1 to S3.
 - At `0560e71`, which merged as `9fa4443` with every answer Proposed: the guardian had no objection, with first-row acceptance for C2, C3, C8, C9 and C12; the reviewer approved with suggestions, N1 to N3.
 - At `147a98d`, on pull request #45 (VTX-023): the guardian had no objection to accepting the twelve answers and offered two corrections, to C5 and to C12, both taken; the reviewer approved with one suggestion, F1, the same point as the first correction. The head that says Accepted merges only with both agents' confirmation of it, on that pull request.
-- At `adce2e3`, on pull request #50 (VTX-024), which puts forward C2, C6, C8 and C9: the guardian had no objection to C6, and none to C2, C8 and C9 once corrections were made; the reviewer requested changes, F1 (blocking C2), F2 and F3. The corrections are in the next revision (see "Review"). The head that says Accepted merges only with both agents' confirmation of it, on that pull request.
+- At `adce2e3`, on pull request #50 (VTX-024), which puts forward C2, C6, C8 and C9: the guardian had no objection to C6, and none to C2, C8 and C9 once corrections were made; the reviewer requested changes, F1 (blocking C2), F2 and F3. The corrections are in the next revision (see "Review"), and the coordinator then set the four answers to Accepted. The head that says Accepted merges only with both agents' confirmation of it, on that pull request.
 
 "Review" at the end says what each revision changed for each finding.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
@@ -26,7 +26,7 @@ Decision authority (owner or delegated agents): the coordinator, under GOVERNANC
 Decision evidence (PR and reviewed SHA):
 - The record as proposed: pull request #41, with reports on `9e47f0e`, `d7ed120` and `0560e71`.
 - The acceptance of the twelve answers of VTX-023: pull request #45, with reports on `147a98d` and on the head that says Accepted.
-- The acceptance of C2, C6, C8 and C9, put forward by VTX-024: pull request #50, with reports on `adce2e3`.
+- The acceptance of C2, C6, C8 and C9, put forward by VTX-024: pull request #50, with reports on `adce2e3` and on the head that says Accepted.
 
 Supersedes: none. Each answer amends earlier records, without editing them, once it is accepted and not before:
 - the twelve answers that VTX-023 puts forward amend ADR-0006 O6, O7, its rationale ("status 1 whatever `-o` names"), its amendment on escapes and its consequence on status 3, one cell of the table in section 6.2 that ADR-0006 O8 refers to, and the last sentence of ADR-0009 Z4;
@@ -204,7 +204,7 @@ Same as implemented.
 The bullet says what each form contains and does not call the two forms the whole command line, so it holds with or without C2.
 
 ### C2 — `--help`, `-h` and `--version` (question 2)
-**Status:** Proposed. First row, with a report to the owner, who may overrule it. Put forward by VTX-024, whose change adds its text to sections 6.1 and 6.3 and puts C4's bullet in its wording with C2 (rule 3). **Changes accepted text**: rows 0 and 2 of 6.3, which restate ADR-0006 O6, and C4's bullet in 6.1. Under the accepted text `vertex --help` is of neither form, so C4's wording without C2 makes it a usage error, and status 0 means "the source passed the four phases", so status 2 is the only reading. It also changes the command, which as VTX-010 merged it gives status 2. Before acceptance it is not implemented, and no conformance fixture relies on it; VTX-024's second pull request implements it once it is accepted.
+**Status:** Accepted on 2026-12-09 in pull request #50. First row, with a report to the owner, who may overrule it. Put forward by VTX-024, whose change adds its text to sections 6.1 and 6.3 and puts C4's bullet in its wording with C2 (rule 3). **Changes accepted text**: rows 0 and 2 of 6.3, which restate ADR-0006 O6, and C4's bullet in 6.1. Under the accepted text `vertex --help` is of neither form, so C4's wording without C2 makes it a usage error, and status 0 means "the source passed the four phases", so status 2 is the only reading. It also changes the command, which as VTX-010 merged it gives status 2. Before acceptance it is not implemented, and no conformance fixture relies on it; VTX-024's second pull request implements it once it is accepted.
 
 **Question.** Should `--help`, `-h` and `--version` stay usage errors with status 2 in v0.1?
 
@@ -416,7 +416,7 @@ Same as implemented, since every line is already escaped this way, and no line g
 The paragraph adds no table row beginning with `` | ` ``. The test that holds the table of kinds equal to the compiler's list (`compiler/diagnostics/tests.rs`, `kinds_match_the_table_in_the_specification_file`) reads exactly those rows, so it is unaffected. No kind is added.
 
 ### C6 — The number of diagnostics (question 7)
-**Status:** Proposed. Second row: no specification text. Put forward by VTX-024. Fills a case inside O5 ("it may report more"), and changes the command, which as VTX-010 merged it writes every diagnostic of the failing phase. VTX-024's second pull request implements it once it is accepted.
+**Status:** Accepted on 2026-12-09 in pull request #50. Second row: no specification text. Put forward by VTX-024. Fills a case inside O5 ("it may report more"), and changes the command, which as VTX-010 merged it writes every diagnostic of the failing phase. VTX-024's second pull request implements it once it is accepted.
 
 C6 changes the command's behaviour, so it **waits for acceptance**: it is not implemented, and no conformance fixture relies on it, until it is accepted. That is the board's acceptance for this task at `3aab317`: "An answer that changes accepted text or the command's behaviour is neither implemented nor relied on by a conformance fixture until it is accepted". The board is the coordinator's own, later rule, and it governs.
 
@@ -481,7 +481,7 @@ Same as implemented.
 **Specification text.** None.
 
 ### C8 — An output path that is the source (question 9)
-**Status:** Proposed. First row, with a report to the owner, who may overrule it. Put forward by VTX-024, whose change adds its text to section 6.1, and the five texts it shares with C9 to sections 6.1 and 6.3. **Changes accepted text**: O1, "An existing file is replaced", and with it O2, row 2 of 6.3, which restates O6, and the sentence of 6.1 that restates O7. It also changes the command, which as VTX-010 merged it replaces the source. Before acceptance it is not implemented, and no conformance fixture relies on it; VTX-024's second pull request implements it once it is accepted.
+**Status:** Accepted on 2026-12-09 in pull request #50. First row, with a report to the owner, who may overrule it. Put forward by VTX-024, whose change adds its text to section 6.1, and the five texts it shares with C9 to sections 6.1 and 6.3. **Changes accepted text**: O1, "An existing file is replaced", and with it O2, row 2 of 6.3, which restates O6, and the sentence of 6.1 that restates O7. It also changes the command, which as VTX-010 merged it replaces the source. Before acceptance it is not implemented, and no conformance fixture relies on it; VTX-024's second pull request implements it once it is accepted.
 
 **Question.** Should `build` refuse an output path that names the source file?
 
@@ -546,7 +546,7 @@ C8's own text goes in section 6.1, as a new bullet directly after "- The output 
 > - `build` does not replace the source. If, when it looks just before the rename, the output path names the file the source was read from, the same device and inode after symbolic links are followed, it exits with status 2 after the four phases, and the source is as it was. This includes a hard link or a symbolic link to the source (C8).
 
 ### C9 — An existing output that is not a regular file (question 10)
-**Status:** Proposed. First row, with a report to the owner, who may overrule it. Put forward by VTX-024, whose change adds its text to section 6.1, and the five texts it shares with C8 to sections 6.1 and 6.3. **Changes accepted text**: O1, "An existing file is replaced", which the reviewer of VTX-010 read as covering a FIFO ("It is what O1 and O2 say"), and with it O2, row 2 of 6.3 (O6), and the sentence of 6.1 that restates O7. It also changes the command, which as VTX-010 merged it replaces whatever the output path names except a directory. Before acceptance it is not implemented, and no conformance fixture relies on it; VTX-024's second pull request implements it once it is accepted.
+**Status:** Accepted on 2026-12-09 in pull request #50. First row, with a report to the owner, who may overrule it. Put forward by VTX-024, whose change adds its text to section 6.1, and the five texts it shares with C8 to sections 6.1 and 6.3. **Changes accepted text**: O1, "An existing file is replaced", which the reviewer of VTX-010 read as covering a FIFO ("It is what O1 and O2 say"), and with it O2, row 2 of 6.3 (O6), and the sentence of 6.1 that restates O7. It also changes the command, which as VTX-010 merged it replaces whatever the output path names except a directory. Before acceptance it is not implemented, and no conformance fixture relies on it; VTX-024's second pull request implements it once it is accepted.
 
 **Question.** Should `build` refuse to replace an existing output that is not a regular file, such as a FIFO, a socket, a device node, or a symbolic link to one? What does that cost in a race between the check and the rename?
 
