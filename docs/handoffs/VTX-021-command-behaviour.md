@@ -11,7 +11,7 @@ Base SHA: `cc83e29` (`main`). Earlier commits on the branch:
 - `d7ed120`: the second revision.
 
 Head SHA: the commit that adds this revision. The coordinator records it in the board's `head_sha` of VTX-021.
-Status: third revision, answering the guardian's second report and the reviewer's second review on `d7ed120`. Both said the record may merge as Proposed. ADR-0010 is `Proposed`, and so is each of its answers.
+Status: done, merged as `9fa4443` with every answer Proposed. What follows in this line is the state at review: third revision, answering the guardian's second report and the reviewer's second review on `d7ed120`. Both said the record may merge as Proposed. ADR-0010 is `Proposed`, and so is each of its answers.
 
 ## Scope and acceptance criteria
 The board's acceptance, as the coordinator changed it at `3aab317`:
@@ -303,10 +303,14 @@ On pull request #41. The full disposition of each point is in the record under "
 No finding of the first reviews was wrong. R1's statement about GNU ld was imprecise, as its author's second review says: it holds only when standard output is a non-empty file. My correction of it in the second revision was wrong.
 
 ## Next ready tasks and blockers
-- **"Command behaviour of ADR-0010"** (proposed): C2, C6, C8 and C9, each only after it is accepted.
-- **If C3 and C4 are rejected** (proposed): make an operand that begins with `-` a path.
-- **"A limit on file size"** (proposed): decide and then implement the open question.
-- **VTX-011** depends on this task. It may follow proposed answers only where they fill an open case and are what the command does: C1, C4 except where it rests on C3, C5, C7, C10, C11 and C13 to C16 as far as fixtures apply. Fixtures for C2, C3, C8, C9 and C12, and for `build bad.vtx -o -out`, wait for acceptance.
+As the coordinator put them on the board after the merge:
+- **VTX-023:** the answers that are what the command already does (C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15, C16) are put forward for acceptance, with their specification text. Ready.
+- **VTX-024:** C2, C6, C8 and C9, each accepted first and only then implemented. Depends on VTX-023.
+- **VTX-025:** the open question of the file-size limit. Ready.
+- **VTX-011** (conformance) depends on VTX-023 and VTX-024.
+- **If C3 and C4 are not accepted:** an operand that begins with `-` has to become a path in the command. No task yet.
+
+After the merge: at `0560e71` the reviewer approved with three P4 suggestions, N1 to N3, and the guardian had no objection. The suggestions are deferred to the acceptance of the answers they concern: N3 in VTX-023, N1 and N2 in VTX-024.
 
 ## Owner approval if applicable
 None is required before acceptance. GOVERNANCE.md asks for a report to the owner of each first-row acceptance, which includes C2, C3, C8, C9 and C12; the owner may overrule it. `--version` waits for the versioning ADR that ROADMAP.md requires.

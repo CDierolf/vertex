@@ -282,9 +282,71 @@
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "ADR-0010 proposes an answer to each of the ten decisions and five gaps of the specification that the handoff of VTX-010 lists, and to the question of an existing output that is not a regular file (finding F2 of the review of pull request #39), saying for each what a user sees. It follows .claude/skills/vertex-rfc/SKILL.md: a specification guardian's report of what changes for a user, a reviewer agent's approval of the record, and a report to the owner, who may overrule it. Specification text is added only for answers that are accepted, in the same change as the acceptance. No behaviour of the command changes in this task: an answer that differs from what VTX-010 implemented names the task that changes the command. The task is done when ADR-0010 has merged with an answer to each question, Proposed or Accepted. Work that depends on this task may follow a Proposed answer, if its handoff says so, only where the answer fills a case the accepted specification does not decide and is what the command already does. An answer that changes accepted text or the command's behaviour is neither implemented nor relied on by a conformance fixture until it is accepted; the record says which answers those are.",
-      "status": "in_progress",
+      "status": "done",
       "base_sha": "cc83e29",
       "branch": "docs/adr-0010-command-behaviour",
+      "head_sha": "0560e71",
+      "review": "Claude specification guardian agent and Claude reviewer agent: same-vendor agent reviews of pull request #41, not independent ones. The record merged with every answer Proposed; nothing is accepted by it. At 9e47f0e: the guardian had no objection to merging the record as Proposed once it no longer let answers that change accepted text be implemented while only proposed, and reported that C2, C3, C8 and C9 change accepted text and need the first row of the procedure; it also found that the command on main exits 2 for build bad.vtx -o -out where check bad.vtx exits 1, against O7 as written, which C3 and C4 accepted together would resolve (the coordinator reproduced it). The reviewer requested changes: R1, P2, C9 judged a symbolic link by the link while GNU ld and rust-lld go by what it names; R2 to R6, P3, texts of C1, C2 and C4 that contradict each other, C6's closing line missing from C5, a follow-up naming tests that do not exist and missing the one a cap breaks, C13's reason not covering standard output, C12's text wider than its question; R7, P4, small inaccuracies. All taken in d7ed120, with the board's acceptance tightened in 3aab317 so that no answer that changes accepted text or the command's behaviour is implemented or relied on by a fixture before it is accepted. At d7ed120: the guardian had no objection to merging as Proposed and asked for corrections before acceptance (two texts that did not apply cleanly in some orders of acceptance; C8 against C9 on a link to the source; a link to a directory and a link that cannot be examined under C9; C12 narrows ADR-0009 Z4 and so changes accepted text); the reviewer approved with suggestions that did not block (S1, P3, the corrected statements about GNU ld were themselves wrong: ld goes by the size of what the output names; S2, P3, C8 against C9; S3, P4). All taken in 0560e71. At 0560e71, the merged head: the guardian had no objection to merging as Proposed, having applied the texts in all 512 subsets in both orders; the reviewer approved, having applied them in all 986,409 orders of acceptance with the same result in each and rerun the traces of ld, rustc and the command. Three P4 suggestions of that review are deferred to the acceptance of the answers they concern and are named in the acceptance of VTX-023 (N3, the placement instruction of C1) and VTX-024 (N1 and N2, C9's wording for a link that cannot be examined). An open question of the record, a file-size limit under which build is killed by SIGXFSZ and leaves its temporary file, is VTX-025. orchestration/checks.sh at 0560e71: the coordinator's first run failed one of the compiler's 395 unit tests and did not keep its name, and the coordinator pushed before reading that line; its second run passed all six checks. The reviewer's first run failed in codegen::elf::tests::native_smoke_returns_120 with 'Text file busy', in a file the change does not touch, and its second passed: that failure is VTX-022. CI passed both jobs on 0560e71 (run 48433983091). Merged by the coordinator session as 9fa4443 under the owner's rule of 2026-12-09. The coordinator reports that it told the owner of the proposed answers, and of the four that would change the command, in its session on 2026-12-09.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-023",
+      "title": "ADR-0010: accept the answers that describe the command as it is",
+      "depends_on": [
+        "VTX-021"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0010-command-behaviour.md",
+        "docs/specification/language-v0.1.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "The answers of ADR-0010 that are what the command already does, C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16, are put forward for acceptance, each as the row of .claude/skills/vertex-rfc/SKILL.md it falls under: C3 and C12 change accepted text and need the first row (a specification guardian's report of what changes for a user, a reviewer agent's approval, a report to the owner, who may overrule). For each answer accepted, its status line in the record says Accepted and the specification gains exactly the text the record quotes, by the record's rules for applying the texts, in the same change; an answer that is not accepted stays Proposed and says why. The reviewer's suggestion N3 on pull request #41 (the placement instruction of C1) is made. No behaviour of the command changes. Afterwards the specification and the command agree on build bad.vtx -o -out against check bad.vtx.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-024",
+      "title": "ADR-0010: the four answers that change the command",
+      "depends_on": [
+        "VTX-023"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0010-command-behaviour.md",
+        "docs/specification/language-v0.1.md",
+        "tools/cli/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "C2 (--help and -h), C6 (a cap of 100 diagnostics), C8 (an output that is the source) and C9 (an existing output that is not a regular file, or a link to one) of ADR-0010. First, each is put forward for acceptance as the row of .claude/skills/vertex-rfc/SKILL.md it falls under (C2, C8 and C9 the first row; C6 the second), with the reviewer's suggestions N1 and N2 on pull request #41 made in C9's text, and the owner is told and may overrule; the specification gains the quoted text of each accepted answer in the same change. Only then is each accepted answer implemented in tools/cli/, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it. An answer that is not accepted is not implemented.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-025",
+      "title": "A file-size limit kills build and leaves its temporary file",
+      "depends_on": [
+        "VTX-021"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0010-command-behaviour.md",
+        "docs/specification/language-v0.1.md",
+        "tools/cli/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "The open question of ADR-0010: under a file-size limit (ulimit -f) build is killed by SIGXFSZ, status 153 from a shell, and leaves its temporary file in the destination directory; the output path is unchanged. The record gains a proposed answer with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md; the command changes only after the answer is accepted, tests first.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
       "head_sha": null,
       "review": null,
       "blocker": null
@@ -294,7 +356,9 @@
       "title": "End-to-end conformance and review",
       "depends_on": [
         "VTX-010",
-        "VTX-021"
+        "VTX-021",
+        "VTX-023",
+        "VTX-024"
       ],
       "allowed_paths": [
         "tests/conformance/",
