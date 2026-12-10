@@ -1,31 +1,34 @@
 # ADR-0011 — A limit on file size: what `vertex` does when a write would pass it
 Status: by answer. Each answer has its own status line, so that they can be accepted one by one. X1 and X2 of the revision reviewed at `1087ea8` are withdrawn (see "Review"). Their letters are not reused, and the answers are now X3 to X6.
-- X3 and X4 were proposed in pull request #56, which merged with every answer Proposed. VTX-025 puts them forward for acceptance in a pull request of their own, after #56 (see "Decision evidence"). X4 is accepted only with X3. Each has its own line:
-  - X3, one function, in a crate of its own, may use `unsafe`: Accepted on 2026-12-10, in the pull request that "Decision evidence" names.
-  - X4, the command ignores SIGXFSZ: Accepted on 2026-12-10, together with X3, in the same pull request.
+- X3 and X4 were proposed in pull request #56, which merged with every answer Proposed. VTX-025 puts them forward for acceptance in a pull request of their own, #57, after #56 (see "Decision evidence"). X4 is accepted only with X3. Each has its own line:
+  - X3, one function, in a crate of its own, may use `unsafe`: Accepted on 2026-12-10 in pull request #57.
+  - X4, the command ignores SIGXFSZ: Accepted on 2026-12-10 in pull request #57, together with X3.
 - X5 and X6 are not taken, since X3 is accepted. They stay in this record, unchanged, as the fallback if the owner overrules X3, and are put forward for acceptance only then:
   - X5, what the specification says if X3 is refused: Proposed, for that case only.
   - X6, what the command does if X3 is refused: Proposed, for that case only.
 
-Date: 2026-12-10. Proposed, and revised five times the same day: before review, to weigh option (g); after the reviews of `1087ea8`; after the reviews of `2b1ce59`, which changed X3's form and what the record says the project can claim about `unsafe`; at the coordinator's request before those reviewers saw `bbc4cba`, which changed X3's form to (iii); and after the reviews of `69c8895`, which narrowed what the record claims about `unsafe` to what a tripwire gives, and took X3 back to form (i) on the merits (see "Review"). Merged as Proposed the same day, in pull request #56, as `53d7d6b`. X3 and X4 put forward for acceptance the same day by VTX-025, their lines above saying whether and when they were accepted.
+Date: 2026-12-10. Proposed, and revised five times the same day: before review, to weigh option (g); after the reviews of `1087ea8`; after the reviews of `2b1ce59`, which changed X3's form and what the record says the project can claim about `unsafe`; at the coordinator's request before those reviewers saw `bbc4cba`, which changed X3's form to (iii); and after the reviews of `69c8895`, which narrowed what the record claims about `unsafe` to what a tripwire gives, and took X3 back to form (i) on the merits (see "Review"). Merged as Proposed the same day, in pull request #56, as `53d7d6b`. X3 and X4 put forward for acceptance the same day by VTX-025, in pull request #57, and revised the same day after the reports on `e85f2f1`, their lines above saying whether and when they were accepted.
 Authors: Claude (Claude Code; implementer agent; task VTX-025)
 Reviewers: a Claude specification guardian agent and a Claude reviewer agent. Both are same-vendor agent reviews, not independent ones.
 - At `1087ea8`, `2b1ce59` and `69c8895`: what each found, and what each revision changed for it, is under "Review".
 - At `192061e`, on pull request #56, which merged as `53d7d6b` with every answer Proposed: the guardian found the change routine and had no objection to merging as Proposed, with M2 to M5 and three requirements on L4 as conditions on X3's acceptance; the reviewer approved with nonblocking suggestions, M1 to M3 on the record and I1 to I3 for the implementing step. The revision that puts X3 and X4 forward makes each of them (see "Review").
+- At `e85f2f1`, on pull request #57, which puts X3 and X4 forward: the guardian found that X3 may be accepted at a head that fixes C1 to C3, text only, with no change of substance, and X4 right as written, with conditions on the later steps; the reviewer approved with nonblocking suggestions, N1 to N6. The revision after it makes each of them (see "Review").
 - The revision that says X3 and X4 are accepted merges only with the guardian's report and the reviewer agent's approval of its exact head, on that pull request.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
 - X3 relaxes the project's rule against `unsafe` for one function, in a crate of its own, and adds rules for the workspace's sources that bind other tasks' modules (see "Amendments"). It leaves the language's meaning alone. It is the first row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The guardian of `2b1ce59` holds that row required, since the ban is a boundary around code that reads untrusted input, and that X3 is the coordinator's to accept with the owner told, not the owner's alone. The rule is also written in two files of the harness, outside this task's paths; that guardian finds changing them is not a change of governance (see "Follow-up" 5). The guardian of `192061e` finds the check's rules for the whole workspace a first-row decision with the owner told, with no RFC of their own needed (its M3).
 - X4 adds no specification text. Under either reading of what the accepted text says for `build` and `--help`, the outcome X4 produces is the accepted one, and for standard error it is what C13 requires. It is the second row: a specification guardian's verdict that it leaves the meaning alone, and a reviewer agent's approval. It is accepted only with X3.
 - X5 adds specification text, qualifies every status of sections 6.1 and 6.3, and withdraws C13's guarantee under a limit on file size. It is the first row, with a report to the owner, who may overrule it. It is put forward only for the case that X3 is refused, which, with X3 accepted, means overruled by the owner.
 - X6 adds no specification text beyond X5's. It is the second row, and is put forward only with X5.
+- The first-row answers, X3 and X5, stay in this record by the coordinator's decision. The procedure is the same as for a separate RFC.
+- The guardian of `e85f2f1` finds that the two harness lines that state the rule are not governance. They are not the charter, which is `AGENTS.md` (`CLAUDE.md` line 3), nor the review protocol, which is `CODE_REVIEW.md`. Under `.claude/README.md` line 72 ("A change here is a pull request like any other, with a reviewer's verdict"), changing them is the coordinator's, by a reviewed pull request ("Follow-up" 5).
 
 Decision evidence (PR and reviewed SHA):
 - The record as proposed: pull request #56, with both agents' reports on `1087ea8`, `2b1ce59`, `69c8895` and `192061e`. It merged as `53d7d6b`, the squash of `192061e`.
-- The acceptance of X3 and X4, put forward by VTX-025 after pull request #56 merged: pull request #57, with the guardian's report and the reviewer agent's approval of the head that says Accepted. X3's and X4's lines in the header and their status lines say whether each was accepted.
+- The acceptance of X3 and X4, put forward by VTX-025 after pull request #56 merged: pull request #57, with both agents' reports on `e85f2f1` and on the head that merges. X3's and X4's lines in the header and their status lines say whether each was accepted.
 - Any code is a later pull request ("Follow-up").
 
 Supersedes: none. Once accepted, and not before:
-- X3 amends VTX-003's decision 3, under which the workspace forbids `unsafe`, for one new crate, and qualifies ADR-0010's requirement 6 ("as the compiler must be").
+- X3 amends VTX-003's decision 3, under which the workspace forbids `unsafe`, for one new crate, and qualifies ADR-0010's requirement 6 ("as the compiler must be"). It also adds a third package, for its lint table and not for an interface, which `docs/architecture/compiler.md` does not foresee ("split crates only when interfaces justify it"; see "Amendments").
 - X4 makes this command give the accepted statuses under either reading of ADR-0010's open question "a limit on file size". It does not choose a reading for any other compiler.
 - X5 would amend ADR-0010 C2, C4, C8, C9, C13, C17 and C18, ADR-0006 O6 and O7, and ADR-0009 Z4 (see "Amendments").
 
@@ -212,7 +215,7 @@ That is section 5.2 and code generation, outside VTX-025's paths. The coordinato
 1. **O2 holds in every case.** The output path names what it named before or the complete executable. It already does, and every option must keep it.
 2. **No status 0 or 1 for an output or usage not completely written. For standard error, the status describes the source**, as C13 says today.
 3. **The command is built with the standard library alone. `unsafe` is forbidden** by the rule set out above.
-   - (a1) needs one exception to that rule. Only X3 can grant it, and this record does not treat it as granted. Every other option is weighed without it.
+   - (a1) needs one exception to that rule. Only X3 can grant it. The options below were weighed without assuming it, and every other option without it. X3 grants it, accepted in pull request #57.
    - Whatever form the exception takes, the record says what the project can and cannot claim about `unsafe` afterwards, and compares it with what is true today.
    - No external crate is used by any option.
    - Linux x86-64 is the only target (section 6.2: "On Linux, the only target of this version").
@@ -308,7 +311,7 @@ and `fn main() -> ExitCode { vertex_xfsz::ignore_file_size_signal(); … }`, bef
 **Why it is sound.**
 - **The declaration matches the C function.** C's `sighandler_t signal(int, sighandler_t)` takes and returns a pointer-sized handler. The `libc` crate, 0.2.191 in the local registry, declares it as `pub fn signal(signum: c_int, handler: sighandler_t) -> sighandler_t` with `pub type sighandler_t = size_t`, and `SIG_IGN` as `1`. `usize` is `size_t` on Linux x86-64.
 - **No code of ours runs in a signal context.** The arguments are constants. `SIG_IGN` installs no handler, no memory is passed or returned, and the result is an integer that is discarded.
-- **It runs while the process has one thread, and before any write.** POSIX leaves `signal`'s effect in a process with several threads unspecified. The Rust runtime starts no thread before `main`, and `vertex_cli::run` starts the worker thread later. Nothing is written before `main`.
+- **It runs while the process has one thread, and before any write.** POSIX leaves `signal`'s effect in a process with several threads unspecified. The Rust runtime starts no thread before `main`, and `vertex_cli::run` starts the worker thread later. Nothing is written before `main`. This holds only while the call is the first thing `main` does. In form (iii) the pin of all of `main.rs` kept it there. In form (i) nothing in the crate pins it, so test 16 checks it ("Follow-up" 2; the reviewer of `e85f2f1`'s N4).
 - **It cannot fail.** For a valid signal number other than SIGKILL and SIGSTOP, `signal` does not return `SIG_ERR`. If it did, the command would be as it is today.
 - **It links nothing new.** Today's binary already imports `signal@GLIBC_2.2.5` and `sigaction@GLIBC_2.2.5` (`nm -D`): the standard library calls `signal` for SIGPIPE. The binary with (a1) has the same 81 undefined dynamic symbols as today's.
 - **What it changes besides the writes.**
@@ -388,6 +391,7 @@ So the exception is pinned by a test in `tools/cli/tests/`. It reads every `.rs`
   - Doctests holding an `unsafe` block, each of which `cargo test --doc` compiled and passed:
     - a06, a `~~~` fence;
     - a07, an indented code block;
+    - a07b, the reviewer of `e85f2f1`'s: an indented code block in a `///` comment with no space after the marker (`///    let _ = unsafe { … };`). fmt, clippy and rustdoc with `-D warnings` pass it, and `cargo test --doc` runs it. A reading that strips one space from each line catches a07 and not a07b;
     - a08, `#[cfg_attr(all(), doc = "…")]` holding a fence;
     - a09, a plain fence in one item's documentation, after another item left a `text` fence unclosed.
   - a10 and a11, `tools/cli/.cargo/config.toml` with `--cap-lints=allow` or `--force-warn unsafe_code`, which Cargo applies when it runs from `tools/cli/`. The stand-in looks only at the root, and fails these only through the stray block's `unsafe` keyword.
@@ -399,6 +403,9 @@ So the exception is pinned by a test in `tools/cli/tests/`. It reads every `.rs`
   - `asm` and `include` are refused in any position, as ordinary names too. A module, function, variable or field with either name fails the test. Names that only contain them, such as `asm_text` or `include_paths`, are other identifiers and pass. `asm` is a natural module name inside VTX-028's paths (`compiler/codegen/x86_64/`).
   - `doc` is refused in every attribute, so `#[doc(hidden)]` and `#[doc(alias = "…")]` are refused along with the forms that carry text.
   - `macro_export` refuses every exported macro, and `path` every `#[path]` module.
+  - Item 4 refuses every code fence in a doc comment not tagged `text`, not only those rustdoc compiles. rustdoc compiles none of ```` ```sh ````, ```` ```toml ```` or ```` ```ignore ```` (the reviewer of `e85f2f1`, checked), and the test refuses all three (its N3).
+  - Item 2 counts the identifier `unsafe_code`, so a redundant `#![forbid(unsafe_code)]` anywhere in the workspace, which would only repeat the table, is refused (the guardian of `e85f2f1`'s C3).
+  - Item 3 refuses a manifest with a lint table of its own, so no package but `vertex-xfsz` can set a lint the workspace does not.
   - A later task that needs any of these must change the test, which is in `tools/cli/tests/`. So that task's `allowed_paths` must include the test file, and the change is reviewed. VTX-028's paths do not include it.
   - Implementers must be told of these rules before they write code, not only of the exception ("Follow-up" 5).
 - **Whether to narrow a rule now.** I narrow none. Weighed:
@@ -427,7 +434,7 @@ So the exception is pinned by a test in `tools/cli/tests/`. It reads every `.rs`
 **So, with X3 in form (i) and the check, the project can claim, and no more:**
 - every crate of the workspace except `vertex-xfsz` takes the workspace's `forbid`, which the compiler applies on every build to `unsafe` written in that crate's own code, as today;
 - `vertex-xfsz` holds one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)` with constant arguments, and nothing else, and any change to its text fails the test;
-- any of the spellings the check lists, added anywhere in the workspace's sources, fails the test. X4's code does not merge until the Rust test fails every probe that "Follow-up" 2 lists (test 16), unless this claim is narrowed, in the same reviewed change, to leave out each probe the test passes (the guardian of `192061e`'s M2).
+- any of the spellings the check lists, added anywhere in the workspace's sources, fails the test. X4's code does not merge while the Rust test passes a probe that this record lists ("Follow-up" 2, test 16; the guardian of `192061e`'s M2). Narrowing this claim, or items 1 to 4, would be an amendment of a first-row answer, with a guardian's report (the reviewer of `e85f2f1`'s N1).
 
 Each is a tripwire against an addition that nobody meant or nobody read.
 
@@ -659,11 +666,12 @@ So X3 makes the honest statement smaller by one crate and one call, which the te
   Both differences are small: each is caught before merging, by the test that `orchestration/checks.sh` and CI run. But in each, (i) has the compiler where (iii) has the test.
 - **Performance: no difference.**
 - **Developer experience: (i) is better.** In (iii), every new test file must open with the attribute, and every edit to `main.rs` changes the test's copy of it. In (i), neither is needed: `main.rs` is free, and `vertex-xfsz` is pinned instead.
+  - That freedom has one cost, which (iii) did not have. Nothing then pins the call as the first thing in `main`, and the soundness of the call depends on that position ("Why it is sound": one thread, no write before it). (iii)'s pin of all of `main.rs` kept it there. In (i), test 16 must check that `main` begins with the call (the reviewer of `e85f2f1`'s N4). With that check, (i) is no weaker there.
 - **Reliability and maintainability: (i) costs a package**, two files and five lines of `Cargo.lock`. (iii) costs sixteen attribute lines, and an item of the check (item 5) whose first version had a hole, the attribute moved into a module. Neither is clearly smaller.
 - **Independence: no difference.** Neither adds an outside dependency: `vertex-xfsz` is a path dependency inside the workspace.
 - **Doctests are outside every form's `forbid`**, as they are outside today's. The test refuses the spellings of item 4 in every form.
 
-(i) is stronger on the first pillar and no weaker on any other. Its cost is a package, five lines of `Cargo.lock` and a reviewed pull request that changes the task's paths. A cost of process or size does not outweigh a difference in the first pillar ("never knowingly sacrifice security or correctness for speed or convenience"). So X3 takes (i).
+(i) is stronger on the first pillar and no weaker on any other, given test 16's check on the start of `main`. Its cost is a package, five lines of `Cargo.lock` and a reviewed pull request that changes the task's paths. The package is a split that `docs/architecture/compiler.md` does not foresee ("Amendments"). A cost of process or size does not outweigh a difference in the first pillar ("never knowingly sacrifice security or correctness for speed or convenience"). So X3 takes (i).
 
 **The coordinator's reading**, which they gave as a reading and not an instruction, was that (g) has lost its case: it needs a handshake and specification text to do what (f) does without either, and (a1), if permitted, makes X1 unnecessary and closes every case. On the evidence above I agree about (g) and (a1).
 - I differ on one point. (f) does not do all that (g) does: it misses the two races, and it can refuse a write that fits.
@@ -673,7 +681,7 @@ So X3 makes the honest statement smaller by one crate and one call, which the te
 Each is weighed as above. The specification text, where there is any, is quoted exactly as it would be applied in the commit that accepts it.
 
 ### X3 — One function, in a crate of its own, may use `unsafe`
-**Status:** Accepted on 2026-12-10, in the pull request that "Decision evidence" names, by the coordinator, on the guardian's report and the reviewer agent's approval of that pull request's head. First row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The coordinator accepts it, and tells the owner after the merge ("What the owner is told at acceptance", below); it is not reserved to the owner. If the owner overrules it, neither X3 nor X4 is implemented, and X5 and X6 are put forward instead. Proposed by VTX-025 in pull request #56, and put forward for acceptance by VTX-025 after that merged. It is not yet implemented ("Follow-up"). Its form has been revised three times:
+**Status:** Accepted on 2026-12-10 in pull request #57, by the coordinator, on the guardian's report and the reviewer agent's approval of that pull request's head. First row: a specification guardian's report, a reviewer agent's approval, and a report to the owner, who may overrule it. The coordinator accepts it, and tells the owner after the merge ("What the owner is told at acceptance", below); it is not reserved to the owner. If the owner overrules it, X5 and X6 are put forward instead, and what that costs depends on when (the guardian of `e85f2f1`'s C1). Before step (b) of "Follow-up" merges, nothing written is undone. After (b), the harness's two lines and the root `Cargo.toml`'s comment are put back. After (c), the crate `vertex-xfsz`, the call in `main`, the test and the five lines of `Cargo.lock` are removed as well. Each is done in a reviewed change before X5 and X6 are put forward. Proposed by VTX-025 in pull request #56, and put forward for acceptance by VTX-025 after that merged. It is not yet implemented ("Follow-up"). Its form has been revised three times:
 - after the reviews of `2b1ce59`, from the command's own lint table, form (ii), to a crate of its own, form (i);
 - at the coordinator's request, before those reviewers saw `bbc4cba`, from (i) to form (iii);
 - after the reviews of `69c8895`, back to (i), weighed on the merits alone ("Which form").
@@ -700,7 +708,7 @@ Any other `unsafe` needs a decision of its own.
   - a list of spellings that the test refuses anywhere in the sources.
 - **It cannot claim** that the sources hold no other `unsafe`, nor that `forbid` or the test stands against a deliberate route, which is review's to stop. It cannot claim anything about build flags given outside the repository, which in form (i) is no worse than today.
 
-**What the owner is told at acceptance.** This is the guardian of `69c8895`'s eleven points, corrected for form (i) and for the narrowed claim, with the guardian of `192061e`'s changes to points 8 to 10 and its points 12 and 13:
+**What the owner is told at acceptance.** This is the guardian of `69c8895`'s eleven points, corrected for form (i) and for the narrowed claim, with the guardian of `192061e`'s changes to points 8 to 10 and its points 12 and 13, and the guardian of `e85f2f1`'s additions to points 3 and 7 and its points 14 and 15:
 1. **The call.** X3 permits one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)`, in a crate of its own, `vertex-xfsz`, called first in `main` of the `vertex` command.
    - That crate is at `deny`, and a test pins its whole text.
    - The compiler crate, the command's library and its binary keep `forbid` through the workspace's table.
@@ -709,30 +717,49 @@ Any other `unsafe` needs a decision of its own.
    - C13's guarantee is withdrawn under a limit on file size;
    - every status of sections 6.1 and 6.3 is qualified;
    - the command re-executes itself through `/bin/sh` when a limit is set, with residual cases.
+
+   What else overruling costs depends on when:
+   - before step (b) of "Follow-up" merges, nothing written is undone;
+   - after (b), the harness's two lines and the root `Cargo.toml`'s comment are put back;
+   - after (c), the crate `vertex-xfsz`, the call in `main`, the test and the five lines of `Cargo.lock` are removed as well.
+
+   Each is done in a reviewed change before X5 and X6 are put forward.
 4. **The declaration is written in the repository** rather than taken from the `libc` crate, against the letter of `PILLARS.md` line 17 ("Prefer audited dependencies over unsafe reinvention"). The crate's `signal` is itself `unsafe` to call, so the crate would not remove the exception. It would be the first external crate, and it runs a build script.
 5. **It is a precedent.** ADR-0010 left C2's closed standard output open for the same reason, the absence of `unsafe`, and a later case may ask for the same.
 6. **The claims, narrowed.** `forbid` and the test are tripwires against an addition that nobody meant or nobody read, not a proof that the sources hold no other `unsafe`. What stands against a deliberate route is review.
    - `forbid` was no more than that before X3. Another crate's macro, an alias of `global_asm!` (a01, which passes fmt, clippy and rustdoc on today's lint tables), doctests and `--cap-lints` all get past it today.
-7. **The form.** (i) was taken over (iii) on the first pillar. In (iii), new crate roots of the command and `--force-warn` rest on the test rather than the compiler. (i) needs a reviewed pull request that adds `Cargo.lock` to the task's paths.
-8. **New rules for the whole workspace**, other tasks' modules included ("Amendments"). The test refuses, in every Rust source and manifest of the repository:
-   - the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export`, in any position;
-   - `path` and `doc` in any attribute, `cfg_attr` included, and block doc comments;
-   - a doctest that compiles, a build script, a proc-macro crate, a manifest that does not take the workspace's lints, and Cargo configuration anywhere in the repository.
+7. **The form.** (i) was taken over (iii) on the first pillar. In (iii), new crate roots of the command and `--force-warn` rest on the test rather than the compiler. (i) needs a reviewed pull request that adds `Cargo.lock` to the task's paths, and test 16 must check that `main` begins with the call, which (iii)'s pin of `main.rs` gave.
+   - (i) adds a third package to the workspace. `docs/architecture/compiler.md` line 3 says: "Rust bootstrap can be a workspace with compiler library and CLI; split crates only when interfaces justify it." The split here is not for an interface, which is one function. It is for the lint table, which Cargo sets for a whole package, so the exception needs a package of its own ("Three forms"; "Amendments").
+8. **New rules for the whole workspace**, other tasks' modules included. These are items 2 to 4 of the check under (a1), as the Amendments row states them. In every Rust source and manifest of the repository:
+   - in Rust sources, outside comments and literals, the keyword `unsafe` and the identifier `unsafe_code` occur only in the exception;
+   - the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too;
+   - `path` and `doc` occur in no attribute, `cfg_attr` included;
+   - every manifest except the exception's takes `[lints] workspace = true`, the exception's lint table is the workspace's with `unsafe_code = "deny"`, and the root keeps `unsafe_code = "forbid"`;
+   - no manifest declares a build script or a proc-macro crate, no package has a `build.rs` at its root, and there is no `.cargo/config.toml` or `.cargo/config` anywhere in the repository;
+   - every code fence in a doc comment is tagged `text`, there is no indented code block as CommonMark reads one, and there is no block doc comment.
 
    What they cost:
    - `asm` and `include` are refused even as ordinary names. `asm` is a natural module name inside VTX-028's paths (`compiler/codegen/x86_64/`).
    - `doc` in any attribute refuses `#[doc(hidden)]`.
+   - A code fence tagged `sh`, `toml` or `ignore`, which rustdoc does not compile, is refused.
+   - A redundant `#![forbid(unsafe_code)]` anywhere in the workspace is refused.
+   - No package but `vertex-xfsz` can have a lint table of its own.
    - A later task that needs any of them must change the test, so it needs the test file in its `allowed_paths`, and a reviewed change. VTX-028's paths do not include it.
    - A decision that takes ADR-0010 C2's option (c), a `--version` line, and prints the git revision in it would need a build script, which the test refuses.
 
    No rule is narrowed. Narrowing `include` to its invocations and `use` declarations misses a route that passes today's compiler (a13, under (a1)).
-9. **The safeguard is so far a stand-in.** The Rust test comes with the implementation, and must fail on the probes "Follow-up" 2 lists. X4's code does not merge until the Rust test fails every one of them, unless the claim on spellings under (a1) is narrowed, in the same reviewed change, to leave out each probe it passes (the guardian of `192061e`'s M2).
+9. **The safeguard is so far a stand-in.** The Rust test comes with the implementation, and must fail on the probes "Follow-up" 2 lists. X4's code does not merge while the Rust test passes any of them (the guardian of `192061e`'s M2). Narrowing what X3 promises instead would be an amendment of this first-row answer, with a guardian's report (the reviewer of `e85f2f1`'s N1).
 10. **The coordinator's follow-up pull requests**, in this order ("Follow-up"):
-    - (a) after the owner is told, the one that adds `Cargo.lock` to the task's paths ("Follow-up" 1);
+    - (a) after the owner is told, by a report posted on pull request #57, the one that adds `Cargo.lock` to the task's paths, which cites that report ("Follow-up" 1);
     - (b) the harness's two statements of the rule, which also brief implementers on the rules of point 8, not only on the exception, and the root `Cargo.toml`'s comment, which is made ("Follow-up" 5 and 6). It merges before any implementer is briefed for X4.
 11. **The reviews.** It rests on same-vendor agent reviews only.
 12. **Requirement 4 is knowingly not met in the specification's text** (X4). With X4, the text leaves ADR-0010's open question open for every compiler other than this one, and does not say so. Nothing is open for a user of v0.1, and no VTX-011 fixture may assume either reading for compilers in general ("Follow-up" 4).
 13. **X4 applies to the whole process.** A `kill -XFSZ` from another process is ignored, and any child the command later starts would inherit the ignored signal. The command starts none today. No text governs either.
+14. **What can be refused on its own**, without refusing X3:
+    - **the form.** X3 then falls back to form (iii), which the coordinator weighs again, with what it gives up stated in "Which form";
+    - **the check's rules for the whole workspace** (point 8). The pin of `vertex-xfsz`'s text would remain, and the claim on spellings under (a1) would be narrowed to match, as an amendment of X3;
+    - **the hand-written declaration.** The `libc` crate's declaration of `signal` would replace it. The call stays `unsafe`, and the workspace gains its first external crate, with a build script (point 4).
+15. **What X3 and X4 buy.** C13's guarantee is kept under a limit on file size, every case found gets the accepted status, and `build` leaves no temporary file behind when a write passes the limit.
 
 **What would change it:**
 - the owner's overruling;
@@ -741,7 +768,7 @@ Any other `unsafe` needs a decision of its own.
 - evidence that the call is unsound on the target.
 
 ### X4 — The command ignores SIGXFSZ
-**Status:** Accepted on 2026-12-10, together with X3, in the pull request that "Decision evidence" names, by the coordinator, on the guardian's verdict and the reviewer agent's approval of that pull request's head. Second row: no specification text. The accepted text already says what follows from a write that fails and is reported: row 2 and the last sentence of section 6.3 for the output, C2 for the usage, C13 for standard error. X4 makes the command conform to it. Proposed by VTX-025 in pull request #56, and put forward for acceptance by VTX-025 after that merged. It is accepted knowing that requirement 4 stays unmet in the specification's text for every compiler other than this one (below). It changes the command, so under the board's acceptance it is not implemented before it is accepted, and no conformance fixture relies on it. It is not yet implemented: "Follow-up" (c) does that, tests first. If the owner overrules X3, X4 falls with it.
+**Status:** Accepted on 2026-12-10 in pull request #57, together with X3, by the coordinator, on the guardian's verdict and the reviewer agent's approval of that pull request's head. Second row: no specification text. The accepted text already says what follows from a write that fails and is reported: row 2 and the last sentence of section 6.3 for the output, C2 for the usage, C13 for standard error. X4 makes the command conform to it. Proposed by VTX-025 in pull request #56, and put forward for acceptance by VTX-025 after that merged. It is accepted knowing that requirement 4 stays unmet in the specification's text for every compiler other than this one (below). It changes the command, so under the board's acceptance it is not implemented before it is accepted, and no conformance fixture relies on it. It is not yet implemented: "Follow-up" (c) does that, tests first. If the owner overrules X3, X4 falls with it.
 
 **Question.** Should the command keep SIGXFSZ from ending it, and how?
 
@@ -904,20 +931,25 @@ The statement for VTX-011 is (d)'s, with those two sentences added.
 Under the board's acceptance of VTX-025, the record merged as Proposed, in pull request #56. Then its acceptance merges, before any code is written: the pull request that puts X3 and X4 forward ("Decision evidence"). Then the command changes, tests first.
 
 **After the acceptance of X3 and X4, in this order.** No implementer is briefed for X4 until (b) has merged, and no code for X4 is written until (a) and (b) have merged.
-- **(a) The owner, then the paths.** The coordinator tells the owner of X3 and X4 (the list under X3). Then it opens a reviewed pull request of its own that adds `Cargo.lock` to VTX-025's `allowed_paths` (item 1 below). `.claude/skills/vertex-next/SKILL.md` asks for that before the code, and the coordinator has said it will make no change to this task's paths without telling the owner first.
-- **(b) The harness and the root `Cargo.toml`.** The coordinator's reviewed pull request changes the harness's two statements of the rule, so that they state the exception and brief implementers on the check's rules for the whole workspace, and adds the root `Cargo.toml`'s comment (items 5 and 6). It merges before any implementer is briefed for X4.
-- **(c) The implementing step**, VTX-025, in `tools/cli/` and `Cargo.lock`, tests first (item 2). Its tests are written first and each is shown to fail without the change. X4's code does not merge until the Rust test fails every probe of test 16, unless the claim on spellings under (a1) is narrowed in the same reviewed change.
+- **(a) The owner, then the paths.** The coordinator tells the owner of X3 and X4 (the list under X3), in a report posted in the repository, on pull request #57, before the next pull request opens. Then it opens a reviewed pull request of its own that adds `Cargo.lock` to VTX-025's `allowed_paths`, and that pull request cites the report (item 1 below; the guardian of `e85f2f1`). `.claude/skills/vertex-next/SKILL.md` asks for that before the code, and the coordinator has said it will make no change to this task's paths without telling the owner first.
+- **(b) The harness and the root `Cargo.toml`.** The coordinator's reviewed pull request changes the harness's two statements of the rule, so that they state the exception and brief implementers on every one of the check's rules for the whole workspace, the rule on manifests included, as the Amendments row states them. It also adds the root `Cargo.toml`'s comment (items 5 and 6). The header of the root `Cargo.toml` says "Two packages" (its line 3). That stops being true when `vertex-xfsz` lands in step (c), and the coordinator makes it true then, since the root `Cargo.toml` is outside VTX-025's paths (the guardian of `e85f2f1`). This pull request merges before any implementer is briefed for X4.
+- **(c) The implementing step**, VTX-025, in `tools/cli/` and `Cargo.lock`, tests first (item 2). Its tests are written first, and each is shown to fail without the change, except the guards item 2 names. X4's code does not merge while the Rust test passes a probe that test 16 lists. Narrowing what X3 promises instead would be an amendment of a first-row answer, with a guardian's report (the reviewer of `e85f2f1`'s N1).
 
-If the owner overrules X3, none of (a) to (c) happens: X3 and X4 are not implemented, and X5 and X6 are put forward instead (item 1).
+If the owner overrules X3, X3 and X4 are not implemented, and X5 and X6 are put forward instead (item 1). What that costs depends on when (the guardian of `e85f2f1`'s C1):
+- before (b) merges, nothing written is undone;
+- after (b), the harness's two lines and the root `Cargo.toml`'s comment are put back;
+- after (c), the crate `vertex-xfsz`, the call in `main`, the test and the five lines of `Cargo.lock` are removed as well.
+
+Each is done in a reviewed change before X5 and X6 are put forward.
 
 **1. The acceptance** (VTX-025): one pull request.
 - With X3 accepted, it has X3 and X4, and touches only this record and the task's handoff. There is no specification text. Before X4 is implemented, steps (a) and (b) above merge.
-- If the owner overrules X3, X5 and X6 are put forward in a pull request of their own, which touches this record and the specification, with X5's text applied as the scratch copy shows.
+- If the owner overrules X3, X5 and X6 are put forward in a pull request of their own, which touches this record and the specification, with X5's text applied as the scratch copy shows. What has merged of (a) to (c) is undone first, as above.
 - The owner is told of X3, or of X5, and may overrule it. An answer that is not accepted is not implemented.
 
-**2. The command, under X4** (VTX-025, `tools/cli/` and, once the paths are changed, `Cargo.lock`), only once X3 and X4 are accepted and steps (a) and (b) have merged. The tests are written first, and each is shown to fail without the change. The outcome each has at `cc85c8b` is the one observed above. Each runs `vertex` through `/bin/sh`; `"$VERTEX"` is the command.
+**2. The command, under X4** (VTX-025, `tools/cli/` and, once the paths are changed, `Cargo.lock`), only once X3 and X4 are accepted and steps (a) and (b) have merged. The tests are written first, and each is shown to fail without the change, except tests 3, 7, 8 and the half of 15 with no limit. Their outcome today is already the expected one, so they are guards against a change that breaks what works today, and cannot fail first (the reviewer of `e85f2f1`'s N5). The outcome each has at `cc85c8b` is the one observed above. Each runs `vertex` through `/bin/sh`; `"$VERTEX"` is the command.
 
-**The guard.** Neither a shell nor safe Rust can reset a signal that was ignored when it started, or unblock one. So on a runner that ignores or blocks SIGXFSZ, the tests that fail today would pass without the change. Each test that depends on SIGXFSZ being at its default first reads `/proc/self/status`, and fails with a message saying why if bit 24 of `SigIgn` or of `SigBlk` is set. Those tests are 1, 2, 4 to 6, 9 to 14, and the limited half of 15.
+**The guard.** Neither a shell nor safe Rust can reset a signal that was ignored when it started, and safe Rust cannot unblock one. dash does unblock a blocked signal: under a blocked SIGXFSZ, `dash -c 'grep SigBlk /proc/self/status'` printed `SigBlk: 0000000000000000`, while bash keeps bit 24 (the reviewer of `e85f2f1`'s run, not mine). So on a runner that ignores SIGXFSZ, or blocks it under a shell that keeps the block, the tests that fail today would pass without the change. The guard reads the test process's own state, so it does not depend on which shell unblocks. Each test that depends on SIGXFSZ being at its default first reads `/proc/self/status`, and fails with a message saying why if bit 24 of `SigIgn` or of `SigBlk` is set. Those tests are 1, 2, 4 to 6, 9 to 14, and the limited half of 15.
 - **The executable**:
   1. `ulimit -f 0; exec "$VERTEX" build a.vtx -o out`, with `out` holding an old output: status 2, one line, `out` unchanged, nothing else in the directory. Today: 153 and a 0-byte temporary file.
   2. A limit one byte below the executable's length: the same. Use `prlimit --fsize=N-1` if `prlimit` is available to the tests, or a source whose executable is a whole number of 512-byte blocks under `ulimit -f`. Today: 153 and a temporary file of N-1 bytes (738 observed for 739).
@@ -939,13 +971,17 @@ If the owner overrules X3, none of (a) to (c) happens: X3 and X4 are not impleme
   15. A copy of the command at mode 0111: `build` with no limit gives status 0 and the executable, and under limit 0 status 2 with nothing left. Today: 0, and 153 with a 0-byte temporary file.
 - **The rule's exception**:
   16. The check of (a1), "What `forbid` and the check are", items 1 to 4, over every Rust source and manifest of the repository. Today it fails, since there is no exception (`check_unsafe.py`, its stand-in, gave four findings on today's sources for form (i)).
+      - **The start of `main`.** In form (i) the test also checks that `main` in `tools/cli/src/main.rs` begins with the call to `vertex_xfsz::ignore_file_size_signal`, with comments set aside. The soundness of the call depends on that position ("Why it is sound"), and nothing else pins it in form (i) (the reviewer of `e85f2f1`'s N4). A probe with a statement before the call must fail it.
       - **The probes it must fail on**, each applied to a scratch copy:
         - the reviewer of `2b1ce59`'s 06, 07, 13 and 20;
         - the eleven others listed under (a1);
         - the reviewer of `69c8895`'s a01, a02 and a03, which the stand-in fails since its change;
         - a04 to a11, which it does not. The Rust test must fail on those too (the reviewer of `192061e`'s I3);
-        - a13, under (a1), which the bare identifier `include` catches.
-      - **The gate** (the guardian of `192061e`'s M2). The implementing step shows each of them failing against the Rust test, and says so in its handoff. X4's code does not merge while the Rust test passes any of them. The one alternative: the claim on spellings under (a1), and point 9 of the owner's list, are narrowed in the same reviewed change to leave out each probe the test passes, which the handoff names, and the owner is told.
+        - a07b, under (a1), an indented block after `///` with no space (the reviewer of `e85f2f1`'s N2);
+        - a13, under (a1), which the bare identifier `include` catches;
+        - the statement before the call in `main`, above.
+      - **A second computation for item 4** (N2). The implementing step runs `cargo test --doc --workspace` at its head and shows that rustdoc's own count of doctests is 0. With each of a06 to a09 and a07b applied, the count is not 0. So the test's reading of item 4 is checked against rustdoc's own. Its handoff gives both counts.
+      - **The gate** (the guardian of `192061e`'s M2). The implementing step shows each probe failing against the Rust test, and says so in its handoff. X4's code does not merge while the Rust test passes a probe that this record lists. Narrowing what X3 promises instead, in the claim under (a1) or in items 1 to 4, would be an amendment of a first-row answer, with a guardian's report (the reviewer of `e85f2f1`'s N1).
       - **Passing them is still a tripwire, not a proof** (see (a1)).
       - **From the reviewer of `192061e`, for this step:**
         - **I1.** The pinned text of `vertex-xfsz` carries a `//!` line. The code block under (a1) has none, since its comments are shortened. Built literally, as "the function above and nothing else", it fails clippy and rustdoc with `-D warnings` ("missing documentation for the crate"). The test pins the text with that line.
@@ -955,6 +991,7 @@ If the owner overrules X3, none of (a) to (c) happens: X3 and X4 are not impleme
 - **What no test covers, and why:**
   - **The internal error's line under a limit.** The real binary has no stand-in that panics, and the call is in `main`, not in `vertex_cli::run`. It is shown on the scratch example only, and the handoff of that step must say so.
   - **A limit lowered by another process during the run.** It needs a pause the command does not have.
+  - **`kill -XFSZ` from another process** (X4's "What a user would see change"). A signal sent before `main` makes the call still ends the command, so a test must know that the command is past that point. The only way found is to wait until it blocks on a FIFO and to read its state from `/proc`, which makes the test depend on timing. That a signal before the call ends the command is argued, not run. The case was run by hand: once by me, and by the reviewer of `e85f2f1` (153 today, 0 with form (i)) (its N5).
   - **A PID namespace.** Tests need not depend on `unshare`, which was shown on the scratch copy only.
   - **Build flags and Cargo configuration outside the repository**, which no test of the sources can see. The compiler's own refusals in form (i), of a stray `unsafe` or a second allowance in `main.rs`, are shown on scratch copies and are not tests.
 - **Measured**: the time of `build`, and of `check` with standard error a file, with and without the call, on sources at three sizes a factor of four apart, as `.claude/skills/vertex-task/SKILL.md` asks.
@@ -971,14 +1008,23 @@ If the owner overrules X3, none of (a) to (c) happens: X3 and X4 are not impleme
 
 **4. VTX-011** (conformance) waits for this task. No fixture relies on any answer here. X4 adds no text, and X5 leaves the outcome open. VTX-011 carries the limitation statement that matches what is accepted.
 - With X4 accepted, no VTX-011 fixture assumes either reading of ADR-0010's open question for compilers in general: none asserts that a conforming compiler must exit with status 2 under a limit on file size, or that it may be ended instead (the guardian of `192061e`, on L4).
+- VTX-011's board entry does not carry this yet. Before VTX-011 is briefed, the coordinator copies this item into it (the guardian of `e85f2f1`).
 
 **5. The harness, now that X3 is accepted.** `.claude/skills/vertex-task/SKILL.md` ("No external crates, no `unsafe`") and `.claude/agents/vertex-implementer.md` ("`unsafe` forbidden") state the rule without its one exception, and say nothing of the check's rules for the whole workspace.
 - The coordinator changes both in a reviewed pull request of its own, step (b), after X3 is accepted and before any implementer is briefed for X4, together with the root `Cargo.toml`'s comment (item 6).
-- They then state the exception, and brief implementers on the check's rules, from "Amendments": the identifiers it refuses in any position, `path` and `doc` in attributes, doctests that compile, build scripts, proc-macro crates and Cargo configuration in the repository; and that a task that needs any of them must have the test file in its `allowed_paths` (the guardian of `192061e`'s M3).
+- They then state the exception, and brief implementers on every one of the check's rules, as the Amendments row states them (the guardian of `192061e`'s M3; the guardian of `e85f2f1`'s C3 and the reviewer's N3):
+  - in Rust sources, outside comments and literals, the keyword `unsafe` and the identifier `unsafe_code` occur only in the exception;
+  - the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too;
+  - `path` and `doc` occur in no attribute, `cfg_attr` included;
+  - every manifest except the exception's takes `[lints] workspace = true`, the exception's lint table is the workspace's with `unsafe_code = "deny"`, and the root keeps `unsafe_code = "forbid"`;
+  - no manifest declares a build script or a proc-macro crate, no package has a `build.rs` at its root, and there is no `.cargo/config.toml` or `.cargo/config` anywhere in the repository;
+  - every code fence in a doc comment is tagged `text`, there is no indented code block as CommonMark reads one, and there is no block doc comment;
+  - a task that needs any of them must have the test file in its `allowed_paths`.
 - The guardian of `2b1ce59` finds this is not a change of governance. `.claude/README.md` says: "A change to who may review, merge or decide is a change of governance and needs the owner's approval", and this changes none of those.
+- The guardian of `e85f2f1` finds the two lines themselves are not governance either: they are not the charter, which is `AGENTS.md` (`CLAUDE.md` line 3), nor the review protocol, which is `CODE_REVIEW.md`. Under `.claude/README.md` line 72, changing them is a pull request like any other, with a reviewer's verdict, which the coordinator opens.
 - The change is outside this task's paths.
 
-**6. The root `Cargo.toml`, now that X3 is accepted.** VTX-003's decision 3 expected "a reviewed change to the root `Cargo.toml`". X3 leaves it saying `unsafe_code = "forbid"`, which stays true of every crate but `vertex-xfsz`. A comment there naming the exception and ADR-0011 is made by the coordinator, in its reviewed pull request of step (b), outside this task's paths, before any implementer is briefed for X4.
+**6. The root `Cargo.toml`, now that X3 is accepted.** VTX-003's decision 3 expected "a reviewed change to the root `Cargo.toml`". X3 leaves it saying `unsafe_code = "forbid"`, which stays true of every crate but `vertex-xfsz`. A comment there naming the exception and ADR-0011 is made by the coordinator, in its reviewed pull request of step (b), outside this task's paths, before any implementer is briefed for X4. The header's "Two packages" (line 3) is made true by the coordinator once `vertex-xfsz` lands in step (c).
 
 **7. The check, whatever is accepted.** Without an exception, the check of (a1) would add a tripwire that nothing gives today. Under today's `forbid`, `unsafe` in a macro of one crate of the workspace, used from another, gets past, and so does an alias of `global_asm!` (a01). Under X5 and X6 the check could be added with an empty exception, and with the rules of "Amendments". Whether to add it then is the coordinator's; it would be a test in `tools/cli/tests/`, inside this task's paths.
 
@@ -988,7 +1034,8 @@ Each amendment is in force once its answer is accepted, and not before. None of 
 | Answer | Amends | How |
 | --- | --- | --- |
 | X3 | VTX-003's decision 3 (the workspace forbids `unsafe`; pull request #11) | One crate, `vertex-xfsz`, denies it instead, with one allowed function that a test pins. The root `Cargo.toml` keeps `forbid`, and every other crate takes it. |
-| X3 | Every module of the workspace, other tasks' included (`compiler/` and `tools/cli/`), which no record binds this way today | New rules, which the test enforces over every Rust source and manifest of the repository: no compiled doctest, no `doc` in an attribute and no block doc comment; no `include!` and no `path` in an attribute; no build script and no proc-macro crate; no `.cargo/config.toml` or `.cargo/config` anywhere in the repository; and the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` nowhere, as ordinary names too. None of these occurs today. Their costs, and why none is narrowed, are under (a1): `asm` is a natural module name in VTX-028's paths, `#[doc(hidden)]` is refused, and a task that needs any of them needs the test file in its `allowed_paths`. ADR-0010 C2's option (c), not chosen, is a `--version` line; that record notes that printing the git revision would need a build script, which this test refuses, so a later decision that prints it would need the test changed. |
+| X3 | Every module of the workspace, other tasks' included (`compiler/` and `tools/cli/`), which no record binds this way today | New rules, items 2 to 4 of the check under (a1), which the test enforces over every Rust source and manifest of the repository: in Rust sources, outside comments and literals, the keyword `unsafe` and the identifier `unsafe_code` occur only in the exception; the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too; `path` and `doc` occur in no attribute, `cfg_attr` included; every manifest except the exception's takes `[lints] workspace = true`, the exception's lint table is the workspace's with `unsafe_code = "deny"`, and the root keeps `unsafe_code = "forbid"`; no manifest declares a build script or a proc-macro crate, no package has a `build.rs` at its root, and there is no `.cargo/config.toml` or `.cargo/config` anywhere in the repository; every code fence in a doc comment is tagged `text`, there is no indented code block as CommonMark reads one, and there is no block doc comment. None of these occurs today. Their costs, and why none is narrowed, are under (a1): `asm` is a natural module name in VTX-028's paths; `#[doc(hidden)]` is refused; a fence tagged `sh`, `toml` or `ignore`, which rustdoc does not compile, is refused; a redundant `#![forbid(unsafe_code)]` is refused; no other package can have a lint table of its own; and a task that needs any of them needs the test file in its `allowed_paths`. ADR-0010 C2's option (c), not chosen, is a `--version` line; that record notes that printing the git revision would need a build script, which this test refuses, so a later decision that prints it would need the test changed. |
+| X3 | `docs/architecture/compiler.md` line 3 (VTX-002's implementation contract): "Rust bootstrap can be a workspace with compiler library and CLI; split crates only when interfaces justify it" | A third package, `vertex-xfsz`, split from the command for its lint table and not for an interface, which is one function. Cargo sets lint levels for a whole package, and a package that takes the workspace's lints cannot add one of its own ("Three forms"), so the exception needs a package of its own. The document is not edited; this row is the reason a reader of it will not find there (the guardian of `e85f2f1`'s C2). |
 | X3 | ADR-0010's requirement 6, "Each answer can be built with the standard library alone and without `unsafe`, as the compiler must be" | "As the compiler must be" no longer holds without exception: the compiler has one pinned `unsafe` call. The requirement still binds ADR-0010's own answers, which were weighed under it. |
 | X4 | nothing | It makes this command give the accepted statuses under either reading of ADR-0010's open question "a limit on file size". The question stays open in the text for any other compiler. |
 | X5 | ADR-0010 C13 | "The status does not depend on whether standard error can be written" holds for the compiler only when a limit on file size does not end it. |
@@ -1009,8 +1056,8 @@ Each amendment is in force once its answer is accepted, and not before. None of 
   - The function is reachable from no input, and its arguments are constants.
 - **Build flags stay outside every check**, as today: `--cap-lints` lowers `forbid`, and a linker argument needs no `unsafe`. In form (i), X3 neither opens nor closes that.
 - **The crate's lint table repeats the workspace's.** A lint later added to the workspace would not reach `vertex-xfsz` unless the table is changed too. The check compares the two tables, so they cannot drift silently.
-- **A crate is added to the workspace** for one function, with its entry in `Cargo.lock`, through a reviewed pull request that adds `Cargo.lock` to the task's paths.
-- **The test binds other tasks' modules.** Its rules ("Amendments") apply to `compiler/` as much as to `tools/cli/`. A later task that wants a build script, a doctest that compiles, an `include!`, a `#[path]` module, an exported macro, Cargo configuration in the repository, `#[doc(hidden)]`, or a module, function or variable named `asm` or `include`, must change the test, in a reviewed change, with the test file in its `allowed_paths`. VTX-028, whose paths include `compiler/codegen/x86_64/` and not the test, is the nearest: it cannot name a module `asm`. A decision that takes ADR-0010 C2's option (c), a `--version` line, and prints the git revision in it, would need a build script, and so the test changed.
+- **A crate is added to the workspace** for one function, with its entry in `Cargo.lock`, through a reviewed pull request that adds `Cargo.lock` to the task's paths. It is a third package, split for its lint table and not for an interface, which `docs/architecture/compiler.md` does not foresee ("Amendments").
+- **The test binds other tasks' modules.** Its rules ("Amendments") apply to `compiler/` as much as to `tools/cli/`. A later task that wants any of these must change the test: a build script; a code fence in a doc comment not tagged `text`, even one rustdoc does not compile (`sh`, `toml`, `ignore`); an `include!`; a `#[path]` module; an exported macro; Cargo configuration in the repository; a manifest with a lint table of its own rather than `[lints] workspace = true`; a redundant `#![forbid(unsafe_code)]`; `#[doc(hidden)]`; or a module, function or variable named `asm` or `include`. It does so in a reviewed change, with the test file in its `allowed_paths`. VTX-028, whose paths include `compiler/codegen/x86_64/` and not the test, is the nearest: it cannot name a module `asm`. A decision that takes ADR-0010 C2's option (c), a `--version` line, and prints the git revision in it, would need a build script, and so the test changed.
 - **X4 changes a disposition that any child would inherit.** The command starts none. A later change that starts one, a linker for example, inherits SIGXFSZ ignored. For a writer such as GNU ld, that is the "ignored" column of "What other compilers do": it fails with "File too large" instead of being ended.
 - **Under X5, the specification admits an outcome outside the four statuses** for one named limit, and withdraws C13's guarantee there. It already admits one for memory (C12, "not specified"), and for a signal in O2. A user who sets `ulimit -f` must read 153 as "ended by the limit".
 - **The leftover temporary file** stays possible under X5 in X6's residual cases, and under (d) wherever the limit ends `build`. C10 keeps its name not normative. Its "what would change it" names exactly this: "reports of leftover files that users cannot attribute, including the file a SIGXFSZ leaves behind".
@@ -1039,7 +1086,7 @@ Each amendment is in force once its answer is accepted, and not before. None of 
   - (a2): the variant together with the `SigIgn` check was not built as one prototype; its parts were measured apart. Its run at mode 0111 or in a PID namespace, and after its file is replaced or deleted, were not tried.
   - (g)'s acknowledgement, and (f)'s look in the panic hook, were not prototyped.
   - The dynamic loader case of G2 was argued by the guardian, not run.
-  - Whether the harness lines are "the charter and review protocol" of GOVERNANCE.md is not decided here.
+  - Whether the harness lines are "the charter and review protocol" of GOVERNANCE.md: this was left open until the guardian of `e85f2f1` found that they are not (Decision authority; "Follow-up" 5). Nothing is left open here.
 
 ## Validation
 For the record as proposed: it changes no code and no specification text, and `orchestration/checks.sh` passes. Its facts are the runs of "Context" and "Options", whose scripts and outputs the handoff of VTX-025 lists.
@@ -1149,7 +1196,7 @@ Both are same-vendor agent reviews, not independent ones. The coordinator asked 
 Both are same-vendor agent reviews, not independent ones. The revision that puts X3 and X4 forward for acceptance changes this for each:
 - **Status.** X3's and X4's lines in the header and their status lines say they are accepted on 2026-12-10, in the pull request that "Decision evidence" names, by the coordinator, on both agents' reports on its head. X5 and X6 are not taken, and are kept, unchanged, as the fallback if the owner overrules X3. X5's "What would change it" no longer says it is withdrawn. The date, the reviewers and the evidence say how the record was proposed and how it is accepted.
 - **The guardian's M1** (the text of pull request #56) was the coordinator's to fix there, and is not in this record.
-- **The guardian's M2 (the gate).** X4's code does not merge while the Rust test passes a probe that "Follow-up" 2 lists. The one alternative is that the claim on spellings under (a1) is narrowed, in the same reviewed change, to leave out each probe the test passes, and the owner is told. Said under (a1)'s claims, in test 16 and in point 9 of the owner's list.
+- **The guardian's M2 (the gate).** X4's code does not merge while the Rust test passes a probe that "Follow-up" 2 lists. Said under (a1)'s claims, in test 16 and in point 9 of the owner's list. This revision also offered one alternative, narrowing the claim in the same change. It was dropped after the reports on `e85f2f1` (N1, below).
 - **The guardian's M3 (the rules' costs).** (a1) names them: `asm` and `include` refused as ordinary names, `asm` being a natural module name in VTX-028's paths; `#[doc(hidden)]` refused; a task that needs any of them needs the test file in its `allowed_paths`. "Amendments", "Consequences and risks" and point 8 say the same. "Follow-up" 5 has the harness brief implementers on the rules, not only on the exception.
   - **Whether to narrow.** None is narrowed. Narrowing `include` to its invocations and `use` declarations was tried on the stand-in: it misses a13, a macro that takes `include` as an argument, which passes today's compiler and which the bare name catches. `asm!` needs `unsafe`, so the count of the keyword refuses it however the identifier rule reads, but narrowing `asm` would complicate the test for the sake of a name. Narrowing `doc` to its forms with `=` was not tried, so it is not proposed. a13 is added to the probes of test 16.
 - **The guardian's M4, with the reviewer's M1 ("Weighed again").** It now compares like for like: the check could be had without X3 ("Follow-up" 7), so X3 makes the honest statement smaller by one crate leaving `forbid` and one `unsafe` call, the keyword twice in code where today it appears only in comments, in exchange for keeping C13. The conclusion is stated as my judgement, not as a fact. The bullet by pillar says the check could be had without X3. "Closes" is now "refuses". "What `forbid` checks today" credits the absence of compiled doctests to the reviewer of `192061e`'s count of 0, not to the stand-in.
@@ -1160,3 +1207,33 @@ Both are same-vendor agent reviews, not independent ones. The revision that puts
 - **The reviewer's M3.** The Amendments row says that ADR-0010 C2's option (c) is a `--version` line, and that the record only notes that printing the git revision would need a build script. "Consequences and risks" and point 8 say the same.
 - **The reviewer's I1 to I3** are in "Follow-up" 2, for the implementing step: the pinned text carries a `//!` line; item 4's rule on indented code blocks follows CommonMark and does not refuse today's 28 indented doc-comment lines in 8 files; a04 to a11 fail against the Rust test.
 - **The order after acceptance** is at the top of "Follow-up": (a) the owner told, then the pull request that adds `Cargo.lock` to the task's paths; (b) the coordinator's pull request for the harness and the root `Cargo.toml`'s comment, before any implementer is briefed; (c) the implementing step, tests first, behind M2's gate.
+
+**The reports on `e85f2f1`**, on pull request #57. That head is `718100b`, with the coordinator's `5562416`, which named #57 in "Decision evidence" and moved the board to review, and its `e85f2f1`, one line of the handoff.
+- **The guardian:** an ADR is needed, and this record is it. X3 may be accepted at a head that fixes C1 to C3, text only, with no change of substance. X4 is right as written. It also gave conditions on the later steps, additions to the owner's list, and P4 points.
+- **The reviewer:** approved with nonblocking suggestions, N1 to N6.
+
+Both are same-vendor agent reviews, not independent ones. The revision after `e85f2f1` changes text only, and neither X3's nor X4's substance. For each finding:
+- **C1 (what overruling costs, by when).** X3's status line, point 3 of the owner's list and the order in "Follow-up" now say it. Before (b) merges, nothing written is undone. After (b), the harness's two lines and the root `Cargo.toml`'s comment are put back. After (c), the crate, the call, the test and the five lines of `Cargo.lock` are removed as well. Each is done before X5 and X6 are put forward. The guardian named the costs of an overrule after (c). An overrule between (b) and (c) also puts back what (b) changed, so the record says "before (b)" where the brief said "before (c)". "Follow-up" 1 says that what has merged is undone first.
+- **C2 (the architecture's rule on crates).** A new Amendments row cites `docs/architecture/compiler.md` line 3, "split crates only when interfaces justify it", with the reason for the third package: Cargo sets lint levels for a whole package ("Three forms"). Point 7, "Supersedes", the conclusion of "Which form" and "Consequences and risks" name it.
+- **C3 (the manifest rule; a redundant `forbid`).** The rule that every other manifest takes `[lints] workspace = true` is now in the Amendments row, "Consequences and risks" and "Follow-up" 5, as it was in point 8. The cost of counting `unsafe_code`, that a redundant `#![forbid(unsafe_code)]` anywhere is refused, is under (a1), in point 8, the Amendments row and "Consequences and risks".
+- **The conditions on later steps** are in "Follow-up":
+  - step (a): the report to the owner is posted on pull request #57 before the `Cargo.lock` pull request opens, and that pull request cites it;
+  - step (b): every rule is briefed, the rule on manifests included, and the root `Cargo.toml`'s "Two packages" is made true once `vertex-xfsz` lands (also item 6);
+  - VTX-011: the coordinator copies item 4 into VTX-011's board entry before it is briefed;
+  - step (c): the gate and I1 to I3, as before.
+- **The owner's list.** Point 3 gains C1, point 7 gains C2 and N4. Point 14, what can be refused on its own (the form, which falls back to (iii); the rules for the whole workspace; the hand-written declaration, for the `libc` crate), and point 15, what X3 and X4 buy, are added.
+- **The guardian's P4 points.**
+  - Requirement 3's "does not treat it as granted" now says that X3 grants it, in pull request #57.
+  - X3's and X4's status lines name #57 directly, as ADR-0010's do.
+  - Decision authority gains ADR-0010's sentence, that the first-row answers stay in the record by the coordinator's decision, by the same procedure as a separate RFC.
+  - The line in "Not established" on the harness lines records the guardian's finding that they are not governance, which Decision authority and "Follow-up" 5 also state.
+  - The board and the pull request's text are the coordinator's.
+- **N1 (the gate's alternative).** Dropped from (a1)'s claim, point 9, step (c) and test 16, and the earlier Review line on M2 says so. The gate has one form: X4's code does not merge while the Rust test passes a probe that the record lists. Narrowing what X3 promises would be an amendment of a first-row answer, with a guardian's report.
+- **N2 (a07b).** Added to (a1)'s probes and to test 16's, with the reviewer's run. Test 16 adds a second computation: rustdoc's own count of doctests is 0 at the implementing step's head, and not 0 with each of a06 to a09 and a07b applied.
+- **N3 (the rules, said four ways).** The Amendments row, point 8 and "Follow-up" 5 now restate items 2 to 4 in the same words. That adds the rule that only the exception may name `unsafe_code`, the rule on manifests, and block doc comments. "A doctest that compiles" becomes "every code fence in a doc comment is tagged `text`". The cost, that a fence tagged `sh`, `toml` or `ignore` is refused although rustdoc compiles none of them, is named under (a1), in point 8, the Amendments row and "Consequences and risks".
+- **N4 (the call's position in `main`).** Test 16 checks that `main` begins with the call, with a probe that puts a statement before it. "Why it is sound", "Which form" and point 7 name it as what (iii)'s pin gave and (i) must test.
+- **N5 (wording in "Follow-up" 2).**
+  - Tests 3, 7, 8 and the half of 15 with no limit are named as guards that cannot fail first.
+  - "The guard" says that dash unblocks a blocked signal and bash does not, with the reviewer's run, and that the guard reads the test process's own state.
+  - `kill -XFSZ` is under "What no test covers", with the reason.
+- **N6 (the handoff).** It lists the commits of this step, names the reviewed head, and its stale lines on the board and on the placeholder are corrected.
