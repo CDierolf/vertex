@@ -364,28 +364,38 @@ fn is_block_doc(comment: &str) -> bool {
 /// doc comments set aside, is not `[`. A doc comment, a comment that does
 /// not end, or anything else there makes it one; only `[` makes `#!` the
 /// start of an inner attribute, on that line or a later one.
+///
+/// The loop takes one character a pass and passes over a comment by
+/// `skipped`, so that it ends with the text whatever is read: a comment
+/// left unskipped is a wrong answer, and not a loop that does not end (the
+/// mutation check of `a156f5c`).
 pub fn is_shebang(source: &str) -> bool {
-    let Some(mut rest) = source.strip_prefix("#!") else {
+    let Some(rest) = source.strip_prefix("#!") else {
         return false;
     };
-    loop {
-        rest = rest.trim_start_matches(is_rustc_whitespace);
-        if rest.starts_with("//") {
-            let length = rest.find('\n').unwrap_or(rest.len());
-            if line_doc(&rest[..length]).is_some() {
+    let mut skipped = 0;
+    for (at, c) in rest.char_indices() {
+        if at < skipped || is_rustc_whitespace(c) {
+            continue;
+        }
+        let here = &rest[at..];
+        if here.starts_with("//") {
+            let length = here.find('\n').unwrap_or(here.len());
+            if line_doc(&here[..length]).is_some() {
                 return true;
             }
-            rest = &rest[length..];
-        } else if rest.starts_with("/*") {
-            let length = block_comment_length(rest);
-            if is_block_doc(&rest[..length]) {
+            skipped = at + length;
+        } else if here.starts_with("/*") {
+            let length = block_comment_length(here);
+            if is_block_doc(&here[..length]) {
                 return true;
             }
-            rest = &rest[length..];
+            skipped = at + length;
         } else {
-            return !rest.starts_with('[');
+            return c != '[';
         }
     }
+    true
 }
 
 /// The length in bytes of the escape `text` starts with, a backslash and
