@@ -130,16 +130,27 @@ fn a_usage_that_cannot_be_written_to_a_standard_output_open_only_for_reading_is_
     // starts", the one case where section 6.1 allows 0 or 2. But it is open
     // for reading only, so every write to it fails with EBADF and the usage
     // cannot be written: status 2. First a regular file of the scratch
-    // directory, then the reading end of a pipe.
+    // directory, opened for reading by this test and then by the shell
+    // (`1<`, as the reviewer of pull request #53 probed it), then the
+    // reading end of a pipe. The file is left as it was.
     for flag in FLAGS {
         let scratch = Scratch::new();
-        let path = scratch.write("read-only.txt", "");
+        let path = scratch.write("read-only.txt", "x\n");
         let file = fs::File::open(&path).expect("opened for reading");
 
         let run = help_writing_to(flag, file.into());
 
         assert_unwritten(&run, &format!("{flag}, a file open for reading"));
-        assert_eq!(fs::read(&path).expect("read-only.txt"), b"", "{flag}");
+        assert_eq!(fs::read(&path).expect("read-only.txt"), b"x\n", "{flag}");
+        assert_eq!(scratch.listing(), [("read-only.txt".into(), 'f')], "{flag}");
+
+        let run = shell_in(
+            scratch.path(),
+            &format!("exec \"$VERTEX\" {flag} 1<read-only.txt"),
+        );
+
+        assert_unwritten(&run, &format!("{flag} 1<read-only.txt"));
+        assert_eq!(fs::read(&path).expect("read-only.txt"), b"x\n", "{flag}");
         assert_eq!(scratch.listing(), [("read-only.txt".into(), 'f')], "{flag}");
 
         let (reader, writer) = std::io::pipe().expect("a pipe");
