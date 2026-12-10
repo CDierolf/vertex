@@ -259,3 +259,79 @@ fn a_package_a_manifest_names_must_be_one_the_test_reads() {
         assert_eq!(refusing(&probe), [] as [&str; 0], "{more}");
     }
 }
+
+/// The root's manifest with a package of its own whose library is `path`.
+fn root_with_package(path: &str) -> String {
+    format!(
+        "{ROOT}\n[package]\nname = \"probe-root\"\n\n[lib]\npath = \"{path}\"\n\n[lints]\nworkspace = true\n"
+    )
+}
+
+#[test]
+fn r61_7_a_rust_source_directly_in_the_root_is_refused() {
+    // The reviewer of `a156f5c`'s ROOTPKG: a crate root in the repository's
+    // root declares `mod target;`, which rustc 1.100.1 reads from the root's
+    // `target/`, where the walk does not look. Its `target/mod.rs` is absent
+    // here, as it is to the walk. The test passed it.
+    let root = root_with_package("lib.rs");
+    let command = command_with("probe-root = { path = \"../..\" }\n");
+    for lib in [
+        "//! A probe of the review.\n\nmod target;\n",
+        "//! A probe.\n\nmod target {\n    mod x;\n}\n",
+    ] {
+        let probe = repository(&[
+            ("Cargo.toml", root.as_str()),
+            ("lib.rs", lib),
+            ("tools/cli/Cargo.toml", command.as_str()),
+        ]);
+        assert_eq!(refusing(&probe), ["item 3"], "{lib}");
+    }
+    // Any Rust source there is refused, a crate root or not.
+    let probe = repository(&[("notes.rs", "//! A probe.\n")]);
+    assert_eq!(refusing(&probe), ["item 3"]);
+    // The root's manifest may not name a file directly in the root as a
+    // target, in any spelling, even when the file is absent.
+    for path in ["lib.rs", "./lib.rs", "././main.rs"] {
+        let root = root_with_package(path);
+        let probe = repository(&[("Cargo.toml", root.as_str())]);
+        assert_eq!(refusing(&probe), ["item 3"], "{path}");
+    }
+    // One level down, as every package of the repository has it, passes.
+    let root = root_with_package("src/lib.rs");
+    let probe = repository(&[
+        ("Cargo.toml", root.as_str()),
+        ("src/lib.rs", "//! A probe.\n"),
+    ]);
+    assert_eq!(refusing(&probe), [] as [&str; 0]);
+}
+
+#[test]
+fn r61_8_a_toolchain_file_anywhere_is_refused() {
+    // The reviewer of `a156f5c`'s TOOLCHAIN: rustup reads `rust-toolchain`
+    // or `rust-toolchain.toml` from the directory it is run in and those
+    // above it, before the toolchain the checks are run with.
+    for (path, text) in [
+        (
+            "rust-toolchain.toml",
+            "[toolchain]\nchannel = \"nightly\"\n",
+        ),
+        ("rust-toolchain", "nightly\n"),
+        (
+            "compiler/rust-toolchain.toml",
+            "[toolchain]\nchannel = \"nightly\"\n",
+        ),
+        ("tools/cli/rust-toolchain", "nightly\n"),
+    ] {
+        let probe = repository(&[(path, text)]);
+        assert_eq!(refusing(&probe), ["item 3"], "{path}");
+    }
+    // A Cargo configuration is refused whatever it holds, `[env]`, which
+    // can set `RUSTC_BOOTSTRAP` for rustc, and `[unstable]` included.
+    for text in [
+        "[env]\nRUSTC_BOOTSTRAP = \"1\"\n",
+        "[unstable]\nbuild-std = [\"core\"]\n",
+    ] {
+        let probe = repository(&[(".cargo/config.toml", text)]);
+        assert_eq!(refusing(&probe), ["item 3"], "{text}");
+    }
+}
