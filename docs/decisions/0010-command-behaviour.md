@@ -7,8 +7,8 @@ Status: by answer. Each answer has its own status line, so that answers can be a
   - C8: Accepted on 2026-12-09 in pull request #50.
   - C9: Accepted on 2026-12-09 in pull request #50.
 - C17 records a reading of section 6.3 for a case its words do not name; C18 fills a gap. VTX-024 met them while implementing C8 and C9 and proposed them in its second pull request, #53, which merged with both Proposed. It puts them forward for acceptance in a pull request of their own, after #53 (see "Decision evidence"). For C17's case the command follows section 6.3, which C17 reads; until C18 is accepted, the command follows it as proposed. Each has its own line:
-  - C17: Proposed.
-  - C18: Proposed.
+  - C17: Accepted on 2026-12-09 in pull request #54.
+  - C18: Accepted on 2026-12-09 in pull request #54.
 
 Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers accepted the same day, in pull request #45, by VTX-023; C2, C6, C8 and C9 put forward the same day by VTX-024 and accepted on 2026-12-09, in pull request #50; C17 and C18 proposed the same day by VTX-024, in pull request #53, which merged on 2026-12-09, and then put forward for acceptance, their lines above saying whether and when they were accepted)
 Authors: Claude (Claude Code; implementer agent; tasks VTX-021, VTX-023 and VTX-024)
@@ -34,7 +34,7 @@ Decision evidence (PR and reviewed SHA):
 - The acceptance of the twelve answers of VTX-023: pull request #45, with reports on `147a98d` and on the head that says Accepted.
 - The acceptance of C2, C6, C8 and C9, put forward by VTX-024: pull request #50, with reports on `adce2e3` and on the head that says Accepted.
 - C17 and C18 as proposed by VTX-024: pull request #53, with the guardian's reports on `a454fab`, which asked for them, on `fa8fb9b`, which led to C18's answer (a), and on `7e5b45e`, which found C17 acceptable as written and C18 once one sentence is added, and the reviewer's reports on the same three commits, the last of which would approve both for acceptance once its F6 is fixed.
-- The acceptance of C17 and C18, put forward by VTX-024 after pull request #53 merged: pull request #NNN, with both agents' reports on that pull request. The answers' lines in the header and their status lines say whether each was accepted.
+- The acceptance of C17 and C18, put forward by VTX-024 after pull request #53 merged: pull request #54, with both agents' reports on that pull request. The answers' lines in the header and their status lines say whether each was accepted.
 
 Supersedes: none. Each answer amends earlier records, without editing them, once it is accepted and not before:
 - the twelve answers that VTX-023 puts forward amend ADR-0006 O6, O7, its rationale ("status 1 whatever `-o` names"), its amendment on escapes and its consequence on status 3, one cell of the table in section 6.2 that ADR-0006 O8 refers to, and the last sentence of ADR-0009 Z4;
@@ -884,7 +884,7 @@ Same as implemented.
 **Specification text.** None.
 
 ### C17 — The device and inode of the open source cannot be read (asked by the guardian of pull request #53)
-**Status:** Proposed. Second row: no specification text. Proposed by VTX-024 in pull request #53, and put forward for acceptance by VTX-024 after that merged. VTX-024 met the case while implementing C8. The answer records a reading of section 6.3, so the command follows section 6.3 itself, before acceptance and after, and not a proposed answer under the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`. Its handoff says so.
+**Status:** Accepted on 2026-12-09 in pull request #54. Second row: no specification text. Proposed by VTX-024 in pull request #53, and put forward for acceptance by VTX-024 after that merged. VTX-024 met the case while implementing C8. The answer records a reading of section 6.3, so the command follows section 6.3 itself, before acceptance and after, and not a proposed answer under the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`. Its handoff says so.
 
 **Question.** C8 compares the output path with "the file the source was read from, the same device and inode". If the source opens but its device and inode cannot be read, what do `check` and `build` do?
 
@@ -906,7 +906,7 @@ Same as implemented.
 **Specification text.** None.
 
 ### C18 — The output path's own entry cannot be examined (asked by the guardians of pull requests #50 and #53)
-**Status:** Proposed. Second row: no specification text, and no ground of refusal added to section 6.1 (see the answer). Proposed by VTX-024 in pull request #53, and put forward for acceptance by VTX-024 after that merged. VTX-024 met the case while implementing C8 and C9. Until this answer is accepted, the command follows it as proposed (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`), as its handoff says.
+**Status:** Accepted on 2026-12-09 in pull request #54. Second row: no specification text, and no ground of refusal added to section 6.1 (see the answer). Proposed by VTX-024 in pull request #53, and put forward for acceptance by VTX-024 after that merged. VTX-024 met the case while implementing C8 and C9. Until this answer is accepted, the command follows it as proposed (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`), as its handoff says.
 
 **Question.** When `build` looks at the output path just before the rename, and cannot examine the path's own entry for a reason other than that nothing is there, does it refuse with status 2, or rename?
 

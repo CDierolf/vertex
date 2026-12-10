@@ -157,7 +157,9 @@ fn not_regular(kind: FileType) -> &'static str {
     }
 }
 
-/// The error of an output that section 6.1 does not let `build` replace.
+/// The error of an output that `build` does not replace: section 6.1 does
+/// not let it (C8, C9), or its own entry cannot be examined, which is a
+/// failure to write the output under section 6.3 (C18).
 fn refused(reason: impl Into<String>) -> io::Error {
     io::Error::new(ErrorKind::AlreadyExists, reason.into())
 }
