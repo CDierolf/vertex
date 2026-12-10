@@ -968,7 +968,7 @@ This range does not take in ADR-0007, which is only proposed.
 - **C2** makes standard output part of the interface for the first time, for the usage alone.
 - **The interval before the implementation** (the guardian, pull request #50). Until VTX-024's second pull request merges, the command departs from the text of each of C2, C8 and C9 that is accepted:
   - against C2, `vertex --help` and `vertex -h` exit 2;
-  - against C8, `-o` naming the source replaces it;
+  - against C8, `-o` naming the source replaces it, and `-o` naming a hard link or a symbolic link to the source exits 0 and replaces the link, where C8 requires status 2 with the link kept (the source itself is kept);
   - against C9, `-o` naming a FIFO, a socket, or a link to a directory, FIFO, socket or device replaces it, and so does `-o` naming a device where the user may write the directory that holds it, as root may `/dev` (argued from the permissions of `/dev`, not run).
 
   That is a defect of the command, not a reading of the text. If C2 is accepted, `usage.rs::a_command_that_does_not_exist_is_a_usage_error` pins its departure until then. C6 adds no specification text, so the command does not depart from the specification for it. But if C6 is accepted, the command still writes every diagnostic of the failing phase until then, against the record's answer, and `streams.rs::a_full_pipe_holds_the_command_back_and_loses_nothing` pins that. For C8, the path that destroys the source stays open throughout.
@@ -1142,3 +1142,13 @@ The reports are on pull request #50 in full. Under each is what the next revisio
 - **Out of scope**, the same cause as F1: `exec 0<&-; vertex check /dev/stdin` exits 1, where a compiler written in C would report unreadable input with status 2. That is in text already accepted, and the coordinator tracks it separately. Nothing here changes it.
 
 The texts were applied again, with the counts under "Applying the texts". The command was run again on the cases the new sentences touch: 65 cases, every one as expected. With standard output closed, `--help` and `-h` give 2 today and may give 0 or 2. Neither creates a file today. The two probes above give 2.
+
+### VTX-024: the four answers implemented
+This change implements C2, C6, C8 and C9 in `tools/cli/`, tests first, and changes no quotation, no answer and no status line. In this record it adds to the interval paragraph of "Consequences and risks" the case its account of C8 left out (a hard link or a symbolic link to the source), and this entry.
+- **C2.** `vertex --help` and `vertex -h`, each alone, write the usage to standard output with status 0, and status 2 with a line on standard error when the write fails; with anything after them they are a usage error. Tests: `help.rs` (4); `usage.rs::help_with_anything_else_or_spelt_otherwise_is_a_usage_error`; two cases added to `usage.rs::each_usage_error_says_what_is_wrong`; unit tests in `arguments.rs` and `report.rs`. `usage.rs::a_command_that_does_not_exist_is_a_usage_error` no longer lists `--help` and `-h`. Standard output closed at the start is not tested, as the Follow-up says; probed, this command gives 0.
+- **C6.** At most 100 headers, then `vertex: <n> more error(s) not shown`, escaped as C5 says. Tests: `many.rs` (5, and the 16 MiB case ignored with its cost); `streams.rs::a_full_pipe_holds_the_command_back_and_loses_nothing`, rewritten as the Follow-up says (200 names of 1,000 bytes, 101 lines); a unit test in `report.rs`.
+- **C8.** The device and inode are taken from the open source when it is read, and compared with one `stat` of the output path, links followed, just before the rename. Tests: `same_file.rs` (7), including the hard link and the symbolic link to the source; unit tests in `output/tests.rs` and `source.rs`.
+- **C9.** The same `stat`: anything but a regular file is refused, and when it fails the rename goes ahead. Tests: `not_regular.rs` (12); unit tests in `output/tests.rs`.
+- **C16.** `internal.rs::a_failure_after_checking_comes_before_an_output_that_may_not_be_replaced`.
+
+Each test of a case these answers change failed on the command before the change, and passes after it; the tests of cases they leave alone pass on both. The first step's 65 cases, rerun on the new command, each give what that step's handoff says they must. The handoff of this step, `docs/handoffs/VTX-024-command-changes.md`, gives the failures, the rerun and the measurements.
