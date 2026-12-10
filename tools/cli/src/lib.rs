@@ -15,18 +15,25 @@
 //! # Order of work
 //!
 //! 1. The command line (`arguments`): status 2 if it is not one of the
-//!    two forms.
+//!    two forms. `vertex --help` and `vertex -h` write the usage to
+//!    standard output and end here, with status 0, or 2 if the usage
+//!    cannot be written (C2 of ADR-0010).
 //! 2. The source: at most one byte more than the limit of section 2.1 is
-//!    read (`source`); status 2 if it cannot be read.
+//!    read (`source`), with the device and inode of the file it is read
+//!    from; status 2 if it cannot be read.
 //! 3. The four phases of section 6.2, the same function for both commands:
-//!    status 1 with the diagnostics if they reject the source. The size
-//!    limit is the first of them, in the compiler's lexer.
+//!    status 1 with the diagnostics if they reject the source, at most 100
+//!    of them (C6). The size limit is the first of them, in the compiler's
+//!    lexer.
 //! 4. `check` ends here with status 0. `build` lowers, verifies and
 //!    generates the executable in memory: status 3 if any of that fails.
-//! 5. `build` writes the executable (`output`): status 2 if it cannot.
+//! 5. `build` writes the executable (`output`): status 2 if it cannot, or
+//!    if, looked at just before the rename, the output path names the
+//!    source (C8) or something that is not a regular file (C9).
 //!
 //! Nothing touches the output path before step 5, so a rejected program
-//! gets status 1 whatever `-o` names (O7).
+//! gets status 1 whatever `-o` names (O7), and a failure in step 4 gets
+//! status 3 before anything looks at the output (C16).
 //!
 //! # Internal errors
 //!
@@ -52,6 +59,7 @@ mod source;
 pub use pipeline::{Failure, Pipeline};
 
 use arguments::Command;
+use source::Source;
 use std::ffi::OsString;
 use std::panic::PanicHookInfo;
 use std::path::Path;
@@ -66,12 +74,13 @@ pub const STACK_BYTES: usize = 16 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     /// The source passed the four phases and, for `build`, the output was
-    /// written.
+    /// written; or the usage of `--help` or `-h` was written.
     Success,
     /// The source program was rejected.
     Rejected,
-    /// Bad arguments, an unreadable source, or for `build` an output that
-    /// cannot be written.
+    /// Bad arguments, an unreadable source, the usage of `--help` or `-h`
+    /// when it cannot be written, or for `build` an output that cannot be
+    /// written or may not be replaced.
     UsageOrIo,
     /// An internal compiler error.
     Internal,
@@ -130,6 +139,7 @@ fn report_panic(info: &PanicHookInfo<'_>) {
 /// Steps 1 to 5 of the crate documentation.
 fn command(arguments: &[OsString], pipeline: Pipeline) -> Status {
     match arguments::parse(arguments) {
+        Ok(Command::Help) => help(),
         Ok(Command::Check { source }) => check(&source, pipeline),
         Ok(Command::Build { source, output }) => build(&source, &output, pipeline),
         Err(problem) => {
@@ -139,8 +149,19 @@ fn command(arguments: &[OsString], pipeline: Pipeline) -> Status {
     }
 }
 
-/// The source's bytes, or status 2 after saying why there are none.
-fn read(path: &Path) -> Result<Vec<u8>, Status> {
+/// `vertex --help` and `vertex -h`: the usage on standard output.
+fn help() -> Status {
+    match report::help() {
+        Ok(()) => Status::Success,
+        Err(error) => {
+            report::help_unwritten(&error);
+            Status::UsageOrIo
+        }
+    }
+}
+
+/// The source as read, or status 2 after saying why there is none.
+fn read(path: &Path) -> Result<Source, Status> {
     source::read(path).map_err(|error| {
         report::unreadable(path, &error);
         Status::UsageOrIo
@@ -149,7 +170,7 @@ fn read(path: &Path) -> Result<Vec<u8>, Status> {
 
 fn check(path: &Path, pipeline: Pipeline) -> Status {
     let text = match read(path) {
-        Ok(text) => text,
+        Ok(source) => source.bytes,
         Err(status) => return status,
     };
     match (pipeline.check)(&text) {
@@ -162,8 +183,11 @@ fn check(path: &Path, pipeline: Pipeline) -> Status {
 }
 
 fn build(path: &Path, output: &Path, pipeline: Pipeline) -> Status {
-    let text = match read(path) {
-        Ok(text) => text,
+    let Source {
+        bytes: text,
+        identity,
+    } = match read(path) {
+        Ok(source) => source,
         Err(status) => return status,
     };
     let image = match (pipeline.build)(&text) {
@@ -177,7 +201,7 @@ fn build(path: &Path, output: &Path, pipeline: Pipeline) -> Status {
             return Status::Internal;
         }
     };
-    match output::write(output, &image) {
+    match output::write(output, &image, identity) {
         Ok(()) => Status::Success,
         Err(error) => {
             report::unwritable(output, &error);

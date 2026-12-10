@@ -1,10 +1,13 @@
 //! The temporary file: its name, what it does with a name that exists, and
-//! that it goes away on every way out but a successful rename.
+//! that it goes away on every way out but a successful rename. The look
+//! before the rename: what it refuses (C8, C9) and what it lets through.
 
 use super::{Temporary, random_names, write};
+use crate::source::Identity;
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -161,7 +164,7 @@ fn the_file_is_created_with_every_permission_the_umask_allows() {
     let scratch = Scratch::new();
     let output = scratch.0.join("out");
 
-    write(&output, b"\x7fELF").expect("written");
+    write(&output, b"\x7fELF", elsewhere()).expect("written");
 
     let mode = fs::metadata(&output).expect("out").permissions().mode();
     // The umask of the test process is not known here; the executable bit
@@ -174,7 +177,7 @@ fn the_file_is_created_with_every_permission_the_umask_allows() {
 #[test]
 fn an_output_that_names_no_file_creates_nothing() {
     for output in ["", "/", "a/..", "."] {
-        let error = write(Path::new(output), b"x").expect_err(output);
+        let error = write(Path::new(output), b"x", elsewhere()).expect_err(output);
 
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput, "{output:?}");
     }
@@ -185,9 +188,120 @@ fn a_failed_rename_leaves_no_temporary_file() {
     let scratch = Scratch::new();
     fs::create_dir(scratch.0.join("out")).expect("a directory as the output");
 
-    write(&scratch.0.join("out"), b"x").expect_err("a file is not renamed over a directory");
+    write(&scratch.0.join("out"), b"x", elsewhere())
+        .expect_err("a file is not renamed over a directory");
 
     assert_eq!(scratch.names(), ["out"]);
+}
+
+#[test]
+fn a_rename_that_fails_leaves_no_temporary_file() {
+    // Since C9 a directory is refused before the rename, so the case above
+    // no longer reaches it. With nothing there, the look lets `out/`
+    // through, and the rename of a regular file to it fails (ENOTDIR).
+    let scratch = Scratch::new();
+
+    let error = write(&scratch.0.join("out/"), b"x", elsewhere()).expect_err("a trailing slash");
+
+    assert_eq!(error.kind(), std::io::ErrorKind::NotADirectory, "{error}");
+    assert!(scratch.names().is_empty(), "{:?}", scratch.names());
+}
+
+/// The identity of the file `path` names, as the source's is taken: from
+/// the open file.
+fn read_from(path: &Path) -> Identity {
+    let file = fs::File::open(path).expect("the source opens");
+    Identity::of(&file.metadata().expect("fstat"))
+}
+
+/// The identity of a source that no output of these tests is: the root
+/// directory.
+fn elsewhere() -> Identity {
+    Identity::of(&fs::metadata("/").expect("the root directory"))
+}
+
+/// What `write` says when it refuses, or `None` when it writes.
+fn refusal(output: &Path, source: Identity) -> Option<String> {
+    write(output, b"\x7fELF", source)
+        .err()
+        .map(|error| error.to_string())
+}
+
+#[test]
+fn the_source_is_not_replaced_by_any_name_and_no_temporary_file_is_left() {
+    let scratch = Scratch::new();
+    let source = scratch.0.join("a.vtx");
+    fs::write(&source, b"fn main").expect("a source");
+    fs::hard_link(&source, scratch.0.join("hard")).expect("a hard link");
+    symlink("a.vtx", scratch.0.join("soft")).expect("a link");
+    let identity = read_from(&source);
+
+    for name in ["a.vtx", "hard", "soft", "./a.vtx"] {
+        let refused = refusal(&scratch.0.join(name), identity);
+
+        assert_eq!(refused.as_deref(), Some("it is the source file"), "{name}");
+    }
+    assert_eq!(fs::read(&source).expect("a.vtx"), b"fn main");
+    assert_eq!(scratch.names(), ["a.vtx", "hard", "soft"]);
+    assert!(
+        fs::symlink_metadata(scratch.0.join("soft"))
+            .expect("soft")
+            .is_symlink()
+    );
+}
+
+#[test]
+fn what_is_not_a_regular_file_is_not_replaced_directly_or_through_a_link() {
+    let scratch = Scratch::new();
+    fs::create_dir(scratch.0.join("d")).expect("a directory");
+    drop(UnixListener::bind(scratch.0.join("s")).expect("a socket"));
+    symlink("d", scratch.0.join("to-d")).expect("a link");
+    symlink("s", scratch.0.join("to-s")).expect("a link");
+    symlink("/dev/null", scratch.0.join("to-null")).expect("a link");
+    symlink("to-null", scratch.0.join("to-to-null")).expect("a link");
+    let before = scratch.names();
+    let cases = [
+        ("d", "it is a directory, not a regular file"),
+        ("s", "it is a socket, not a regular file"),
+        ("to-d", "it is a directory, not a regular file"),
+        ("to-s", "it is a socket, not a regular file"),
+        ("to-null", "it is a device, not a regular file"),
+        ("to-to-null", "it is a device, not a regular file"),
+    ];
+    for (name, reason) in cases {
+        let refused = refusal(&scratch.0.join(name), elsewhere());
+
+        assert_eq!(refused.as_deref(), Some(reason), "{name}");
+    }
+    assert_eq!(scratch.names(), before);
+    for link in ["to-d", "to-s", "to-null", "to-to-null"] {
+        let metadata = fs::symlink_metadata(scratch.0.join(link)).expect("the link");
+        assert!(metadata.is_symlink(), "{link}");
+    }
+}
+
+#[test]
+fn a_link_to_a_regular_file_or_to_nothing_is_replaced_itself() {
+    let scratch = Scratch::new();
+    fs::write(scratch.0.join("target"), b"kept").expect("a target");
+    let cases = [
+        ("to-file", "target"),
+        ("dangling", "nowhere"),
+        ("loop", "loop"),
+        ("through-a-file", "target/x"),
+    ];
+    for (name, target) in cases {
+        symlink(target, scratch.0.join(name)).expect("a link");
+
+        assert_eq!(refusal(&scratch.0.join(name), elsewhere()), None, "{name}");
+
+        let metadata = fs::symlink_metadata(scratch.0.join(name)).expect("the output");
+        assert!(metadata.is_file(), "{name}: {metadata:?}");
+    }
+    assert_eq!(fs::read(scratch.0.join("target")).expect("target"), b"kept");
+    let mut expected = vec!["dangling", "loop", "target", "through-a-file", "to-file"];
+    expected.sort_unstable();
+    assert_eq!(scratch.names(), expected);
 }
 
 #[test]

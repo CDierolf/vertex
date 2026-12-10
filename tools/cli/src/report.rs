@@ -1,12 +1,18 @@
-//! Everything the command writes, all of it to standard error.
+//! Everything the command writes: the usage of `--help` and `-h` to
+//! standard output, and everything else to standard error.
 //!
-//! Standard output is never written. A failed write is ignored: standard
-//! error may be closed or a pipe whose reader has gone, and neither may
-//! panic or change the exit status the command is about to return. A full
-//! pipe makes a write wait, as any write to it would. Every line that quotes
-//! a path or other text from outside is escaped as specification section
-//! 6.2 escapes a header, so each line stays one line and carries no
-//! terminal control sequence.
+//! Standard output is written only for `--help` and `-h` (section 6.1, C2
+//! of ADR-0010), and there the usage is the whole of what was asked for, so
+//! a write that fails is reported and gives status 2. On standard error a
+//! failed write is ignored: it may be closed or a pipe whose reader has
+//! gone, and neither may panic or change the exit status the command is
+//! about to return (section 6.3). A full pipe makes a write wait, as any
+//! write to it would. Every line that quotes a path or other text from
+//! outside is escaped as specification section 6.2 escapes a header, so
+//! each line stays one line and carries no terminal control sequence.
+//!
+//! At most [`MAX_HEADERS`] diagnostics of a source are written, then one
+//! line that says how many were left out (C6 of ADR-0010).
 
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
@@ -17,6 +23,11 @@ const USAGE: [&str; 2] = [
     "usage: vertex build <source> -o <output>",
     "       vertex check <source>",
 ];
+
+/// The most diagnostic headers written for one source (C6 of ADR-0010).
+/// Section 6.2 requires the first; this number is a judgment, not part of
+/// the specification.
+pub const MAX_HEADERS: usize = 100;
 
 /// Writes `lines` to standard error, each followed by a line feed, and
 /// stops at the first write that fails.
@@ -35,19 +46,66 @@ fn write_lines_to(writer: impl Write, lines: impl IntoIterator<Item = String>) {
     let _ = writer.flush();
 }
 
-/// The header line of each diagnostic, in order (section 6.2).
+/// The header line of each diagnostic, in order (section 6.2), at most
+/// [`MAX_HEADERS`] of them, then one line with the number left out.
 pub fn diagnostics(source: &Path, diagnostics: &[Diagnostic]) {
-    write_lines(
-        diagnostics
-            .iter()
-            .map(|diagnostic| diagnostic.header(source)),
-    );
+    write_lines(capped(source, diagnostics));
+}
+
+/// The lines [`diagnostics`] writes. Only the headers written are made.
+fn capped<'a>(
+    source: &'a Path,
+    diagnostics: &'a [Diagnostic],
+) -> impl Iterator<Item = String> + 'a {
+    let headers = diagnostics
+        .iter()
+        .take(MAX_HEADERS)
+        .map(move |diagnostic| diagnostic.header(source));
+    let left_out = diagnostics.len().saturating_sub(MAX_HEADERS);
+    headers.chain((left_out > 0).then(|| left_out_line(left_out)))
+}
+
+/// The line after the last header written when `count` more were found.
+/// It is one of the lines of C5: wording not normative, escaped.
+fn left_out_line(count: usize) -> String {
+    let noun = if count == 1 { "error" } else { "errors" };
+    let text = format!("{count} more {noun} not shown");
+    format!("vertex: {}", escape_message(&text))
 }
 
 /// What is wrong with the command line, then the usage.
 pub fn usage(problem: &str) {
     let first = format!("vertex: {}", escape_message(problem));
     write_lines(std::iter::once(first).chain(USAGE.iter().map(|line| (*line).to_owned())));
+}
+
+/// The usage, on standard output, for `--help` and `-h`.
+///
+/// # Errors
+///
+/// The first write or flush that fails: standard output is a pipe whose
+/// reader has gone, a full device, or a file that may not grow.
+pub fn help() -> io::Result<()> {
+    help_to(io::stdout().lock())
+}
+
+/// [`help`] to any `writer`, flushed.
+fn help_to(mut writer: impl Write) -> io::Result<()> {
+    let text: String = USAGE.iter().map(|line| format!("{line}\n")).collect();
+    writer.write_all(text.as_bytes())?;
+    writer.flush()
+}
+
+/// The usage could not be written to standard output.
+pub fn help_unwritten(error: &io::Error) {
+    write_lines([help_unwritten_line(error)]);
+}
+
+fn help_unwritten_line(error: &io::Error) -> String {
+    format!(
+        "vertex: cannot write the usage: {}",
+        escape_message(&error.to_string())
+    )
 }
 
 /// The source cannot be read.
@@ -80,9 +138,71 @@ pub fn internal_line(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{internal_line, io_line, write_lines_to};
+    use super::{
+        MAX_HEADERS, capped, help_to, help_unwritten_line, internal_line, io_line, write_lines_to,
+    };
     use std::io::{self, Write};
     use std::path::Path;
+    use vertex_compiler::diagnostics::{Diagnostic, Kind, Position};
+
+    /// `count` diagnostics, the n-th at line n.
+    fn found(count: usize) -> Vec<Diagnostic> {
+        (1..=count)
+            .map(|line| Diagnostic::new(Kind::InvalidToken, Position { line, column: 1 }, "m"))
+            .collect()
+    }
+
+    #[test]
+    fn at_most_a_hundred_headers_are_written_then_the_number_left_out() {
+        // Written by hand from C6: 100 headers, then one line, only when
+        // more than 100 were found.
+        let cases: [(usize, usize, Option<&str>); 6] = [
+            (0, 0, None),
+            (1, 1, None),
+            (99, 99, None),
+            (100, 100, None),
+            (101, 100, Some("vertex: 1 more error not shown")),
+            (250, 100, Some("vertex: 150 more errors not shown")),
+        ];
+        for (count, headers, closing) in cases {
+            let lines: Vec<String> = capped(Path::new("a.vtx"), &found(count)).collect();
+
+            assert_eq!(
+                lines.len(),
+                headers + usize::from(closing.is_some()),
+                "{count}"
+            );
+            for (index, line) in lines.iter().take(headers).enumerate() {
+                let start = format!("a.vtx:{}:1: error[invalid-token]: ", index + 1);
+                assert!(line.starts_with(&start), "{count}: {line:?}");
+            }
+            assert_eq!(lines.get(headers).map(String::as_str), closing, "{count}");
+        }
+        assert_eq!(MAX_HEADERS, 100);
+    }
+
+    #[test]
+    fn the_usage_is_the_two_forms_on_two_lines() {
+        let mut written = Vec::new();
+
+        help_to(&mut written).expect("written");
+
+        assert_eq!(
+            written,
+            b"usage: vertex build <source> -o <output>\n       vertex check <source>\n"
+        );
+    }
+
+    #[test]
+    fn a_usage_that_cannot_be_written_is_an_error() {
+        let error = help_to(Refusing::default()).expect_err("refused");
+
+        assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
+        assert_eq!(
+            help_unwritten_line(&io::Error::other("full\non two lines")),
+            "vertex: cannot write the usage: full\\u{a}on two lines"
+        );
+    }
 
     /// A writer that refuses every write, as a closed standard error or a
     /// pipe without a reader does, and counts them.
