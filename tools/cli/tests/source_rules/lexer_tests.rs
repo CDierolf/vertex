@@ -386,5 +386,12 @@ fn a_bracket_straight_after_a_line_comments_newline_makes_an_attribute() {
 
 #[test]
 fn a_no_break_space_before_a_line_comment_makes_a_shebang() {
+    // The agent's input, and one that tells apart a reading that takes the
+    // no-break space off before it looks for a comment: with `//c`, such a
+    // reading's skip ends on the comment's second `/` and still finds no
+    // `[`; with `//`, it ends on the comment itself and goes on to the `[`.
+    // rustc 1.100.1 refused the second line of both, `[allow(x)]` in place
+    // of `[x]`, having left the first out (`try-025c/gate3b/r6-shebang/`).
     assert!(is_shebang("#!\u{a0}//c\n[x]"));
+    assert!(is_shebang("#!\u{a0}//\n[x]"));
 }
