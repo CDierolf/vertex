@@ -347,7 +347,7 @@
       "status": "independent_review",
       "base_sha": "ef2e40a",
       "branch": "docs/adr-0011-file-size-limit",
-      "head_sha": "df074b8",
+      "head_sha": "27f7697",
       "review": null,
       "blocker": null
     },
