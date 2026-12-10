@@ -122,17 +122,28 @@ fn attributes<'t, 's>(tokens: &'t [Token<'s>]) -> Vec<&'t [Token<'s>]> {
     found
 }
 
-/// Items 2 and 4: `path` and `doc` occur in no attribute.
+/// What in an attribute items 2 and 4 refuse, if `token` is that.
+fn refused_in_an_attribute(token: &Token<'_>) -> Option<String> {
+    if NOT_IN_ATTRIBUTES
+        .iter()
+        .any(|name| is_identifier(token, name))
+    {
+        return Some(format!("items 2 and 4: `{}` in an attribute", token.text));
+    }
+    let metavariable = token.kind == Kind::Punct && token.text == "$";
+    metavariable.then(|| "items 2 and 4: a macro's metavariable in an attribute, which may stand for `path` or `doc`".to_owned())
+}
+
+/// Items 2 and 4: `path` and `doc` occur in no attribute, comments and
+/// literals set aside. An attribute that holds a macro's metavariable, as in
+/// `#[$name = "..."]` or `$(#[$meta])*`, is refused too: once the macro is
+/// expanded, the metavariable may be either word.
 pub fn no_path_or_doc_attribute(repository: &Repository) -> Vec<Finding> {
     let mut findings = Vec::new();
     each_source(repository, |path, tokens| {
         for attribute in attributes(tokens) {
             for token in attribute {
-                if NOT_IN_ATTRIBUTES
-                    .iter()
-                    .any(|name| is_identifier(token, name))
-                {
-                    let what = format!("items 2 and 4: `{}` in an attribute", token.text);
+                if let Some(what) = refused_in_an_attribute(token) {
                     findings.push(Finding::at(path, token.line, what));
                 }
             }

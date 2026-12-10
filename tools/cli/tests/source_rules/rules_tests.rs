@@ -155,6 +155,11 @@ fn path_and_doc_in_an_attribute_are_refused() {
         "# [ doc = \"x\" ]\npub fn g() {}",
         "#[cfg_attr(all(), doc = \"```\\nlet x = 1;\\n```\")]\npub fn g() {}",
         "#[cfg(doc)]\npub fn g() {}",
+        // A macro's metavariable may stand for `path` or `doc` once the
+        // macro is expanded, so an attribute that holds one is refused.
+        "macro_rules! m {\n    ($a:ident) => {\n        #[$a = \"probe.txt\"]\n        mod probe;\n    };\n}\nm!(path);",
+        "macro_rules! d {\n    ($a:ident) => {\n        #[$a = \"x\"]\n        pub fn w() {}\n    };\n}\nd!(doc);",
+        "macro_rules! f {\n    ($(#[$m:meta])* $i:item) => {\n        $(#[$m])* $i\n    };\n}",
     ] {
         assert_eq!(
             refusing(&repository(&[("compiler/lib.rs", Some(&in_lib(code)))])),
