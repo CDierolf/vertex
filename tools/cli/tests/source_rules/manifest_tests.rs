@@ -1,7 +1,7 @@
 //! The manifest reader's cases and item 3's rules, written by hand from
 //! TOML 1.0 and Cargo's reading of a manifest, before the reader existed.
 
-use super::manifest::{Role, Table, Value, check, parse};
+use super::manifest::{Role, Table, Value, check, manifest_named, parse};
 
 fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
@@ -440,4 +440,34 @@ fn keys_count_toward_the_depth_at_the_bound_below_it_and_above_it() {
     assert!(parse(&inline).is_ok());
     let inline = format!("{} = {{ {} = 1 }}\n", keys(100), keys(29));
     assert!(parse(&inline).is_err());
+}
+
+#[test]
+fn a_named_path_is_read_lexically_from_its_manifests_directory() {
+    let cases = [
+        ("tools/cli", "../../compiler", Some("compiler/Cargo.toml")),
+        ("tools/cli", "xfsz", Some("tools/cli/xfsz/Cargo.toml")),
+        ("tools/cli", "./xfsz/", Some("tools/cli/xfsz/Cargo.toml")),
+        ("", "compiler", Some("compiler/Cargo.toml")),
+        ("compiler", "..", Some("Cargo.toml")),
+        ("", ".", Some("Cargo.toml")),
+        (
+            "tools/cli",
+            "../../target/probe",
+            Some("target/probe/Cargo.toml"),
+        ),
+        ("tools/cli", "../../..", None),
+        ("", "..", None),
+        ("", "/tmp/probe", None),
+        ("", "*/probe", None),
+        ("", "probe?", None),
+        ("", "[ab]", None),
+    ];
+    for (directory, path, manifest) in cases {
+        assert_eq!(
+            manifest_named(directory, path).as_deref(),
+            manifest,
+            "{directory} {path}"
+        );
+    }
 }

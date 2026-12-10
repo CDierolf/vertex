@@ -179,6 +179,107 @@ fn targets(manifest: &Table) -> Vec<&Table> {
     found
 }
 
+/// The tables of dependencies Cargo reads, in either spelling.
+const DEPENDENCIES: [&str; 5] = [
+    "dependencies",
+    "dev-dependencies",
+    "dev_dependencies",
+    "build-dependencies",
+    "build_dependencies",
+];
+
+/// Each entry of `table` that gives a `path`, as where it is and the path.
+fn paths_of<'t>(table: &'t Table, place: &str, named: &mut Vec<(String, &'t Value)>) {
+    for (name, entry) in table {
+        if let Value::Table(entry) = entry
+            && let Some(path) = entry.get("path")
+        {
+            named.push((format!("{place}.{name}"), path));
+        }
+    }
+}
+
+/// Every path by which `manifest` names a package's directory for Cargo to
+/// load: a dependency's, in every table of dependencies, `[target]`'s and
+/// `[workspace.dependencies]` included; a `[patch]` or `[replace]` entry's;
+/// each workspace member and default member; and `package.workspace`. Each
+/// is where it is and the value given (the implementing step's survey of
+/// round four, m14 to m23 and m38).
+pub fn named_packages(manifest: &Table) -> Vec<(String, &Value)> {
+    let mut named = Vec::new();
+    let mut tables: Vec<(String, &Table)> = Vec::new();
+    for kind in DEPENDENCIES {
+        if let Some(Value::Table(table)) = manifest.get(kind) {
+            tables.push((kind.to_owned(), table));
+        }
+    }
+    if let Some(Value::Table(targets)) = manifest.get("target") {
+        for (platform, target) in targets {
+            for kind in DEPENDENCIES {
+                if let Value::Table(target) = target
+                    && let Some(Value::Table(table)) = target.get(kind)
+                {
+                    tables.push((format!("target.{platform}.{kind}"), table));
+                }
+            }
+        }
+    }
+    if let Some(Value::Table(table)) = get(manifest, &["workspace", "dependencies"]) {
+        tables.push(("workspace.dependencies".to_owned(), table));
+    }
+    if let Some(Value::Table(patches)) = manifest.get("patch") {
+        for (source, table) in patches {
+            if let Value::Table(table) = table {
+                tables.push((format!("patch.{source}"), table));
+            }
+        }
+    }
+    if let Some(Value::Table(table)) = manifest.get("replace") {
+        tables.push(("replace".to_owned(), table));
+    }
+    for (place, table) in tables {
+        paths_of(table, &place, &mut named);
+    }
+    for key in ["members", "default-members"] {
+        match get(manifest, &["workspace", key]) {
+            Some(Value::Array(items)) => {
+                named.extend(items.iter().map(|item| (format!("workspace.{key}"), item)));
+            }
+            Some(other) => named.push((format!("workspace.{key}"), other)),
+            None => {}
+        }
+    }
+    if let Some(path) = get(manifest, &["package", "workspace"]) {
+        named.push(("package.workspace".to_owned(), path));
+    }
+    named
+}
+
+/// The manifest that `path`, named by the manifest in `directory`, leads
+/// to, read lexically as Cargo reads a path dependency's: `None` for a path
+/// that begins at the root, holds a glob's `*`, `?` or `[`, or climbs out of
+/// the repository with `..`.
+pub fn manifest_named(directory: &str, path: &str) -> Option<String> {
+    if path.starts_with('/') || path.contains(['*', '?', '[']) {
+        return None;
+    }
+    let mut parts: Vec<&str> = directory
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            part => parts.push(part),
+        }
+    }
+    parts.push("Cargo.toml");
+    Some(parts.join("/"))
+}
+
 /// Whether `path`, a target's `path`, is a relative `.rs` file below the
 /// manifest's directory: no `..`, no root, and no directory named `target`
 /// or `.git` on the way.

@@ -236,6 +236,22 @@ pub fn manifests_and_configuration(repository: &Repository) -> Vec<Finding> {
                 .into_iter()
                 .map(|what| Finding::new(path, what)),
         );
+        let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
+        for (place, named) in manifest::named_packages(table) {
+            let read = match named {
+                Value::Text(named) => manifest::manifest_named(directory, named)
+                    .is_some_and(|named| repository.manifests.contains_key(&named)),
+                _ => false,
+            };
+            if !read {
+                findings.push(Finding::new(
+                    path,
+                    format!(
+                        "item 3: `{place}` is {named:?}, which leads to no manifest the test reads"
+                    ),
+                ));
+            }
+        }
         if table.contains_key("package") {
             let build = match path.rsplit_once('/') {
                 Some((directory, _)) => format!("{directory}/build.rs"),
