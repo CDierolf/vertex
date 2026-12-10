@@ -352,6 +352,25 @@
       "blocker": null
     },
     {
+      "id": "VTX-022",
+      "title": "The native smoke test fails when another test forks while it writes its executable",
+      "depends_on": [
+        "VTX-010"
+      ],
+      "allowed_paths": [
+        "compiler/codegen/elf/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "codegen::elf::tests::native_smoke_returns_120 no longer fails with ETXTBSY (text file busy) when another test thread forks while the test still has its executable open for writing. The failure is reproduced first, with counts, on the unchanged code; the same stress then shows none with the fix. Only test code changes: nothing the compiler does for a user changes.",
+      "status": "independent_review",
+      "base_sha": "cc83e29",
+      "branch": "fix/VTX-022-smoke-test-busy",
+      "head_sha": "dce66a8",
+      "review": null,
+      "blocker": null
+    },
+    {
       "id": "VTX-011",
       "title": "End-to-end conformance and review",
       "depends_on": [

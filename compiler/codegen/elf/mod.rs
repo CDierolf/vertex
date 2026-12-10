@@ -244,23 +244,31 @@ mod tests {
             // the file that this test created, even when execution fails.
             let path =
                 std::env::temp_dir().join(format!("vertex-vtx005-smoke-{}", std::process::id()));
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o700)
-                .open(&path)
-                .unwrap();
             struct Cleanup(std::path::PathBuf);
             impl Drop for Cleanup {
                 fn drop(&mut self) {
                     let _ = fs::remove_file(&self.0);
                 }
             }
-            let _cleanup = Cleanup(path.clone());
-            file.write_all(&smoke_image()).unwrap();
-            file.set_permissions(fs::Permissions::from_mode(0o700))
-                .unwrap();
-            drop(file);
+            let image = smoke_image();
+            // A child that another test thread forked while the file is open
+            // for writing would keep a copy of the descriptor until its own
+            // exec, and the exec below would be refused with ETXTBSY. So no
+            // thread forks from the open to the close (VTX-022).
+            let _cleanup = super::end_to_end::without_forks(|| {
+                let mut file = OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o700)
+                    .open(&path)
+                    .unwrap();
+                let cleanup = Cleanup(path.clone());
+                file.write_all(&image).unwrap();
+                file.set_permissions(fs::Permissions::from_mode(0o700))
+                    .unwrap();
+                drop(file);
+                cleanup
+            });
             // Not while another test makes a pipe without a reader.
             let output = super::end_to_end::forking(|| Command::new(&path).output()).unwrap();
             assert_eq!(output.status.code(), Some(120));
