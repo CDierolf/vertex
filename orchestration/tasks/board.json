@@ -371,6 +371,27 @@
       "blocker": null
     },
     {
+      "id": "VTX-026",
+      "title": "A standard stream closed when the compiler starts",
+      "depends_on": [
+        "VTX-025"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0012-closed-standard-streams.md",
+        "docs/specification/language-v0.1.md",
+        "tools/cli/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Found by the reviewer agent of pull request #50 and reproduced by the coordinator: started with standard input closed, vertex check /dev/stdin exits with status 1 (missing-main), as it does for an empty file, because the Rust runtime opens /dev/null on a closed descriptor 0, 1 or 2 before main; a compiler without that runtime finds no file and exits with status 2 for a source that cannot be read. The accepted text does not address the case: row 2 of section 6.3 gives status 2 for input that cannot be read, and nothing says whether a source that names a descriptor closed when the compiler starts is such input or is the empty file the runtime put there. A record of its own, ADR-0012, says for each of the three streams what the accepted text and the answers of ADR-0010 already decide (C2's text on a closed standard output and C13 on standard error, as accepted), proposes an answer for what is left, with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. The acceptance, with any specification text, merges in its own pull request before any code is written; the command changes, tests first, only if the accepted answer needs it. The task is done when the answer has been accepted and, where it changes the command, implemented, or has been rejected with the reason recorded in ADR-0012. Whenever it ends with the case left open, ADR-0012 states the limitation this leaves for a user of v0.1, so that VTX-011, which waits for this task, can carry it into the evidence for the release gate. It waits for VTX-025 because both change the specification's section 6 and tools/cli/.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
       "id": "VTX-011",
       "title": "End-to-end conformance and review",
       "depends_on": [
@@ -378,7 +399,8 @@
         "VTX-021",
         "VTX-023",
         "VTX-024",
-        "VTX-025"
+        "VTX-025",
+        "VTX-026"
       ],
       "allowed_paths": [
         "tests/conformance/",
@@ -386,7 +408,29 @@
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
-      "acceptance": "Factorial exit 120, all required valid/invalid tests, ELF inspection, deterministic rebuild; evidence for owner release gate. It waits for VTX-025 on the owner's recommendation of 2026-12-09, given in the coordinator's session, so that v0.1 does not pass final conformance with the behaviour under a file-size limit (build killed by SIGXFSZ, its temporary file left behind) undecided. If VTX-025 ends with that behaviour left as it is, the evidence for the release gate names it as a known limitation of v0.1, with the reason ADR-0011 records.",
+      "acceptance": "Factorial exit 120, all required valid/invalid tests, ELF inspection, deterministic rebuild; evidence for owner release gate. It waits for VTX-025 on the owner's recommendation of 2026-12-09, given in the coordinator's session, so that v0.1 does not pass final conformance with the behaviour under a file-size limit (build killed by SIGXFSZ, its temporary file left behind) undecided. If VTX-025 ends with that behaviour left as it is, the evidence for the release gate names it as a known limitation of v0.1, with the reason ADR-0011 records. It waits for VTX-026 for the same reason: the case of a standard stream closed when the compiler starts is decided, or recorded as a known limitation of v0.1 with the reason ADR-0012 gives, before conformance is passed.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-027",
+      "title": "Harness: executable gates, the smallest first step",
+      "depends_on": [
+        "VTX-011"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0013-harness-gates.md",
+        "orchestration/check_board.py",
+        "orchestration/gate/",
+        "orchestration/checks.sh"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #51, the owner-requested proposal to harden the agent harness with deterministic gates and recovery (the owner pointed the coordinator to it in the coordinator's session on 2026-12-09; it is a proposal for review, not a change to governance, permissions or release requirements), is the input to this task. First, a decision record, docs/decisions/0013-harness-gates.md, written through .claude/skills/vertex-rfc/SKILL.md with a specification guardian's report, answers each of the issue's five points and each line of its proposed acceptance evidence: taken, changed or declined, with the reason and what it would cost; it says which later steps need the owner's approval before anything is done (separate identities, branch protection, credentials, repository settings, any change to GOVERNANCE.md or to the rulesets) and proposes them as tasks without starting them. The record is accepted before any code is written, by the second row of that skill (the guardian's verdict that it leaves the meaning of the language alone, and a reviewer agent's approval), in its own pull request. If the accepted record declines the issue's point 1, the task ends there, with the reason in the record. Otherwise the validator is built as the accepted record takes or changes that point. The smallest step the issue asks for first is this: a deterministic validator in orchestration/, extending orchestration/check_board.py and not duplicating it, that decides from the repository and from GitHub whether a pull request may be merged: a reviewer agent's verdict naming the exact head, CI passed on that head, the base current, the task's dependencies done, no blocking finding recorded as open; it rejects evidence that is missing, stale, contradictory or cannot be fetched, and fails closed. It never replaces a reviewer agent's review or a decision reserved to the owner, and it performs no external change itself. Tests, written first, show each rejection the issue lists that this step covers (a stale SHA, stale CI, an unresolved blocking finding, an unmet dependency, a missing approval, a validator that fails or is unavailable), and a dry run over merged pull requests of this repository shows what it would have decided, with any disagreement explained. The record is then brought up to date, with a guardian's report again, to say what was measured and what the step does not cover, including that CI does not run orchestration/checks.sh and so does not run the new tests, and how the new code was checked with deliberate defects, since orchestration/mutate.py runs only the compiler's tests. The issue's line \"No reduction in current quality gates, owner authority, or security protections\" is a condition of this task, not a point the record may decline: orchestration/checks.sh changes only to run the new tests and loses no check; the run of orchestration/check_board.py that orchestration/checks.sh and CI make today stays offline and decides as it does now, and anything that needs GitHub is a separate invocation; orchestration/capped, orchestration/check_harness.py, orchestration/mutate.py, orchestration/watch.sh and orchestration/PLAYBOOK.md do not change. No governance file, no skill, no hook, no permission, no ruleset and no credential changes in this task, and orchestration/tasks/ stays the coordinator's. The issue also asks that any immediate material security risk be assessed separately: the coordinator's assessment of 2026-12-09 is in its comment on issue #51 and is not part of this task; the record restates it and says whether it still holds. It waits for VTX-011 so that the release work for v0.1 is not held up, as the issue recommends.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
@@ -398,7 +442,8 @@
       "id": "VTX-012",
       "title": "Memory/type system RFCs",
       "depends_on": [
-        "VTX-011"
+        "VTX-011",
+        "VTX-027"
       ],
       "allowed_paths": [
         "docs/rfcs/",
@@ -406,7 +451,7 @@
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
-      "acceptance": "Evaluate ownership, GC/reference counting, errors, generics and aggregates; approved roadmap for v0.2. The evaluation of the memory model says what each option would allow of what issue #48 asks for VTX-013: actors that share no unguarded mutable state, and messages passed by transfer of ownership or by safe immutable sharing. The issue is design input, not a requirement accepted here.",
+      "acceptance": "Evaluate ownership, GC/reference counting, errors, generics and aggregates; approved roadmap for v0.2. The evaluation of the memory model says what each option would allow of what issue #48 asks for VTX-013: actors that share no unguarded mutable state, and messages passed by transfer of ownership or by safe immutable sharing. The issue is design input, not a requirement accepted here. It waits for VTX-027, the first step of hardening the harness, as issue #51 recommends: after conformance for v0.1 and before the memory, type-system and concurrency milestones.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
