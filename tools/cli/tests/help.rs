@@ -96,25 +96,57 @@ fn the_usage_goes_to_a_regular_file_that_is_standard_output() {
     }
 }
 
+/// `vertex <flag>` with `stdout` as its standard output, nothing on
+/// standard input, and standard error kept.
+fn help_writing_to(flag: &str, stdout: Stdio) -> Run {
+    let output = common::forking(|| {
+        common::vertex()
+            .arg(flag)
+            .stdin(Stdio::null())
+            .stdout(stdout)
+            .stderr(Stdio::piped())
+            .spawn()
+    })
+    .expect("vertex starts")
+    .wait_with_output()
+    .expect("vertex is waited for");
+    Run::of(output)
+}
+
 #[test]
 fn a_usage_that_cannot_be_written_to_a_pipe_whose_reader_has_gone_is_status_2() {
     // The reading end is closed before the child can write the usage, so
     // the write fails with EPIPE (the command ignores SIGPIPE).
     for flag in FLAGS {
-        let stdout = common::reader_gone();
-        let output = common::forking(|| {
-            common::vertex()
-                .arg(flag)
-                .stdin(Stdio::null())
-                .stdout(stdout)
-                .stderr(Stdio::piped())
-                .spawn()
-        })
-        .expect("vertex starts")
-        .wait_with_output()
-        .expect("vertex is waited for");
+        let run = help_writing_to(flag, common::reader_gone().into());
 
-        assert_unwritten(&Run::of(output), &format!("{flag}, the reader gone"));
+        assert_unwritten(&run, &format!("{flag}, the reader gone"));
+    }
+}
+
+#[test]
+fn a_usage_that_cannot_be_written_to_a_standard_output_open_only_for_reading_is_status_2() {
+    // Standard output is open, so it is not "closed when the compiler
+    // starts", the one case where section 6.1 allows 0 or 2. But it is open
+    // for reading only, so every write to it fails with EBADF and the usage
+    // cannot be written: status 2. First a regular file of the scratch
+    // directory, then the reading end of a pipe.
+    for flag in FLAGS {
+        let scratch = Scratch::new();
+        let path = scratch.write("read-only.txt", "");
+        let file = fs::File::open(&path).expect("opened for reading");
+
+        let run = help_writing_to(flag, file.into());
+
+        assert_unwritten(&run, &format!("{flag}, a file open for reading"));
+        assert_eq!(fs::read(&path).expect("read-only.txt"), b"", "{flag}");
+        assert_eq!(scratch.listing(), [("read-only.txt".into(), 'f')], "{flag}");
+
+        let (reader, writer) = std::io::pipe().expect("a pipe");
+        let run = help_writing_to(flag, reader.into());
+        drop(writer);
+
+        assert_unwritten(&run, &format!("{flag}, the reading end of a pipe"));
     }
 }
 
