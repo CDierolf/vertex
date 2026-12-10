@@ -208,6 +208,29 @@ fn a_failure_after_checking_is_status_3_and_leaves_the_old_output() {
 }
 
 #[test]
+fn a_failure_after_checking_comes_before_an_output_that_may_not_be_replaced() {
+    // C16 of ADR-0010: the look of C8 and C9 is just before the rename, in
+    // the last step, so status 3 from an earlier step comes first. The
+    // output is the source (C8), then a directory (C9).
+    let scratch = Scratch::new();
+    scratch.write("a.vtx", RETURNS_7);
+    scratch.directory("d");
+    let before = scratch.listing();
+    for output in ["a.vtx", "d"] {
+        let found = in_child(
+            scratch.path(),
+            "build fails",
+            &["build", "a.vtx", "-o", output],
+        );
+
+        assert_internal(&found, output);
+        assert_eq!(scratch.listing(), before, "{output}");
+        let source = fs::read(scratch.join("a.vtx")).expect("a.vtx");
+        assert_eq!(source, RETURNS_7.as_bytes(), "{output}");
+    }
+}
+
+#[test]
 fn a_panic_in_build_leaves_the_old_output() {
     let scratch = Scratch::new();
     scratch.write("a.vtx", RETURNS_7);

@@ -12,7 +12,8 @@
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::PipeWriter;
-use std::os::unix::fs::{FileTypeExt, PermissionsExt};
+use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt, symlink};
+use std::os::unix::net::UnixListener;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -58,7 +59,8 @@ pub struct Run {
 }
 
 impl Run {
-    fn of(output: Output) -> Self {
+    /// What a process that has been waited for did.
+    pub fn of(output: Output) -> Self {
         Self {
             status: output.status.code(),
             signal: output.status.signal(),
@@ -165,17 +167,22 @@ impl Run {
     }
 }
 
-/// Taken shared around every start of a process in these tests, and
-/// exclusively while [`reader_gone`] makes its pipe.
+/// Taken shared around every start of a process in these tests
+/// ([`forking`]), and exclusively while [`reader_gone`] makes its pipe.
 ///
-/// A child has a copy of every descriptor of this process from its fork to
-/// its exec, close-on-exec or not. If another test thread forked while a
-/// pipe's reading end was still open here, that pipe would have a reader
-/// until the child's exec, and a test of a reader that has gone would test
-/// nothing (the same race failed VTX-009's harness in CI, run
-/// 48373907746). `Command::spawn` returns only after the child's exec, so
-/// while this is held exclusively no child is between fork and exec, and
-/// none can be forked. Nothing else is taken while it is held.
+/// A child gets a copy of every descriptor of this process when it is
+/// forked, close-on-exec or not, and keeps it until its exec. If another
+/// test thread forked while a pipe's reading end was still open here, that
+/// pipe would have a reader until that child's exec, and a test of a reader
+/// that has gone would test nothing (the same race failed VTX-009's harness
+/// in CI, run 48373907746).
+///
+/// Every fork of this process is inside [`forking`], so while this is held
+/// exclusively none happens, and a descriptor opened and closed in that time
+/// is in no child's copy. That holds even if a child forked earlier has not
+/// finished its exec yet: its copy was made before the descriptor existed
+/// (the reason VTX-022 gives for the same lock in the compiler's tests).
+/// Nothing else is taken while this is held.
 static FORKS: RwLock<()> = RwLock::new(());
 
 /// Starts a process with `start` so that it cannot fork while
@@ -310,8 +317,40 @@ impl Scratch {
         path
     }
 
+    /// Makes a FIFO inside the directory and gives its path. The standard
+    /// library has no stable way to make one, so `mkfifo` makes it, started
+    /// through [`shell_in`] like every other process of these tests.
+    pub fn fifo(&self, name: &str) -> PathBuf {
+        assert!(
+            name.bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"._/".contains(&byte)),
+            "a name the shell takes as it is: {name:?}"
+        );
+        let run = shell_in(&self.root, &format!("exec mkfifo -m 600 {name}"));
+        assert_eq!(run.status, Some(0), "mkfifo {name}: {run:?}");
+        self.root.join(name)
+    }
+
+    /// Makes a socket inside the directory, bound and closed at once, and
+    /// gives its path. Nothing listens on it.
+    pub fn socket(&self, name: &str) -> PathBuf {
+        let path = self.root.join(name);
+        drop(UnixListener::bind(&path).expect("a socket is bound"));
+        path
+    }
+
+    /// Makes a symbolic link inside the directory to `target`, which is
+    /// taken as it is, and gives the link's path.
+    pub fn link(&self, name: &str, target: impl AsRef<Path>) -> PathBuf {
+        let path = self.root.join(name);
+        symlink(target, &path).expect("a symbolic link");
+        path
+    }
+
     /// Every entry below the directory, as its path relative to the
-    /// directory and a letter for its type, in order.
+    /// directory and a letter for its type, in order: `l` a symbolic link,
+    /// `d` a directory, `p` a FIFO, `s` a socket, `c` a device, `f` a
+    /// regular file.
     pub fn listing(&self) -> Vec<(OsString, char)> {
         let mut entries = Vec::new();
         list(&self.root, Path::new(""), &mut entries);
@@ -335,6 +374,10 @@ fn list(root: &Path, relative: &Path, entries: &mut Vec<(OsString, char)>) {
             'd'
         } else if kind.is_fifo() {
             'p'
+        } else if kind.is_socket() {
+            's'
+        } else if kind.is_char_device() || kind.is_block_device() {
+            'c'
         } else {
             'f'
         };
@@ -389,6 +432,67 @@ pub fn permissions_are_enforced(scratch: &Scratch) -> bool {
         eprintln!("skipped: permissions are not enforced for this user");
     }
     enforced
+}
+
+/// What a scratch directory held, and what some entries were, so that a
+/// test can show afterwards that nothing was replaced, written through or
+/// left behind, a temporary file included.
+pub struct Kept {
+    listing: Vec<(OsString, char)>,
+    entries: Vec<(PathBuf, Entry)>,
+}
+
+/// One entry, a link not followed: its device and inode, where it points if
+/// it is a symbolic link, and its bytes if it is a regular file.
+#[derive(Debug, PartialEq, Eq)]
+struct Entry {
+    identity: (u64, u64),
+    link: Option<PathBuf>,
+    bytes: Option<Vec<u8>>,
+}
+
+impl Entry {
+    fn of(path: &Path) -> Self {
+        let metadata = fs::symlink_metadata(path)
+            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        Self {
+            identity: (metadata.dev(), metadata.ino()),
+            link: metadata
+                .file_type()
+                .is_symlink()
+                .then(|| fs::read_link(path).expect("a link")),
+            bytes: metadata
+                .is_file()
+                .then(|| fs::read(path).expect("a regular file")),
+        }
+    }
+}
+
+impl Kept {
+    /// The listing of `scratch`, and the entries `names`, each a path
+    /// inside `scratch` or an absolute path.
+    pub fn of(scratch: &Scratch, names: &[&str]) -> Self {
+        let entries = names
+            .iter()
+            .map(|name| {
+                let path = scratch.join(name);
+                let entry = Entry::of(&path);
+                (path, entry)
+            })
+            .collect();
+        Self {
+            listing: scratch.listing(),
+            entries,
+        }
+    }
+
+    /// Requires the listing and every entry to be as they were.
+    pub fn assert_unchanged(&self, scratch: &Scratch, what: &str) {
+        assert_eq!(scratch.listing(), self.listing, "{what}: the directory");
+        for (path, entry) in &self.entries {
+            assert_eq!(&Entry::of(path), entry, "{what}: {}", path.display());
+        }
+    }
 }
 
 /// The source of a valid program padded with a comment to exactly `length`

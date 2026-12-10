@@ -70,15 +70,31 @@ fn a_reader_of_standard_error_that_has_gone_does_not_change_any_status() {
     }
 }
 
+/// The unknown name of line `n + 2` of [`long_names`]: 1,000 bytes.
+fn long_name(n: usize) -> String {
+    format!("n{n:03}{}", "x".repeat(996))
+}
+
+/// A program of `count` unknown names of 1,000 bytes, each at column 16 of
+/// lines 2 and on.
+fn long_names(count: usize) -> String {
+    let lines: String = (0..count)
+        .map(|n| format!("    let v{n:03} = {}\n", long_name(n)))
+        .collect();
+    format!("fn main() -> i64 {{\n{lines}    return 0\n}}\n")
+}
+
 #[test]
 fn a_full_pipe_holds_the_command_back_and_loses_nothing() {
-    // 50,000 invalid tokens make far more than a pipe holds. The reader
-    // starts late, so the command waits on a full pipe first.
+    // The command writes at most 100 headers (ADR-0010, C6). Each of these
+    // quotes its 1,000-byte name, so the 100 make about 105 KB, more than a
+    // pipe holds (64 KiB). The reader starts late, so the command waits on
+    // a full pipe first.
     let scratch = Scratch::new();
-    scratch.write("many.vtx", "@\n".repeat(50_000));
+    scratch.write("names.vtx", long_names(200));
     let mut child = common::forking(|| {
         common::vertex()
-            .args(["check", "many.vtx"])
+            .args(["check", "names.vtx"])
             .current_dir(scratch.path())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -102,12 +118,16 @@ fn a_full_pipe_holds_the_command_back_and_loses_nothing() {
 
     assert_eq!(status, Some(1));
     let lines: Vec<&str> = stderr.lines().collect();
-    assert_eq!(lines.len(), 50_000);
-    for (index, line) in lines.iter().enumerate() {
-        let expected = format!("many.vtx:{}:1: error[invalid-token]: ", index + 1);
+    assert_eq!(lines.len(), 101);
+    assert!(stderr.len() > 100_000, "{} bytes", stderr.len());
+    for (index, line) in lines[..100].iter().enumerate() {
+        let expected = format!("names.vtx:{}:16: error[unknown-name]: ", index + 2);
         assert!(
             line.starts_with(&expected),
             "{line:?}, expected {expected:?}"
         );
+        assert!(line.contains(&long_name(index)), "line {}", index + 2);
     }
+    // The present wording of the closing line, not a requirement.
+    assert_eq!(lines[100], "vertex: 100 more errors not shown");
 }

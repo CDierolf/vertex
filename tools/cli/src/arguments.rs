@@ -10,6 +10,10 @@
 //! that nothing that looks like an option is taken for a file. A file whose
 //! name begins with `-` is named `./-name`. Arguments are bytes: a path
 //! need not be UTF-8.
+//!
+//! Besides the two forms, `vertex --help` and `vertex -h`, each as the only
+//! argument, ask for the usage (C2 of ADR-0010). Anywhere else, or with
+//! anything after them, they are a usage error like any other word.
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
@@ -19,6 +23,8 @@ use vertex_compiler::diagnostics::escape_path;
 /// What the command line asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
+    /// `vertex --help` or `vertex -h`, and nothing else.
+    Help,
     /// `vertex check <source>`.
     Check {
         /// The source path as given.
@@ -47,6 +53,8 @@ pub fn parse(arguments: &[OsString]) -> Result<Command, String> {
     match command.as_bytes() {
         b"check" => check(operands),
         b"build" => build(operands),
+        b"--help" | b"-h" if operands.is_empty() => Ok(Command::Help),
+        b"--help" | b"-h" => Err(format!("`{}` takes nothing after it", quoted(command))),
         _ => Err(format!("unknown command `{}`", quoted(command))),
     }
 }
@@ -113,6 +121,27 @@ mod tests {
                 output: PathBuf::from("out")
             })
         );
+    }
+
+    #[test]
+    fn help_and_h_alone_ask_for_the_usage() {
+        assert_eq!(parse(&arguments(&["--help"])), Ok(Command::Help));
+        assert_eq!(parse(&arguments(&["-h"])), Ok(Command::Help));
+    }
+
+    #[test]
+    fn help_with_anything_after_it_or_after_a_command_is_refused() {
+        let refused: [&[&str]; 6] = [
+            &["--help", "x"],
+            &["-h", "-h"],
+            &["--help", ""],
+            &["check", "--help"],
+            &["build", "-h"],
+            &["", "--help"],
+        ];
+        for line in refused {
+            assert!(parse(&arguments(line)).is_err(), "{line:?}");
+        }
     }
 
     #[test]
