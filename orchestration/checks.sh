@@ -11,6 +11,10 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root" || exit 2
 CARGO_TARGET_DIR=$root/target
 export CARGO_TARGET_DIR
+# A Cargo configuration's build.build-dir moves Cargo's intermediate files
+# even when CARGO_TARGET_DIR is set; the environment decides this one too.
+CARGO_BUILD_BUILD_DIR=$root/target
+export CARGO_BUILD_BUILD_DIR
 log=$(mktemp -d)
 trap 'rm -rf "$log"' EXIT
 failed=0

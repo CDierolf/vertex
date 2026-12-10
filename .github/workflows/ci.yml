@@ -22,7 +22,10 @@ env:
   # Where Cargo builds, as orchestration/checks.sh sets it, so that no Cargo
   # configuration in the repository can point a build at files git tracks
   # (orchestration/check_tracked_target.sh checks that it tracks none here).
+  # Both are needed: build.build-dir in a configuration moves Cargo's
+  # intermediate files even when CARGO_TARGET_DIR is set (Cargo 1.100.1).
   CARGO_TARGET_DIR: ${{ github.workspace }}/target
+  CARGO_BUILD_BUILD_DIR: ${{ github.workspace }}/target
   # The one supported toolchain. Keep rust-version in Cargo.toml in step.
   RUST_TOOLCHAIN: "1.100.1"
 

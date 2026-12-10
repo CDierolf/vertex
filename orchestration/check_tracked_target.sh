@@ -11,8 +11,9 @@
 # and cannot tell a tracked file there from one a build made. Git can.
 #
 # target/ at the root is where orchestration/checks.sh and CI make Cargo
-# build: both set CARGO_TARGET_DIR, which a Cargo configuration in the
-# repository cannot override.
+# build: both set CARGO_TARGET_DIR and CARGO_BUILD_BUILD_DIR, and with both
+# set a Cargo configuration's build.target-dir and build.build-dir moved
+# nothing (Cargo 1.100.1, run by the coordinator).
 #
 # It reads the index, so a file that is staged and not yet committed counts.
 # It builds and runs nothing, so it needs no limits.
