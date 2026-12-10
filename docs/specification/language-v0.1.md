@@ -286,23 +286,27 @@ vertex check <source>
 ```
 
 - In each form the words come in the order shown, and `-o` is the only option and appears only where it is shown: `-o` before the source, `-o` joined to its path as in `-oout`, `--output`, a second `-o` and an extra operand are not of either form (C1).
+- `vertex --help` and `vertex -h`, each as the only argument, write a usage that shows the two forms to standard output and exit with status 0, or with status 2 if the usage cannot be written. Its wording is not normative. Neither creates a file. If standard output is closed when the compiler starts, the status is 0 or 2 (C2).
 - An operand that begins with `-` is not a path, so a command line with one is of neither form, and `-` does not stand for standard input or standard output. A file whose name begins with `-` is named with a directory part, as in `./-x.vtx` (C3).
-- Every command line of neither form is a usage error, with status 2 of section 6.3. On a usage error the compiler reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
+- Every command line that is neither of the two forms nor `vertex --help` or `vertex -h` is a usage error, with status 2 of section 6.3. On a usage error the compiler reads no source and creates no file, so `vertex build bad.vtx`, without `-o`, exits with status 2 whatever `bad.vtx` contains. What this section and section 6.3 say of `check` and `build`, O7 included, is said of command lines of the two forms (C4).
 - `-o` is required for `build`; there is no default output name (O3).
 - Both commands first run the four phases of section 6.2 on the source. Until those phases have passed, `build` creates no file and reports no error about the output path (O7).
 - `check` stops there. It does not lower the program to IR, verify IR or generate code, and it never writes a file (O7).
 - `build` goes on to lower the program, verify the IR, generate code and write the output.
-- On success, `build` writes the executable to a temporary file in the destination directory and renames it over the output path. An existing file is replaced (O1).
+- On success, `build` writes the executable to a temporary file in the destination directory and renames it over the output path. An existing file is replaced, except where this section says otherwise below (O1).
 - The output file is created executable, subject to the process umask (O3).
-- `build` performs no operation on the output path other than that rename. The output path therefore names either what it named before the build or the complete executable, however the compiler process ends (O2).
+- `build` does not replace the source. If, when it looks just before the rename, the output path names the file the source was read from, the same device and inode after symbolic links are followed, it exits with status 2 after the four phases, and the source is as it was. This includes a hard link or a symbolic link to the source (C8).
+- `build` does not replace an existing output that, when it looks just before the rename, is neither a regular file nor a symbolic link, such as a directory, a FIFO, a socket or a device, or is a symbolic link that, followed, leads to one of those. It exits with status 2 after the four phases, and the output path names what it named before. A symbolic link that leads to a regular file, to nothing, or to a target that cannot be examined, for example because the links form a loop or a directory on the way may not be searched, is replaced unless another bullet of this section refuses it: the link itself, not the file it names (C9).
+- `build` performs no operation on the output path other than looking at what it names and that rename. The output path therefore names either what it named before the build or the complete executable, however the compiler process ends (O2).
 - When `build` fails and reports the failure itself, with status 1, 2 or 3 of section 6.3, it removes the temporary file if it created one. The removal is best effort: if it fails, or if a signal ends the process, a temporary file may remain (O2).
 
 The guarantee about the output path rests on `rename` being atomic, which is why the temporary file is in the destination directory.
 It does not cover a system crash or a power failure.
+Looking and renaming are two steps, and nothing makes them one: if another process changes what the output path names between them, the rename acts on whatever is there then. So the checks above of what the output path names guard against a mistake on the command line, not against a process that can write the destination directory, which could replace or remove the output path itself.
 
 For the same `<source>`, `check` and `build` write the same diagnostics, and one exits with status 1 exactly when the other does (O7).
 A `check` that exits 0 says that the source is a valid v0.1 program and nothing more.
-`build` on that source can still exit 2, because the output cannot be written, or 3, because of a compiler error after checking.
+`build` on that source can still exit 2, because the output cannot be written or section 6.1 does not let it replace it, or 3, because of a compiler error after checking.
 
 ### 6.2 Diagnostics
 Each diagnostic starts with one header line on standard error (O4, O8):
@@ -387,9 +391,9 @@ Each negative conformance fixture contains exactly one error, and tests assert o
 ### 6.3 Compiler exit status
 | Status | Meaning |
 | --- | --- |
-| 0 | success: the source passed the four phases and, for `build`, the output was written |
+| 0 | success: the source passed the four phases and, for `build`, the output was written; or the command line was `vertex --help` or `vertex -h` and the usage was written |
 | 1 | the source program was rejected |
-| 2 | usage or I/O error: bad arguments or unreadable input and, for `build` only, an output that cannot be written |
+| 2 | usage or I/O error: bad arguments or unreadable input, the usage of `--help` or `-h` when it cannot be written, and, for `build` only, an output that cannot be written or that section 6.1 does not let it replace |
 | 3 | internal compiler error; for `build` this includes an IR verification failure, which `check` cannot report because it does not build IR |
 
 The status does not depend on whether standard error can be written. When it is closed, or is a pipe whose reader has gone, the compiler exits with the status it would otherwise have exited with, and what it could not write is lost; a write that blocks makes the compiler wait, as any write would (C13). This is the rule of section 5.2 for a trap.
