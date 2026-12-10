@@ -10,10 +10,12 @@ Base SHA: `108f541` (`main`, the first step merged). Commits on the branch:
 - `3226c31`: the implementation, with its unit tests (`feat:`);
 - `b1b83ea`: the measured cost of the ignored 16 MiB case, in its comment (`test:`);
 - `f91e724`: the record's interval paragraph and a Review entry (`docs:`);
-- the commit that adds this handoff.
+- `1749dd8`: this handoff, first revision;
+- `8ca6b35`: tests for the five gaps the mutation check found (`test:`, see "Mutation check and probe");
+- the commit that adds this revision of the handoff.
 
-Head SHA: the commit that adds this handoff; the coordinator records it in `orchestration/tasks/board.json`.
-Status: second step implemented, ready for the coordinator's checks, the mutation run, the prober and review. Nothing is pushed.
+Head SHA: the commit that adds this revision of the handoff; the coordinator records it in `orchestration/tasks/board.json`.
+Status: second step implemented; the mutation check and the prober have run on `1749dd8`, and the gaps found are closed by tests at `8ca6b35`. No code under `tools/cli/src/` changed after `3226c31` except tests. Ready for review. Nothing is pushed.
 
 ## Scope and acceptance criteria
 The board's acceptance, second step: each accepted answer (C2, C6, C8 and C9, all accepted in pull request #50) implemented in `tools/cli/`, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it; and the comment on `FORKS` in `tools/cli/tests/common/mod.rs` given VTX-022's reason.
@@ -46,7 +48,7 @@ Paths written: `tools/cli/` (source and tests), `docs/decisions/0010-command-beh
 New files:
 - `help.rs` (C2), 4 tests.
 - `many.rs` (C6), 5 tests and 1 ignored.
-- `same_file.rs` (C8), 7 tests.
+- `same_file.rs` (C8), 8 tests (7 at `f190957`; one more at `8ca6b35`).
 - `not_regular.rs` (C9), 12 tests.
 
 Changed files:
@@ -60,11 +62,13 @@ Changed files:
   - `Kept`, a snapshot of a directory's listing and of named entries (device, inode, link target, bytes), links not followed;
   - `listing`'s letters gain `s` for a socket and `c` for a device; both were `f`, and no existing test lists either.
 
-Unit tests (`tools/cli/src/`), 10 new:
+Unit tests (`tools/cli/src/`), 10 new at `3226c31` and 3 more at `8ca6b35`:
 - `arguments.rs` 2;
-- `report.rs` 3;
-- `output/tests.rs` 4;
-- `source.rs` 1.
+- `report.rs` 3, then 4 (a flush that fails), and the cap's table gains 102;
+- `output/tests.rs` 4, then 5 (an output that is both the source and a FIFO), and the table of reasons gains a FIFO;
+- `source.rs` 1, then 2 (what the identity takes).
+
+The FIFO of the unit tests is the reading end of a pipe of the test process, named `/proc/self/fd/<n>` through a link in the scratch directory. The standard library cannot make a named FIFO, and the unit tests start no process.
 
 ### The record (`docs/decisions/0010-command-behaviour.md`)
 - "Consequences and risks", the interval paragraph, C8's line now also says that `-o` naming a hard link or a symbolic link to the source exits 0 and replaces the link, where C8 requires status 2 with the link kept. The sentence stays true of the command before this change.
@@ -138,7 +142,11 @@ pass  harness
 revision f91e7242597df766081d38bd14270e83084b6fd1
 ```
 
-There were 526 tests passed and 3 ignored (`limit` 1, `many` 1, the compiler's 1). `vertex-cli` went from 91 to 131: 26 to 36 unit tests, 65 to 95 integration tests. The compiler's 395 are unchanged. The run on the commit that adds this handoff is in the report to the coordinator.
+There were 526 tests passed and 3 ignored (`limit` 1, `many` 1, the compiler's 1). `vertex-cli` went from 91 to 131: 26 to 36 unit tests, 65 to 95 integration tests. The compiler's 395 are unchanged.
+
+At `8ca6b35`, which adds the four tests of the mutation check (see "Review findings and resolution"), the same `cargo test` passed every target (`gaps.log`). `vertex-cli` has 135 tests passed and 2 ignored: 39 unit tests and 96 integration tests. The run of `orchestration/checks.sh` on the commit that adds this revision of the handoff is in the report to the coordinator.
+
+The tests of `8ca6b35` were written after the implementation, from the mutator's list of survivors. Their expected values were typed by hand: the reasons are the ones `output.rs` gives, and `vertex: 2 more errors not shown` for 102 diagnostics. That each one fails without what it guards was shown by the mutation rerun, not by running it on older code.
 
 ### Existing assertions that changed, and why
 - `usage.rs::a_command_that_does_not_exist_is_a_usage_error`: `&["--help"]` and `&["-h"]` removed from its list. By C2 they are no longer usage errors; the record's Follow-up names this test.
@@ -205,9 +213,45 @@ C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not m
 3. **The `/dev/stdout` residual**: a link to standard output, while that is a regular file, is replaced. C9 accepts this in words; `not_regular.rs` pins it.
 4. **The window between look and rename** is open, as the specification says.
 5. **SIGXFSZ** (VTX-025) is unchanged: a file-size limit at its default still kills the command and leaves a temporary file. That includes a `--help` whose standard output is a file under the limit; the tests ignore SIGXFSZ.
+6. **A failed `sync_all`** of the temporary file fails the write (`output.rs`), but no test shows it. That needs a file system whose `fsync` fails, which takes fault injection, and this task does not build fault injection (the coordinator's direction). The mutation "a failed flush to disk does not fail the write" survives for this reason.
+7. **The reason given for a block device** is not tested. A block device can be made only as root, and this task's tests may name no path under `/dev` as an output but `/dev/null`. The character device takes the same condition (`is_char_device() || is_block_device()`) and is tested through `/dev/null`.
+8. **The pipe tests are Linux-specific.** They name a pipe as `/proc/self/fd/<n>`: the unit tests name one of the test process, and `same_file.rs` names the command's own standard input. The tests that read `/dev/stdin` depend on Linux in the same way, because there `/dev/stdin` is a link to `/proc/self/fd/0`.
 
 ## Review findings and resolution
-None yet. No reviewer, prober or mutation tester has seen this change.
+No reviewer has seen this change yet. The mutator and the prober have, at `1749dd8`.
+
+### The mutation check (the mutator, at `1749dd8`)
+The mutator wrote 62 single-line defects against `tools/cli/src/` and ran them with `orchestration/mutate.py --tests "-p vertex-cli"`. It printed `49 caught, 13 survived, 0 not applying or not compiling, of 62 run at 1749dd8`. Five of the survivors were gaps in the tests. `8ca6b35` closes them with tests only; no code changed.
+
+| Survivor | Test added in `8ca6b35` |
+| --- | --- |
+| `source.rs`: the device left out of the identity (`device: 0`), or taken from `rdev` | `source::tests::an_identity_is_the_device_that_holds_the_file_and_its_inode`: `Identity::of` takes `st_dev` and `st_ino` of a regular file, whose `st_dev` is not 0 and differs from its `st_rdev`. Two identities that differ only in the device, or only in the inode, are not equal. |
+| `output.rs`: C9 checked before C8 | `output::tests::an_output_that_is_the_source_and_a_fifo_is_refused_as_the_source` (the reason is `it is the source file`). Also `same_file::a_pipe_that_is_both_source_and_output_is_refused_as_the_source`: `cat same.vtx \| vertex build /dev/stdin -o in.link`, with `in.link -> /proc/self/fd/0`. It gives status 2, one line, and a reason that speaks of the source, and leaves the link and the source as they were. It pins no more wording than that (C5). It was not run on the command before this step. |
+| `output.rs`: a FIFO gets the generic reason | A FIFO, `to-fifo`, in the table of `what_is_not_a_regular_file_is_not_replaced_directly_or_through_a_link`. |
+| `report.rs`: the singular for a count of 2 | 102 diagnostics in the cap's table: `vertex: 2 more errors not shown`. |
+| `report.rs`: the usage not flushed | `report::tests::a_usage_whose_flush_fails_is_an_error`. The mutator judged this one unobservable through the command, since Rust's standard output is a line writer and the usage ends in a line feed. I did not check that. Either way, `help_to` takes any writer, and a writer that fails only when flushed must give an error. |
+
+**C16's order.** No mutation was written for it. The guard `internal::a_failure_after_checking_comes_before_an_output_that_may_not_be_replaced` was run with the look moved before code generation. The change, in `wt-024b` and not committed: `output::look` made `pub(crate)`, and in `build` the look called before `(pipeline.build)`, with status 2 when it refuses. The diff is `c16-look-first.diff`. The guard failed: `a.vtx: vertex: a.vtx: cannot write the output: it is the source file`, `left: Some(2)`, `right: Some(3)` (`c16-look-first.log`). The other 7 tests of `internal.rs` passed. The two files were restored with `git checkout`, and the tree was clean at `8ca6b35` afterwards.
+
+**The rerun.** The same list was run at `8ca6b35` in a detached scratch worktree (since removed) with `python3 -I orchestration/mutate.py --list …/list.json --tests "-p vertex-cli"`. It printed `54 caught, 6 survived, 2 not applying or not compiling, of 62 run at 8ca6b35` (`mutate-8ca6b35.out`). The two that did not apply are the two device mutations. Their `old`, `device: metadata.dev(),`, now also occurs in the new unit test, so it is not unique in `source.rs` any more. Run again with `old` widened to `Self {` and that line (`list-unique-device.json`), both were caught (`mutate-8ca6b35-device.out`). So 56 of 62 are caught.
+
+One caught mutation is equivalent in behaviour. "The device and inode are exchanged" swaps the two fields on both sides of every comparison, so equality is the same relation. The new unit test catches it because it pins which field holds which. A reviewer may call that over-specification. I kept it because the fields are named.
+
+The six that survive, and why no test can tell them from the code:
+
+| Survivor | Argument |
+| --- | --- |
+| `source.rs`: the identity from `fs::metadata(path)`, not from the open file | `stat` of the path follows the links the `open` followed, so it describes the same file. They differ only if what the path names changes between the open and the `stat`, the race the module documents. For `/dev/stdin`, both reach the same pipe or file through `/proc/self/fd/0`. Unchecked: a file system that gives an open file another device or inode than its name. |
+| `output.rs`: `temporary.keep()` removed after the rename | After a rename that succeeded, the temporary name does not exist. The `Drop` guard's `remove_file` fails, and its error is ignored (`let _`). What differs is one failed `unlink`. A file somebody creates under that random hidden name between the rename and the end of `write` would be removed: a race against a name chosen for this run. |
+| `output.rs`: a failed `sync_all` ignored | Needs fault injection; known limitation 6. |
+| `output.rs`: a block device gets the generic reason | Needs root or a `/dev` output; known limitation 7. |
+| `output.rs`: a refusal of kind `NotFound`, not `AlreadyExists` | Nothing reads the kind of a refusal. `lib.rs` gives status 2 for every error of `output::write`, and the line written is the error's message, which for `io::Error::new(kind, message)` is the message alone. The only kind read in `output.rs` is that of creating a temporary file, a loop a refusal never reaches. So the kind is not meant, and no test pins it. `ErrorKind::Other` would say so more plainly; that is a change of code, and I did not make it. |
+| `report.rs`: the left-out line not escaped | The text is `format!("{count} more {noun} not shown")`: the decimal digits of a `usize`, spaces, and fixed ASCII words. `escape_message` changes only control characters and U+061C, U+200B to U+200F, U+2028 to U+202E, U+2060 to U+2064, U+2066 to U+206F and U+FEFF (`compiler/diagnostics/mod.rs`). None can occur in that text, so it is returned unchanged for every count. The escaping stays (decision 8). |
+
+### The probe (the prober)
+The prober's reference was written from the specification. It ran 28,727 generated cases with seed 101 in 14 families: `argv` 4,000; `diag` 4,000; `outs` 8,000; `same` 3,000; `stdio` 3,000; `names` 2,000; `stdin` 1,000; `src` 1,000; `long` 600; `umask` 600; `fsize` 800; `mem` 300; `kill` 400; `big` 27. It reported 0 failures and nothing undecided (`probe-024b-tools/final-101.txt`, a scratch directory of the session).
+
+Its record carries one note, in `kill`: a temporary file left after status -9. Section 6.1 allows that: "if a signal ends the process, a temporary file may remain (O2)". The coordinator reports that the prober's oracle fails on the command before this step; I did not check that. The prober's files do not name the revision it ran; `tools/cli/src/` is the same at `3226c31`, `1749dd8` and `8ca6b35` but for tests.
 
 ## Next ready tasks and blockers
 - **VTX-011** (conformance) depends on VTX-024. Its fixtures for C2, C8 and C9 can rely on this command once this merges. No fixture should assert an empty standard error for `--help`, a status with standard output closed, or anything of C6.
