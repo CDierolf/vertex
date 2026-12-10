@@ -343,7 +343,7 @@
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
-      "acceptance": "The open question of ADR-0010: under a file-size limit (ulimit -f) build is killed by SIGXFSZ, status 153 from a shell, and leaves its temporary file in the destination directory; the output path is unchanged. A record of its own, ADR-0011, proposes an answer with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. The acceptance, with any specification text, merges in its own pull request before any code is written; then the command changes, tests first. The task is done when the answer has been accepted and implemented, or has been rejected with the reason recorded. It waits for VTX-024 because both change the specification's section 6 and tools/cli/.",
+      "acceptance": "The open question of ADR-0010: under a file-size limit (ulimit -f) build is killed by SIGXFSZ, status 153 from a shell, and leaves its temporary file in the destination directory; the output path is unchanged. A record of its own, ADR-0011, proposes an answer with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. The acceptance, with any specification text, merges in its own pull request before any code is written; then the command changes, tests first. The task is done when the answer has been accepted and implemented, or has been rejected with the reason recorded in ADR-0011 together with the limitation it leaves for a user of v0.1, stated so that VTX-011, which waits for this task, can carry it into the evidence for the release gate. It waits for VTX-024 because both change the specification's section 6 and tools/cli/.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
@@ -377,7 +377,8 @@
         "VTX-010",
         "VTX-021",
         "VTX-023",
-        "VTX-024"
+        "VTX-024",
+        "VTX-025"
       ],
       "allowed_paths": [
         "tests/conformance/",
@@ -385,7 +386,7 @@
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
-      "acceptance": "Factorial exit 120, all required valid/invalid tests, ELF inspection, deterministic rebuild; evidence for owner release gate.",
+      "acceptance": "Factorial exit 120, all required valid/invalid tests, ELF inspection, deterministic rebuild; evidence for owner release gate. It waits for VTX-025 on the owner's recommendation of 2026-12-09, given in the coordinator's session, so that v0.1 does not pass final conformance with the behaviour under a file-size limit (build killed by SIGXFSZ, its temporary file left behind) undecided. If VTX-025 ends with that behaviour left as it is, the evidence for the release gate names it as a known limitation of v0.1, with the reason ADR-0011 records.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,
