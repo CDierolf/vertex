@@ -19,10 +19,18 @@
 //!   refused;
 //! - a regular file: replaced; a link to one is replaced itself, and the
 //!   file it names is left alone;
-//! - nothing, because nothing is there, a link leads nowhere, or following
-//!   it fails (a loop, a directory that may not be searched, a regular file
-//!   on the way): replaced, the link itself; and where the output's own
-//!   entry cannot be examined, the rename decides.
+//! - nothing, because nothing is there or a link leads nowhere: replaced,
+//!   the link itself.
+//!
+//! Only when the `stat` fails for another reason is there a second look, an
+//! `lstat` of the output path's own entry (C18 of ADR-0010, proposed):
+//! - a link, which cannot be followed (a loop, a directory that may not be
+//!   searched, a regular file on the way): replaced, the link itself (C9);
+//! - nothing: replaced, as above;
+//! - an entry that is not a link: judged as the `stat` would have judged
+//!   it;
+//! - an entry that cannot be examined either: refused, since what it is
+//!   cannot be told.
 //!
 //! Looking and renaming are two steps, and nothing makes them one: what
 //! another process puts at the output path in between is what the rename
@@ -39,7 +47,7 @@
 use crate::source::Identity;
 use std::collections::hash_map::RandomState;
 use std::ffi::OsString;
-use std::fs::{self, File, FileType, OpenOptions};
+use std::fs::{self, File, FileType, Metadata, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, ErrorKind, Write};
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
@@ -55,7 +63,8 @@ const ATTEMPTS: usize = 64;
 ///
 /// The first failure: the output path names no file; the temporary file
 /// cannot be created, written or flushed; what the output path names may
-/// not be replaced; or the rename fails. The output path is then as it was,
+/// not be replaced, or its own entry cannot be examined; or the rename
+/// fails. The output path is then as it was,
 /// and no temporary file is left unless removing it failed.
 pub fn write(output: &Path, bytes: &[u8], source: Identity) -> io::Result<()> {
     if output.file_name().is_none() {
@@ -78,18 +87,57 @@ pub fn write(output: &Path, bytes: &[u8], source: Identity) -> io::Result<()> {
 }
 
 /// Looks at what `output` names, links followed, and refuses what may not
-/// be replaced: the file `source` (C8), and anything but a regular file
-/// (C9). What cannot be examined is not refused here (see the module
-/// documentation).
+/// be replaced: the file `source` (C8), anything but a regular file (C9),
+/// and an entry that cannot be examined (C18, proposed). See [`decide`].
 fn look(output: &Path, source: Identity) -> io::Result<()> {
-    let Ok(named) = fs::metadata(output) else {
-        return Ok(());
-    };
-    if Identity::of(&named) == source {
+    decide(
+        fs::metadata(output),
+        || fs::symlink_metadata(output),
+        source,
+    )
+}
+
+/// What the look decides, from what `stat` found (`named`, links
+/// followed) and, only when that failed for a reason other than that
+/// nothing is there, from what `lstat` finds (`entry`, the output path's
+/// own entry):
+/// - `stat` found something: [`judge`] it;
+/// - `stat` found nothing (`NotFound`): nothing is there, or a link leads
+///   nowhere; either is replaced, so there is no second look;
+/// - `stat` failed otherwise, and the entry is a link: following it failed
+///   (a loop, a directory that may not be searched, a regular file on the
+///   way), and the link is replaced (C9);
+/// - the entry is gone (`NotFound`): nothing is there to replace;
+/// - the entry is there and is not a link: something changed between the
+///   two looks, or the first failed for a moment; it is judged by what the
+///   second look shows, by the same rules;
+/// - the entry cannot be examined either: what the output path names cannot
+///   be told, so it is refused (C18).
+fn decide(
+    named: io::Result<Metadata>,
+    entry: impl FnOnce() -> io::Result<Metadata>,
+    source: Identity,
+) -> io::Result<()> {
+    match named {
+        Ok(named) => judge(&named, source),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        Err(_) => match entry() {
+            Ok(entry) if entry.file_type().is_symlink() => Ok(()),
+            Ok(entry) => judge(&entry, source),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(refused(format!("it cannot be examined: {error}"))),
+        },
+    }
+}
+
+/// Refuses what `metadata` describes if it is the file `source` (C8) or
+/// anything but a regular file (C9).
+fn judge(metadata: &Metadata, source: Identity) -> io::Result<()> {
+    if Identity::of(metadata) == source {
         return Err(refused("it is the source file"));
     }
-    if !named.is_file() {
-        return Err(refused(not_regular(named.file_type())));
+    if !metadata.is_file() {
+        return Err(refused(not_regular(metadata.file_type())));
     }
     Ok(())
 }
@@ -110,8 +158,8 @@ fn not_regular(kind: FileType) -> &'static str {
 }
 
 /// The error of an output that section 6.1 does not let `build` replace.
-fn refused(reason: &str) -> io::Error {
-    io::Error::new(ErrorKind::AlreadyExists, reason)
+fn refused(reason: impl Into<String>) -> io::Error {
+    io::Error::new(ErrorKind::AlreadyExists, reason.into())
 }
 
 /// A temporary file that is removed when it is dropped, unless it is kept.

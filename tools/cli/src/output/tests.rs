@@ -1,12 +1,14 @@
 //! The temporary file: its name, what it does with a name that exists, and
 //! that it goes away on every way out but a successful rename. The look
-//! before the rename: what it refuses (C8, C9) and what it lets through.
+//! before the rename: what it refuses (C8, C9, C18) and what it lets
+//! through.
 
-use super::{Temporary, random_names, write};
+use super::{Temporary, decide, random_names, write};
 use crate::scratch::Scratch;
 use crate::source::Identity;
 use std::ffi::OsString;
-use std::fs;
+use std::fs::{self, Metadata};
+use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::fs::{FileTypeExt, PermissionsExt, symlink};
 use std::os::unix::net::UnixListener;
@@ -392,5 +394,113 @@ fn random_names_are_hidden_and_differ() {
                 .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')),
             "{name}"
         );
+    }
+}
+
+/// `ENOENT`, as Linux numbers it: nothing is there.
+const NOTHING_THERE: i32 = 2;
+
+/// Other errors a look can give, as Linux numbers them: `EACCES`,
+/// `ENOTDIR`, `ELOOP`, `ENAMETOOLONG`, `EIO` and `ENOMEM`.
+const OTHER_FAILURES: [i32; 6] = [13, 20, 40, 36, 5, 12];
+
+/// A look that failed with the error numbered `code`.
+fn failed(code: i32) -> io::Result<Metadata> {
+    Err(io::Error::from_raw_os_error(code))
+}
+
+/// A second look that must not be made.
+fn not_asked() -> io::Result<Metadata> {
+    panic!("the entry was looked at a second time")
+}
+
+/// What `decide` says, as the reason of its refusal or `None`.
+fn decided(
+    named: io::Result<Metadata>,
+    entry: impl FnOnce() -> io::Result<Metadata>,
+    source: Identity,
+) -> Option<String> {
+    decide(named, entry, source)
+        .err()
+        .map(|error| error.to_string())
+}
+
+/// A scratch directory with a regular file `file`, a source `a.vtx`, a
+/// directory `d` and a link `link`, and the identity of the source.
+fn entries() -> (Scratch, Identity) {
+    let scratch = Scratch::new("output");
+    fs::write(scratch.0.join("file"), b"kept").expect("a file");
+    fs::write(scratch.0.join("a.vtx"), b"fn main").expect("a source");
+    fs::create_dir(scratch.0.join("d")).expect("a directory");
+    symlink("nowhere", scratch.0.join("link")).expect("a link");
+    let source = read_from(&scratch.0.join("a.vtx"));
+    (scratch, source)
+}
+
+#[test]
+fn what_the_first_look_finds_is_judged_without_a_second_look() {
+    let (scratch, source) = entries();
+    let named = |name: &str| fs::metadata(scratch.0.join(name));
+
+    assert_eq!(decided(named("file"), not_asked, source), None);
+    assert_eq!(
+        decided(named("a.vtx"), not_asked, source).as_deref(),
+        Some("it is the source file")
+    );
+    assert_eq!(
+        decided(named("d"), not_asked, source).as_deref(),
+        Some("it is a directory, not a regular file")
+    );
+}
+
+#[test]
+fn a_first_look_that_finds_nothing_lets_the_rename_go_ahead_without_a_second() {
+    // Nothing is there, or a link leads nowhere: either is replaced, so the
+    // entry is not looked at again.
+    let (_scratch, source) = entries();
+
+    assert_eq!(decided(failed(NOTHING_THERE), not_asked, source), None);
+}
+
+#[test]
+fn after_any_other_failure_the_entry_itself_decides() {
+    let (scratch, source) = entries();
+    let entry = |name: &str| fs::symlink_metadata(scratch.0.join(name));
+    for code in OTHER_FAILURES {
+        let first = || failed(code);
+        let what = io::Error::from_raw_os_error(code);
+
+        // A link that cannot be followed is replaced (C9), and so is an
+        // entry that has gone.
+        assert_eq!(decided(first(), || entry("link"), source), None, "{what}");
+        assert_eq!(
+            decided(first(), || failed(NOTHING_THERE), source),
+            None,
+            "{what}"
+        );
+        // An entry that is not a link is judged by the same rules.
+        assert_eq!(decided(first(), || entry("file"), source), None, "{what}");
+        assert_eq!(
+            decided(first(), || entry("a.vtx"), source).as_deref(),
+            Some("it is the source file"),
+            "{what}"
+        );
+        assert_eq!(
+            decided(first(), || entry("d"), source).as_deref(),
+            Some("it is a directory, not a regular file"),
+            "{what}"
+        );
+        // An entry that cannot be examined either is refused (C18).
+        for second in OTHER_FAILURES {
+            let expected = format!(
+                "it cannot be examined: {}",
+                io::Error::from_raw_os_error(second)
+            );
+            assert_eq!(
+                decided(first(), || failed(second), source),
+                Some(expected),
+                "{what}, then {second}"
+            );
+        }
     }
 }
