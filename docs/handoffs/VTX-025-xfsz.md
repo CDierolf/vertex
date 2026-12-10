@@ -2,7 +2,7 @@
 
 Task ID: VTX-025
 Primary: Claude (implementer agent)
-Reviewer: none yet on this head. On `f994de2`, and again on `190bf2a`, a mutation check, a prober and the guardian reported, and on `6be7420` a reviewer agent requested changes; the coordinator's dispositions are comments on pull request #61. Any review this gets is a same-vendor agent review, not an independent one.
+Reviewer: none yet on this head. On `f994de2`, and again on `190bf2a`, a mutation check, a prober and the guardian reported; on `6be7420` a reviewer agent requested changes; on `a156f5c` the guardian reported, a reviewer agent requested changes and the mutation agent reported. The coordinator's dispositions are comments on pull request #61. Any review this gets is a same-vendor agent review, not an independent one.
 Branch: `feat/vtx-025-xfsz`
 Base SHA: `823270a` (`main` when the step was claimed). The coordinator merged `main` at `33bf9ae` into the branch as `4a267a0`. That merge adds one bullet to `.claude/skills/vertex-review/SKILL.md` and nothing else, so compare against `33bf9ae` (`git diff 33bf9ae...HEAD`) to see this step alone.
 Head SHA: the commit that adds this revision of the handoff. The commits on the branch:
@@ -37,9 +37,17 @@ Head SHA: the commit that adds this revision of the handoff. The commits on the 
   - `0f3f02c` and `5042a97`: the survey's second, a name that is not UTF-8, test first, then the walk's refusal;
   - `a30f3a9`: ADR-0011's round-four edits and this handoff's revision;
   - `24d8b9d`: the lexer's module documentation says that item 2 refuses a first line rustc drops and a byte-order mark; the gate ran at this commit;
-  - the commit that adds the gate's result to this handoff, the head. It changes this file alone.
+  - `5584ed1`: the gate's result in this handoff;
+- the coordinator's, between rounds: `a156f5c`, the board; `a924050`, ADR-0011's claim narrowed to the files the test reads, and the pinned manifest's cost to the workspace's lints stated (after the guardian's report on `a156f5c`);
+- round five, after the reports on `a156f5c`:
+  - `2b5f17b`: the reviewer's ROOTPKG, its inline form and TOOLCHAIN as tests, failing before the rules;
+  - `65e5c8f`: the rules: no Rust source directly in the root, no target there named by the root's manifest, no toolchain file anywhere;
+  - `1bf29f0`: the cases the mutation check of `a156f5c` found missing;
+  - `53c2a84`: the shebang reader's loop takes one character a pass;
+  - `d3957a7`: ADR-0011's round-five edits, and the module documentation's sentence on the two directories; the gate ran at this commit;
+  - the commit that revises this handoff for round five, with the gate's result, the head. It changes this file alone.
 
-Status: third step, "Follow-up" (c) of ADR-0011, round four, for review. X3 and X4 were accepted in pull request #57. This step implements both.
+Status: third step, "Follow-up" (c) of ADR-0011, round five, for review. X3 and X4 were accepted in pull request #57. This step implements both.
 
 ## Scope and acceptance criteria
 The board's acceptance of VTX-025 ends: "then the command changes, tests first. The task is done when the answer has been accepted and implemented". X3 and X4 are accepted, and this step is the implementation, under ADR-0011's "Follow-up" (c) and 2:
@@ -51,7 +59,8 @@ The board's acceptance of VTX-025 ends: "then the command changes, tests first. 
 - the second computation: rustdoc's own count of doctests;
 - the measurement;
 - the record's corrections that the reports on `1c1f464`, on pull request #59, on `f994de2` and on `190bf2a` asked of this step;
-- round four: the reviewer of `6be7420`'s R61-1 to R61-6, as the coordinator disposed of them, and a survey of inputs of the same kind.
+- round four: the reviewer of `6be7420`'s R61-1 to R61-6, as the coordinator disposed of them, and a survey of inputs of the same kind;
+- round five: the reviewer of `a156f5c`'s R61-7 and R61-8, the mutation check's missing tests, and every way I know that rustc, rustdoc or Cargo can be made by a tracked file to read under the root's `target/` or `.git/`.
 
 `Cargo.lock` changes by the five lines its board entry allows, and by nothing else:
 
@@ -60,7 +69,7 @@ $ git diff --numstat 823270a cc73ae3 -- Cargo.lock
 5	0	Cargo.lock
 ```
 
-Rounds two to four do not touch `Cargo.lock`. Nothing in `compiler/`, `.github/`, `orchestration/` (apart from the coordinator's claim and board entry) or `.claude/` is changed by this step. No specification text is changed. The root `Cargo.toml` is not changed, although its header's "Two packages" stops being true here ("Next ready tasks").
+Rounds two to five do not touch `Cargo.lock`. Nothing in `compiler/`, `.github/`, `orchestration/` (apart from the coordinator's claim and board entry) or `.claude/` is changed by this step. No specification text is changed. The root `Cargo.toml` is not changed, although its header's "Two packages" stops being true here ("Next ready tasks").
 
 ## Specification and ADR references
 - ADR-0011:
@@ -96,8 +105,10 @@ The files:
 
   Round four adds `rules_cargo_tests.rs`, the reviewer of `6be7420`'s probes and the survey's first route as tests over a repository held in memory, and the second pin, `PINNED_MANIFEST`, in `pinned.rs`.
 
+  Round five adds the refusal of a Rust source directly in the root and of a toolchain file (`rules.rs`), the root manifest's rule on target paths (`manifest.rs`), and a form of the shebang reader's loop that always ends (`lexer.rs`), with their tests and the mutation check's in the existing test files.
+
   Wherever its reading could differ from the tool's, it refuses more.
-- `docs/decisions/0011-file-size-limit.md`: X3 and X4 implemented, the corrections ("Review findings"), round two's statement of every rule, round three's answers to the reports on `190bf2a`, and round four's rules, each in every list, with the reviewer of `6be7420`'s probes in "Follow-up" 2.
+- `docs/decisions/0011-file-size-limit.md`: X3 and X4 implemented, the corrections ("Review findings"), round two's statement of every rule, round three's answers to the reports on `190bf2a`, round four's rules, each in every list, with the reviewer of `6be7420`'s probes in "Follow-up" 2, and round five's, with the reviewer of `a156f5c`'s probes there and a tracked build output under `target/` named as not closed.
 
 ## Decisions (accepted vs proposed)
 Accepted, and not reopened: X3 in form (i), X4, the pinned text, items 1 to 4, and tests 1 to 16 as ADR-0011 lists them.
@@ -125,7 +136,12 @@ What this step decided, each for a reviewer to question. Each is said in the rec
 15. **The depth counts keys** (R61-5): a value's depth is the number of keys above it, its table header's and its own dotted key's, inside an inline table too, and of arrays around it, so `a = 1` is at depth 1. An array of tables counts as its key. Past 128, the reader returns an error, which is a finding, before it builds anything deeper, so nothing that deep is built or dropped. The earlier bound was one array further: 129 nested arrays after `a =` were read, and now 128 are.
 16. **A package named by a path must be one the test reads** (the survey's first route). I chose a rule that also refuses a path outside the repository, since its manifest is not among those the walk read, and a glob in `members`, which the test cannot expand as Cargo does. A dependency on a registry or a git repository names no path; the record names it as not closed, as the coordinator foresaw, with what stops it.
 17. **A name that is not UTF-8 is refused** by the walk (the survey's second route). It was read under its lossy form, which may be another file's name.
-18. **R61-6 is not taken as stated** ("Review findings", round four). The record keeps the sentence that a child inherits the starting thread's mask, with the runs that show it, and the guard is left as it is.
+18. **R61-6 is not taken as stated** ("Review findings", round four). The record keeps the sentence that a child inherits the starting thread's mask, with the runs that show it, and the guard is left as it is. The reviewer withdrew R61-6 in its review of `a156f5c`.
+19. **Any Rust source directly in the root is refused by item 3** (R61-7), as the coordinator worded it, a crate root or not, and the root's manifest may name no target there in any spelling (`lib.rs`, `./lib.rs`, `././main.rs`), the file present or not. Either rule alone refuses ROOTPKG (`r5/red/each-red.summary`). A `build.rs` beside a root with no `[package]` was a pass pinned by round two's build-script test; it is now refused as a source in the root, and that test checks only the build-script finding there.
+20. **A toolchain file is refused by its exact name**, `rust-toolchain` or `rust-toolchain.toml`, at any depth, the two names rustup reads. One below the root matters only when Cargo runs in its directory or below, which `checks.sh` and CI do not; it is refused anyway, as the coordinator asked.
+21. **The shebang reader's loop takes one character a pass**, passing over a comment by an index, so it ends with the text whatever it reads: the two mutants that looped are wrong answers now, each caught by the existing cases (`r5/mut/summary.txt`). Its verdicts are unchanged; every test passes, rustc's 23 inputs of round four included.
+22. **`members` that is not an array is read as one path** and held to the rule for one: `"../x"`, `"target/probe"` and `3` are refused, and `"compiler"` passes item 3, which Cargo 1.100.1 refuses itself ("invalid type: string \"compiler\", expected a sequence", `gate3b/r5-members/`). Pinned by `members_that_are_not_an_array_are_read_as_one_path`.
+23. **A build output kept as a tracked file under the root's `target/` is named in the record as not closed, and no rule is written for it.** The walk does not read `target/` by design, and the test cannot tell a tracked file there from a build's. Refusing it needs the test to ask git which files are tracked there, or `checks.sh` and CI to refuse them, which are outside this task's paths. Naming it in the record's five lists, without the coordinator's word, is mine to answer for; the run is under "What can make rustc, rustdoc or Cargo read under the root's `target/` or `.git/`".
 
 ### The reader's rules and what they cost
 In the record's words (ADR-0011, item 4 under (a1), and wherever the record lists the rules):
@@ -173,6 +189,10 @@ Every run of built code went through `orchestration/capped`. The evidence is in 
   - **Changed at green, after the code:** in `rules_tests.rs`, the fixture's exception manifest is the pinned one and its root carries the real lint tables, which the pin requires; `the_manifests_and_the_files_cargo_reads_are_checked` expects items 1 and 3, not 3 alone, for a changed or missing exception manifest, since the pin now refuses it too. `a_first_line_is_a_shebang_where_rustc_1_100_1_takes_it_as_one` was written after `is_shebang`, from rustc's 23 verdicts recorded before it (`gate3b/r4-shebang/`).
   - **The survey's two routes**, each a test first: `a_package_a_manifest_names_must_be_one_the_test_reads` in `d4afa90` (`r4/red/red-survey.out`: the first probe, a dependency under `target/`, gave `left: []`; the run stops at the first), green in `4429839`; `a_name_that_is_not_utf8_is_refused_even_beside_the_name_it_reads_as` in `0f3f02c` (`r4/red/red-w05c.out`, `left: []`), green in `5042a97`.
   - `unsafe_exception` at `5042a97`: `121 passed` (`r4/green-6.out`); clippy with `-D warnings` clean (`r4/clippy-3.out`).
+- **Round five** (`r5/red/`, `r5/green-*.out`, `r5/mut/`).
+  - R61-7 and R61-8 as tests first, in `2b5f17b`: `r61_7_a_rust_source_directly_in_the_root_is_refused` (ROOTPKG; its inline form; `notes.rs` at the root; the root's manifest naming `lib.rs`, `./lib.rs` or `././main.rs`, the file absent; `src/lib.rs` passing) and `r61_8_a_toolchain_file_anywhere_is_refused` (both names, at the root and below, and a Cargo configuration holding `[env]` or `[unstable]`). Red (`r5/red/red-r61-7-8.out`): both failed with `left: []`, the first at ROOTPKG; a test stops at its first failure, so its later cases were not seen red there. Green at `65e5c8f` (`r5/green-2.out`, `123 passed`). Then each of the three new checks was taken out alone and the two tests run (`r5/red/each-red.py`, `each-red.summary`): without the refusal of a source in the root, `notes.rs` passed; without the root manifest's rule on targets, `lib.rs` named with the file absent passed; without the toolchain rule, the first toolchain file passed. Written after the code: the change to round two's build-script test (decision 19).
+  - The mutation check's missing tests, in `1bf29f0`, from the agent's smallest inputs. They test code that already behaves, so they passed at once (`r5/mut-tests-1.out`, `133 passed`). Each fails against its mutant, applied alone to the worktree at `53c2a84` and put back byte for byte (`r5/mutants.py`, `r5/mut/summary.txt`): the 17 survivors the agent sorted as missing tests, and the two looping shebang mutants rewritten for the loop's new form, 19 of 19 caught, by the tests named there. The four white spaces were run with rustc 1.100.1 before their case was written (`gate3b/r5-shebang/summary.txt`, `summary-allow.txt`): `#!`, each of them, `[cfg(any())]` and a `compile_error!` compiled with no error, and `#!`, each of them and `[allow(x)]` warned of the unknown lint `x`, as `#![allow(x)]` does; with a no-break space there was no warning.
+  - `unsafe_exception` at `d3957a7`: `133 passed` (`r5/green-docs.out`); clippy with `-D warnings` clean (`r5/clippy-4.out`).
 
 **The mutation check, round two.** `orchestration/mutate.py` in a detached worktree, `gate3b/r2-mutation-wt`, lists in `r2/mut/`, outputs `r2/mut/out-*.txt`:
 
@@ -229,6 +249,8 @@ Every survivor left, with the argument the coordinator accepted (the mutation ag
 | `1. 1. 1. x`, one line | 0.016 s | 0.051 s | 0.187 s |
 
 Each step is about four times the last, so the time is linear in the bytes. For nested list lines the bytes grow as the square of the lines (507, 1,019 and 2,043 lines); the prober's 1,600 lines, which took 44 s before, are a unit test now (`reading_is_linear_in_the_length_of_a_run`).
+
+**The gate and the doctest counts, round five.** Run once by `gate3b/gate-r5.py all` at `d3957a7`, the head but for this file: round four's script with fresh copies named `r5gate-<probe>`, under `VERTEX_SECONDS=14400`. The result, `gate3b/r5gate.out`: **74 of 74 as required**, 66 that must fail and fail, each before its edit passing, and the 8 that must pass passing. It adds four probes that must fail: the reviewer of `a156f5c`'s ROOTPKG and its inline form, each built from the texts of its `drive.py` (both findings: the root manifest's target `lib.rs`, and `lib.rs` as a source directly in the root), its TOOLCHAIN ("a toolchain file"), and a `rust-toolchain` in `compiler/`. rustdoc's counts (`gate3b/r5gate-<probe>.doctests.txt`) are round four's, probe for probe. `du -sh /tmp/claude-1000`: 7.5G before, 8.3G after.
 
 **The gate and the doctest counts, round four.** Run once by `gate3b/gate-r4.py all` at `24d8b9d`, the head but for this file: round three's script with fresh copies named `r4gate2-<probe>`, under `VERTEX_SECONDS=14400`. A first run at `a30f3a9` was stopped after eleven probes, all as required, to change a doc comment of the lexer; its output is `gate3b/r4gate-a30f3a9-stopped.out`, and its copies `r4gate-*` are left. The result, `gate3b/r4gate2.out`: **70 of 70 as required**, 69 that must fail and fail, each before its edit passing, and the head and the probes that must pass passing. The new probes' first findings: S1, "a first line that rustc takes as a shebang"; S1 after a byte-order mark, "a byte-order mark"; S2, ".cargo: the walk: a symbolic link"; S3, "a `[project]` table"; S4 and the three forms, "a target's `path`"; S4b, items 1 and 3; the deep manifest, "keys and arrays nested deeper than 128", a finding and no abort; m16 to m38, "leads to no manifest the test reads"; w05c, "a name that is not UTF-8". rustdoc's counts (`gate3b/r4gate2-<probe>.doctests.txt`) are round three's, probe for probe: 0 in each of the three crates at the head; 1 in one crate for o11a, o11b, a06 to a09, a07b, v2 and the `doc` forms of g1 and g2; and 1 for the `path` forms of g1 and g2, whose `.txt` module holds a doc block. `du -sh /tmp/claude-1000`: 6.0G before, 6.7G after. It adds these probes that must fail: the reviewer of `6be7420`'s S1, S1 after a byte-order mark, S2, S3, S4, S4b and its manifest of 20,000 dotted segments, each built from the probe texts the reviewer left (`review-61/wt/target/graveyard/`); the forms of R61-1 the coordinator named, a target `path` with `..` into the root's `target/`, an absolute one, and `src/lib.RS`; and the survey's m16, m21 to m23, m37b, m38 and w05c. It adds one that must pass: `#!` on one line and `[allow(dead_code)]` on the next, which rustc reads as an inner attribute. Round three's run, at `87c7314`, is `gate3b/r3gate.out`: 52 of 52 as required. The tables below are round two's, at `d5304e8`.
 
@@ -331,7 +353,7 @@ The outputs are `gate3b/r2gate-<probe>.doctests.txt`.
 - The peak resident set of any child was 15404 KiB.
 - The call is one system call at the start. No difference above the runs' spread was seen.
 
-**The checks at the final head.** `orchestration/checks.sh` is run at the head, which cannot hold its output. It is kept in `try-025c/r4/checks-final.out`, and the report to the coordinator gives what it printed. Since the merge of `b013f86` it has seven checks, the seventh rustdoc's count of doctests.
+**The checks at the final head.** `orchestration/checks.sh` is run at the head, which cannot hold its output. It is kept in `try-025c/r5/checks-final.out`, and the report to the coordinator gives what it printed. Since the merge of `b013f86` it has seven checks, the seventh rustdoc's count of doctests.
 
 ## Skipped tests and why
 - No test of this step is ignored. The ignored tests in the workspace are three earlier tasks' measurements: `compiler/codegen/x86_64/measure.rs`, `tools/cli/tests/limit.rs` and `tools/cli/tests/many.rs`.
@@ -346,7 +368,7 @@ The outputs are `gate3b/r2gate-<probe>.doctests.txt`.
 - **What test 16 does not stop**, as the record says: flags given outside the repository (`--cap-lints`, `-A`, `--force-warn`, linker arguments), macro expansions from crates outside the workspace, a change to the test itself, and a spelling not on its list. Named in the record since round two:
   - **the route `#$g`**, a macro that writes `#` apart from a metavariable standing for the bracketed rest of an attribute. The coordinator ran `($g:tt) => { #$g mod x; }` with `m!([path = "x.txt"]);` (compiled under `forbid`) and its `[doc = …]` form (one doctest), in `verify-61/g1/`. I ran `($g:tt $h:tt) => { $h $g mod x; }` with `m!([path = "x.txt"] #)`: rustc 1.100.1 compiled it under `#![forbid(unsafe_code)]`, and its `doc` form gave one doctest (`gate3b/r2-g2/path/rustc.out`, `gate3b/r2-g2/doc/rustdoc.out`). The test passes all four by design (gate probes g1 and g2). No spelling was added;
   - **a `[workspace]` manifest below the root** (decision 11).
-- Since round four a path dependency outside the repository is refused ("The survey"). Named in the record and not closed: a dependency on a registry or a git repository, which `--locked` refuses unless `Cargo.lock` changes with it.
+- Since round four a path dependency outside the repository is refused ("The survey"). Named in the record and not closed: a dependency on a registry or a git repository, which `--locked` refuses unless `Cargo.lock` changes with it; and since round five, a build output kept as a tracked file under the root's `target/` (decision 23).
 
 ## Known limitations and outstanding questions
 - **Not checked on CI.** If a runner ignores or blocks SIGXFSZ, the guard fails tests 1, 2, 4 to 6, 9 to 14 and 15b with a message saying so. Whether CI's runner does either is unchecked.
@@ -361,12 +383,18 @@ The outputs are `gate3b/r2gate-<probe>.doctests.txt`.
   - that pulldown-cmark reads an indented line after a table's row as another row: round two's check saw no doctest there and the row absorb the line (`gate3b/r2-tables/`); round three only listed doctests;
   - I2's count of 28 lines in 8 files is the reviewer of `192061e`'s, not recounted; that the reader passes them rests on the repository's own test passing;
   - what the prober lists as not covered: standard output or standard error closed under a limit, joins across runs through macros it did not write, non-ASCII indentation beyond the no-break space, form feed and vertical tab, and component B's full grid at this head.
-- **Disk.** `du -sh /tmp/claude-1000` printed 15G at the start of round three, and 5.8G at the start of round four.
+- **Disk.** `du -sh /tmp/claude-1000` printed 15G at the start of round three, and 5.8G at the start of round four, 7.3G at the start of round five, and 8.3G after its gate.
 - **Unverified in round four, by me:**
   - that the reviewer's S1 to S4b, built as code, still reach the binary at the reviewer's head: I did not rebuild them; the gate shows each refused by the test;
   - that rustc's handling of `#!` holds beyond the 23 inputs run (`gate3b/r4-shebang/`); rustc's source was not read, since the toolchain here has no `rust-src`;
   - a link refused on a file system other than `tmpfs`, and a name that is not UTF-8 on one that forbids it;
   - which tasks may change `Cargo.lock`, on which "not closed" for a registry dependency rests in part.
+- **Unverified in round five, by me:**
+  - that a toolchain file choosing nightly lets rustc compile what the stable channel refuses: no nightly toolchain is installed, and none is to be. rustup's choice of such a file was seen only with the installed stable channel (survey t1, t2);
+  - that a planted output can hold `unsafe` and pass the checks: the planted function was safe Rust. Also that CI's checkout writes files in the order `git clone` did here (git 2.53.0);
+  - that no `mod` form but those run reaches the root's `target/` from a source below the root: five forms were run (c1, c2, d1 to d3), and the rest rests on rustc's rule that a module's file is looked for in its file's directory or one named after the file; rustc's source was not read;
+  - an incremental cache kept under `target/`, which I take to be the same kind as a planted output: not run;
+  - `debugger_visualizer` with `natvis_file`: only `gdb_script_file` was run.
 
 
 ## Review findings and resolution
@@ -420,7 +448,7 @@ Round four, the review of `6be7420` and the coordinator's dispositions on pull r
 | m16 to m19 | a dependency outside the repository in `[dependencies]`, `[target.'cfg(unix)'.dependencies]`, `[dev-dependencies]`, `[build-dependencies]` | item 3, a package named by a path (new). Before it, each passed while Cargo compiled its `unsafe` block under its own lint table (m16 to m18; m19's has no build script to use it). `--locked` refused each |  |  |
 | m20 | a registry dependency, `libc = "0.2"` |  |  | **not closed**: the test passes it. `--locked` refused it ("cannot update the lock file"); a change that also adds it to `Cargo.lock` passes that, and review is what is left |
 | m21 to m23, m38 | a dependency, a member, a member by glob (`*/probe-m23`) and a `[workspace.dependencies]` entry, each under the root's `target/` | item 3, a package named by a path (new). **Before it, each passed while Cargo compiled its `unsafe` block under its own lint table**; `--locked` refused each unless `Cargo.lock` changed with it |  |  |
-| m24, m25, m25b | `[profile.dev] rustflags`; `cargo-features = ["profile-rustflags"]`; both |  |  | Cargo 1.100.1 refused each: "feature `profile-rustflags` is required", and "requires a nightly version of Cargo, but this is the `stable` channel" |
+| m24, m25, m25b | `[profile.dev] rustflags`; `cargo-features = ["profile-rustflags"]`; both |  |  | Cargo 1.100.1 refused each: "feature `profile-rustflags` is required", and "requires a nightly version of Cargo, but this is the `stable` channel"; that holds for the toolchain the checks run today, and a toolchain file choosing nightly is what would have changed it, refused since round five (R61-8) |
 | m26, m27 | `lints = { workspace = true }` and `lints.workspace = true` |  | yes: read as Cargo reads them, the same table; both pass, and Cargo accepted both |  |
 | m27b, m28 | `lints.rust.unsafe_code = "allow"` dotted; `[lints] workspace = true` with `[lints.rust]` | item 3, the lint table |  |  |
 | m29, m29b, m29d, m30 | the root's `unsafe_code = "allow"`, `unsafe_code.level = "allow"`, `unsafe-code = "allow"` beside `forbid`, and `"unsafe_code" = { level = "allow" }` | item 3, the root's `forbid` |  |  |
@@ -441,21 +469,76 @@ Round four, the review of `6be7420` and the coordinator's dispositions on pull r
 | r08, r08c | a no-break space between tokens; U+202E between tokens |  | yes (the lexer takes the first as white space) | rustc: "unknown start of token" for each |
 | r08b | U+202E in a comment |  | yes | rustc lexes the comment as the test does; it refused it by a lint denied by default |
 | r08d, r08e | U+200E and U+2028 between `unsafe` and `{` |  | yes: both take them as white space; item 2 found the `unsafe` |  |
-| r09 | `#![feature(rustc_attrs)]` |  |  | E0554, "`#![feature]` may not be used on the stable release channel" |
-| r10 | frontmatter, `---` lines first |  |  | E0658, "frontmatters are experimental", as the reviewer of `6be7420` also ran |
+| r09 | `#![feature(rustc_attrs)]` |  |  | E0554, "`#![feature]` may not be used on the stable release channel"; that holds for the toolchain the checks run today, and a toolchain file choosing nightly is what would have changed it, refused since round five (R61-8); so would `RUSTC_BOOTSTRAP`, which a Cargo configuration's `[env]` set in round five's t3 (refused by item 3), and which the environment can set (outside the test's reach) |
+| r10 | frontmatter, `---` lines first |  |  | E0658, "frontmatters are experimental", as the reviewer of `6be7420` also ran; that holds for the toolchain the checks run today, and a toolchain file choosing nightly is what would have changed it, refused since round five (R61-8); see r09 |
 | w01 | `probe_w01.RS` with `mod probe_w01;` |  | not read: the test reads `.rs` only | rustc: E0583, file not found; only `#[path]` or `include!` could load it, and item 2 refuses both |
 | w02, w03, w05 | a hidden directory; `compiler/target/` and `tools/.git/` below the root; a newline in a name |  | yes: item 2 found each `unsafe` |  |
 | w04 | a `.rs` file at mode 000 | the walk: "cannot be read" |  |  |
 | w05b, w05d | a name not UTF-8; one as an automatic binary | the walk: "a name that is not UTF-8" (new; before, "cannot be examined") |  | w05d: Cargo skipped it, nothing compiled |
 | w05c | a name not UTF-8 beside a file named as its lossy form | the walk (new). **Before it, the test passed without reading the file** |  | Cargo refused the twin's name as a crate name; no way was found for rustc or Cargo to compile such a file |
 
-Two inputs of the reviewer's kind were found, and each is now refused by a rule written test first, in every list of the record with its cost: **a package named by a path under the root's `target/` or outside the repository** (m16 to m18, m21 to m23, m38: the test passed and Cargo compiled an `unsafe` block), and **a file whose name is not UTF-8 beside the name it reads as** (w05c: the test passed without reading it, though nothing was found that compiles it). Named as not stopped: a dependency on a registry or a git repository (m20).
+The survey found two inputs of the reviewer's kind, and each is now refused by a rule written test first, in every list of the record with its cost: **a package named by a path under the root's `target/` or outside the repository** (m16 to m18, m21 to m23, m38: the test passed and Cargo compiled an `unsafe` block), and **a file whose name is not UTF-8 beside the name it reads as** (w05c: the test passed without reading it, though nothing was found that compiles it). Named as not stopped: a dependency on a registry or a git repository (m20). **It did not find a third**: a crate root in the repository's root whose `mod target;` rustc reads from the root's `target/`, which the reviewer of `a156f5c` found after it (R61-7, refused since round five). The survey is a list of what I tried, not of every input of the kind.
+
+Round five, the reports on `a156f5c` and the coordinator's dispositions on pull request #61:
+- **R61-7**, ROOTPKG and its inline form: no Rust source lies directly in the root, and the root's manifest names no target there (decision 19). The coordinator's reasoning was confirmed by runs before the rule (the table below): (a) ROOTPKG passed the test while rustc read `target/mod.rs`; (b) so did the inline form, with `target/x.rs`; (c) `foo.rs` at the root with `mod target;` made rustc look in `foo/` only, which the test reads, and it refused what it found there; (d) from `compiler/lib.rs` and a module of it, no form run reached the root's `target/`; (e) `.git` names no module, git tracks nothing under `.git/`, and the other ways to it are in the table of ways. Red, then green, at `2b5f17b` and `65e5c8f`; the probes are in the gate.
+- **R61-8**, TOOLCHAIN: a file named `rust-toolchain` or `rust-toolchain.toml` anywhere is refused (decision 20). Not run end to end. A Cargo configuration is refused whatever it holds, `[env]` and `[unstable]` included, which a test now says; t3 below shows `[env]` opening a feature gate on the stable toolchain. The survey's rows m24, m25, m25b, r09 and r10, which rested on the stable channel, now say so. The record names `checks.sh` and `.github/` as review's.
+- **R61-6** was withdrawn by the reviewer; the record and decision 18 say so.
+- **The mutation check of `a156f5c`**: each survivor sorted as a missing test has its test, which fails against it (19 of 19, "Red, then green"); the shebang loop's two mutants are wrong answers now (decision 21); `members` that is not an array is pinned (decision 22). The record says that the two directories' names are compared exactly, as Linux does.
+- **The kind, narrowly**: the table of ways below lists every way I know that rustc, rustdoc or Cargo, run by `checks.sh` at the root, can be made by a tracked file to read under the root's `target/` or `.git/`, with what each meets. One is refused by no rule: a build output kept as a tracked file under `target/` (decision 23).
+
+**Round five's runs.** `gate3b/survey-r5.py`, round four's survey script with other cases, on one copy of `a924050`, `gate3b/r5survey-a/`, rewritten in place, before any rule of round five; output `gate3b/r5survey-a-a924050.out`, logs in `r5survey-a-logs/`. Where a case adds a file to show what rustc reads, the file holds `compile_error!("probe … reached")`, so "read" means rustc reported that error. The toolchain cases ran only `rustup show active-toolchain` in the copy, with `RUSTUP_AUTO_INSTALL=0`, and their files name the installed stable channel or a path, so nothing was installed.
+
+| Case | What | The test at `a924050` | rustc, Cargo or rustup |
+| --- | --- | --- | --- |
+| a | ROOTPKG: the root's manifest with a `[package]` whose `[lib]` is `lib.rs`; `lib.rs` with `mod target;`; `target/mod.rs` with the exported macro | passed | rustc read `target/mod.rs` |
+| b | the inline form: `mod target { mod x; }`, and `target/x.rs` | passed | rustc read `target/x.rs` |
+| c1 | `lib.rs` with `mod foo;`, `foo.rs` with `mod target;`, and both `target/mod.rs` and `target.rs` at the root | passed | E0583: rustc looked for `foo/target.rs` or `foo/target/mod.rs` only |
+| c2 | the same with `foo/target.rs` holding the macro | refused: item 2, `macro_export` and `unsafe` | rustc read `foo/target.rs` |
+| d1 | `compiler/lib.rs` with `mod target;`, and `target/mod.rs` at the root | passed | E0583: `compiler/target.rs` or `compiler/target/mod.rs` |
+| d2 | `compiler/lib.rs` with `mod target { mod x; }`, and `target/x.rs` at the root | passed | E0583: `compiler/target/x.rs` or `compiler/target/x/mod.rs` |
+| d3 | `compiler/probe_d3.rs` with `mod target;`, and `target/mod.rs` at the root | passed | E0583: `compiler/probe_d3/target.rs` or its `mod.rs` |
+| e1 | `include_str!("../.git/HEAD")` in `compiler/lib.rs` | passed | `cargo check` exit 0: read, as data |
+| e2 | `include_bytes!("../target/probe.bin")` | passed | exit 0: read, as data |
+| e3 | `#[doc = include_str!("../target/probe.md")]` | refused: items 2 and 4, `doc` in an attribute | exit 0 |
+| e4, e4b | `#![debugger_visualizer(gdb_script_file = "../target/probe.py")]`; the same naming a missing file | passed | exit 0; e4b: "couldn't read compiler/../target/missing.py", so rustc reads the file, as data for a debugger |
+| e5 | `readme`, `license-file` and `include` naming missing files under `target/` | passed | exit 0, with a warning on `license` beside `license-file`: `cargo check` read none of them |
+| e6 | a path dependency in `.git/probe` | refused: item 3, a package named by a path | rustc read its source |
+| t1, t1b | `rust-toolchain.toml` at the root naming `stable`; one naming a `path` | passed | t1: "overridden by '…/rust-toolchain.toml'"; t1b: rustup refused a relative path |
+| t2 | `compiler/rust-toolchain` naming `stable`, rustup run in `compiler/` | passed | "overridden by '…/compiler/rust-toolchain'" |
+| t3 | `.cargo/config.toml` with `[env] RUSTC_BOOTSTRAP = "1"`, and `#![feature(rustc_attrs)]` in `compiler/lib.rs` | refused: item 3, a Cargo configuration | `cargo check` exit 0: the feature gate opened on the stable toolchain |
+| t4 | `clippy.toml` with `msrv`, `rustfmt.toml` with `max_width` | passed | not run with clippy or rustfmt: they configure those tools and set no flag of rustc |
+
+**What can make rustc, rustdoc or Cargo read under the root's `target/` or `.git/`.** The walk skips exactly those two, their names compared exactly. git 2.53.0 refuses to track a path with a segment `.git` in any letter case ("Invalid path" for `.git/probe.rs`, `.GIT/probe.rs` and `sub/.git/probe.rs`) and tracks `target/probe.rs` (`gate3b/r5-gitpath.out`), so nothing tracked lies under `.git/`, and what is there is git's own. Every way I know that a tracked file makes rustc, rustdoc or Cargo, run by `checks.sh` at the root, read there:
+
+| Way | Reaches the root's `target/` or `.git/` | What meets it | Shown by |
+| --- | --- | --- | --- |
+| `mod target;`, or `mod x;` inside an inline `mod target { … }`, in a source directly in the root | `target/` | item 3: no Rust source directly in the root, and in the root's manifest no target there (round five) | survey a, b; `r61_7_…`; gate `r5-rootpkg-*` |
+| `mod` in any other source, inline modules included | no: its file's directory, or one named after the file, and below | nothing needed; item 3 refuses a source in the root anyway | survey c1, c2, d1 to d3 |
+| a module named `.git` | no: not an identifier | nothing needed | argument |
+| `#[path = "…"]`, inside `cfg_attr` or written by a macro | yes | item 2, `path` or `$` in an attribute; the route `#$g` is named as not closed | gate o06, a03, v1; g1, g2 pass by design |
+| `include!` | yes | item 2, the identifier `include` | gate o05, a02, a13 |
+| `include_str!`, `include_bytes!` | yes | not refused: data, a constant `&str` or `&[u8]`, not compiled as code | survey e1, e2 |
+| `#[doc = include_str!(…)]` | yes | items 2 and 4, `doc` in an attribute; and if it got past, rustdoc's count (`check_doctests.sh`) | survey e3; gate o11b |
+| `#![debugger_visualizer(…)]` | yes | not refused: data, a debugger's script kept in the binary, not compiled | survey e4, e4b |
+| a target's `path` | yes | item 3: no segment `..`, `target` or `.git`, and for the root's manifest nothing directly in the root | gate S4 and its forms, `r5-rootpkg-*` |
+| a package's path: a dependency, a member, `[patch]`, `[replace]`, `[workspace.dependencies]`, `package.workspace` | yes | item 3: a manifest the test reads | gate m16, m21 to m23, m37b, m38; survey e6, for `.git/` |
+| a build script | yes, by `build = "…"` | item 3 | gate o09; round four's survey m10 to m12 |
+| a Cargo configuration (`build.target-dir`, `rustflags` with `-L`, `paths`, `[env]`) | yes | item 3, whatever it holds | gate o10, a10 to a12; survey t3 |
+| a symbolic link | yes | item 7 | gate S2; the walk's tests |
+| `readme`, `license-file`, `include`, `exclude` | not by `checks.sh`'s commands | not refused: data that `cargo package` reads; `check`, `clippy`, `test` and `doc` did not | survey e5 |
+| `[package.metadata]` | no | not refused: Cargo reads nothing from it | round four's survey m32 |
+| a toolchain file | its toolchain, not a path | item 3 (round five) | survey t1, t2; `r61_8_…`; gate `r5-toolchain-*` |
+| **a build output kept as a tracked file under `target/`** | **yes: Cargo reads its fingerprints and outputs** | **no rule**; named in the record as not closed (decision 23) | below |
+
+The last row, in place and then in a fresh clone:
+- **In place** (`gate3b/r5plant.sh`, `r5plant-2.out`, on a copy of `a924050`, `r5plant-a`): `compiler/lib.rs` was given a constant and checked, given its text back with every file of `compiler/` dated before the build, and the command's library made to use the constant. The test passed (`121 passed`), and `cargo check -v` showed `Fresh vertex-compiler` and compiled the command's library against the constant no source holds. After `touch compiler/lib.rs`, E0425.
+- **In a clone, as CI makes one** (`gate3b/r5plant-git.sh` and `r5plant-git-2.sh`, outputs `.out`): a copy of `53c2a84`, `r5plant-b`, was built as `checks.sh` builds (clippy, `test --no-run`, `doc`) with a function `probe_planted` in `compiler/lib.rs` that the command's library calls; `compiler/lib.rs` got the head's text back; the 180 files under `target/` whose paths name the compiler were added by force and committed; `r5plant-e` is a clone of that commit. In the clone git wrote `compiler/lib.rs` before those files and `tools/cli/src/lib.rs` after them (the modification times are in the output). `cargo fmt --check`, clippy with `-D warnings`, `cargo test --workspace` (with `unsafe_exception`: `133 passed`), `cargo doc` with `-D warnings`, and `check_doctests.sh` (`doctests: 0 in each of 3 crate(s)`) each passed, with `Fresh vertex-compiler`, though no tracked source holds `probe_planted`. After `touch compiler/lib.rs`, `cargo check` failed with E0425 on it. `git status` then showed 7 tracked files under `target/doc/` changed, which `checks.sh` would report as "NOT the revision alone" and CI does not look at; planting nothing under `target/doc/` would change that, which I did not run. The first script stopped at its commit for want of an e-mail address, leaving `r5plant-b` built and `r5plant-c` an empty clone.
 
 **What the test's code enforces, compared with the record** (F1, rule by rule; record places are ADR-0011's under (a1) unless said):
 
 | The code | Where | In the record |
 | --- | --- | --- |
-| reads `.rs` and `Cargo.toml` below the root, not the root's `target/` and `.git/`; reads a deeper `target/` | `repository.rs` | the paragraph before item 1 |
+| reads `.rs` and `Cargo.toml` below the root, not the root's `target/` and `.git/`, names compared exactly; reads a deeper `target/` | `repository.rs` | the paragraph before item 1, which says the names are compared exactly since round five |
 | every symbolic link refused, nothing read through one (round four) | `repository.rs` `visit` | item 7 |
 | a directory unreadable, an entry not examinable, a name not UTF-8 (round four), a source or manifest unreadable or not a regular file | `repository.rs` `entries`, `visit`, `read` | item 7 |
 | the root has a `[workspace]` line, or the test stops | `repository.rs` `of_this_repository` | not a rule on the sources: a precondition of running at all |
@@ -473,6 +556,8 @@ Two inputs of the reviewer's kind were found, and each is now refused by a rule 
 | `build` other than `false`; a `build.rs` beside any `[package]` | `manifest.rs`, `rules.rs` | item 3 |
 | `proc-macro` or `proc_macro` other than `false`, or `crate-type`/`crate_type` naming it, in `[lib]` and each `[[bin]]`, `[[example]]`, `[[test]]`, `[[bench]]` | `manifest.rs` | item 3 ("a proc-macro crate") |
 | `.cargo/config` or `.cargo/config.toml` at any depth | `rules.rs` | item 3 |
+| a Rust source directly in the root; a file named `rust-toolchain` or `rust-toolchain.toml` at any depth (round five) | `rules.rs` `manifests_and_configuration` | item 3 |
+| in the root's manifest, a target's `path` naming a file directly in the root (round five) | `manifest.rs` `target_paths` | item 3, in the rule on target paths |
 | a `[project]` table; a target's `path` not a relative `.rs` file outside `target` and `.git` (round four) | `manifest.rs` `check`, `target_paths` | item 3 |
 | a package named by a path that leads to no manifest the test reads (round four) | `manifest.rs` `named_packages`, `manifest_named`; `rules.rs` | item 3 |
 | a block doc comment; the reader's rules | `rules.rs`, `docs.rs`, `markdown.rs` | item 4 |
@@ -481,7 +566,7 @@ Two inputs of the reviewer's kind were found, and each is now refused by a rule 
 
 ## Next ready tasks and blockers
 - **The coordinator owes, after the merge and outside this task's paths** (the guardian of `190bf2a`'s Q6, accepted as listed):
-  - `.claude/skills/vertex-task/SKILL.md`'s list of the rules, which lacks the `$` rule and every rule rounds two to four write into "Follow-up" 5, `r#unsafe` included;
+  - `.claude/skills/vertex-task/SKILL.md`'s list of the rules, which lacks the `$` rule and every rule rounds two to five write into "Follow-up" 5, `r#unsafe` included;
   - the route `#$g` in the review skill;
   - the root `Cargo.toml`'s header, whose "Two packages" is no longer true once this merges, and its comment (ADR-0011 "Follow-up" 6);
   - the board's entry for VTX-025;
@@ -491,4 +576,4 @@ Two inputs of the reviewer's kind were found, and each is now refused by a rule 
 - **VTX-028**: its module cannot be named `asm`.
 
 ## Owner approval if applicable
-X3 is a first-row answer. The coordinator accepted it in pull request #57, on a guardian's report and a reviewer agent's approval, and told the owner in a report on that pull request. Pull request #61 adds rules for the whole workspace after acceptance, in rounds one, two and four (round three adds none); point 8 marks them, and the coordinator tells the owner of them on pull request #61. Points 3, 7, 9 and 14 of the same list were corrected after acceptance, in round one (`cc73ae3`). The coordinator's sentence in the record (`fb4122a`, with point 7 added in round three) says that its report on #57 already gave points 3, 9 and 14 as corrected, and did not give point 7's correction, which the note on #61 therefore gives.
+X3 is a first-row answer. The coordinator accepted it in pull request #57, on a guardian's report and a reviewer agent's approval, and told the owner in a report on that pull request. Pull request #61 adds rules for the whole workspace after acceptance, in rounds one, two, four and five (round three adds none); point 8 marks them, and the coordinator tells the owner of them on pull request #61. Points 3, 7, 9 and 14 of the same list were corrected after acceptance, in round one (`cc73ae3`). The coordinator's sentence in the record (`fb4122a`, with point 7 added in round three) says that its report on #57 already gave points 3, 9 and 14 as corrected, and did not give point 7's correction, which the note on #61 therefore gives.
