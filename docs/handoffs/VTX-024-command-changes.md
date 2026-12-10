@@ -11,16 +11,20 @@ Base SHA: `108f541` (`main`, the first step merged). Commits on the branch:
 - `b1b83ea`: the measured cost of the ignored 16 MiB case, in its comment (`test:`);
 - `f91e724`: the record's interval paragraph and a Review entry (`docs:`);
 - `1749dd8`: this handoff, first revision;
-- `8ca6b35`: tests for the five gaps the mutation check found (`test:`, see "Mutation check and probe");
-- the commit that adds this revision of the handoff.
+- `8ca6b35`: tests for the five gaps the mutation check found (`test:`, see "Review findings and resolution");
+- `43985e9`: this handoff, second revision;
+- `a454fab`: the coordinator's board entry;
+- `d1cc4c7`: a test that a usage that cannot be written to a standard output open only for reading is status 2, failing (`test:`);
+- `4d2a911`: the usage written through a duplicate of descriptor 1, which makes it pass (`fix:`);
+- the commit that adds C17 and C18 to the record, corrects its Review entry, and adds this revision of the handoff.
 
 Head SHA: the commit that adds this revision of the handoff; the coordinator records it in `orchestration/tasks/board.json`.
-Status: second step implemented; the mutation check and the prober have run on `1749dd8`, and the gaps found are closed by tests at `8ca6b35`. No code under `tools/cli/src/` changed after `3226c31` except tests. Ready for review. Nothing is pushed.
+Status: second step implemented. The specification guardian reported on pull request #53 at `a454fab`; its corrections are made here (see "Review findings and resolution"). The reviewer agent's report on `a454fab` had not come when this revision was written. The command follows C17 and C18 as proposed. Nothing is pushed.
 
 ## Scope and acceptance criteria
 The board's acceptance, second step: each accepted answer (C2, C6, C8 and C9, all accepted in pull request #50) implemented in `tools/cli/`, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it; and the comment on `FORKS` in `tools/cli/tests/common/mod.rs` given VTX-022's reason.
 
-Paths written: `tools/cli/` (source and tests), `docs/decisions/0010-command-behaviour.md` (the interval paragraph and a Review entry only), and this file. Nothing under `docs/specification/`, `compiler/`, the board or the README.
+Paths written: `tools/cli/` (source and tests), `docs/decisions/0010-command-behaviour.md`, and this file. In the record: the interval paragraph, the sentence on the end of the interval, this step's Review entry, and C17 and C18 with their lines, at the coordinator's direction after the guardian's report. Nothing under `docs/specification/`, `compiler/`, the board or the README.
 
 ## Specification and ADR references
 - `docs/specification/language-v0.1.md`, section 6.1 (the bullets of C1 to C4, C8 and C9, O1, O2, O7 and the line on looking and renaming), 6.2 (C5's paragraph, O5) and 6.3 (rows 0 and 2, C13).
@@ -33,6 +37,7 @@ Paths written: `tools/cli/` (source and tests), `docs/decisions/0010-command-beh
 - **`arguments.rs`** (C2): a third `Command`, `Help`, for exactly `["--help"]` or `["-h"]`. `--help` or `-h` with anything after it is a usage error whose line is ``vertex: `--help` takes nothing after it`` (it was ``unknown command `--help` ``). Everywhere else they are words like any other: `check --help` is still C3's line.
 - **`report.rs`** (C2, C6):
   - `help()` writes the two usage lines (the same text as after a usage error) to standard output and flushes; a failed write or flush is returned. `help_unwritten` writes `vertex: cannot write the usage: <reason>` to standard error, escaped as C5 says.
+  - Since `4d2a911`, `help()` writes through a duplicate of descriptor 1, `io::stdout().as_fd().try_clone_to_owned()` made a `File`, not through `io::stdout()`. Rust's `Stdout` reports a write that fails with `EBADF` as written, so a standard output open only for reading gave status 0 for a usage nobody received. A duplicate that cannot be made is a usage that cannot be written, status 2. Standard error is still written through `io::stderr()`, whose `EBADF` is likewise lost; no status depends on it (C13), and the module documentation says so.
   - `diagnostics` writes at most `MAX_HEADERS` (100) headers, then, only if more were found, one line `vertex: <n> more error(s) not shown`, the text passed through `escape_message`. Only the headers written are formatted. Both commands call it, so they write the same (O7).
 - **`source.rs`** (C8): `read` returns a `Source`, the bytes and an `Identity` (device and inode) taken with `File::metadata` (`fstat`) on the open handle before it is read, never from the path. Through `/dev/stdin` that is the file standard input is open on; from a pipe, the pipe. If `fstat` fails, the source counts as unreadable: status 2 before the phases, for `check` and `build` alike, so O7 holds.
 - **`output.rs`** (C8, C9): `write` takes the source's `Identity`. After `write_all` and `sync_all`, and directly before `rename`, `look` makes one `fs::metadata` (`stat`, links followed) of the output path:
@@ -46,7 +51,7 @@ Paths written: `tools/cli/` (source and tests), `docs/decisions/0010-command-beh
 
 ### Tests (`tools/cli/tests/`)
 New files:
-- `help.rs` (C2), 4 tests.
+- `help.rs` (C2), 5 tests (4 at `f190957`; one more at `d1cc4c7`, standard output open only for reading, which shares the new helper `help_writing_to` with the reader-gone test).
 - `many.rs` (C6), 5 tests and 1 ignored.
 - `same_file.rs` (C8), 8 tests (7 at `f190957`; one more at `8ca6b35`).
 - `not_regular.rs` (C9), 12 tests.
@@ -72,21 +77,26 @@ The FIFO of the unit tests is the reading end of a pipe of the test process, nam
 
 ### The record (`docs/decisions/0010-command-behaviour.md`)
 - "Consequences and risks", the interval paragraph, C8's line now also says that `-o` naming a hard link or a symbolic link to the source exits 0 and replaces the link, where C8 requires status 2 with the link kept. The sentence stays true of the command before this change.
-- "Review" gains "VTX-024: the four answers implemented": what each answer does in the command and which tests cover it.
-- No quotation, no answer and no status line changed.
+- "Review" gains "VTX-024: the four answers implemented": what each answer does in the command, which tests cover it, and what was run on the command before the change.
+- After the interval paragraph, a sentence on when the interval ends: with the merge of pull request #53, for each departure the paragraph lists and C6's difference. It also says that `exec 0<&-; vertex check /dev/stdin`, still status 1, is not one of them and that VTX-026 tracks it.
+- **C17** (the device and inode of the open source cannot be read) and **C18** (the output path's own entry cannot be examined), second row, each with `**Status:** Proposed.` on its status line and on its line in the header. Each also has a row in the table of questions and a paragraph in "Follow-up" and "Amendments", and is in the header's lists of second-row answers, evidence and "Supersedes". The command follows both as proposed.
+- No existing quotation, answer or status line changed.
 
 ## Decisions (accepted vs proposed)
 Accepted, and implemented here: C2, C6, C8, C9 (pull request #50); C16 and C5 (pull request #45), which say where the look falls and how the new lines are escaped.
 
+**Proposed, and followed as proposed** (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`): C17 and C18, which this step puts forward in ADR-0010 at the guardian's request. Choices 2 and 3 below are those two answers. If either is refused, the command changes (the record's "Follow-up").
+
 Implementation choices a reviewer should question:
 1. **One `stat`, links followed, for both C8 and C9**, as the record's "Cost of the check" describes; no `lstat`. `stat` and `lstat` differ only in the last component, so a `stat` that fails where the entry exists means a link that cannot be followed (replaced, C9) or an entry that cannot be examined at all (left to the rename).
-2. **When the output's own entry cannot be examined, the rename decides.** The specification is silent (the first step's limitation 3). In every case found (`ENAMETOOLONG`, a directory of mode 000) making the temporary file or the rename fails as well, status 2.
-3. **`fstat` failing on the open source makes it unreadable**, status 2 before the phases, for both commands. The alternatives are to skip C8 or to refuse after the phases; the first could lose the source, and the second would read the same failure differently in the two commands. It is not reachable in a test.
+2. **When the output's own entry cannot be examined, the rename decides** (C18, proposed). The specification is silent (the first step's limitation 3). In every case found, making the temporary file or the rename fails as well, giving status 2: `ENAMETOOLONG`, a directory of mode 000, and, probed for this revision, `file/` and `ok.vtx/` (`ENOTDIR`; `c18-probe.txt`).
+3. **`fstat` failing on the open source makes it unreadable**, status 2 before the phases, for both commands (C17, proposed). The alternatives are to skip C8 or to refuse after the phases; the first could lose the source, and the second would read the same failure differently in the two commands. It is not reachable in a test.
 4. **C8 is tested before C9**, so a link to the source, or a FIFO that is both source and output, says "it is the source file". Either way the status is 2.
 5. **Looking only once, just before the rename.** A refused build first writes and flushes the executable to the temporary file. An earlier look would also be "looking" under O2, but it would not replace the later one and is not needed.
 6. **`--help` when the usage cannot be written writes one line to standard error** (`vertex: cannot write the usage: <reason>`). C5 allows lines there, and every other I/O error of the command reports itself; the tests pin it as present wording, not as a requirement.
 7. **The usage of `--help` is the same two lines as after a usage error**, and the usage error's lines are unchanged apart from `--help x`/`-h x`. The brief asked that the usage error's wording take C4's wording with C2 "if the record gives one". The record gives none for the command's lines, which C5 makes not normative. Adding `vertex --help` to the usage would have changed 3-line assertions across VTX-010's tests.
 8. **The closing line counts "errors"**, singular for one (`vertex: 1 more error not shown`). It carries no path, so its escaping has nothing to change; it is escaped anyway.
+9. **The usage goes through a duplicate of descriptor 1, and standard error does not.** The duplicate is the guardian's first fix, in safe std. Writing it through `File` is unbuffered: the 70 bytes go in one `write_all`, and nothing waits in `Stdout`'s buffer, since nothing else writes to standard output. Standard error keeps `io::stderr()`: its lost `EBADF` changes no status, which is what C13 requires. A duplicate costs one descriptor for the length of the write.
 
 ## Exact test commands and observed results
 All run under `orchestration/capped`, as uid 1000, on Linux 7.0.0-43, x86-64, Rust 1.100.1, debug profile. Scratch directories are under `/tmp`, a tmpfs. The evidence files are in `/tmp/claude-1000/s/949422902579/scratchpad/try-024b/` (a scratch directory of the session, not in the repository).
@@ -148,6 +158,41 @@ At `8ca6b35`, which adds the four tests of the mutation check (see "Review findi
 
 The tests of `8ca6b35` were written after the implementation, from the mutator's list of survivors. Their expected values were typed by hand: the reasons are the ones `output.rs` gives, and `vertex: 2 more errors not shown` for 102 diagnostics. That each one fails without what it guards was shown by the mutation rerun, not by running it on older code.
 
+### C2 with standard output open only for reading (the guardian of pull request #53)
+**Written before the fix.** `help.rs::a_usage_that_cannot_be_written_to_a_standard_output_open_only_for_reading_is_status_2` was written and run before `report.rs` changed, and committed failing as `d1cc4c7`. Its expectations come from C2's bullet: status 2, nothing on standard output, and one line on standard error. For each of `--help` and `-h`, standard output is first a regular file of the scratch directory opened for reading, then the reading end of a pipe. Each is started through `forking`, like the reader-gone test. No `/dev` path is named.
+
+**Failing before.** `orchestration/capped cargo test --locked -p vertex-cli --test help`, on `a454fab`'s command with the test added (`c2-read-only-before.log`):
+
+```text
+assertion `left == right` failed: --help, a file open for reading: Run { status: Some(0), signal: None, stdout: [], stderr: [] }
+  left: (Some(0), None)
+ right: (Some(2), None)
+```
+
+The loop stops at its first case. The other three were run on the same binary (`vertex-a454fab`) from a shell (`c2-read-only-before-probe.txt`): `--help` and `-h`, each with standard output a file open for reading and the reading end of a pipe, all gave status 0 with nothing on standard error and nothing written.
+
+**Passing after**, at `4d2a911`: `cargo test -p vertex-cli` passes every target, 136 passed and 2 ignored (`c2-read-only-after.log`).
+
+**Every other `--help` case, probed after the fix** (`c2-probe.sh`, output `c2-probe-after.txt`, binary `vertex-c2-fix`). For both `--help` and `-h`:
+
+| Standard output | Status | Written |
+| --- | --- | --- |
+| a regular file | 0 | the usage once, 70 bytes, identical to the expected text |
+| a pipe | 0 | the same |
+| a file open for reading | 2 | nothing; `vertex: cannot write the usage: Bad file descriptor (os error 9)` |
+| the reading end of a pipe | 2 | the same |
+| closed at start | 0 | nothing, and nothing on standard error |
+| `/dev/null` open for writing | 0 | nothing on standard error |
+| `/dev/full` (a probe, not a test) | 2 | `No space left on device (os error 28)` |
+| open for reading, with standard error closed or open for reading | 2 | nothing anywhere |
+
+The pipe whose reader has gone and the file that may not grow are the existing tests, which pass. Standard output closed at start stays 0, which C2 allows. The reason is that the runtime has put `/dev/null` there, open for reading and writing. A scratch program built with this rustc showed it: descriptor 1, closed at start, is `/dev/null` with flags `0100002` (`O_RDWR`), and one opened for reading has `0100000` (`fd1-probe.txt`). With standard output open for reading, `check ok.vtx` gives 0, `check bad.vtx` 1, `build ok.vtx -o ok.out` 0 with the executable made, `build bad.vtx -o bad.out` 1 with nothing made, and a usage error 2. They are the same with standard error also open for reading, so no status depends on either stream (C13).
+
+### Every integration test, on the command before the change
+The integration tests as at `4d2a911` were laid over a detached scratch worktree of `108f541`, the command before this step; that worktree has since been removed. `tools/cli/src/` stayed `108f541`'s, and nothing else under `tools/cli/` differs. `orchestration/capped cargo test --locked -p vertex-cli --test '*' --no-fail-fast` gave 75 passed, 22 failed and 2 ignored (`old-108f541-tests.log`):
+- The 22 that failed are the 20 of "Failing before" and two more. `same_file::a_pipe_that_is_both_source_and_output_is_refused_as_the_source` gave status 0 with nothing on standard error. `help::a_usage_that_cannot_be_written_to_a_standard_output_open_only_for_reading_is_status_2` gave the 3-line usage error of `--help`.
+- The 75 that passed include every guard listed above.
+
 ### Existing assertions that changed, and why
 - `usage.rs::a_command_that_does_not_exist_is_a_usage_error`: `&["--help"]` and `&["-h"]` removed from its list. By C2 they are no longer usage errors; the record's Follow-up names this test.
 - `usage.rs::each_usage_error_says_what_is_wrong`: two cases added (`--help x`, `-h x`); none changed.
@@ -171,11 +216,17 @@ It was run as `orchestration/capped /usr/bin/python3 -I cases_after.py ./vertex-
 
 The other 39 are as before, for example `--version`, `check --help`, a link to a regular file, a dangling link, a loop, `EACCES`, `ENOTDIR`, the rejected sources and `-o /dev/null` as uid 1000 (2, `Permission denied`). With standard output closed, `--help` and `-h` give 0, one of the outcomes C2 allows.
 
+Rerun on the binary of `4d2a911` (`vertex-c2-fix`, `cases-after-fix.out`): `65 cases; as AFTER says: 65; disagreeing: 0`. Its output differs from `cases-after.out` only in one timing line.
+
 ### Probes (not tests)
 In `probes.txt`:
 - `--help` and `-h` with standard output closed: 0, nothing on standard error;
 - `build src.fifo -o out`, with a writer on the FIFO: 0;
 - `build src.fifo -o src.fifo`: 2, `it is the source file`.
+
+For this revision, on the binary of `4d2a911`:
+- `c18-probe.txt`: `build ok.vtx -o file/`, with `file` a regular file, and `build ok.vtx -o ok.vtx/` each give 2 with `Not a directory (os error 20)`, `file` and the source unchanged, and no temporary file left. The output's own entry cannot be examined, and the rename fails (C18).
+- `stdin-closed-probe.txt`: `check /dev/stdin` with standard input closed at start gives 1, `missing-main`. This step does not change that case; VTX-026 tracks it.
 
 ### Measurements (C6), `check` of `@` sources, debug build
 `measure.sh` and `measure-pipe.sh`, with GNU `time -v` inside the cap. Standard error was counted through a pipe, path `at<N>m.vtx`.
@@ -205,11 +256,13 @@ C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not m
 - The output is never opened. A FIFO is only `stat`ed, so a build to a FIFO without a reader does not block. The tests would hang if it did.
 - The look is not a security boundary, as section 6.1 says. Another process that can write the destination directory can change the entry between the `stat` and the `rename`.
 - Identity is compared as `st_dev` and `st_ino`, from `fstat` of the source and `stat` of the output. On tmpfs, where these tests ran, the two agree. On overlayfs, NFS or FUSE their agreement was not checked.
-- Every test makes its FIFOs, sockets, links and directories inside its own `Scratch` directory, which removes them (and restores the modes of locked directories). The only `/dev` path named is `/dev/null`, as a link target inside a scratch directory. The command replaces at most that link: the unchanged command did, the new one refuses.
+- Every test makes its FIFOs, sockets, links and directories inside its own `Scratch` directory, which removes them (and restores the modes of locked directories). The only `/dev` path named as an output is `/dev/null`, as a link target inside a scratch directory. The command replaces at most that link: the unchanged command did, the new one refuses. The test of a standard output open for reading uses a file of its scratch directory and a pipe, so it names no `/dev` path.
+- The usage's duplicate of descriptor 1 is closed when the write ends, and holds no descriptor past `help()`. Traced with `strace` on `vertex --help >out.txt` (`strace-help.txt`): `fcntl(1, F_DUPFD_CLOEXEC, 3) = 3`, one `write(3, …, 70) = 70`, `close(3)`. The usage is written once, in one call.
+- Standard output open only for reading is no longer a silent success for `--help`. Standard error open only for reading still loses its lines silently, as a closed one does, and the status is the same (C13): checked for `check`, `build`, a usage error and `--help` (`c2-probe-after.txt`).
 
 ## Known limitations and outstanding questions
-1. **The output's own entry cannot be examined** (not through a link): section 6.1 does not say. Here the rename decides; in every case found it fails, status 2.
-2. **`fstat` failing on the source**: section 6.1 does not say what "the file the source was read from" is then. Here the source is unreadable, status 2, for both commands (choice 3).
+1. **The output's own entry cannot be examined** (not through a link): section 6.1 does not say. Here the rename decides; in every case found it fails, status 2. ADR-0010 now proposes this as C18, and the command follows it as proposed; it binds only once accepted.
+2. **`fstat` failing on the source**: section 6.1 does not say what "the file the source was read from" is then. Here the source is unreadable, status 2, for both commands (choice 3). ADR-0010 now proposes this as C17, on the reading that section 6.3's "any other failure to read the source" already decides it; the command follows it as proposed.
 3. **The `/dev/stdout` residual**: a link to standard output, while that is a regular file, is replaced. C9 accepts this in words; `not_regular.rs` pins it.
 4. **The window between look and rename** is open, as the specification says.
 5. **SIGXFSZ** (VTX-025) is unchanged: a file-size limit at its default still kills the command and leaves a temporary file. That includes a `--help` whose standard output is a file under the limit; the tests ignore SIGXFSZ.
@@ -218,7 +271,19 @@ C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not m
 8. **The pipe tests are Linux-specific.** They name a pipe as `/proc/self/fd/<n>`: the unit tests name one of the test process, and `same_file.rs` names the command's own standard input. The tests that read `/dev/stdin` depend on Linux in the same way, because there `/dev/stdin` is a link to `/proc/self/fd/0`.
 
 ## Review findings and resolution
-No reviewer has seen this change yet. The mutator and the prober have, at `1749dd8`.
+The mutator and the prober ran at `1749dd8`, and my rerun of the mutation list at `8ca6b35`. None of them ran on `4d2a911`, which changes `report::help`, and the list has not been rerun since. The specification guardian reported on pull request #53 at `a454fab`; that is a same-vendor agent report, not an independent review. The reviewer agent's report on `a454fab` had not come when this revision was written.
+
+### The specification guardian (pull request #53, at `a454fab`)
+Its verdict: an ADR is needed, second row, for two cases the specification leaves open, and it has no objection once the named corrections are made. Each point, and what this revision did:
+- **C2, standard output that cannot be written but is not closed** (its section 3). It is a departure, and the coordinator reproduced it: `vertex --help 1</dev/null` wrote nothing and exited 0. Fixed as the guardian's first option, tests first:
+  - `d1cc4c7` adds the failing test;
+  - `4d2a911` writes the usage through a duplicate of descriptor 1;
+  - see "C2 with standard output open only for reading" above.
+- **Two cases where the text is silent** (its section 4). They are recorded as C17 and C18, Proposed, second row, in ADR-0010, worded as the guardian gave them. The command follows both as proposed (choices 2 and 3).
+- **The Review entry: `same_file.rs` has 8 tests, not 7.** Corrected, and every count in the entry recounted at this head: `help.rs` 5, `many.rs` 5 and 1 ignored, `same_file.rs` 8, `not_regular.rs` 12.
+- **The Review entry: "Each test of a case these answers change failed on the command before the change".** That was not true of `same_file::a_pipe_that_is_both_source_and_output_is_refused_as_the_source`, which had not been run on that command. Every integration test of this change was then run on the command built from `108f541`, and the sentence now says what was run (see "Every integration test, on the command before the change").
+- **The end of the interval.** The sentence is added after the interval paragraph. It says the interval ends with the merge of pull request #53, for each departure the paragraph lists. It also says that `exec 0<&-; vertex check /dev/stdin` is not one of them, still gives 1, and that VTX-026 tracks it.
+- **No record needed** for checking C8 before C9 or for the wording of `--help x`: nothing to change.
 
 ### The mutation check (the mutator, at `1749dd8`)
 The mutator wrote 62 single-line defects against `tools/cli/src/` and ran them with `orchestration/mutate.py --tests "-p vertex-cli"`. It printed `49 caught, 13 survived, 0 not applying or not compiling, of 62 run at 1749dd8`. Five of the survivors were gaps in the tests. `8ca6b35` closes them with tests only; no code changed.
@@ -251,12 +316,20 @@ The six that survive, and why no test can tell them from the code:
 ### The probe (the prober)
 The prober's reference was written from the specification. It ran 28,727 generated cases with seed 101 in 14 families: `argv` 4,000; `diag` 4,000; `outs` 8,000; `same` 3,000; `stdio` 3,000; `names` 2,000; `stdin` 1,000; `src` 1,000; `long` 600; `umask` 600; `fsize` 800; `mem` 300; `kill` 400; `big` 27. It reported 0 failures and nothing undecided (`probe-024b-tools/final-101.txt`, a scratch directory of the session).
 
-Its record carries one note, in `kill`: a temporary file left after status -9. Section 6.1 allows that: "if a signal ends the process, a temporary file may remain (O2)". The coordinator reports that the prober's oracle fails on the command before this step; I did not check that. The prober's files do not name the revision it ran; `tools/cli/src/` is the same at `3226c31`, `1749dd8` and `8ca6b35` but for tests.
+**What the `kill` family's files show** (`res-kill-101.txt`, and the same block in `final-101.txt`), read against `oracle.py`:
+- In 400 builds of 20,000 to 60,000 lines, each was sent SIGKILL after a random 0.02 to 0.3 s, unless it had ended first.
+- 101 ended with status 0 before the time ran out. For the other 299 the time ran out and SIGKILL was sent: 296 ended with status -9, and 3 had already exited with status 0 (`build/0(killed)`).
+- Under `cats` there is `"note:temporary file left after status -9": 1`. `judge_atomic` adds that note once for each `.vertex-<pid>-<hex>.tmp` that was not there before, so exactly one of the 296 killed builds left a temporary file.
+- `failures` is 0: every output path named what it named before or the complete executable.
+
+The prober's report to the coordinator, that no leftover temporary file was seen in 400 killed builds, does not match its own files, which show one in 296. One temporary file left by SIGKILL is what section 6.1 allows: "if a signal ends the process, a temporary file may remain (O2)". Nothing can remove it, since no code runs after SIGKILL. The coordinator reports that the prober's oracle fails on the command before this step; I did not check that. The prober's files do not name the revision it ran; `tools/cli/src/` is the same at `3226c31`, `1749dd8` and `8ca6b35` but for tests.
 
 ## Next ready tasks and blockers
 - **VTX-011** (conformance) depends on VTX-024. Its fixtures for C2, C8 and C9 can rely on this command once this merges. No fixture should assert an empty standard error for `--help`, a status with standard output closed, or anything of C6.
 - **VTX-025** (the file-size limit) depends on VTX-024.
 - With this merged, the interval paragraph of "Consequences and risks" describes the past. Rewording it is the coordinator's call.
+- **C17 and C18** wait for acceptance, by the second row. If either is refused, the record's "Follow-up" says what changes in the command.
+- **VTX-026** (a standard stream closed when the compiler starts) is unchanged by this step: `check /dev/stdin` with standard input closed still gives 1.
 
 ## Owner approval if applicable
-None needed for this step. The acceptance of C2, C8 and C9 was reported to the owner with pull request #50.
+None needed for this step. The acceptance of C2, C8 and C9 was reported to the owner with pull request #50. C17 and C18 are of the second row, which needs no report to the owner.

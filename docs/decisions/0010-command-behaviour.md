@@ -6,8 +6,11 @@ Status: by answer. Each answer has its own status line, so that answers can be a
   - C6: Accepted on 2026-12-09 in pull request #50.
   - C8: Accepted on 2026-12-09 in pull request #50.
   - C9: Accepted on 2026-12-09 in pull request #50.
+- C17 and C18 are cases the specification does not decide, met by VTX-024 while implementing C8. VTX-024 puts them forward in its second pull request, #53, whose command follows them as proposed. Each has its own line:
+  - C17: Proposed.
+  - C18: Proposed.
 
-Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers accepted the same day, in pull request #45, by VTX-023; C2, C6, C8 and C9 put forward the same day by VTX-024 and accepted on 2026-12-09, in pull request #50)
+Date: 2026-12-09 (proposed; revised the same day after the first and the second reviews; twelve answers accepted the same day, in pull request #45, by VTX-023; C2, C6, C8 and C9 put forward the same day by VTX-024 and accepted on 2026-12-09, in pull request #50; C17 and C18 put forward the same day by VTX-024, in pull request #53)
 Authors: Claude (Claude Code; implementer agent; tasks VTX-021, VTX-023 and VTX-024)
 Reviewers: a Claude specification guardian agent and a Claude reviewer agent. Both are same-vendor agent reviews, not independent ones.
 - At `9e47f0e`: the guardian had no objection to merging as Proposed once corrections were made, with first-row acceptance for C2, C3, C8 and C9; the reviewer requested changes, R1 to R7.
@@ -20,17 +23,19 @@ Reviewers: a Claude specification guardian agent and a Claude reviewer agent. Bo
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
 - C2, C3, C8, C9 and C12 change accepted text. They need the first row of that skill's table: a specification guardian's report of what changes for a user, a reviewer agent's approval, and a report to the owner, who may overrule them.
 - Every other answer that adds specification text (C1, C4, C5, C13, C14) is accepted the same way.
-- The answers that add none (C6, C7, C10, C11, C15, C16) are implementation choices, the second row.
+- The answers that add none (C6, C7, C10, C11, C15, C16, C17, C18) are implementation choices, the second row.
 - The five that change accepted text stay in this record by the coordinator's decision. The procedure is the same as for a separate RFC.
 
 Decision evidence (PR and reviewed SHA):
 - The record as proposed: pull request #41, with reports on `9e47f0e`, `d7ed120` and `0560e71`.
 - The acceptance of the twelve answers of VTX-023: pull request #45, with reports on `147a98d` and on the head that says Accepted.
 - The acceptance of C2, C6, C8 and C9, put forward by VTX-024: pull request #50, with reports on `adce2e3` and on the head that says Accepted.
+- C17 and C18, put forward by VTX-024: pull request #53, whose guardian's report on `a454fab` asked for them.
 
 Supersedes: none. Each answer amends earlier records, without editing them, once it is accepted and not before:
 - the twelve answers that VTX-023 puts forward amend ADR-0006 O6, O7, its rationale ("status 1 whatever `-o` names"), its amendment on escapes and its consequence on status 3, one cell of the table in section 6.2 that ADR-0006 O8 refers to, and the last sentence of ADR-0009 Z4;
-- C2, C8 and C9, which VTX-024 puts forward, amend ADR-0006: C2 amends O6, and C8 and C9 each amend O1, O2, O6 and O7. Until C8 or C9 is accepted, O1 and O2 stand as written, and O7 as the twelve accepted answers amend it; until C2, C8 or C9 is accepted, O6 stands as the twelve accepted answers amend it.
+- C2, C8 and C9, which VTX-024 puts forward, amend ADR-0006: C2 amends O6, and C8 and C9 each amend O1, O2, O6 and O7. Until C8 or C9 is accepted, O1 and O2 stand as written, and O7 as the twelve accepted answers amend it; until C2, C8 or C9 is accepted, O6 stands as the twelve accepted answers amend it;
+- C17 and C18, which VTX-024 puts forward in pull request #53, amend nothing.
 
 "Amendments" at the end says which answer amends what, and which amendments are in force.
 
@@ -45,6 +50,8 @@ What should the `vertex` command do in the cases that VTX-010 and the review of 
   - C12 (a thread that cannot start). It fills a gap for threads, but it also narrows what ADR-0009 Z4 leaves open when the compiler runs out of memory.
 
 When this record was proposed, the command departed from the accepted text in two cases. The first was C3's case: it refuses an operand that begins with `-`, which section 6.1 read literally allowed. The second was the case that C4 is about: `vertex build bad.vtx -o -out` exits 2 while `vertex check bad.vtx` exits 1, against O7 as written ("one exits with status 1 exactly when the other does"). Only C3 and C4 accepted together could make the command conform, and they were accepted together in pull request #45, so it conforms in both. The four answers that change the command open departures of their own, from their acceptance until they are implemented (see "Consequences and risks").
+
+Two more cases, C17 and C18, came up when VTX-024 implemented C8 and C9. The specification does not decide either, and the second pull request of VTX-024 puts both forward.
 
 ## Context
 VTX-010 merged `vertex check` and `vertex build` as `c683e7d`. Its handoff, `docs/handoffs/VTX-010-cli.md`, lists where it found the specification silent:
@@ -99,10 +106,13 @@ The last column names the task that puts the answer forward for acceptance. VTX-
 | — | The umask | gap 4 | C15: decided by O3; no new text | decided | yes | none | yes | VTX-023 |
 | — | Status 3 from code generation and C8's or C9's status 2: which comes first | the guardian | C16: 3, as today | decided by 6.1's order of steps | yes | none | yes | VTX-023 |
 | — | A limit on file size (SIGXFSZ) | the guardian and the reviewer | open; not decided here | open | — | — | — | — (VTX-025, a record of its own) |
+| — | The device and inode of the open source cannot be read | VTX-024; the guardian of pull request #53 | C17: the source is unreadable, status 2, before the phases, for both commands | decided by 6.3 on a fair reading; recorded so that it does not rest on one | — (VTX-010 does not read them) | none | yes, as proposed | VTX-024 |
+| — | The output path's own entry cannot be examined | the guardians of pull requests #50 and #53 | C18: `build` renames, and the rename decides the status | fills a gap (C9 decides only a target behind a link) | yes (VTX-010 does not look) | none | yes, as proposed | VTX-024 |
 
 Notes on the table:
 - **Rows 1 to 16 are the task's sixteen questions.** Gaps 1 and 2 are the same questions as decisions 10 and 3, as the handoff of VTX-010 says, so C13 and C5 each answer two rows.
-- **The last three rows came later.** Gap 4 was ruled decided by VTX-010's reviewer. The order of statuses was asked by the guardian of this record. The file-size limit was found by the guardian and the reviewer of this record. It is recorded under "Open question" with its own follow-up.
+- **The three rows after row 16 came later.** Gap 4 was ruled decided by VTX-010's reviewer. The order of statuses was asked by the guardian of this record. The file-size limit was found by the guardian and the reviewer of this record. It is recorded under "Open question" with its own follow-up.
+- **The last two rows came later still**, when VTX-024 implemented C8 and C9. The guardian of pull request #53 asked for a Proposed answer to each. "Yes, as proposed" is the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`: the command may follow a proposed answer to a case met while implementing, and its handoff says so.
 - **Differences from VTX-010.** C2, C6, C8 and C9 differ from what VTX-010 implemented. None of them changes the command in VTX-021, in VTX-023 or in the first pull request of VTX-024, which puts them forward. VTX-024's second pull request implements those that are accepted.
 - **Accepted together, or worded for each case.** Answers may be accepted one by one, with these dependencies:
   - **C3 and C4** must be accepted together. C3 alone leaves `build bad.vtx -o -out` against O7 as written, and C4's sentence on O7 has nothing to reconcile without C3.
@@ -869,6 +879,56 @@ Same as implemented.
 
 **Specification text.** None.
 
+### C17 — The device and inode of the open source cannot be read (asked by the guardian of pull request #53)
+**Status:** Proposed. Second row: no specification text. Put forward by VTX-024, in pull request #53. VTX-024 met the case while implementing C8, and its command follows this answer as proposed (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`). Its handoff says so.
+
+**Question.** C8 compares the output path with "the file the source was read from, the same device and inode". If the source opens but its device and inode cannot be read, what do `check` and `build` do?
+
+**Today**, in VTX-024's second pull request: `tools/cli/src/source.rs` opens the source, then asks the open file for its device and inode (`fstat`), then reads it. If `fstat` fails, nothing is read. The command writes `vertex: <source>: cannot read the source: <reason>` and exits with status 2, before the phases, for `check` and `build` alike. `fstat` on an open file fails only when the system cannot answer, as for want of memory. No such case has been produced, and no test makes one.
+
+**Options.**
+- **(a) The source is unreadable: status 2, before the phases, for both commands.** This is what the command does.
+  - Correctness: section 6.3 says that "any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2", and row 2 gives status 2 for "unreadable input". In this command, taking the device and inode is part of reading the source, so on a fair reading the case is already decided. This answer records that reading, so that it does not rest on a reading alone.
+  - O7 holds: both commands give 2 for the same source, so neither gives 1 without the other.
+  - Cost: `check`, which does not need the device and inode, gives 2 for a source it could have checked.
+- **(b) `check` goes on without them, and `build` gives status 2 before the phases.** It breaks O7: for a rejected source `check` gives 1 and `build` 2.
+- **(c) `check` goes on, and `build` gives status 2 after the phases**, as for an output that C8 refuses. O7 holds. Cost: the phases run for an output that will be refused, and the two commands read the same failure differently.
+- **(d) `build` goes on as if the output were not the source.** It gives up C8's guard exactly when it cannot be checked, so an output that is the source could be replaced. That fails requirement 4.
+
+**Answer: (a).** It is the reading of section 6.3 that needs no new words, it keeps O7 without a second rule, and it treats a failure of the system as a failure to read, which it is. Same as implemented in VTX-024's second pull request.
+
+**What would change it:** a system on which `fstat` fails, often enough to matter, for files that can be read. Then (c) would give up less.
+
+**Specification text.** None.
+
+### C18 — The output path's own entry cannot be examined (asked by the guardians of pull requests #50 and #53)
+**Status:** Proposed. Second row: no specification text. Put forward by VTX-024, in pull request #53. VTX-024 met the case while implementing C8 and C9, and its command follows this answer as proposed (the third row of the table in `.claude/skills/vertex-rfc/SKILL.md`). Its handoff says so.
+
+**Question.** When `build` looks at the output path just before the rename, and cannot examine the path's own entry for a reason other than that nothing is there, does it refuse with status 2, or rename?
+
+**Beside C9.** C9's text decides the case of a symbolic link whose target cannot be examined, "for example because the links form a loop or a directory on the way may not be searched": the link is replaced. It does not decide the case where the entry that the output path itself names cannot be examined, for example because the name is too long or a directory on the way to it may not be searched. The guardian of pull request #50 offered a sentence for that case (see "Review", the reports at `adce2e3`). It was not taken, because read with C8's "what the output path names" it would also refuse the link that C9 replaces.
+
+**Today**, in VTX-024's second pull request: the look is one `stat` of the output path, links followed. When it fails, for any reason, nothing is refused. The command creates its temporary file and renames it over the output path, and the result decides: status 0 if the rename succeeds, and status 2 with `cannot write the output` if creating the temporary file or the rename fails. In every case VTX-024 found, creating the temporary file or the rename also failed. Each gave status 2, left no temporary file, and left everything as it was:
+- a 300-byte output name (`ENAMETOOLONG`);
+- `locked/out` in a directory of mode 000 (`EACCES`);
+- `file/`, where `file` is a regular file (`ENOTDIR`);
+- `ok.vtx/`, the source with a trailing slash (`ENOTDIR`). The reason given is the rename's, not C8's, and the source is kept because the rename fails.
+
+**Options.**
+- **(a) Refuse with status 2 after the phases**, as C8 and C9 do.
+  - Correctness: C8's and C9's guards would hold on a file system where an entry cannot be examined but can be renamed over.
+  - Cost: telling the path's own entry from a target behind a link, which C9 replaces, takes a second look (`lstat`, then `stat`). That puts one more step into the window between looking and renaming that the specification already admits.
+  - In every case found, it gives the status that (b) gives, 2. Only the reason written differs.
+- **(b) Let the rename decide.** This is what the command does.
+  - It needs one look, and it treats the path's own entry as C9 treats a target behind a link that cannot be examined.
+  - Cost: on a file system where an entry cannot be examined but can be renamed over, the rename would replace whatever is there, the source or something that is not a regular file included. No such file system was found. Whether one exists was not checked.
+
+**Answer: (b).** It gives the same status as (a) in every case found, with one look rather than two. The checks of C8 and C9 guard against a mistake on the command line, as section 6.1 says, not against every file system. Same as implemented in VTX-024's second pull request.
+
+**What would change it:** a file system, or a case on an ordinary one, where the output path's own entry cannot be examined and the rename over it succeeds.
+
+**Specification text.** None.
+
 ## Open question: a limit on file size
 **Not decided here.** Found by the guardian (`ulimit -f 0`) and the reviewer (`ulimit -f 1`) of this record. It exists in the command as VTX-010 merged it, and this change does not cause it.
 
@@ -930,6 +990,10 @@ VTX-021 proposed these tasks for the coordinator to add, with numbers the coordi
 
 **VTX-011** (conformance) depends on this task. While the answers were proposed, it could add fixtures for C1, C5, C7, C13, C14 and C15, and for C4 where it does not rest on C3 (`build bad.vtx` without `-o` gives 2). Fixtures for C3 and C12, and for `build bad.vtx -o -out`, waited for their acceptance, in pull request #45. Fixtures for C2, C8 and C9 wait for their acceptance and then for VTX-024's second pull request: until it merges the command does not do what they say (see "Consequences and risks"). No fixture asserts that `--help` or `-h` writes nothing to standard error, which is this command's choice and not the specification's (C5 allows other lines), or any status with standard output closed, which C2 leaves open. C6 is not normative, so no fixture relies on it at all. Its paths are `tests/conformance/` and `examples/`.
 
+**C17 and C18** are followed as proposed by the second pull request of VTX-024, #53, which met both cases. Neither adds specification text, and no conformance fixture relies on either. If either is refused, a task changes the command:
+- for C17, the option the coordinator chooses instead;
+- for C18, option (a): a second look that tells the output path's own entry from a target behind a link, and status 2 after the phases when the entry cannot be examined.
+
 ## Amendments
 An answer amends these earlier records once it is accepted, and not before. None of them is edited.
 
@@ -952,6 +1016,8 @@ An answer amends these earlier records once it is accepted, and not before. None
 | C8, C9 | ADR-0006 O1, O2, O6, O7 | O1's "An existing file is replaced" gains exceptions: the source, and an output that is not a regular file or a link to one. O2's "no operation on the output path except the rename" gains a look at what the path names. O6's status 2 covers an output `build` may not replace (row 2 of 6.3 restates O6). O7's status 2 for an output that cannot be written also covers an output that section 6.1 does not let `build` replace. |
 | C6 | nothing | |
 
+**C17 and C18**, which VTX-024 puts forward in pull request #53, amend nothing. C17 reads section 6.3 and ADR-0006 O6 as they stand, and C18 decides a case that no record decides.
+
 C2 also changes text accepted from this record: its acceptance puts C4's bullet in the specification in its wording with C2, in place of the wording without C2 that VTX-023 put there (rule 3 of "Applying the texts"). C4's answer does not change, since it quotes both wordings, and C5's sentence on standard output does not change either (see C5's answer).
 
 ADR-0006 O3 is not amended. The first revision listed it, but no answer changes what it says (`-o` required, no default name, executable subject to the umask).
@@ -972,6 +1038,8 @@ This range does not take in ADR-0007, which is only proposed.
   - against C9, `-o` naming a FIFO, a socket, or a link to a directory, FIFO, socket or device replaces it, and so does `-o` naming a device where the user may write the directory that holds it, as root may `/dev` (argued from the permissions of `/dev`, not run).
 
   That is a defect of the command, not a reading of the text. If C2 is accepted, `usage.rs::a_command_that_does_not_exist_is_a_usage_error` pins its departure until then. C6 adds no specification text, so the command does not depart from the specification for it. But if C6 is accepted, the command still writes every diagnostic of the failing phase until then, against the record's answer, and `streams.rs::a_full_pipe_holds_the_command_back_and_loses_nothing` pins that. For C8, the path that destroys the source stays open throughout.
+
+  The interval ends with the merge of pull request #53, which ends each departure listed above and C6's difference from the record's answer. For the device that root could replace, it ends by the code, which refuses any device; that case was not run as root. Pull request #53 does not change `exec 0<&-; vertex check /dev/stdin`, which still exits 1 (see "Review", the reports at `adce2e3`). That case is not a departure from C2, C8 or C9, and VTX-026 tracks it.
 - **C8 and C9 add a check** whose window cannot be closed with the standard library. The specification says so, rather than promising more than a `rename` can give. C9 (b′) still lets root replace `/dev/stdout` while standard output is a regular file. This is accepted in words above.
 - **Nothing was run as root**, by VTX-010 or by this task. The damage to `/dev/null` and to `/dev` links under (a) is argued from traces and the permissions of `/dev`, not seen.
 - **C6's number, 100, is a judgment**, not a measurement. Two of the five compilers named here were run and have no cap. The three that cap are named from memory.
@@ -1144,11 +1212,22 @@ The reports are on pull request #50 in full. Under each is what the next revisio
 The texts were applied again, with the counts under "Applying the texts". The command was run again on the cases the new sentences touch: 65 cases, every one as expected. With standard output closed, `--help` and `-h` give 2 today and may give 0 or 2. Neither creates a file today. The two probes above give 2.
 
 ### VTX-024: the four answers implemented
-This change implements C2, C6, C8 and C9 in `tools/cli/`, tests first, and changes no quotation, no answer and no status line. In this record it adds to the interval paragraph of "Consequences and risks" the case its account of C8 left out (a hard link or a symbolic link to the source), and this entry.
-- **C2.** `vertex --help` and `vertex -h`, each alone, write the usage to standard output with status 0, and status 2 with a line on standard error when the write fails; with anything after them they are a usage error. Tests: `help.rs` (4); `usage.rs::help_with_anything_else_or_spelt_otherwise_is_a_usage_error`; two cases added to `usage.rs::each_usage_error_says_what_is_wrong`; unit tests in `arguments.rs` and `report.rs`. `usage.rs::a_command_that_does_not_exist_is_a_usage_error` no longer lists `--help` and `-h`. Standard output closed at the start is not tested, as the Follow-up says; probed, this command gives 0.
+This change implements C2, C6, C8 and C9 in `tools/cli/`, tests first, and changes no quotation, no answer and no status line. It puts forward C17 and C18, which the guardian of pull request #53 asked for, and its command follows them as proposed. In this record it adds:
+- to the interval paragraph of "Consequences and risks", the case its account of C8 left out (a hard link or a symbolic link to the source), and the sentence on the end of the interval;
+- C17 and C18, with their lines in the header, their rows in the table of questions, and their paragraphs in "Follow-up" and "Amendments";
+- this entry.
+
+What it implements:
+- **C2.** `vertex --help` and `vertex -h`, each alone, write the usage to standard output with status 0, and status 2 with a line on standard error when the write fails; with anything after them they are a usage error. The usage is written through a duplicate of descriptor 1, because Rust's `Stdout` reports a write that fails with `EBADF` as written. Without that, a standard output open only for reading gave status 0, which the guardian of pull request #53 found. Tests: `help.rs` (5), including that case; `usage.rs::help_with_anything_else_or_spelt_otherwise_is_a_usage_error`; two cases added to `usage.rs::each_usage_error_says_what_is_wrong`; unit tests in `arguments.rs` and `report.rs`. `usage.rs::a_command_that_does_not_exist_is_a_usage_error` no longer lists `--help` and `-h`. Standard output closed at the start is not tested, as the Follow-up says; probed, this command gives 0, since the runtime has put `/dev/null`, open for reading and writing, on descriptor 1.
 - **C6.** At most 100 headers, then `vertex: <n> more error(s) not shown`, escaped as C5 says. Tests: `many.rs` (5, and the 16 MiB case ignored with its cost); `streams.rs::a_full_pipe_holds_the_command_back_and_loses_nothing`, rewritten as the Follow-up says (200 names of 1,000 bytes, 101 lines); a unit test in `report.rs`.
-- **C8.** The device and inode are taken from the open source when it is read, and compared with one `stat` of the output path, links followed, just before the rename. Tests: `same_file.rs` (7), including the hard link and the symbolic link to the source; unit tests in `output/tests.rs` and `source.rs`.
-- **C9.** The same `stat`: anything but a regular file is refused, and when it fails the rename goes ahead. Tests: `not_regular.rs` (12); unit tests in `output/tests.rs`.
+- **C8.** The device and inode are taken from the open source when it is read, and compared with one `stat` of the output path, links followed, just before the rename. Tests: `same_file.rs` (8), including the hard link, the symbolic link to the source, and a pipe that is both the source and the output; unit tests in `output/tests.rs` and `source.rs`.
+- **C9.** The same `stat`: anything but a regular file is refused, and when it fails the rename goes ahead (C18). Tests: `not_regular.rs` (12); unit tests in `output/tests.rs`.
 - **C16.** `internal.rs::a_failure_after_checking_comes_before_an_output_that_may_not_be_replaced`.
 
-Each test of a case these answers change failed on the command before the change, and passes after it; the tests of cases they leave alone pass on both. The first step's 65 cases, rerun on the new command, each give what that step's handoff says they must. The handoff of this step, `docs/handoffs/VTX-024-command-changes.md`, gives the failures, the rerun and the measurements.
+What was run:
+- Every integration test of this change, as at `4d2a911`, was run on the command built from `108f541`, the command before the change. The 22 that test a case these answers change failed there. The 75 that test cases they leave alone passed, and 2 are ignored, as at the head. All of them pass at the head.
+- The unit tests were not run on the command before the change, since they call functions it does not have.
+- `help.rs::a_usage_that_cannot_be_written_to_a_standard_output_open_only_for_reading_is_status_2` was also run on the change before its fix, at `d1cc4c7`, where it failed with status 0.
+- The first step's 65 cases, rerun on the new command, each give what that step's handoff says they must.
+
+The handoff of this step, `docs/handoffs/VTX-024-command-changes.md`, gives the failures, the rerun and the measurements.
