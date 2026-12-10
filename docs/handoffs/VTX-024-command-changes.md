@@ -16,10 +16,14 @@ Base SHA: `108f541` (`main`, the first step merged). Commits on the branch:
 - `a454fab`: the coordinator's board entry;
 - `d1cc4c7`: a test that a usage that cannot be written to a standard output open only for reading is status 2, failing (`test:`);
 - `4d2a911`: the usage written through a duplicate of descriptor 1, which makes it pass (`fix:`);
-- the commit that adds C17 and C18 to the record, corrects its Review entry, and adds this revision of the handoff.
+- `19f2302`: C17 and C18 in the record, its Review entry corrected, and the third revision of this handoff (`docs:`);
+- `268fbc5`: the read-only test also runs the reviewer's probe, `1<` from the shell on a file that holds a line (`test:`, F1);
+- `2ffc1fe`: one `Scratch` for the unit tests, removed on drop and named at random (`test:`, F3);
+- `a8da0ba`: the builds of `not_regular.rs` under a time limit (`test:`, F4);
+- the commit that adds this revision of the handoff.
 
 Head SHA: the commit that adds this revision of the handoff; the coordinator records it in `orchestration/tasks/board.json`.
-Status: second step implemented. The specification guardian reported on pull request #53 at `a454fab`; its corrections are made here (see "Review findings and resolution"). The reviewer agent's report on `a454fab` had not come when this revision was written. The command follows C17 and C18 as proposed. Nothing is pushed.
+Status: second step implemented. The specification guardian reported on pull request #53 at `a454fab`; its corrections are made here (see "Review findings and resolution"). The reviewer agent's report on `a454fab` asked for changes, F1 to F4; they are made here too. The command follows C17 and C18 as proposed. Nothing is pushed.
 
 ## Scope and acceptance criteria
 The board's acceptance, second step: each accepted answer (C2, C6, C8 and C9, all accepted in pull request #50) implemented in `tools/cli/`, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it; and the comment on `FORKS` in `tools/cli/tests/common/mod.rs` given VTX-022's reason.
@@ -51,7 +55,7 @@ Paths written: `tools/cli/` (source and tests), `docs/decisions/0010-command-beh
 
 ### Tests (`tools/cli/tests/`)
 New files:
-- `help.rs` (C2), 5 tests (4 at `f190957`; one more at `d1cc4c7`, standard output open only for reading, which shares the new helper `help_writing_to` with the reader-gone test).
+- `help.rs` (C2), 5 tests (4 at `f190957`; one more at `d1cc4c7`, standard output open only for reading, which shares the new helper `help_writing_to` with the reader-gone test, and since `268fbc5` also runs the shell's `1<`).
 - `many.rs` (C6), 5 tests and 1 ignored.
 - `same_file.rs` (C8), 8 tests (7 at `f190957`; one more at `8ca6b35`).
 - `not_regular.rs` (C9), 12 tests.
@@ -256,7 +260,7 @@ C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not m
 - The output is never opened. A FIFO is only `stat`ed, so a build to a FIFO without a reader does not block. The tests would hang if it did.
 - The look is not a security boundary, as section 6.1 says. Another process that can write the destination directory can change the entry between the `stat` and the `rename`.
 - Identity is compared as `st_dev` and `st_ino`, from `fstat` of the source and `stat` of the output. On tmpfs, where these tests ran, the two agree. On overlayfs, NFS or FUSE their agreement was not checked.
-- Every test makes its FIFOs, sockets, links and directories inside its own `Scratch` directory, which removes them (and restores the modes of locked directories). The only `/dev` path named as an output is `/dev/null`, as a link target inside a scratch directory. The command replaces at most that link: the unchanged command did, the new one refuses. The test of a standard output open for reading uses a file of its scratch directory and a pipe, so it names no `/dev` path.
+- Every test makes its FIFOs, sockets, links and directories inside its own `Scratch` directory, which removes them (and restores the modes of locked directories). The unit tests' directories are removed the same way since `2ffc1fe`, and every build to a FIFO runs under a 10 s limit since `a8da0ba`. The only `/dev` path named as an output is `/dev/null`, as a link target inside a scratch directory. The command replaces at most that link: the unchanged command did, the new one refuses. The test of a standard output open for reading uses a file of its scratch directory and a pipe, so it names no `/dev` path.
 - The usage's duplicate of descriptor 1 is closed when the write ends, and holds no descriptor past `help()`. Traced with `strace` on `vertex --help >out.txt` (`strace-help.txt`): `fcntl(1, F_DUPFD_CLOEXEC, 3) = 3`, one `write(3, …, 70) = 70`, `close(3)`. The usage is written once, in one call.
 - Standard output open only for reading is no longer a silent success for `--help`. Standard error open only for reading still loses its lines silently, as a closed one does, and the status is the same (C13): checked for `check`, `build`, a usage error and `--help` (`c2-probe-after.txt`).
 
@@ -271,7 +275,7 @@ C8 and C9 add one `fstat` per read and one `stat` per build. That cost was not m
 8. **The pipe tests are Linux-specific.** They name a pipe as `/proc/self/fd/<n>`: the unit tests name one of the test process, and `same_file.rs` names the command's own standard input. The tests that read `/dev/stdin` depend on Linux in the same way, because there `/dev/stdin` is a link to `/proc/self/fd/0`.
 
 ## Review findings and resolution
-The mutator and the prober ran at `1749dd8`, and my rerun of the mutation list at `8ca6b35`. None of them ran on `4d2a911`, which changes `report::help`, and the list has not been rerun since. The specification guardian reported on pull request #53 at `a454fab`; that is a same-vendor agent report, not an independent review. The reviewer agent's report on `a454fab` had not come when this revision was written.
+The mutator and the prober ran at `1749dd8`, and my rerun of the mutation list at `8ca6b35`. None of them ran on `4d2a911`, which changes `report::help`, and the list has not been rerun since. The specification guardian and a reviewer agent reported on pull request #53 at `a454fab`. Both are same-vendor agent reports, not independent reviews.
 
 ### The specification guardian (pull request #53, at `a454fab`)
 Its verdict: an ADR is needed, second row, for two cases the specification leaves open, and it has no objection once the named corrections are made. Each point, and what this revision did:
@@ -284,6 +288,22 @@ Its verdict: an ADR is needed, second row, for two cases the specification leave
 - **The Review entry: "Each test of a case these answers change failed on the command before the change".** That was not true of `same_file::a_pipe_that_is_both_source_and_output_is_refused_as_the_source`, which had not been run on that command. Every integration test of this change was then run on the command built from `108f541`, and the sentence now says what was run (see "Every integration test, on the command before the change").
 - **The end of the interval.** The sentence is added after the interval paragraph. It says the interval ends with the merge of pull request #53, for each departure the paragraph lists. It also says that `exec 0<&-; vertex check /dev/stdin` is not one of them, still gives 1, and that VTX-026 tracks it.
 - **No record needed** for checking C8 before C9 or for the wording of `--help x`: nothing to change.
+
+### The reviewer agent (pull request #53, at `a454fab`): changes requested
+- **F1 (P2, blocking)**: standard output open only for reading gives status 0. It is the guardian's point, fixed in `d1cc4c7` and `4d2a911`.
+  - `268fbc5` makes the test cover at least what the reviewer's probe covers. The file holds `x\n` and is checked unchanged. Besides this test's own descriptor, the shell's `exec "$VERTEX" --help 1<read-only.txt` is run, as in the probe.
+  - With `report.rs` put back to `a454fab`'s for a run, the test failed at its first case, status 0 against 2 (`f1-without-fix.log`). Then `report.rs` was restored. The shell's `1<` case comes after that one in the loop. It gave 0 on the old binary in the reviewer's probe and in `c2-read-only-before-probe.txt`.
+  - At this head, the record's C2 line ("status 2 with a line on standard error when the write fails") and this handoff's "the help path handles every write error" are true. Every write error of the usage, `EBADF` included, and a duplicate that cannot be made are returned by `report::help` to `lib.rs`, which writes the line and gives status 2.
+- **F2 (P3)**: the count in the record. Fixed in `19f2302`, with the guardian's two corrections.
+- **F3 (P3)**: the unit test's directory had no guard. `2ffc1fe` adds `tools/cli/src/scratch.rs`, a test-only `Scratch` for the unit tests, used by `source.rs` and `output/tests.rs`.
+  - Its directory is removed on drop, also after a failed assertion.
+  - Its name is `vertex-cli-unit-<label>-<process>-<counter>-<16 hexadecimal digits>`, the digits a hash keyed at random by `RandomState`. So a leftover whose process number comes round again is not met.
+  - `output/tests.rs` had a guard already, but its name was the process and a counter only, so the same collision could happen. It now uses the shared one. No other unit test makes a directory.
+- **F4 (P3)**: the FIFO cases waited with no limit. `a8da0ba` starts every build of `not_regular.rs` through `forking` and waits with `wait_at_most`, 10 s, as `streams.rs` does, then collects the output. A command still running is killed, the test fails, and `Scratch` is dropped as the panic unwinds.
+  - Shown with `look` made to open the output for writing first (`f4-look-opens.diff`). `a_fifo_is_not_replaced` and `a_link_to_a_fifo_a_socket_or_a_device_is_not_replaced` failed with "still running after 10s, killed". The other 10 passed, and the target finished in 10.03 s (`f4-look-opens.log`).
+  - No `/tmp/vertex-cli-*` directory was left that was not there before the run.
+  - `output.rs` was restored with `git checkout`, and the tree was clean.
+- The reviewer's answers that need no change here: its mutation run (56 of 62 caught, and 13 of its own 15), its oracle at seed 7 (0 failures on the new binary, 1,029 of 3,600 on the base), and its reading of the temporary file left after SIGKILL, which agrees with what the prober's files show (above).
 
 ### The mutation check (the mutator, at `1749dd8`)
 The mutator wrote 62 single-line defects against `tools/cli/src/` and ran them with `orchestration/mutate.py --tests "-p vertex-cli"`. It printed `49 caught, 13 survived, 0 not applying or not compiling, of 62 run at 1749dd8`. Five of the survivors were gaps in the tests. `8ca6b35` closes them with tests only; no code changed.
