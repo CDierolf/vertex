@@ -19,8 +19,11 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-009 | Native code generation | VTX-005, VTX-008 | Claude / Claude reviewer agent | done |
 | VTX-020 | Source size limit: decision and specification text | VTX-009 | Claude / Claude reviewer agent | done |
 | VTX-010 | Compiler CLI integration | VTX-009, VTX-018, VTX-019, VTX-020 | Claude / Claude reviewer agent | done |
-| VTX-021 | Command behaviour the specification does not decide: decision record | VTX-010 | Claude / Claude reviewer agent | in_progress |
-| VTX-011 | End-to-end conformance and review | VTX-010, VTX-021 | Claude / Claude reviewer agent | backlog |
+| VTX-021 | Command behaviour the specification does not decide: decision record | VTX-010 | Claude / Claude reviewer agent | done |
+| VTX-023 | ADR-0010: accept the answers that describe the command as it is | VTX-021 | Claude / Claude reviewer agent | backlog |
+| VTX-024 | ADR-0010: the four answers that change the command | VTX-023 | Claude / Claude reviewer agent | backlog |
+| VTX-025 | A file-size limit kills build and leaves its temporary file | VTX-024 | Claude / Claude reviewer agent | backlog |
+| VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024 | Claude / Claude reviewer agent | backlog |
 | VTX-012 | Memory/type system RFCs | VTX-011 | Claude / Claude reviewer agent | backlog |
 | VTX-013 | Runtime and concurrency design | VTX-012 | Claude / Claude reviewer agent | backlog |
 | VTX-014 | Web runtime design and implementation plan | VTX-013 | Claude / Claude reviewer agent | backlog |
