@@ -6,7 +6,10 @@
 //! a write that fails is reported and gives status 2. On standard error a
 //! failed write is ignored: it may be closed or a pipe whose reader has
 //! gone, and neither may panic or change the exit status the command is
-//! about to return (section 6.3). A full pipe makes a write wait, as any
+//! about to return (section 6.3). So standard error is written through
+//! [`io::stderr`], which reports `EBADF` as success: with standard error
+//! open only for reading, the lines are lost and the status is the same,
+//! which is what section 6.3 (C13) asks. A full pipe makes a write wait, as any
 //! write to it would. Every line that quotes a path or other text from
 //! outside is escaped as specification section 6.2 escapes a header, so
 //! each line stays one line and carries no terminal control sequence.
@@ -14,7 +17,9 @@
 //! At most [`MAX_HEADERS`] diagnostics of a source are written, then one
 //! line that says how many were left out (C6 of ADR-0010).
 
+use std::fs::File;
 use std::io::{self, BufWriter, Write};
+use std::os::fd::AsFd;
 use std::path::Path;
 use vertex_compiler::diagnostics::{Diagnostic, escape_message, escape_path};
 
@@ -81,12 +86,24 @@ pub fn usage(problem: &str) {
 
 /// The usage, on standard output, for `--help` and `-h`.
 ///
+/// It is written through a duplicate of descriptor 1 held as a [`File`],
+/// not through [`io::stdout`], whose writes report `EBADF` as success. With
+/// standard output open only for reading, that would give status 0 for a
+/// usage that was not written, where C2 of ADR-0010 requires status 2. Its
+/// "0 or 2" is only for a standard output closed when the command starts,
+/// and there the runtime has put `/dev/null`, open for reading and writing,
+/// in its place. Nothing else writes to standard output, so nothing waits in
+/// the buffer of `Stdout` to come before or after the usage.
+///
 /// # Errors
 ///
-/// The first write or flush that fails: standard output is a pipe whose
-/// reader has gone, a full device, or a file that may not grow.
+/// Descriptor 1 cannot be duplicated, as when the process has as many
+/// descriptors open as it may; or the first write or flush that fails:
+/// standard output is open only for reading, a pipe whose reader has gone,
+/// a full device, or a file that may not grow.
 pub fn help() -> io::Result<()> {
-    help_to(io::stdout().lock())
+    let standard_output = io::stdout().as_fd().try_clone_to_owned()?;
+    help_to(File::from(standard_output))
 }
 
 /// [`help`] to any `writer`, flushed.
