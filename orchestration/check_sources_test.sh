@@ -8,8 +8,9 @@
 # does not: with `test = false` or `required-features` on its target,
 # `autotests = false` in the package, or tools/cli dropped from the
 # workspace's members, every check passed with the test not run (the
-# reviewer agent of pull request #63). The only trace was one result line
-# fewer.
+# reviewer agent of pull request #63). The only trace was fewer result
+# lines: 23 for the first two, 7 for the third and 2 for the last, where
+# there had been 24.
 #
 # So it is run here by name, and Cargo's own lines are read: the "Running"
 # line must name tests/unsafe_exception.rs, exactly one "running N tests"
@@ -19,8 +20,14 @@
 # settings are fixed here, because either changes the lines this script
 # reads.
 #
-# It does not judge what the test's file holds: a change to that file is a
-# change to the test, which review reads.
+# It does not judge what the test's binary holds: a change to
+# tools/cli/tests/unsafe_exception.rs, to tools/cli/tests/source_rules/ or
+# to tools/cli/tests/common/, which that file compiles in with `mod common;`,
+# is a change to the test, which review reads. A test added to any of them
+# that writes a result line of its own to standard output and ends the
+# process passed this check with a rule's finding never reported (the
+# reviewer agent of pull request #64): libtest captures `println!`, not a
+# write to `std::io::stdout()`.
 #
 # It runs what the repository builds, so outside CI run it with limits:
 #     orchestration/capped orchestration/check_sources_test.sh
