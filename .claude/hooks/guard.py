@@ -40,6 +40,16 @@ MERGE = (
     "Refused: `gh pr merge` needs both --squash and --match-head-commit <the "
     "head SHA the review covers>. See .claude/skills/vertex-merge/SKILL.md."
 )
+ADMIN_MERGE = (
+    "Refused: a merge with --admin. No merge bypasses the ruleset "
+    "(GOVERNANCE.md, \"Review and merge\")."
+)
+REST_MERGE = (
+    "Refused: a merge through the REST endpoint needs, written on the command "
+    "line, both `-f merge_method=squash` (and no other method) and `-f "
+    "sha=<the head SHA the review covers>`. See "
+    ".claude/skills/vertex-merge/SKILL.md."
+)
 RULESET = (
     "Refused: a change to the repository's rulesets or branch protection. "
     "That is the owner's alone."
@@ -79,6 +89,12 @@ OUTWARD_GH = re.compile(
     r"^gh\s+(pr\s+(merge|create|comment|close|reopen|edit|review|ready)|"
     r"issue\s+(create|comment|close|reopen|edit|delete)|release\s|repo\s+(edit|delete|rename|create))"
 )
+# The REST endpoint that merges a pull request when it is written to; read
+# (GET), it only says whether the pull request has merged.
+MERGE_ENDPOINT = re.compile(r"pulls/[^/\s]+/merge(?![\w/-])")
+MERGE_METHOD = re.compile(r"(?<![\w-])merge_method=(\S*)")
+MERGE_SHA = re.compile(r"(?<![\w-])sha=")
+ADMIN = re.compile(r"(^|\s)--admin(?=\s|=|$)")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1([^\n]*)\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE)
 QUOTED = re.compile(r"'([^']*)'|\"((?:[^\"\\]|\\.)*)\"")
 
@@ -276,15 +292,20 @@ def git_refusal(words, directory, branch_at, in_agent, variables):
 def gh_refusal(segment, in_agent):
     if in_agent and OUTWARD_GH.search(segment):
         return AGENT
-    if re.match(r"gh\s+pr\s+merge(?=\s|$)", segment) and not (
-        "--squash" in segment and "--match-head-commit" in segment
-    ):
-        return MERGE
+    if re.match(r"gh\s+pr\s+merge(?=\s|$)", segment):
+        if ADMIN.search(segment):
+            return ADMIN_MERGE
+        if not ("--squash" in segment and "--match-head-commit" in segment):
+            return MERGE
     if re.match(r"gh\s+api(?=\s|$)", segment) and WRITE_METHOD.search(segment):
         if re.search(r"rulesets|/protection", segment):
             return RULESET
         if in_agent:
             return AGENT
+        if MERGE_ENDPOINT.search(segment):
+            methods = MERGE_METHOD.findall(segment)
+            if not methods or set(methods) != {"squash"} or not MERGE_SHA.search(segment):
+                return REST_MERGE
     return None
 
 
@@ -403,11 +424,29 @@ CASES = [
     ("git commit -m 'test: x\n\nRan cargo test --workspace and git push --force never'", "fix/x", False),
     ("git commit -F - <<EOF\nfix: x\n\nRan cargo test --workspace\nEOF", "fix/x", False),
     ("git log --oneline main", "main", False),
-    ("gh pr merge 9 --squash --admin --match-head-commit abc123", "x", False),
-    ("gh pr merge 9 --repo o/r --squash --admin --match-head-commit abc123 2>&1 | tail -2", "x", False),
+    ("gh pr merge 9 --squash --match-head-commit abc123", "x", False),
+    ("gh pr merge 9 --repo o/r --squash --match-head-commit abc123 2>&1 | tail -2", "x", False),
+    ("gh pr merge 9 --squash --admin --match-head-commit abc123", "x", True),
+    ("gh pr merge 9 --repo o/r --squash --admin --match-head-commit abc123 2>&1 | tail -2", "x", True),
+    ("gh pr merge 9 --admin --squash --match-head-commit=abc123", "x", True),
     ("gh pr merge 9 --squash --admin", "x", True),
     ("gh pr merge 9 --merge --match-head-commit abc123", "x", True),
     ("gh pr view 9 --json state", "x", False),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=abc123", "x", False),
+    ("gh api --method PUT /repos/o/r/pulls/9/merge -f sha=abc123 -f merge_method=squash 2>&1 | tail -3", "x", False),
+    ("gh api -X PUT \"repos/o/r/pulls/9/merge\" -f merge_method=\"squash\" -f sha=\"$HEAD\"", "x", False),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=abc123 -f commit_title='chore: x (#9)'", "x", False),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f sha=abc123", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=merge -f sha=abc123", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=rebase -f merge_method=squash -f sha=abc123", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f head_sha=abc123", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge", "x", True),
+    ("gh api -XPUT https://api.github.com/repos/o/r/pulls/9/merge --input merge.json", "x", True),
+    ("gh api repos/o/r/pulls/9/merge -f sha=abc123", "x", True),
+    ("gh api repos/o/r/pulls/9/merge", "x", False),
+    ("gh api -X PUT repos/o/r/pulls/9/update-branch", "x", False),
+    ("gh api repos/o/r/pulls/9/reviews", "x", False),
     ("gh pr comment 9 --body \"$(cat <<EOF\nI ran cargo test\nEOF\n)\"", "x", False),
     ("gh api repos/o/r/rulesets", "x", False),
     ("gh api -X DELETE repos/o/r/rulesets/7", "x", True),
@@ -476,6 +515,9 @@ CASES = [
     ("gh pr comment 9 --body-file review.md", "x", True, True),
     ("gh pr create --base main --head feat/x --title t --body-file b.md", "x", True, True),
     ("gh api -X POST repos/o/r/issues/1/comments -f body=x", "x", True, True),
+    ("gh pr merge 9 --squash --match-head-commit abc123", "x", True, True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=abc123", "x", True, True),
+    ("gh api repos/o/r/pulls/9/merge", "x", False, True),
     ("gh pr view 9 --json headRefOid", "x", False, True),
     ("gh pr checks 9", "x", False, True),
     ("gh pr diff 9", "x", False, True),
