@@ -46,7 +46,9 @@ What it writes: `docs/decisions/0012-closed-standard-streams.md` and this file. 
 - `docs/decisions/0012-closed-standard-streams.md`: the changes listed under "Scope", and in the record's "Review", under the reports on `05fa18e`.
 - `docs/handoffs/VTX-026-closed-streams.md`, this file.
 
-Nothing else. The worktree's other files were not touched.
+Nothing else tracked was changed. `orchestration/checks.sh` built into the worktree's ignored `target/`, as it does in every checkout.
+
+The first commit of this revision, `55d5a5e`, had a code span holding a bar inside a table cell of this file, which splits the cell in a Markdown table; the commit after it rewords that cell and changes nothing else in either file but this paragraph.
 
 ## Decisions (accepted vs proposed)
 Nothing is accepted by this revision. W1 is put forward; it is accepted only when pull request #71 merges. W2 stays Proposed, and W3 is not an answer.
@@ -77,7 +79,7 @@ No code changed, so no test of the command was written, and no expectation was w
 
 | What | Command | Output |
 | --- | --- | --- |
-| E13 again, on W2's reworded text: one quoted paragraph, ending `(W2).`; the three new phrases each present once, and `privilege`, `set-user-ID`, `set-group-ID`, `capabilities` and `Security Module` absent from it; the specification the same file at `7ed51a8` and `c3c769c`; the two header texts and the anchor found once each in a copy at `c3c769c`; 27 rows beginning `` | ` `` unchanged; the only changes at lines 4 to 5 and one insertion at line 401, inside section 6.3 (lines 391 to 406) | `orchestration/capped sh e13-apply-r5.sh <name>`, with `VERTEX_SECONDS=60`; the script runs `e13/apply-r5.py` with `/usr/bin/python3.14 -I` on a copy of the record taken from the worktree | `e13-apply-r5-draft.txt` on a draft; `e13-apply-r5-final.txt` on the record as committed, whose copy is `e13/run-r5-final/record.md`. The report to the coordinator gives `cmp` of that copy against the committed record |
+| E13 again, on W2's reworded text: one quoted paragraph, ending `(W2).`; the three new phrases each present once, and `privilege`, `set-user-ID`, `set-group-ID`, `capabilities` and `Security Module` absent from it; the specification the same file at `7ed51a8` and `c3c769c`; the two header texts and the anchor found once each in a copy at `c3c769c`; the 27 rows that begin with a bar and a backtick unchanged; the only changes at lines 4 to 5 and one insertion at line 401, inside section 6.3 (lines 391 to 406) | `orchestration/capped sh e13-apply-r5.sh <name>`, with `VERTEX_SECONDS=60`; the script runs `e13/apply-r5.py` with `/usr/bin/python3.14 -I` on a copy of the record taken from the worktree | `e13-apply-r5-draft.txt` on a draft; `e13-apply-r5-final.txt` on the record as committed, whose copy is `e13/run-r5-final/record.md`. The report to the coordinator gives `cmp` of that copy against the committed record |
 | The manual pages on secure-execution mode | read again from the first step's kept output, `try-026/e8-privilege-man.txt` (E23): `ld.so(8)` "may have a nonzero value for various reasons, including", its three bullets, and `getauxval(3)` on `AT_SECURE` | not run again |
 | Issues #69 and #70 and pull request #67's comments | `gh issue view N --repo CDierolf/vertex --json title,body,state,comments` and `gh pr view 67 --repo CDierolf/vertex --json comments`, read-only | `issue69.txt`, `issue70.txt`, `pr67.txt` |
 | Whether pull request #71 exists | `gh pr view 71 --repo CDierolf/vertex --json number,state` | "Could not resolve to a PullRequest with the number of 71" |
