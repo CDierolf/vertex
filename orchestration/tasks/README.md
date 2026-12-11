@@ -30,8 +30,8 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-029 | A test that runs a program with standard error closed can read the shell's 126 as the program's status | VTX-022 | Claude / Claude reviewer agent | done |
 | VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024, VTX-025, VTX-026, VTX-028, VTX-030 | Claude / Claude reviewer agent | backlog |
 | VTX-027 | Harness: executable gates, the smallest first step | VTX-011 | Claude / Claude reviewer agent | backlog |
-| VTX-012 | Memory/type system RFCs | VTX-011, VTX-027 | Claude / Claude reviewer agent | backlog |
-| VTX-031 | Target independence: the boundaries between what is shared and what belongs to a CPU, a platform ABI, an executable format and an operating system | VTX-011, VTX-027 | Claude / Claude reviewer agent | backlog |
+| VTX-012 | Memory/type system RFCs | None | Claude / Claude reviewer agent | backlog |
+| VTX-031 | Target independence: the boundaries between what is shared and what belongs to a CPU, a platform ABI, an executable format and an operating system | None | Claude / Claude reviewer agent | backlog |
 | VTX-013 | Runtime and concurrency design | VTX-012, VTX-031 | Claude / Claude reviewer agent | backlog |
 | VTX-014 | Web runtime design and implementation plan | VTX-013 | Claude / Claude reviewer agent | backlog |
 | VTX-015 | ORM and database implementation plan | VTX-014 | Claude / Claude reviewer agent | backlog |
