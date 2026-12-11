@@ -429,7 +429,7 @@
       "status": "independent_review",
       "base_sha": "a3da935",
       "branch": "fix/VTX-029-shell-exec-busy",
-      "head_sha": "79a1568",
+      "head_sha": "154d3ed",
       "review": null,
       "blocker": null
     },
