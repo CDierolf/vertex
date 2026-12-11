@@ -60,7 +60,7 @@ The guards read commands as text. They stop mistakes, and they are not a securit
 
 When author and reviewer are both Claude, a fresh context removes the author's assumptions, but not a blind spot the two share. So ChatGPT reviews every change of Claude's outside the light tier (`GOVERNANCE.md`), and nothing here may be described as independent review.
 
-From 2026-12-09 to 2026-12-11 there was no second vendor and the following stood in for one. They stay, as preparation for its review. The first four are conditions of the merge for code (`GOVERNANCE.md`, and line 8 of the gate in `vertex-merge`); the last two are not conditions:
+The following prepare the other vendor's review. The first four are conditions of the merge for code (`GOVERNANCE.md`, and line 8 of the gate in `vertex-merge`); the last two are not conditions:
 1. expected results written by hand before the implementation exists;
 2. a second computation of each answer, written from the specification by an agent that has not read the implementation, wherever the output has a meaning that can be computed another way;
 3. a mutation check, so that the tests themselves are tested;

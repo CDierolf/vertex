@@ -14,8 +14,10 @@ It reads the command as text, so it is a guard against mistakes and not a
 security boundary: the rules of record are GOVERNANCE.md and the rulesets
 of the repository. It does not read programs in other languages (a Python
 script that starts `cargo test` passes). Where it cannot tell, it lets the
-command through, except a write to the endpoint that merges a pull request,
-which it refuses unless it can read the request's fields. If it fails
+command through, except a merge it recognises as one (`gh pr merge`, or a
+write to the endpoint that merges a pull request), which it refuses unless
+it can read the options or fields. A merge spelled so that it does not
+recognise it passes (the merge skill lists some). If it fails
 itself it exits with status 1: Claude Code then shows its message and runs
 the command.
 

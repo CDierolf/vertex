@@ -12,7 +12,7 @@ Repository state, accepted specifications and ADRs are authoritative; chat histo
 - Claim one task in the task registry or GitHub issue; record primary, reviewer, base commit, branch, allowed paths, criteria and dependency status.
 - Use a dedicated branch/worktree. Do not modify another contributor's active work or shared interfaces without coordination.
 - Implement only the task scope. Add positive, negative and regression tests. Run actual checks; disclose skipped or unavailable checks.
-- Create an engineering handoff with commit SHA, commands/results, limitations and review requests. A reviewer that did not write the change inspects the diff and reruns the checks; do not manufacture approvals or results, and do not call a review independent when it is not.
+- Create an engineering handoff with commit SHA, commands/results, limitations and review requests. A reviewer that did not write the change inspects the diff and reruns the checks, or, for a branch that GOVERNANCE.md does not allow to be run on the owner's machine, takes them from CI's run of the exact head and says so; do not manufacture approvals or results, and do not call a review independent when it is not.
 - Resolve findings and pass CI. Foundational changes and merges follow delegated authority and review under GOVERNANCE.md; owner-reserved decisions require owner approval. No self-approval. No force-pushing. Never delete work or overwrite secrets.
 - If blocked, document exact blocker and the smallest decision needed. Continue unrelated authorized ready tasks where possible.
 
