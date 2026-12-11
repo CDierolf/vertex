@@ -32,7 +32,7 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-027 | Harness: executable gates, the smallest first step | VTX-011 | Claude / Claude reviewer agent | backlog |
 | VTX-012 | Memory/type system RFCs | None | Claude / Claude reviewer agent | backlog |
 | VTX-031 | Target independence: the boundaries between what is shared and what belongs to a CPU, a platform ABI, an executable format and an operating system | None | Claude / Claude reviewer agent | backlog |
-| VTX-013 | Runtime and concurrency design | VTX-012, VTX-031 | Claude / Claude reviewer agent | backlog |
+| VTX-013 | Runtime and concurrency design | VTX-011, VTX-012, VTX-027, VTX-031 | Claude / Claude reviewer agent | backlog |
 | VTX-014 | Web runtime design and implementation plan | VTX-013 | Claude / Claude reviewer agent | backlog |
 | VTX-015 | ORM and database implementation plan | VTX-014 | Claude / Claude reviewer agent | backlog |
 | VTX-016 | Reactive UI and browser backend plan | VTX-015 | Claude / Claude reviewer agent | backlog |
