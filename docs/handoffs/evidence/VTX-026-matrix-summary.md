@@ -1,17 +1,34 @@
 # VTX-026: the measurements behind ADR-0012 W4 (B2R), summarised
 
-This file summarises E66, the runs that measured B2R against today's command, E65, which reproduced ChatGPT's R75-GPT-1 on B2Q, the design of `63a9aa2`, and E69 to E71, the filters on `close` of ChatGPT's R75-GPT-2 and the reviewer agent's R75d-1 on `8b72d9b`, the known limitation of issue #98. B2R is B2Q with step 3's open of `/dev/null` made by the runtime's own call, `open64("/dev/null", O_RDWR)`, in place of `OpenOptions`, which added `O_CLOEXEC`. E62 measured B2Q, B2S (the design of `dd4baca`) and B2P against today's command; its figures that this revision keeps are at the end.
-The rows themselves are not in the repository, and neither is the report of the runs:
+This file summarises E66, the runs that measured B2R against today's command, E65, which reproduced ChatGPT's R75-GPT-1 on B2Q, the design of `63a9aa2`, and E69 to E72, the filters on `close` of ChatGPT's R75-GPT-2 and the reviewer agent's R75d-1 on `8b72d9b`, the known limitation of issue #98 and the departure from C13 that v0.1 carries by the owner's decision. B2R is B2Q with step 3's open of `/dev/null` made by the runtime's own call, `open64("/dev/null", O_RDWR)`, in place of `OpenOptions`, which added `O_CLOEXEC`. E62 measured B2Q, B2S (the design of `dd4baca`) and B2P against today's command; its figures that this revision keeps are at the end.
+The rows themselves are not in the repository, and neither is the report of the runs. They are on the owner's machine: in the scratch directory that ran them, and, copied by the coordinator with the measured binaries and a `SHA256SUMS`, in the folder `vertex-evidence/VTX-026/` beside the repository ("the folder" below). Each digest was checked for this revision (`sha256sum -c` of the folder's list, 21 of 21, and of each copy named):
 
-| file, on the machine that ran them | SHA-256 | in the repository |
+| file | SHA-256 | where |
 | --- | --- | --- |
-| `try-092/RESULTS.md`, 11,066 bytes, the report of E65 to E68 | `306b113cbfbe242548771807446b883de1640a645c167ecb9d172d1879c0f1e2` | no |
-| `try-092/mx-out.tar.gz`, 1,124,192 bytes, E66's matrix rows (`mx/out/`, `mx/out-release/`) | `2999b6963109c65efee4d6d2716cc388ab6964f33491ba83ee9766e3e8a573cf` | no |
-| `try-090/RESULTS.md`, 879,222 bytes, the report of E62 | `93ffc8f5ca7e03d72be3f7f770cabc8d5ece9e4490e6314e4ba64e5e0e487745` | no |
-| `try-090/mx-out.tar.gz`, 2,025,298 bytes, E62's matrix rows | `278c4681654ca5a6020ccc5b8bde8a610af1cf6509b80eea9cd32fb725deeb6b` | no |
-| `try-093/rows-e69-e70.tar.gz`, 323,033 bytes, E69's and E70's rows, traces and counts | `2dbef2577cf742a55c17fb503abfbc2007a8e3f6bac5c6efcd5d4d0b184447d6` | no; the residue list is, `VTX-026-start-residue.txt` |
+| `try-092/RESULTS.md`, 11,066 bytes, the report of E65 to E68 | `306b113cbfbe242548771807446b883de1640a645c167ecb9d172d1879c0f1e2` | scratch; the folder |
+| `try-092/mx-out.tar.gz`, 1,124,192 bytes, E66's matrix rows (`mx/out/`, `mx/out-release/`) | `2999b6963109c65efee4d6d2716cc388ab6964f33491ba83ee9766e3e8a573cf` | scratch; the folder |
+| `try-090/RESULTS.md`, 879,222 bytes, the report of E62 | `93ffc8f5ca7e03d72be3f7f770cabc8d5ece9e4490e6314e4ba64e5e0e487745` | scratch; the folder |
+| `mx-out.tar.gz`, 2,025,298 bytes, E62's matrix rows and the matrix's 11 scripts, made by the coordinator from `try-090/` | `278c4681654ca5a6020ccc5b8bde8a610af1cf6509b80eea9cd32fb725deeb6b` | not in the folder: in the folder `vertex-scratch-evidence/try-090/` beside the repository, where it was written; `tar -d` against `try-090/` exits 0 |
+| `try-090/mx-out-rearchived-2026-12-11.tar.gz`, 2,015,153 bytes, E62's rows alone, archived again by the coordinator | `e722bf4d99041d03831c4ecb5fda00aeb024c139f70bc933eddbb0bb9bc5550e` | the folder; the same 101 row files as the archive above, and `tar -d` against `try-090/` exits 0 |
+| `try-093/rows-e69-e70.tar.gz`, 323,033 bytes, E69's and E70's rows, traces and counts | `2dbef2577cf742a55c17fb503abfbc2007a8e3f6bac5c6efcd5d4d0b184447d6` | scratch; the folder; the residue list is in the repository, `VTX-026-start-residue.txt` |
+| `try-093/e72-k.txt`, 6,828 bytes, E72's rows | `2840924ac66de50bb6dec441ea4bc68327aa3db111232ae927ac34f3c22e7ce3` | scratch |
+| the binaries measured, today's command, B2S, B2P, B2Q and B2R, debug and release | as the folder's `SHA256SUMS` gives, and as below | the folder |
 
 A reviewer who has none of them can rerun the cases that matter by the scripts beside this file (`VTX-026-repro-*.sh`), which take their expected lines from those rows.
+
+## What the runs compare
+
+No run compared either stream whole. Each kept, per run:
+
+- **The matrices** (E62, E66; `mx/rv-case.sh`): the status; the first 40 bytes of standard output as `od -An -c` prints them, spaces squeezed, cut to 60 characters, so 20 to 30 bytes; the first 300 bytes of standard error with each newline as `|`, cut to 220 characters; the names of the files left in the case's directory; the links `l0` to `l2` replaced by files; and `/dev/null`'s first 60 bytes where it is a file. The analysis sets aside the program's path, the case's directory and `/proc/<pid>/`.
+- **E1** (`e1/e1-case.sh`): the status; all of standard output as `od -An -c` prints it, cut to 120 characters; standard error with newlines as `|`, cut to 200; the files made or replaced.
+- **E25** (`m/case.sh`): as the matrices, but standard error cut to 170 characters and nothing of `/dev/null`.
+- **Secure-execution mode** (`sec/secure.sh`): the status; standard output's size in bytes; the two links; standard error's first 150 bytes.
+- **End cases** (`end/end.py`): the status; up to 400 bytes of standard error, their count and first 200 characters; nothing of standard output.
+- **Traces** (`tr/start.sh`): the status; standard error's first 240 bytes; the calls before `main` and the descriptors open at `main` and at the end; nothing of standard output.
+- **E69, E70, E72** (`e70.py`, `e72.py`) and the scripts beside this file (`VTX-026-repro-lib.sh`): the status; standard output's size in bytes; standard error's first line; the files made (and, in the scripts, the links replaced).
+
+So "the same" in this file means the same in those fields. Two outputs that differ only past those prefixes, or by a substitution of the same length in standard output where only its size is kept, would count as the same. A comparison of both streams byte for byte, with each normalisation named and justified, and tests showing the harness reports a same-length substitution in standard output and a changed later line of standard error, is owed before the implementing step is accepted (ADR-0012 W4, "The evidence the implementing step must bring"; R75-GPT-5).
 
 ## What was built and run
 
@@ -39,7 +56,7 @@ One row is one run of one command line: `environment | config | state | command 
 
 ### Where today's command does not abort: rows where B2R differs
 
-"Whole row" counts rows that differ in status, standard output, standard error's text, files made or links replaced, with the program's own path set aside: at limits 1 to 3 the loader's message names the program's file (`…/vertex-base: error while loading shared libraries: …` against `…/vertex-b2r: …`), and those rows (560 debug, 400 release) differ only there.
+"Whole row" counts rows that differ in any field the runner keeps ("What the runs compare"), with the program's own path set aside: at limits 1 to 3 the loader's message names the program's file (`…/vertex-base: error while loading shared libraries: …` against `…/vertex-b2r: …`), and those rows (560 debug, 400 release) differ only there.
 
 | build | environment | configs | rows | today not 134 | **B2R: status** | **B2R: whole row** |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -54,11 +71,11 @@ One row is one run of one command line: `environment | config | state | command 
 
 In every row of E62's configurations (93,960 debug, 16,200 release), B2R's row is B2Q's.
 
-**What these 0 rows cover.** The configurations above: no filter; the launcher's filters, installed before exec, on `poll`, `fcntl`, `fcntl(F_GETFL)`, `epoll_create1` and `socket`; the preloaded filter on opens holding `O_CLOEXEC`; limits 1 to 5; `excl`. Filters on `close` are outside them: under those B2R can differ where today's runs (below, and W4, "What B2R's start adds").
+**What these 0 rows cover.** The configurations above: no filter; the launcher's filters, installed before exec, on `poll`, `fcntl`, `fcntl(F_GETFL)`, `epoll_create1` and `socket`; the preloaded filter on opens holding `O_CLOEXEC`; limits 1 to 5; `excl`. Filters on `close`, and a preloaded library that interposes `close`, are outside them: under those B2R can differ where today's runs (below, and W4, "What B2R's start adds").
 
-## E69 to E71: filters on `close` (issue #98)
+## E69 to E72: filters on `close` (issue #98)
 
-Today's command and B2R, the binaries above, debug and release alike; `/dev` in place, the plain user. The filter acts on `close(2)` alone: E69 with try-093's two sources (`lib/close-filter.c`, SHA-256 `b74c323d…`, preloaded, so installed after the loader; `lib/preexec.c`, `f75c683c…`, installed before exec), E70 and E71 with `VTX-026-close-filter.c`, which builds the same nine instructions and gave E69's 1,680 and 408 rows again, row for row.
+Today's command and B2R, the binaries above, debug and release alike; `/dev` in place, the plain user. The filter acts on `close(2)` alone: E69 with try-093's two sources (`lib/close-filter.c`, SHA-256 `b74c323d…`, preloaded, so installed after the loader; `lib/preexec.c`, `f75c683c…`, installed before exec), E70 to E72 with `VTX-026-close-filter.c`, which builds the same nine instructions and gave E69's 1,680 and 408 rows again, row for row.
 
 | run | filter | states, command lines | rows where today's does not give 134, per build | B2R differs, per build |
 | --- | --- | --- | --- | --- |
@@ -70,7 +87,18 @@ Today's command and B2R, the binaries above, debug and release alike; `/dev` in 
 | E70 | refuses `close(3)`, `close(4)`, `close(5)`, the same | the same | 387 each | 52, 22, 5 |
 | E70 | refuses every `close`, the same | the same | 387 | 79 |
 
-Of E70's differing rows, none is without a limit: status 2 (`EMFILE`) where today's gives 0, another message with the same 2, or 134 where today's gives 2 (the runtime's own open of `/dev/null` meets the limit, issue #79's abort), and once 134 where today's gives 0 (`ppp`, limit 8, every close refused). The Claude reviewer agent's runs on B2R (R75d-1), every close refused with `EPERM` or `ENOSYS`, descriptor 0 open only as a path: `check /dev/fd/5` 2 → 1, and at limits `-n 6:6 --help` 0 → 2, `-n 6:6 check ok.vtx` 0 → 2, `-n 4:4 check ok.vtx` 2 → 134; over 27 states and 5 command lines without a limit, 4 of 135 debug rows, which read `/dev/fd/4` and differ in the message. The calls the start adds, by state: `VTX-026-start-residue.txt` (E69's traces). E71 ran the nine scripts beside this file: each printed "as expected", and `-R75-GPT-2.sh` and `-R75d-1.sh` printed "NOT as expected" when given today's command as B2R.
+Of E70's differing rows, on its three command lines, none is without a limit, though R75d-1's `check /dev/fd/5`, below, differs without one: status 2 (`EMFILE`) where today's gives 0, another message with the same 2, or 134 where today's gives 2 (the runtime's own open of `/dev/null` meets the limit, issue #79's abort), and once 134 where today's gives 0 (`ppp`, limit 8, every close refused). The Claude reviewer agent's runs on B2R (R75d-1), every close refused with `EPERM` or `ENOSYS`, descriptor 0 open only as a path: `check /dev/fd/5` 2 → 1, and at limits `-n 6:6 --help` 0 → 2, `-n 6:6 check ok.vtx` 0 → 2, `-n 4:4 check ok.vtx` 2 → 134; over 27 states and 5 command lines without a limit, 4 of 135 debug rows, which read `/dev/fd/4` and differ in the message. The Claude reviewer agent's runs on B2R with a preloaded library that makes `close(3)` fail with `EPERM` and no filter (`review-75d/probe/closeshim.c`), descriptor 0 open only as a path, debug and release: `check /dev/fd/4` 2 → 1, `-n 5:5 --help` and `-n 5:5 check ok.vtx` 0 → 2. The calls the start adds, by state: `VTX-026-start-residue.txt` (E69's traces).
+
+**Which rows depart from C13** (ADR-0012 W4, "What B2R's start adds"). C13 is read as the record reads it: a command line with standard error unusable has the status it has with standard error writable, the rest as it was. B2R's rows, where today's command runs and B2R differs from it, compared with B2R's own row with descriptor 2 usable, the same filter, limit and command line:
+
+| standard error | run | rows, both builds | B2R | today's, and B2R with 2 writable |
+| --- | --- | --- | --- | --- |
+| alone unusable | E69, `uuc`, `close(2)` killed after the loader | 8 | 159 | 0 |
+| alone unusable | E70, `uup`, limit 4, `close(3)` or every close refused | 12 | 134 | 2 |
+| with 0 or 1 unusable | E69, `ccc`, `cuc`, `ucc`, `close(2)` killed after the loader / before exec | 24 / 6 | 159 | 0 |
+| with 0 or 1 unusable | E70, `ppp`, `pup`, `upp`, limits 5 to 8, a close refused | 78 | 134 | 2 (today's: 2, and 0 in 2 rows) |
+
+`uup` killed at `close(3)` after the loader gives 159 where today's gives 0 (8 rows), but E72 ran its counterpart, `uuu` under the same filters (96 rows): under `kill:3` both commands are killed, 159, since with 0 to 2 usable today's runtime opens and closes `/proc/self/maps` and the source on 3; under `kill:4`, `kill:5` and `err:3` to `err:5`, 0 for both, as expected before the run. So C13 does not set B2R apart there. The status 2 where B2R with 2 writable gives 0 (12 rows alone, 54 with 0 or 1) is the status the text gives where an open or a write fails (`EMFILE`); today's command gives such 2s too with standard error a path at a limit, nothing filtered (E70, `uup`, limit 4: 6 rows). E71 ran the nine scripts beside this file: each printed "as expected", and `-R75-GPT-2.sh` and `-R75d-1.sh` printed "NOT as expected" when given today's command as B2R.
 
 ### Where today's command aborts (134): what B2R gives
 
@@ -107,7 +135,7 @@ The rows in bold are B2R's cost against B2S: 17,720 debug rows where B2S filled 
 
 ### Recounting
 
-`VTX-026-recount.py` is the coordinator's script with one change: the variants it counts come from `VARIANTS` in the environment, by default the three it named; with that default it prints E64's two lines on E62's rows, unchanged. Run as `VARIANTS=b2r orchestration/capped python3 -I VTX-026-recount.py mx/out` and the same for `mx/out-release`, on E66's rows, it printed:
+`VTX-026-recount.py` is the coordinator's script with two changes: the variants it counts come from `VARIANTS` in the environment, by default the three it named; and it fails closed (R75-GPT-6). A malformed row, a duplicate key, a row present for one binary and missing for another, a file of a variant not counted, a configuration not in the matrix's 24, or a count of rows or configurations other than E66's (104,760 debug and 18,360 release rows a binary, over 24 and 17 configurations) or E62's (93,960 and 16,200, over 22 and 15) ends it with status 1 and a line `recount: FAIL: …`. Each of those faults, made in a copy of E66's release rows, gave that end, and the rows as measured gave the line below (`try-093/recount-negative.sh` and its output). With its default it prints E64's two lines on E62's rows, unchanged: run for this revision on `try-090/mx/`, whose rows both archives above hold, it printed them byte for byte as the script before this change did (41,780 and 8,500 rows where today's does not abort; differing in status, B2S 3,579 and 1,120, B2P 2,609 and 988, B2Q none). Run as `VARIANTS=b2r orchestration/capped python3 -I VTX-026-recount.py mx/out` and the same for `mx/out-release`, on E66's rows, it printed:
 
 ```text
 mx/out rows where base is not 134: {'b2r': 46340} | differ (whole row): {'b2r': 560} | differ in status: {} | missing: {'b2r-extra': 0} | base 134 rows: 58420 kept 134: {'b2r': 28520}
@@ -158,4 +186,4 @@ On E62's rows, where today's command does not abort (41,780 debug, 8,500 release
 
 ## Not run
 
-Filters on `close` other than those above: other actions (trap, trace, notify, log, other errors), a refusal before exec, a kill at a limit; filters on `close_range` or `dup2`; one that matches a pointer's value; a real service manager's or container runtime's filter. `ENFILE`; `EINTR` from `poll`; a `/dev/null` that changes between the start's check and the runtime's opens; a filter that counts opens or `dup` calls; a filter on flags other than `O_CLOEXEC`; a preloaded library that starts a thread, or opens a regular file; real root; another kernel or C library; a statically linked build; `LD_AUDIT`; CI's namespaces; release builds outside `dev` and `absent`; a timed start that fills. std's source was not read: the model of the runtime rests on traces of rustc 1.100.1.
+A comparison of either stream whole ("What the runs compare"). Filters on `close` other than those above: other actions (trap, trace, notify, log, other errors), a refusal before exec, a kill at a limit; filters on `close_range` or `dup2`; one that matches a pointer's value; a real service manager's or container runtime's filter. `ENFILE`; `EINTR` from `poll`; a `/dev/null` that changes between the start's check and the runtime's opens; a filter that counts opens or `dup` calls; a filter on flags other than `O_CLOEXEC`; a preloaded library that starts a thread, or opens a regular file; real root; another kernel or C library; a statically linked build; `LD_AUDIT`; CI's namespaces; release builds outside `dev` and `absent`; a timed start that fills. std's source was not read: the model of the runtime rests on traces of rustc 1.100.1.
