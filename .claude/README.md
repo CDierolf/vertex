@@ -52,7 +52,7 @@ board says a task can start
 - `.claude/hooks/session_start.py` tells every new session where the board stands and which worktrees hold uncommitted changes.
 - `orchestration/capped` limits memory (of the whole tree of processes where systemd offers a scope, of each process elsewhere), time, build jobs and test threads for one command. `orchestration/checks.sh` is the checks, capped, in the checkout's own build directory. `orchestration/mutate.py` runs mutations only in a clean scratch worktree with a detached HEAD, only on tracked files inside it, and restores it.
 - The hooks are run with `/usr/bin/python3`. Where that does not exist they do not run, and nothing else replaces them.
-- Code from outside the project is never checked out, built or run on the owner's machine: `orchestration/capped` limits memory and time, not what code may read. CI runs it, with a read-only token. ChatGPT's branch is the project's own: CI runs it first, and here it runs only through `orchestration/capped`.
+- Code from outside the project is never checked out, built or run on the owner's machine: `orchestration/capped` limits memory and time, not what code may read. CI runs it, with a read-only token. ChatGPT's branch is the project's own, and CI runs it; it is not built or run here until `GOVERNANCE.md`'s condition on credentials holds.
 
 The guards read commands as text. They stop mistakes, and they are not a security boundary: the rules are `GOVERNANCE.md` and the repository's rulesets.
 

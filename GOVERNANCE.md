@@ -26,7 +26,7 @@ Before the other vendor is asked, a change Claude wrote gets a same-vendor agent
 
 Either agent may merge, and never on its own approval: the agent that merges is not the one whose approval makes the merge eligible, and an author's approval never counts. A merge needs the exact reviewed head; every CI job passed on it; no blocking finding open; an approving GitHub review of that head by the other vendor or the owner; a squash, with the head SHA passed to GitHub; and the merge read back from GitHub before anyone calls it merged. No agent's merge bypasses the ruleset, ever. If the other vendor cannot review, that is a blocker: the owner may review, or authorize the merge from the owner's account with the limits recorded. Nothing falls back silently to a same-vendor verdict.
 
-The other vendor's branch is run by CI first, and on the owner's machine only through orchestration/capped, which limits resources and is not isolation. Credentials are never exposed to code a branch controls.
+The other vendor's branch is run by CI. It is not built or run on the owner's machine until the credentials there are out of reach of such a run and the owner has said so: orchestration/capped limits resources and is not isolation. Credentials are never exposed to code a branch controls.
 
 Technical complaints, in either direction, go in GRIPES.md. The owner may audit or reopen any change at any time, and may bring in a human reviewer or another vendor's. No agent may misrepresent a review, its scope or who made it.
 

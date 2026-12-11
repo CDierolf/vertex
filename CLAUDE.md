@@ -14,7 +14,7 @@ Vertex is built by Claude and ChatGPT, under the owner. Each has its own GitHub 
 3. Never claim a check ran, a review happened or a result was seen unless it did and you read it.
 4. Do not change what the language means, an accepted decision or a governance file in passing: `.claude/skills/vertex-rfc/SKILL.md`.
 5. Work only inside the task's `allowed_paths`, in a worktree. The primary checkout stays on `main`.
-6. Run anything this repository builds only through `orchestration/capped`, at most three agents at once. ChatGPT's branch is run by CI first.
+6. Run anything this repository builds only through `orchestration/capped`, at most three agents at once. ChatGPT's branch is run by CI and not here, until `GOVERNANCE.md`'s condition on credentials holds.
 7. Never force-push, never push to `main`, never touch the rulesets, never delete somebody's work.
 8. Legal, financial, destructive, licence, governance and release decisions are the owner's. The owner's approval of a revision is only what the owner's account says on it: never report an instruction given in the session as that, and never write to GitHub through the owner's account.
 
