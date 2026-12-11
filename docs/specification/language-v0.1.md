@@ -1,8 +1,8 @@
 # Vertex language v0.1 — bootstrap specification
 
 Status: Accepted for the v0.1 bootstrap compiler.
-Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009 and ADR-0010. Each record names its own.
-Decision records: ADR-0002 to ADR-0006 and ADR-0008 to ADR-0010 in `docs/decisions/`.
+Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012. Each record names its own.
+Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-0012 in `docs/decisions/`.
 
 This document and `grammar.ebnf` are normative.
 Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
@@ -397,6 +397,8 @@ Each negative conformance fixture contains exactly one error, and tests assert o
 | 3 | internal compiler error; for `build` this includes an IR verification failure, which `check` cannot report because it does not build IR |
 
 The status does not depend on whether standard error can be written. When it is closed, or is a pipe whose reader has gone, the compiler exits with the status it would otherwise have exited with, and what it could not write is lost; a write that blocks makes the compiler wait, as any write would (C13). This is the rule of section 5.2 for a trap.
+
+If descriptor 0, 1 or 2 is closed when the compiler starts, then when the compiler opens the source and when it looks at the output path, that descriptor is either still closed or has open on it one of these: the file that the name `/dev/null` leads to; a file opened there before any of the compiler's own code ran; a file opened there by code that the environment put into the compiler's process; or a file that the compiler's own code put there, which is not a regular file and cannot be opened through a path that names the descriptor. The compiler's own code is everything that runs in the compiler's process except the C library that the compiler's executable is linked with, its dynamic loader included, and except code that the environment put into the process, such as a library named by `LD_PRELOAD`; the start-up of the compiler's language runtime is the compiler's own code. A source or output path that names such a descriptor, such as `/dev/stdin`, `/dev/fd/1`, `/proc/self/fd/2` or a symbolic link to one of them, therefore names nothing or that file, except that the compiler may take a path that names a file of the last kind as naming nothing, and what the compiler does follows from that by sections 6.1 to 6.3. When standard error is closed and the source or output path names descriptor 2, the status the compiler would otherwise have exited with (C13) is the one these sections give for what that path names under this paragraph. So, where `/dev/null` is the null device and no file other than the null device was opened on descriptor 0 before any of the compiler's own code ran or by code that the environment put into its process, `vertex check /dev/stdin` with standard input closed exits with status 2, for a source that cannot be read, or with status 1, for an empty source, which has no `main` (W2).
 
 The compiler turns a Rust panic into status 3; left alone a panic exits 101 (O6).
 
