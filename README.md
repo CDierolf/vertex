@@ -2,7 +2,7 @@
 
 **Our goal: Secure by design. Fast by nature. Simple by intention.**
 
-Vertex is an open-source, general-purpose programming language and integrated application platform being developed by Null Vertex LLC.
+Vertex is an open-source, general-purpose programming language and integrated application platform being developed by Christopher Dierolf.
 
 Vertex is being built as a complete, production-capable language and application ecosystem — not a demonstration, transpiler experiment or framework wrapper. One language and type system will span native executables, backend services, database access and reactive web applications, from source code to machine code.
 
