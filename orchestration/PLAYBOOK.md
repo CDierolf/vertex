@@ -2,7 +2,8 @@
 
 ## Roles
 Owner: ultimate authority and reserved decisions; delegated engineering authority follows GOVERNANCE.md.
-Coordinator: maintains task dependency graph, claims and interface contracts; dispatches agents; is the only one that pushes, opens pull requests, posts and merges. The main Claude Code session.
+Coordinator: maintains task dependency graph, claims and interface contracts; dispatches agents; is the only Claude agent that pushes, opens pull requests, posts and merges. The main Claude Code session.
+ChatGPT: the second vendor, under its own GitHub identity; its part and the cross-vendor review are in GOVERNANCE.md.
 Primary: implementation and evidence (the vertex-implementer agent, or the coordinator itself). Reviewer: adversarial verification of the exact revision by a vertex-reviewer agent that did not write it. Supporting agents: vertex-mutator tests the tests, vertex-prober computes the answer a second way from the specification, vertex-spec-guardian watches for changes of meaning. Definitions and models: .claude/README.md. A review by an agent of the same vendor is recorded as that and never as independent.
 
 ## Task state machine
@@ -14,8 +15,8 @@ Any blocked task records blocker and prerequisite; review rejection returns to i
 2. Reserve task, primary, reviewer, allowed paths, base SHA and acceptance tests. Use feat/VTX-NNN-slug or fix/... or rfc/... branch.
 3. Create isolated worktree from accepted base (example commands below). Don't reset a dirty branch. The primary checkout stays on main and nobody works in it.
 4. Primary commits focused changes and creates a handoff from template.
-5. Reviewer checks out exact commit, inspects specs/diff, reproduces checks, reports findings with severity and file/line references.
-6. Resolve findings, run CI again on updated SHA; review evidence must match final SHA. The reviewer agent's approval authorizes the merge and the coordinator performs it under GOVERNANCE.md, through the gate in .claude/skills/vertex-merge/SKILL.md; update task status only after integration.
+5. Reviewer checks out exact commit, inspects specs/diff, reproduces checks (or takes them from CI's run of that commit where GOVERNANCE.md does not allow the branch to be run locally), reports findings with severity and file/line references.
+6. Resolve findings, run CI again on updated SHA; review evidence must match final SHA. The other vendor's approving GitHub review of the final SHA, or the owner's, authorizes the merge under GOVERNANCE.md; the coordinator merges only through the gate in .claude/skills/vertex-merge/SKILL.md; update task status only after integration.
 7. Sync ready dependencies with new main; resolve conflicts normally; never discard someone else's changes.
 
 Example (replace task number/base with actual assignment):

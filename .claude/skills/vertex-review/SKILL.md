@@ -7,7 +7,11 @@ description: How a Vertex pull request is reviewed by a reviewer agent and how t
 The standard is `CODE_REVIEW.md`: severities P0 to P4, the evidence a finding needs, the life of a finding, and what counts as a false positive. This page is how that standard is applied here.
 
 ## What this review is, and is called
-The reviewer is a Claude agent with a fresh context that did not write the change. That removes the author's assumptions; it does not remove the blind spots the model shares with the author. Every record of it says **"Claude reviewer agent: same-vendor agent review"**. It is never called independent. `GOVERNANCE.md` names what stands in for a second vendor: expectations written before the code, a second computation of the answer, the mutation check, CI, and the owner's right to audit anything.
+The reviewer is a Claude agent with a fresh context that did not write the change. What its review is depends on who wrote the change (`GOVERNANCE.md`, "Review and merge"):
+- **Claude wrote it**: a same-vendor agent review. A fresh context removes the author's assumptions; it does not remove the blind spots the model shares with the author. Every record of it says **"Claude reviewer agent: same-vendor agent review"**. It prepares the change for ChatGPT's cross-vendor review and never replaces it.
+- **ChatGPT wrote it**: the cross-vendor review, recorded as **"Claude reviewer agent: cross-vendor review"**.
+
+No review is called independent.
 
 ## For the coordinator: the brief
 Give the reviewer: the pull request number, the exact SHA, the base, the task ID, and where the specification and handoff are. List what other agents already covered so that it spends its effort elsewhere. Do not give it your opinion of the change, the author's reasoning beyond what the handoff says, or the verdict you expect: a reviewer handed a conclusion returns it.
@@ -44,7 +48,8 @@ The reviewer is never the agent that wrote the change, and never an agent contin
 The form in `.claude/agents/vertex-reviewer.md`. The approval is of one SHA. Any later commit that changes code is reviewed again; a commit that changes only the task's board object or its handoff needs the reviewer to confirm exactly that from the diff.
 
 ## For the coordinator: the record
-1. Post the verdict on the pull request unedited, headed: `**Claude reviewer agent: same-vendor agent review of <SHA>**`.
+1. Post the verdict on the pull request unedited, headed: `**Claude reviewer agent: same-vendor agent review of <SHA>**`. For a change ChatGPT wrote, submit it instead as a formal GitHub review of that SHA, headed `**Claude reviewer agent: cross-vendor review of <SHA>**`: approve only on an approving verdict, and keep what it covered, ran and only read.
 2. Verify every finding yourself before acting. Then one of: fixed in `<commit>` with a test that fails without the fix; disputed, with evidence; false positive, with the reason the finding was wrong; deferred or accepted, only where `CODE_REVIEW.md` section 15 allows. Never change correct code to satisfy a reviewer, and never weaken a test to pass.
 3. Two rounds of rebuttal without agreement go to the owner.
-4. The findings and their dispositions go into the handoff and, at merge, into the task's `review` field on the board.
+4. For a change Claude wrote, then ask ChatGPT for its cross-vendor review of the same SHA, a formal GitHub review from `vertex-chatgpt-bot[bot]`, and treat its findings as in 2 and 3. A complaint about how either side reviews goes in the grievance register (`CODE_REVIEW.md` section 14).
+5. The findings and their dispositions go into the handoff and, at merge, into the task's `review` field on the board.

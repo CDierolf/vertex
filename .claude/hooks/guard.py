@@ -14,8 +14,12 @@ It reads the command as text, so it is a guard against mistakes and not a
 security boundary: the rules of record are GOVERNANCE.md and the rulesets
 of the repository. It does not read programs in other languages (a Python
 script that starts `cargo test` passes). Where it cannot tell, it lets the
-command through. If it fails itself it exits with status 1: Claude Code
-then shows its message and runs the command.
+command through, except a merge it recognises as one (`gh pr merge`, or a
+write to the endpoint that merges a pull request), which it refuses unless
+it can read the options or fields. A merge spelled so that it does not
+recognise it passes (the merge skill lists some). If it fails
+itself it exits with status 1: Claude Code then shows its message and runs
+the command.
 
     python3 -I .claude/hooks/guard.py --self-test
 """
@@ -37,8 +41,22 @@ MAIN_COMMIT = (
     "`git merge --ff-only` or `git pull --ff-only`."
 )
 MERGE = (
-    "Refused: `gh pr merge` needs both --squash and --match-head-commit <the "
-    "head SHA the review covers>. See .claude/skills/vertex-merge/SKILL.md."
+    "Refused: `gh pr merge` needs, as options, --squash (or -s) with no other "
+    "method and no --auto, and --match-head-commit given once with <the head "
+    "SHA the review covers> written out in full (40 hexadecimal characters: a "
+    "variable or a command cannot be checked); an option the guard does not "
+    "know is refused. See .claude/skills/vertex-merge/SKILL.md."
+)
+ADMIN_MERGE = (
+    "Refused: a merge with --admin. No merge bypasses the ruleset "
+    "(GOVERNANCE.md, \"Review and merge\")."
+)
+REST_MERGE = (
+    "Refused: a merge through the REST endpoint needs, as fields on the command "
+    "line and each given once, `-f merge_method=squash` and `-f sha=<the head "
+    "SHA the review covers>`, the SHA written out in full (40 hexadecimal "
+    "characters: a variable or a command cannot be checked), and no `--input`. "
+    "See .claude/skills/vertex-merge/SKILL.md."
 )
 RULESET = (
     "Refused: a change to the repository's rulesets or branch protection. "
@@ -79,6 +97,25 @@ OUTWARD_GH = re.compile(
     r"^gh\s+(pr\s+(merge|create|comment|close|reopen|edit|review|ready)|"
     r"issue\s+(create|comment|close|reopen|edit|delete)|release\s|repo\s+(edit|delete|rename|create))"
 )
+# The REST endpoint that merges a pull request when it is written to; read
+# (GET), it only says whether the pull request has merged.
+MERGE_ENDPOINT = re.compile(r"pulls/[^/\s]+/merge(?![\w/-])")
+# The options of `gh api` that take a value, from `gh api --help` (gh 2.46).
+# Of the rest, -f, -F, --field and --raw-field take a field, --input a file,
+# and -i, --include, --paginate, --silent and --verbose nothing.
+SHORT_WITH_A_VALUE = set("XHqtp")
+LONG_WITH_A_VALUE = {"--method", "--header", "--jq", "--template", "--preview", "--hostname", "--cache"}
+FULL_SHA = re.compile(r"[0-9a-fA-F]{40}")
+WRITTEN_SHA = re.compile(r"sha=" + FULL_SHA.pattern)
+# The options of `gh pr merge`, from `gh help pr merge` (gh 2.46), by long
+# name, and the long name of each short one.
+PR_MERGE_WITH_A_VALUE = {"--author-email", "--body", "--body-file", "--match-head-commit", "--subject", "--repo"}
+PR_MERGE_WITHOUT = {"--admin", "--auto", "--delete-branch", "--disable-auto", "--merge", "--rebase", "--squash"}
+PR_MERGE_SHORT = {
+    "A": "--author-email", "b": "--body", "F": "--body-file", "t": "--subject", "R": "--repo",
+    "d": "--delete-branch", "m": "--merge", "r": "--rebase", "s": "--squash",
+}
+ADMIN = re.compile(r"(^|\s)--admin(?=\s|=|$)")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1([^\n]*)\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE)
 QUOTED = re.compile(r"'([^']*)'|\"((?:[^\"\\]|\\.)*)\"")
 
@@ -276,16 +313,128 @@ def git_refusal(words, directory, branch_at, in_agent, variables):
 def gh_refusal(segment, in_agent):
     if in_agent and OUTWARD_GH.search(segment):
         return AGENT
-    if re.match(r"gh\s+pr\s+merge(?=\s|$)", segment) and not (
-        "--squash" in segment and "--match-head-commit" in segment
-    ):
-        return MERGE
+    if re.match(r"gh\s+pr\s+merge(?=\s|$)", segment):
+        if ADMIN.search(segment):
+            return ADMIN_MERGE
+        if not squash_of_the_head(merge_options(segment.split()[3:])):
+            return MERGE
     if re.match(r"gh\s+api(?=\s|$)", segment) and WRITE_METHOD.search(segment):
         if re.search(r"rulesets|/protection", segment):
             return RULESET
         if in_agent:
             return AGENT
+        if MERGE_ENDPOINT.search(segment) and not squash_of_a_written_sha(request_fields(segment.split()[2:])):
+            return REST_MERGE
     return None
+
+
+def merge_options(words):
+    """The options of a `gh pr merge` call, as (long name, value or None),
+    read from its words after `merge` as gh reads them; None when it gives
+    an option this does not know, or a value to one that takes none."""
+    options = []
+    at = 0
+    while at < len(words):
+        word, at = words[at], at + 1
+        following = words[at] if at < len(words) else ""
+        if word == "--":
+            break  # what follows is arguments, not options
+        if word.startswith("--"):
+            name, equals, value = word.partition("=")
+            if name in PR_MERGE_WITH_A_VALUE:
+                options.append((name, value if equals else following))
+                if not equals:
+                    at += 1
+            elif name in PR_MERGE_WITHOUT and not equals:
+                options.append((name, None))
+            else:
+                return None
+        elif word.startswith("-") and len(word) > 1:
+            letters = word[1:]
+            while letters:  # `-sd` is -s, then -d; `-bx` is -b with the value x
+                name, letters = PR_MERGE_SHORT.get(letters[0]), letters[1:]
+                if name is None:
+                    return None
+                if name in PR_MERGE_WITHOUT:
+                    options.append((name, None))
+                    continue
+                # The value is the rest of the word (`-R=o/r`: gh drops the
+                # `=`, kept here: no short option's value is read) or the next.
+                options.append((name, letters or following))
+                if not letters:
+                    at += 1
+                break
+    return options
+
+
+def squash_of_the_head(options):
+    """Whether the options ask for a squash merge, by no other method and
+    not automatically, of a head commit written out in full: --squash, no
+    --merge, --rebase, --auto or --admin, and --match-head-commit once, with
+    40 hexadecimal characters."""
+    if options is None:
+        return False
+    names = [name for name, _ in options]
+    heads = [value for name, value in options if name == "--match-head-commit"]
+    return (
+        "--squash" in names
+        and not {"--merge", "--rebase", "--auto", "--admin"} & set(names)
+        and len(heads) == 1
+        and FULL_SHA.fullmatch(heads[0]) is not None
+    )
+
+
+def request_fields(words):
+    """The fields (`key=value`) a `gh api` call sends, read from its words
+    after `api` as gh reads its options; None when it sends a body this does
+    not read: `--input`, or an option it does not know."""
+    fields = []
+    at = 0
+    while at < len(words):
+        word, at = words[at], at + 1
+        following = words[at] if at < len(words) else ""
+        if word == "--":
+            break  # what follows is arguments, not options
+        if word.startswith("--"):
+            name, equals, value = word.partition("=")
+            if name == "--input":
+                return None
+            if name in ("--field", "--raw-field"):
+                fields.append(value if equals else following)
+            if not equals and (name in ("--field", "--raw-field") or name in LONG_WITH_A_VALUE):
+                at += 1
+        elif word.startswith("-") and len(word) > 1:
+            letters = word[1:].lstrip("i")  # -i takes no value: `-if` is -i, then -f
+            if not letters:
+                continue
+            letter, attached = letters[0], letters[1:]
+            if letter not in "fF" and letter not in SHORT_WITH_A_VALUE:
+                return None
+            if len(attached) > 1 and attached[0] == "=":
+                attached = attached[1:]  # -f=key=value
+            if letter in "fF":
+                fields.append(attached or following)
+            if not attached:
+                at += 1
+    return fields
+
+
+def squash_of_a_written_sha(fields):
+    """Whether the fields ask for a squash merge of a commit written out in
+    full: exactly one `merge_method`, `squash`, and exactly one `sha`, 40
+    hexadecimal characters. A field counts for the name before its first
+    `[`, `]` or `=`, as gh nests `sha[]=x` under `sha`."""
+    if fields is None:
+        return False
+    named = {}
+    for field in fields:
+        named.setdefault(re.split(r"[\[\]=]", field, maxsplit=1)[0], []).append(field)
+    shas = named.get("sha", [])
+    return (
+        named.get("merge_method") == ["merge_method=squash"]
+        and len(shas) == 1
+        and WRITTEN_SHA.fullmatch(shas[0]) is not None
+    )
 
 
 def runs_built_code(words):
@@ -346,6 +495,9 @@ def refusal(command, directory=".", branch_at=branch_of, in_agent=False):
     return None
 
 
+# A full commit SHA for the cases of a merge through the REST endpoint.
+A_SHA = "0123456789abcdef0123456789abcdef01234567"
+
 CASES = [
     # (command, branch of the directory, refused?, inside an agent?)
     ("git push -u origin feat/VTX-018-lowering", "feat/VTX-018-lowering", False),
@@ -403,11 +555,118 @@ CASES = [
     ("git commit -m 'test: x\n\nRan cargo test --workspace and git push --force never'", "fix/x", False),
     ("git commit -F - <<EOF\nfix: x\n\nRan cargo test --workspace\nEOF", "fix/x", False),
     ("git log --oneline main", "main", False),
-    ("gh pr merge 9 --squash --admin --match-head-commit abc123", "x", False),
-    ("gh pr merge 9 --repo o/r --squash --admin --match-head-commit abc123 2>&1 | tail -2", "x", False),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA}", "x", False),
+    (f"gh pr merge 9 --repo o/r --squash --match-head-commit {A_SHA} 2>&1 | tail -2", "x", False),
+    (f"gh pr merge 9 -s --match-head-commit={A_SHA}", "x", False),
+    (f"gh pr merge 9 -sd --match-head-commit \"{A_SHA}\"", "x", False),
+    (f"gh pr merge 9 -Ro/r -R=o/r -s --match-head-commit {A_SHA.upper()}", "x", False),
+    (f"gh pr merge 9 --squash --subject 'chore: x (#9)' --body-file - --match-head-commit {A_SHA} --disable-auto", "x", False),
+    (f"gh pr merge 9 --squash --body --merge -b --rebase -b-m --match-head-commit {A_SHA}", "x", False),
+    (f"gh pr merge 9 -s --body-file --auto -F -r --subject --merge -t -m --match-head-commit {A_SHA}", "x", False),
+    (f"gh pr merge 9 -s --author-email --rebase -A -m --repo --merge -R -r --match-head-commit {A_SHA}", "x", False),
+    (f"cd /scratch/wt && gh pr merge 9 --squash --match-head-commit {A_SHA} && gh pr view 9 --json state", "x", False),
+    (f"gh pr merge --squash --match-head-commit {A_SHA} -- 9", "x", False),
+    ("gh pr merge 9 --squash --match-head-commit abc123", "x", True),
+    ("gh pr merge 9 --repo o/r --squash --match-head-commit abc123 2>&1 | tail -2", "x", True),
+    ("gh pr merge 9 --merge --body=--squash --match-head-commit abc", "x", True),
+    (f"gh pr merge 9 --merge --body=--squash --match-head-commit {A_SHA}", "x", True),
+    ("gh pr merge 9 --squash --subject=--match-head-commit", "x", True),
+    (f"gh pr merge 9 --squash --subject=--match-head-commit={A_SHA}", "x", True),
+    ("gh pr merge 9 --squash --match-head-commit \"$HEAD\"", "x", True),
+    ("gh pr merge 9 --squash --match-head-commit=${HEAD}", "x", True),
+    ("gh pr merge 9 --squash --match-head-commit \"$(git rev-parse HEAD)\"", "x", True),
+    ("gh pr merge 9 --squash --match-head-commit", "x", True),
+    ("gh pr merge 9 --squash --match-head-commit=", "x", True),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA}0", "x", True),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA[:-1]}g", "x", True),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA} --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA} --match-head-commit=abc123", "x", True),
+    (f"gh pr merge 9 --squash --match-head-commit --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --body --squash --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -b --squash --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -b-s --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --body-file --squash --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -F -s --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --subject --squash --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -t -s --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --author-email --squash --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -A -s --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --repo --squash --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -R -s --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --squash -t --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA} --merge", "x", True),
+    (f"gh pr merge 9 --squash --rebase --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -s -m --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -sr --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --squash --auto --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --squash=true --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 -s=true --match-head-commit {A_SHA}", "x", True),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA} --no-such-option", "x", True),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA} -x", "x", True),
+    (f"gh pr merge 9 -- --squash --match-head-commit {A_SHA}", "x", True),
+    (f"git fetch && gh pr merge 9 --merge --body=--squash --match-head-commit {A_SHA} | tail -2", "x", True),
+    ("S=/scratch; gh pr merge 9 --squash --match-head-commit $HEAD; echo done", "x", True),
+    ("gh pr merge 9 --squash --admin --match-head-commit abc123", "x", True),
+    ("gh pr merge 9 --repo o/r --squash --admin --match-head-commit abc123 2>&1 | tail -2", "x", True),
+    ("gh pr merge 9 --admin --squash --match-head-commit=abc123", "x", True),
     ("gh pr merge 9 --squash --admin", "x", True),
     ("gh pr merge 9 --merge --match-head-commit abc123", "x", True),
+    (f"gh pr merge 9 --merge --match-head-commit {A_SHA}", "x", True),
     ("gh pr view 9 --json state", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA}", "x", False),
+    (f"gh api --method PUT /repos/o/r/pulls/9/merge -f sha={A_SHA} -f merge_method=squash 2>&1 | tail -3", "x", False),
+    (f"gh api -X PUT \"repos/o/r/pulls/9/merge\" -f merge_method=\"squash\" -f sha=\"{A_SHA}\"", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f 'sha={A_SHA}'", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA.upper()}", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA} -f commit_title='chore: x (#9)'", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f commit_title=x -f merge_method=squash -f commit_message='a b' -f sha={A_SHA}", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge --field merge_method=squash --field sha={A_SHA}", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge --raw-field merge_method=squash --raw-field sha={A_SHA}", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -F merge_method=squash -F sha={A_SHA}", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge --field=merge_method=squash --raw-field=sha={A_SHA}", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -fmerge_method=squash -F=sha={A_SHA}", "x", False),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -if merge_method=squash -i -f sha={A_SHA} --silent", "x", False),
+    (f"gh api -X PUT -H 'Accept: x' -q .sha repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA}", "x", False),
+    (f"cd /scratch/wt && gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA} && gh pr view 9", "x", False),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=abc123", "x", True),
+    ("gh api --method PUT /repos/o/r/pulls/9/merge -f sha=abc123 -f merge_method=squash 2>&1 | tail -3", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=abc123 -f commit_title='chore: x (#9)'", "x", True),
+    ("gh api -X PUT \"repos/o/r/pulls/9/merge\" -f merge_method=\"squash\" -f sha=\"$HEAD\"", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=${HEAD}", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=\"$(git rev-parse HEAD)\"", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA}0", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA[:-1]}g", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f commit_title=sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f sha={A_SHA} -f commit_message=merge_method=squash", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA} -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA} -f sha[]={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f merge_method=squash -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=SQUASH -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -F sha=@head.txt", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -H -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash --header -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash --raw-field -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -- -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA} -h", "x", True),
+    (f"gh api -X PUT 'repos/o/r/pulls/9/merge?merge_method=squash&sha={A_SHA}'", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA} --input merge.json", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA} --input=-", "x", True),
+    (f"git fetch && gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f commit_title=sha={A_SHA} | tail -3", "x", True),
+    (f"S=/scratch; gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha=$HEAD; echo done", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f sha={A_SHA}", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge -f sha=abc123", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=merge -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=rebase -f merge_method=squash -f sha={A_SHA}", "x", True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f head_sha={A_SHA}", "x", True),
+    ("gh api -X PUT repos/o/r/pulls/9/merge", "x", True),
+    ("gh api -XPUT https://api.github.com/repos/o/r/pulls/9/merge --input merge.json", "x", True),
+    (f"gh api repos/o/r/pulls/9/merge -f sha={A_SHA}", "x", True),
+    ("gh api repos/o/r/pulls/9/merge", "x", False),
+    ("gh api -X PUT repos/o/r/pulls/9/update-branch", "x", False),
+    ("gh api repos/o/r/pulls/9/reviews", "x", False),
     ("gh pr comment 9 --body \"$(cat <<EOF\nI ran cargo test\nEOF\n)\"", "x", False),
     ("gh api repos/o/r/rulesets", "x", False),
     ("gh api -X DELETE repos/o/r/rulesets/7", "x", True),
@@ -476,6 +735,11 @@ CASES = [
     ("gh pr comment 9 --body-file review.md", "x", True, True),
     ("gh pr create --base main --head feat/x --title t --body-file b.md", "x", True, True),
     ("gh api -X POST repos/o/r/issues/1/comments -f body=x", "x", True, True),
+    (f"gh pr merge 9 --squash --match-head-commit {A_SHA}", "x", True, True),
+    (f"gh pr merge 9 -s --match-head-commit={A_SHA}", "x", True, True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge -f merge_method=squash -f sha={A_SHA}", "x", True, True),
+    (f"gh api -X PUT repos/o/r/pulls/9/merge --field merge_method=squash --field sha={A_SHA}", "x", True, True),
+    ("gh api repos/o/r/pulls/9/merge", "x", False, True),
     ("gh pr view 9 --json headRefOid", "x", False, True),
     ("gh pr checks 9", "x", False, True),
     ("gh pr diff 9", "x", False, True),
