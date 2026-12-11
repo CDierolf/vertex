@@ -12,11 +12,13 @@ A † marks a statement about a platform, format or ABI from the author's knowle
 
 ## 1. Measurement: where the compiler assumes Linux or x86-64 today
 
-Method: every non-test source under `compiler/` and `tools/cli/src/`, the gates of the tests that execute programs, the specification and the accepted decisions were read, then searched for OS, CPU, format and host words. Revision `5f8702b`.
+Method: every non-test source under `compiler/` and `tools/cli/src/`, the gates of the tests that execute programs, the specification and the decisions were read, then searched for OS, CPU, format and host words. Revision `5f8702b`.
 
 Axes: **CPU**, the instruction set. **ABI**, calling convention and data layout. **FMT**, the executable format. **OS**, the system interface of the *target*. **HOST**, the operating system the compiler itself runs on; a target never depends on it. **EVID**, where tests run.
 
-### 1a. Specification and accepted decisions
+### 1a. Specification and decisions
+
+Every record here is accepted except ADR-0001 (S16), which is still Proposed (the RFC, Owner decision 9).
 
 | # | Where | What it assumes | Axis |
 | --- | --- | --- | --- |
@@ -35,7 +37,7 @@ Axes: **CPU**, the instruction set. **ABI**, calling convention and data layout.
 | S13 | ADR-0008 l.18–27 | The nesting limit's stack margin was measured on an x86-64 host with a 2 MiB thread default | HOST |
 | S14 | ADR-0011 X3 (l.737), X4 | SIGXFSZ is ignored by the command only on Linux x86-64; elsewhere the call does nothing | HOST |
 | S15 | ADR-0012 (W1–W3; "Where `/dev/null` cannot be opened", l.157) | Descriptors 0–2, `/dev/null`, and the Rust runtime's behaviour before `main` on Unix | HOST |
-| S16 | ADR-0001 l.3 (Proposed) | Direct x86-64 and ELF output on Linux, with no external tool | CPU, FMT, OS |
+| S16 | ADR-0001 l.3 (Proposed, not accepted) | Direct x86-64 and ELF output on Linux, with no external tool | CPU, FMT, OS |
 
 ### 1b. Architecture and project documents
 
@@ -112,7 +114,7 @@ The lexer, the AST, the checker, `types`, lowering (`compiler/ir/lower/`), the v
 
 | Component | Assumptions | Of which HOST only |
 | --- | --- | --- |
-| Specification and accepted decisions | 16 (S1–S16), one a gap (S11) | 7 (S5, S7–S9, S13–S15); S2 and S6 in part |
+| Specification and decisions | 16 (S1–S16), one a gap (S11), one a Proposed record (S16) | 7 (S5, S7–S9, S13–S15); S2 and S6 in part |
 | Architecture and project documents | 5 | 0 |
 | Front end | 2 | 2 |
 | IR and lowering | 0 (one note, I1) | 0 |
@@ -154,9 +156,9 @@ Each boundary is an interface a later task implements against: what crosses it, 
 
 **B1. Front end to IR.** *Crosses:* the checked program. A target fact crosses only when the language has a construct whose meaning depends on one (v0.1 has none), and then as an explicit value, not a global. *Never:* the OS, the CPU or the host. Diagnostics do not depend on the target, except a diagnostic that a capability is missing, which names the target (section 4).
 
-**B2. Verified IR to every backend.** *Crosses:* functions, blocks, slots, typed values and operations with portable meaning, traps as meaning, and, later, named runtime operations with portable meaning (exit, trap, allocation and so on). *Never:* registers, system calls, signals, descriptors, addresses, sections, calling conventions or page sizes. An IR construct whose meaning differs by target is an IR defect, unless its type names the target fact it depends on.
+**B2. Verified IR to every backend.** *Crosses:* functions, blocks, slots, typed values and operations with portable meaning, traps as meaning, and, later, named runtime operations with portable meaning (exit, trap, allocation and so on). Runtime routines may themselves be IR; what they ask of the platform is a platform-call operation of B4. *Never:* registers, system calls, signals, descriptors, addresses, sections, calling conventions or page sizes. An IR construct whose meaning differs by target is an IR defect, unless its type names the target fact it depends on.
 
-**B3. ABI layer to CPU backend.** *Crosses:* a calling-convention description. It gives where each argument and result goes, by class; stack alignment at a call; the size and alignment of a stack-argument slot; the callee-saved, caller-saved and reserved registers; the red zone; whether a frame pointer is required; shadow space; and, for the foreign-function interface, the size and alignment of C's scalar types. *Never:* encodings, system calls or file-format fields. There are two conventions: the *Vertex internal convention*, between Vertex functions, and the *platform C convention*, at a foreign call, an exported library function and the process entry. The first equals the second on every target until VTX-012 or VTX-013 accepts a reason to differ (stack maps, tail calls, actor suspension). That keeps today's bytes, debuggers and profilers working.
+**B3. ABI layer to CPU backend.** *Crosses:* a calling-convention description. It gives where each argument and result goes, by class; stack alignment at a call; the size and alignment of a stack-argument slot; the callee-saved, caller-saved and reserved registers; the red zone; whether a frame pointer is required; shadow space; and, for the foreign-function interface, the size and alignment of C's scalar types. *Never:* encodings, system calls or file-format fields. There are two conventions: the *Vertex internal convention*, between Vertex functions, and the *platform C convention*, at a foreign call, an exported library function and the process entry. The first is the second applied to the signature as VTX-012's RFC-0002 ("ABI") lowers it: an aggregate passed by address, an aggregate result through a hidden address. So the two are equal on every target until VTX-012 or VTX-013 accepts a reason to differ (stack maps, tail calls, actor suspension). That keeps today's bytes, debuggers and profilers working. At a foreign call, an exported function or the process entry, an aggregate crosses only as a type declared C-compatible, with the C layout; the FFI task defines which types those are.
 
 **B4. OS layer to CPU backend.** *Crosses:* for each runtime operation, a *platform call*. On Linux this is `Syscall { number, arguments }`. On every other OS it is `Import { library, symbol, arguments }`. It also carries the process-start contract (where the stack and the arguments are, and what alignment holds at entry) and the constant data the routines need. The CPU backend encodes the mechanism: the `syscall` instruction with its (CPU, OS) register convention, or a call through an import slot. *Never:* instruction bytes, or observable meaning such as status 70, which stays in the specification (C5 moves to a portable runtime description). The OS is not the kernel: Android runs on Linux but is its own OS layer (bionic, the NDK's public libraries†).
 
@@ -177,13 +179,13 @@ Each boundary is an interface a later task implements against: what crosses it, 
 
 1. A program behaves the same on every supported target: its results, traps, exit status and the bytes it writes. The exceptions are a closed list of target-dependent behaviours, each named in the specification: the stack depth at which exhaustion happens, memory and resource limits, and the capabilities a target lacks.
 2. A capability a target lacks is refused at compile time when the program uses it, naming the target, or, where that cannot be known, is an explicit runtime error. It is never emulated in silence. Which of the two applies is VTX-013's decision.
-3. Language types have the same size, range and meaning everywhere: `i64` is 64 bits on `wasm32` too. A type whose width is a target fact (a pointer or an index) would be a distinct named type (VTX-012).
+3. Language types have the same range and meaning everywhere: `i64` holds 64-bit values on `wasm32` too. Their size, alignment and layout in memory are the compiler's, per target, and not observable (VTX-012's RFC-0002, A6), except for a type declared C-compatible at an FFI or library boundary, which has the target's C layout. A type whose range is a target fact (a pointer, say) would be a distinct named type; v0.2 has none, since lengths and indices are `i64`.
 4. Every candidate target is little-endian†. Big-endian targets are declined until there is demand, so a byte-level view the language later offers is little-endian.
 5. Mechanism is not semantics. The specification states the observable behaviour. When a second target is proposed, today's text of T1 and T4 (S1, S3) becomes a Linux annex, word for word. An exit status is the result modulo 256 on every target that has process statuses (Windows: the code masks it before `ExitProcess`†).
 
 ## 5. What each layer owes for a target
 
-**CPU backend.** A proven bound on code size per byte of source and on frame size, as ADR-0009 gives for x86-64 (Z4). Branch relaxation where its ranges are short. Stack probes (C11) before the first target that needs them, and on every target before a heap exists (ADR-0005 l.77 leaves the stack check to VTX-013). A CPU feature baseline that is named in the target and never detected on the host. A frame description for each function.
+**CPU backend.** A proven bound on code size per byte of source and on frame size, as ADR-0009 gives for x86-64 (Z4). Branch relaxation where its ranges are short. Stack probes (C11) before the first target that needs them, and on every target before a heap exists: v0.2's step 3, before its heap step (VTX-012's RFC-0003). Stack-overflow detection, which would make exhaustion a trap, stays VTX-013's (ADR-0005 l.77). A CPU feature baseline that is named in the target and never detected on the host. A frame description for each function.
 
 **ABI layer.** One convention table for each of System V AMD64, Win64, AAPCS64 (Linux, and Android with its reserved x18†), Apple ARM64 (stack arguments packed, variadic arguments on the stack, x18 reserved, a frame-pointer chain required†) and Windows ARM64. Thunks that normalise at a C boundary. For example, Vertex reads a `Bool` as all 64 bits (`x86_64/mod.rs` l.31–32), while a C caller defines only the low 8 bits of a `bool` argument†. So an exported function taking a `Bool` needs a thunk.
 
@@ -199,7 +201,7 @@ Each boundary is an interface a later task implements against: what crosses it, 
 | WASI | `fd_write`, `proc_exit` imports | |
 | Browser | the Vertex host bridge | No process status. The bridge reports the result |
 
-"No libc" is a property of the Linux layer, not a project principle. `PROJECT.md` l.8 asks for no mandatory assembler, linker or LLVM, and a writer that emits import tables for the platform's system library needs none of them.
+"No libc" is a property of the Linux layer, not a project principle. `PROJECT.md` l.8 asks for no mandatory assembler, linker or LLVM for v0.1's output (extending it to v0.x is the RFC's Owner decision 7), and a writer that emits import tables for the platform's system library needs none of them.
 
 **Format writer.** For each format, the floor below which output is never made:
 
@@ -214,4 +216,4 @@ Control-flow integrity marks (CET on x86-64, BTI and PAC on ARM64, Control Flow 
 
 ## 6. Host and target
 
-The host assumptions (S5–S9, S13–S15, F1, K2–K9) limit where the compiler runs, not what it emits. The command builds only on Unix hosts (K3, K9). A non-Unix host would need specification text for O3, C8, C9 and §6.2's paths, and is not proposed. Cross-compiling from Linux x86-64 needs nothing from the host except, for Apple targets, the platform's signing tool†.
+The host assumptions (S5–S9, S13–S15, F1, K2–K9) limit where the compiler runs, not what it emits. The command builds only on Unix hosts (K3, K9). A non-Unix host would need specification text for O3, C8, C9 and §6.2's paths, and is not proposed. Cross-compiling from Linux x86-64 needs nothing from the host except, for Apple targets, the platform's signing tool†, which needs a macOS host (the RFC's Owner decision 8).
