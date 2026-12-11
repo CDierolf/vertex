@@ -22,8 +22,8 @@ A merge cannot be taken back quietly. Every line below is checked now, against G
 ```
 gh api -X PUT repos/CDierolf/vertex/pulls/<n>/merge -f merge_method=squash -f sha=<the head SHA from line 3>
 ```
-The SHA is the pull request's head as line 3 established it, the one the review of line 9 approved. That GitHub refuses the call when the head is no longer that commit is its documentation, not something tried here.
-No bypass, ever: neither bot has one, and `--admin` is gone. Observed on 2026-12-11 with pull request #87, and not explained: `gh pr merge <n> --squash --match-head-commit <SHA>` refused while GitHub's GraphQL field `mergeStateStatus` read `BLOCKED`, and GitHub then accepted the call above for the same head with no bypass. Why GitHub reports `BLOCKED` is not established. The command guard refuses a merge by either command without squash and the head SHA, and any merge with `--admin`.
+The SHA is the pull request's head as line 3 established it, the one the review of line 9 approved, written out in full: the guard refuses a short SHA or a variable. That GitHub refuses the call when the head is no longer that commit is its documentation, not something tried here.
+No bypass, ever: neither bot has one, and `--admin` is gone. Observed on 2026-12-11 with pull request #87, and not explained: `gh pr merge <n> --squash --match-head-commit <SHA>` refused while GitHub's GraphQL field `mergeStateStatus` read `BLOCKED`, and GitHub then accepted the call above for the same head with no bypass. Why GitHub reports `BLOCKED` is not established. The command guard reads the options and fields a merge command actually gives, and refuses one by either command without squash and one full SHA, and any merge with `--admin` or `--auto`. It does not recognise a merge through GraphQL, another program, or `gh` under another name, and it cannot know that the SHA is the reviewed head: that is line 3.
 
 ## Afterwards
 - `gh pr view <n> --json state,mergeCommit`: say "merged" only after reading `MERGED` there, and give the merge commit.
