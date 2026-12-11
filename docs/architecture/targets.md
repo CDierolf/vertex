@@ -8,17 +8,17 @@ Keep the front end, the IR and lowering target-free, as they already are, and pu
 
 The reason is the measurement in section 1. The front end, the IR and lowering assume nothing about the target (the front end's two entries concern the host). The coupling sits in four places: the trap and start routines (`compiler/codegen/x86_64/generate/runtime.rs`, 109 lines), the frame's calling convention (`frame.rs`), the ELF writer (`compiler/codegen/elf/mod.rs`), and `elf::executable`, which calls the x86-64 generator itself. Splitting them now is cheap. Every code-generation feature v0.2 adds (a heap, aggregates, runtime calls) would otherwise be written into the coupled form and split later at a higher price. Against `PILLARS.md`: security and correctness come first, and the layers make each platform's protections and system interface the obligation of one named layer, not a side effect of the code generator; a boundary inside the compiler costs no run time. The explicit target makes cross-compilation the normal case.
 
-A † marks a statement about a platform, format or ABI from the author's knowledge, not checked in this repository; the task that relies on one checks it.
+A † marks a statement about a platform, format or ABI from the author's knowledge, not checked in this repository; the task that relies on one checks it. A bare section sign (§4) refers to the document it stands in; the specification's sections are always written with its name (spec §5.2), and so are this document's in the RFC, which has no numbered sections (`targets.md` §4).
 
 ## 1. Measurement: where the compiler assumes Linux or x86-64 today
 
-Method: every non-test source under `compiler/` and `tools/cli/src/`, the gates of the tests that execute programs, the specification and the decisions were read, then searched for OS, CPU, format and host words. Revision `5f8702b`.
+Method: every non-test source under `compiler/` and `tools/cli/src/`, the gates of the tests that execute programs, the specification and the decisions were read, then searched for OS, CPU, format and host words. Revision `5f8702b`. The second revision added S17, C12, K10 and H2, checked at `fb54c5c`, whose code and decisions are those of `5f8702b`.
 
 Axes: **CPU**, the instruction set. **ABI**, calling convention and data layout. **FMT**, the executable format. **OS**, the system interface of the *target*. **HOST**, the operating system the compiler itself runs on; a target never depends on it. **EVID**, where tests run.
 
 ### 1a. Specification and decisions
 
-Every record here is accepted except ADR-0001 (S16), which is still Proposed (the RFC, Owner decision 9).
+Every record cited here is accepted, with two exceptions: ADR-0001 (S16) is still Proposed (the RFC, Owner decision 9), and of ADR-0012, which S15 cites, only W1 is accepted: W2 is Proposed and W3 is "not an answer" (ADR-0012 l.4–5).
 
 | # | Where | What it assumes | Axis |
 | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ Every record here is accepted except ADR-0001 (S16), which is still Proposed (th
 | S14 | ADR-0011 X3 (l.737), X4 | SIGXFSZ is ignored by the command only on Linux x86-64; elsewhere the call does nothing | HOST |
 | S15 | ADR-0012 (W1–W3; "Where `/dev/null` cannot be opened", l.157) | Descriptors 0–2, `/dev/null`, and the Rust runtime's behaviour before `main` on Unix | HOST |
 | S16 | ADR-0001 l.3 (Proposed, not accepted) | Direct x86-64 and ELF output on Linux, with no external tool | CPU, FMT, OS |
+| S17 | ADR-0005 l.35 | "No libc and no external runtime in the generated program." Written for v0.1's one target; every OS layer but Linux's goes through the platform's system library (section 5), so the first target on another OS needs it scoped or amended: the RFC, Owner decision 7 | OS |
 
 ### 1b. Architecture and project documents
 
@@ -53,7 +54,7 @@ Every record here is accepted except ADR-0001 (S16), which is still Proposed (th
 
 | # | Where | What it assumes | Axis |
 | --- | --- | --- | --- |
-| F1 | `compiler/diagnostics/mod.rs` l.198–204 | `escape_path` escapes `as_encoded_bytes()`. On Linux these are the path's bytes. On Windows they would be WTF-8†, and §6.2's read-back rule would not give back the operating system's path | HOST |
+| F1 | `compiler/diagnostics/mod.rs` l.198–204 | `escape_path` escapes `as_encoded_bytes()`. On Linux these are the path's bytes. On Windows they would be WTF-8†, and spec §6.2's read-back rule would not give back the operating system's path | HOST |
 | F2 | `compiler/parser/mod.rs` l.49–55 | The stack cost per nesting level was measured on x86-64 (S13) | HOST |
 | I1 | `compiler/ir/mod.rs` l.27–28 | "A value is 64 bits wide", a `Bool` 0 or 1: a portable representation fixed in the shared IR, listed because a Wasm backend may prefer `i32` for `Bool` | none |
 
@@ -67,13 +68,14 @@ The lexer, the AST, the checker, `types`, lowering (`compiler/ir/lower/`), the v
 | C2 | `x86_64/mod.rs` l.16–18; `generate/runtime.rs` l.29–40 | The start code (`and rsp, -16`, call of `main`, `exit_group` through `syscall`) is emitted by the CPU backend | OS in CPU |
 | C3 | `generate/runtime.rs` l.8–11 | Linux x86-64 system call numbers 1, 14, 231 | OS |
 | C4 | `generate/runtime.rs` l.13–18 | `SIG_BLOCK` 0, an 8-byte kernel signal set, SIGPIPE as bit 12 | OS |
-| C5 | `generate/runtime.rs` l.20–25 | Descriptor 2, status 70 and the two messages. These are language constants of §5.2, kept in the CPU backend | wrong layer |
+| C5 | `generate/runtime.rs` l.20–25 | Descriptor 2, status 70 and the two messages. These are language constants of spec §5.2, kept in the CPU backend | wrong layer |
 | C6 | `generate/runtime.rs` l.52–84; `x86_64/mod.rs` l.265–268 | The Linux x86-64 system-call convention: number in RAX, arguments in RDI, RSI, RDX, R10; RCX and R11 clobbered | OS × CPU |
 | C7 | `x86_64/mod.rs` l.24–27; `generate/runtime.rs` l.93–102 | The messages and the signal set are placed among the instructions, in the one read-and-execute segment. The CPU backend decides the section layout | FMT |
 | C8 | `x86_64/mod.rs` l.35–47; `frame.rs` l.20–25; `generate/function.rs` l.182–208 | System V AMD64 for calls from Vertex to Vertex: argument registers, stack arguments at RBP+16, which registers are preserved | ABI |
 | C9 | `frame.rs` l.16–18; `generate/mod.rs` l.35–50 | Frame and code limits from 32-bit fields. Correctly placed in the CPU backend; listed for S12 | CPU |
 | C10 | `generate/mod.rs` l.20–33 | `Code` is one buffer, an entry offset and function offsets: no sections, symbols, relocations or frame descriptions | FMT boundary |
 | C11 | `generate/function.rs` l.35–39; `frame.rs` l.16–18 | `sub rsp, <frame>` for frames up to 2,147,483,632 bytes with no stack probe. Windows needs probes past one page†. On any OS, a frame larger than the guard region can step past it (stack clash†) | OS |
+| C12 | `x86_64/mod.rs` l.391 | A test compiled only where the host's pointers are 64 bits (`cfg(target_pointer_width = "64")`): a gate on the compiler's tests, not on its output | HOST |
 
 ### 1e. ELF writer (`compiler/codegen/elf/mod.rs`)
 
@@ -103,26 +105,28 @@ The lexer, the AST, the checker, `types`, lowering (`compiler/ir/lower/`), the v
 | K7 | `src/report.rs` l.10, l.22, l.105 | `AsFd`, descriptor 1 duplicated, `EBADF` reported as success by the standard library | HOST |
 | K8 | `src/lib.rs` l.69–73, l.110–115 | A 16 MiB worker stack. The API is portable; the size comes from x86-64 measurements | HOST |
 | K9 | `tests/common/mod.rs` l.15–17, l.255 | Unix sockets, `ExitStatusExt`, `/bin/sh`. All 17 test files of the command compile this module | HOST, EVID |
+| K10 | `tests/file_size_limit.rs` l.60, l.556; `tests/same_file.rs` l.109; `tests/not_regular.rs` l.163, l.240; `src/output/tests.rs` l.209 | Linux's `/proc` (`/proc/thread-self/status`, `/proc/<pid>/status`, `/proc/self/fd/<n>`): these tests run on Linux only, not on any Unix as K9 alone would suggest | HOST, EVID |
 
-### 1g. Continuous integration
+### 1g. Continuous integration and the orchestration scripts
 
 | # | Where | What it assumes | Axis |
 | --- | --- | --- | --- |
 | H1 | `.github/workflows/ci.yml` l.37, l.68 | `ubuntu-24.04` runners only. Their x86-64 architecture is from GitHub's labelling† | EVID |
+| H2 | `orchestration/capped` l.36, l.40 | `timeout --kill-after`, from GNU coreutils, and `systemd-run` when present; macOS ships neither by default† | HOST |
 
 ### Count by component
 
 | Component | Assumptions | Of which HOST only |
 | --- | --- | --- |
-| Specification and decisions | 16 (S1–S16), one a gap (S11), one a Proposed record (S16) | 7 (S5, S7–S9, S13–S15); S2 and S6 in part |
+| Specification and decisions | 17 (S1–S17), one a gap (S11), one a Proposed record (S16) | 7 (S5, S7–S9, S13–S15); S2 and S6 in part |
 | Architecture and project documents | 5 | 0 |
 | Front end | 2 | 2 |
 | IR and lowering | 0 (one note, I1) | 0 |
-| Code generator | 11 | 0 |
+| Code generator | 12 | 1 (C12) |
 | ELF writer | 10 | 0 |
-| Command | 9 | 8 (K2–K9; K1 is the missing target) |
-| CI | 1 | 0 |
-| Total | 54 | 17 |
+| Command | 10 | 9 (K2–K10; K1 is the missing target) |
+| CI and orchestration scripts | 2 | 1 (H2) |
+| Total | 58 | 20 |
 
 ### Already portable, and worth keeping
 
@@ -152,32 +156,32 @@ source -> front end -> checked program -> lowering -> IR -> verifier -> Verified
 
 Each boundary is an interface a later task implements against: what crosses it, and what must never cross it. The names are descriptive, not module names.
 
-**B0. Target.** A `Target` value is chosen by the command and passed down explicitly. It is never read from the host: no `cfg!(target_os)` or `cfg!(target_arch)` in the compiler library decides anything about output. It holds the CPU and its feature baseline, the ABI, the OS, the format, the environment (device, simulator, browser, WASI) and the output kind. From these follow its facts: pointer width, byte order, page and segment alignment, stack alignment. The list of targets is closed. An unknown name is refused, never guessed (section 3).
+**B0. Target.** A `Target` value is chosen by the command and passed down explicitly. It is never read from the host: no `cfg!(target_os)` or `cfg!(target_arch)` in the compiler library decides anything about output. It holds the CPU and its feature baseline, the ABI, the OS with its minimum version and, where the platform has one, the SDK version, the format, the environment (device, simulator, browser, WASI) and the output kind. From these follow its facts: pointer width, byte order, page and segment alignment, stack alignment, the main thread's stack size, and whether the stack has a guard region and how large. The OS layer reads the minimum version to choose what it may import (Android's API level decides which bionic symbols exist†), and the format writer records it where the format has a field (Mach-O's build-version command carries minimum OS and SDK†). The list of targets is closed. An unknown name is refused, never guessed (section 3).
 
-**B1. Front end to IR.** *Crosses:* the checked program. A target fact crosses only when the language has a construct whose meaning depends on one (v0.1 has none), and then as an explicit value, not a global. *Never:* the OS, the CPU or the host. Diagnostics do not depend on the target, except a diagnostic that a capability is missing, which names the target (section 4).
+**B1. Front end to IR.** *Crosses:* the checked program. A target fact crosses only when the language has a construct whose meaning depends on one (v0.1 has none), and then as an explicit value, not a global. *Never:* the OS, the CPU or the host. Diagnostics do not depend on the target, except a diagnostic that a capability is missing, which names the target (section 4). So `check` takes the target as `build` does, with the same default, and spec O7 (the same diagnostics and status 1 from both) holds for each target; the kind of that diagnostic joins spec §6.2's closed list (O8). Both are specification text for the change that adds the option (the RFC).
 
-**B2. Verified IR to every backend.** *Crosses:* functions, blocks, slots, typed values and operations with portable meaning, traps as meaning, and, later, named runtime operations with portable meaning (exit, trap, allocation and so on). Runtime routines may themselves be IR; what they ask of the platform is a platform-call operation of B4. *Never:* registers, system calls, signals, descriptors, addresses, sections, calling conventions or page sizes. An IR construct whose meaning differs by target is an IR defect, unless its type names the target fact it depends on.
+**B2. Verified IR to every backend.** *Crosses:* functions, blocks, slots, typed values and operations with portable meaning, traps as meaning, and, later, named runtime operations with portable meaning (exit, trap, allocation and so on). Runtime routines may themselves be IR; what they ask of the platform is a platform-call operation of B4. *Never:* registers, system calls, signals, descriptors, addresses, sections, calling conventions or page sizes. "Addresses" here means addresses as numbers: a fixed or computed numeric address, a load address, or an integer turned into a pointer or back. Typed pointers, whose type names the target's pointer width, and loads and stores through them are not excluded; VTX-012's step 4 adds them to the IR under its ownership rule. An IR construct whose meaning differs by target is an IR defect, unless its type names the target fact it depends on.
 
 **B3. ABI layer to CPU backend.** *Crosses:* a calling-convention description. It gives where each argument and result goes, by class; stack alignment at a call; the size and alignment of a stack-argument slot; the callee-saved, caller-saved and reserved registers; the red zone; whether a frame pointer is required; shadow space; and, for the foreign-function interface, the size and alignment of C's scalar types. *Never:* encodings, system calls or file-format fields. There are two conventions: the *Vertex internal convention*, between Vertex functions, and the *platform C convention*, at a foreign call, an exported library function and the process entry. The first is the second applied to the signature as VTX-012's RFC-0002 ("ABI") lowers it: an aggregate passed by address, an aggregate result through a hidden address. So the two are equal on every target until VTX-012 or VTX-013 accepts a reason to differ (stack maps, tail calls, actor suspension). That keeps today's bytes, debuggers and profilers working. At a foreign call, an exported function or the process entry, an aggregate crosses only as a type declared C-compatible, with the C layout; the FFI task defines which types those are.
 
-**B4. OS layer to CPU backend.** *Crosses:* for each runtime operation, a *platform call*. On Linux this is `Syscall { number, arguments }`. On every other OS it is `Import { library, symbol, arguments }`. It also carries the process-start contract (where the stack and the arguments are, and what alignment holds at entry) and the constant data the routines need. The CPU backend encodes the mechanism: the `syscall` instruction with its (CPU, OS) register convention, or a call through an import slot. *Never:* instruction bytes, or observable meaning such as status 70, which stays in the specification (C5 moves to a portable runtime description). The OS is not the kernel: Android runs on Linux but is its own OS layer (bionic, the NDK's public libraries†).
+**B4. OS layer to CPU backend.** *Crosses:* for each runtime operation, a *platform call*. On Linux this is `Syscall { number, arguments }`. On every other OS it is `Import { library, symbol, arguments }`. It also carries the process-start contract (where the stack and the arguments are, what alignment holds at entry, the stack's size and guard region), how thread-local storage is reached (an `fs`-relative access on Linux x86-64, the TEB on Windows, Apple's thread-local descriptors†; needed from VTX-013's threads on), and the constant data the routines need. The CPU backend encodes the mechanism: the `syscall` instruction with its (CPU, OS) register convention, or a call through an import slot. *Never:* instruction bytes, or observable meaning such as status 70, which stays in the specification (C5 moves to a portable runtime description). The OS is not the kernel: Android runs on Linux but is its own OS layer (bionic, the NDK's public libraries†).
 
 **B5. CPU backend to format writer.** *Crosses:* object code. That is sections by kind (text, read-only data, and later data, zero-filled, thread-local and runtime metadata); symbols (local or global, function or data, size); relocations of neutral kinds (PC-relative 32, absolute 64, AArch64 call 26, page 21 and low 12†, import slot); the entry symbol; the imports wanted; per function, a frame description (canonical frame address rules, saved registers, end of prologue); and line rows from the lowering's `SourceMap`. *Never:* file offsets, virtual addresses, header fields, page size, OS ABI flags or signatures. The CPU backend resolves branches inside one section itself, including relaxing a branch that is out of range (AArch64 conditional branches reach ±1 MiB and calls ±128 MiB†, and Z4 requires every valid program to build).
 
 **B6. Format writer to command.** *Crosses:* the artifact's bytes and kind (executable, shared library, static library or object), and what the platform still requires (a signature, a package). The writer touches no file. *Never:* the command edits no bytes, and the writer neither signs nor packages. A required signature or package is made by the platform's tool, or an accepted in-repository implementation, and never left out.
 
-**B7. Wasm backend.** It consumes B2 directly, beside the CPU backends, not through B5. Its host interface plays the part of B4: WASI imports, or a Vertex host bridge in a browser. Browser, WASI and native are different OS layers with different capability tables. The IR stays a control-flow graph that the Wasm backend restructures. Lowering makes only reducible graphs today (`if`, `while`); whether the verifier should require it is the Wasm task's question.
+**B7. Wasm backend.** It consumes B2 directly, beside the CPU backends, not through B5. *Never:* machine registers, system calls, a platform ABI table (B3) or object code (B5). Its host interface plays the part of B4: WASI imports, or a Vertex host bridge in a browser. Browser, WASI and native are different OS layers with different capability tables. The IR stays a control-flow graph that the Wasm backend restructures. Lowering makes only reducible graphs today (`if`, `while`); whether the verifier should require it is the Wasm task's question.
 
 ## 3. Target names and selection
 
 - A target name spells CPU, vendor or OS, and environment in the familiar order (`x86_64-linux`, `aarch64-linux`, `aarch64-apple-ios`, `aarch64-apple-ios-sim`, `x86_64-windows`, `wasm32-wasip1`). The illustrative names in issue #84 are not accepted syntax. The final spelling is decided with the specification change that adds the option (RFC, open question 6).
-- A simulator is a separate target. Its Mach-O build-version platform differs from the device's†, and its evidence counts only for itself. An Android emulator runs the device's ABI. It is the same target, and its evidence is labelled emulated.
+- A simulator is a separate target. Its Mach-O build-version platform differs from the device's†, and its evidence counts only for itself. An Android emulator is not a target: it runs a system image of one Android ABI (arm64-v8a or x86_64†), and its runs count for the target of that ABI under the execution mode the record names: native when an arm64 image runs on ARM64 hardware under a hypervisor (Owner decision 10), emulated when its instructions are translated (the RFC, "Tiers").
 - The default is a constant, `x86_64-linux`, so that `vertex build a.vtx -o a` keeps its v0.1 meaning on every host. The host never chooses.
 - The output depends only on the source, the compiler's revision, the target and the options: never on the host, its environment, the clock or the source's path (debug data that records paths will need a remapping rule).
 
 ## 4. Portable observable semantics
 
-1. A program behaves the same on every supported target: its results, traps, exit status and the bytes it writes. The exceptions are a closed list of target-dependent behaviours, each named in the specification: the stack depth at which exhaustion happens, memory and resource limits, and the capabilities a target lacks.
+1. A program behaves the same on every supported target: its results, traps, exit status and the bytes it writes. The exceptions are a closed list of target-dependent behaviours, each named in the specification: the stack depth at which exhaustion happens, memory and resource limits, and the capabilities a target lacks. How stack exhaustion ends is undefined in v0.1 (ADR-0005 T5); from v0.2's step 3 it stays undefined but never writes outside the stack; detecting it, and making it a trap, is VTX-013's. VTX-012's RFC-0001 says the same.
 2. A capability a target lacks is refused at compile time when the program uses it, naming the target, or, where that cannot be known, is an explicit runtime error. It is never emulated in silence. Which of the two applies is VTX-013's decision.
 3. Language types have the same range and meaning everywhere: `i64` holds 64-bit values on `wasm32` too. Their size, alignment and layout in memory are the compiler's, per target, and not observable (VTX-012's RFC-0002, A6), except for a type declared C-compatible at an FFI or library boundary, which has the target's C layout. A type whose range is a target fact (a pointer, say) would be a distinct named type; v0.2 has none, since lengths and indices are `i64`.
 4. Every candidate target is little-endian†. Big-endian targets are declined until there is demand, so a byte-level view the language later offers is little-endian.
@@ -185,7 +189,7 @@ Each boundary is an interface a later task implements against: what crosses it, 
 
 ## 5. What each layer owes for a target
 
-**CPU backend.** A proven bound on code size per byte of source and on frame size, as ADR-0009 gives for x86-64 (Z4). Branch relaxation where its ranges are short. Stack probes (C11) before the first target that needs them, and on every target before a heap exists: v0.2's step 3, before its heap step (VTX-012's RFC-0003). Stack-overflow detection, which would make exhaustion a trap, stays VTX-013's (ADR-0005 l.77). A CPU feature baseline that is named in the target and never detected on the host. A frame description for each function.
+**CPU backend.** A proven bound on code size per byte of source and on frame size, as ADR-0009 gives for x86-64 (Z4). Branch relaxation where its ranges are short. Stack probes (C11) before the first target that needs them, and on every target with a guard region before a heap exists: v0.2's step 3, before its heap step (VTX-012's RFC-0003). A target with no guard region, such as WebAssembly's stack kept in linear memory†, gets a check of the stack pointer against the stack's limit at each function's entry instead, before a heap exists there too. Stack-overflow detection, which would make exhaustion a trap, stays VTX-013's (ADR-0005 l.77). A CPU feature baseline that is named in the target and never detected on the host. A frame description for each function.
 
 **ABI layer.** One convention table for each of System V AMD64, Win64, AAPCS64 (Linux, and Android with its reserved x18†), Apple ARM64 (stack arguments packed, variadic arguments on the stack, x18 reserved, a frame-pointer chain required†) and Windows ARM64. Thunks that normalise at a C boundary. For example, Vertex reads a `Bool` as all 64 bits (`x86_64/mod.rs` l.31–32), while a C caller defines only the low 8 bits of a `bool` argument†. So an exported function taking a `Bool` needs a thunk.
 
@@ -201,7 +205,7 @@ Each boundary is an interface a later task implements against: what crosses it, 
 | WASI | `fd_write`, `proc_exit` imports | |
 | Browser | the Vertex host bridge | No process status. The bridge reports the result |
 
-"No libc" is a property of the Linux layer, not a project principle. `PROJECT.md` l.8 asks for no mandatory assembler, linker or LLVM for v0.1's output (extending it to v0.x is the RFC's Owner decision 7), and a writer that emits import tables for the platform's system library needs none of them.
+ADR-0005 l.35 asks for "no libc and no external runtime in the generated program" (S17), and `PROJECT.md` l.8 for no mandatory external assembler, linker or LLVM for v0.1's output. Every layer above but Linux's imports the platform's system library, so the first target on another OS needs ADR-0005 l.35 scoped to Linux or amended, by the first row, with that target. Which, and whether `PROJECT.md` l.8 extends to every target of v0.x, is the owner's (the RFC's Owner decision 7). A writer that emits import tables for the system library needs no assembler, linker or LLVM.
 
 **Format writer.** For each format, the floor below which output is never made:
 
@@ -216,4 +220,4 @@ Control-flow integrity marks (CET on x86-64, BTI and PAC on ARM64, Control Flow 
 
 ## 6. Host and target
 
-The host assumptions (S5–S9, S13–S15, F1, K2–K9) limit where the compiler runs, not what it emits. The command builds only on Unix hosts (K3, K9). A non-Unix host would need specification text for O3, C8, C9 and §6.2's paths, and is not proposed. Cross-compiling from Linux x86-64 needs nothing from the host except, for Apple targets, the platform's signing tool†, which needs a macOS host (the RFC's Owner decision 8).
+The host assumptions (S5–S9, S13–S15, F1, F2, C12, K2–K10, H2) limit where the compiler runs, not what it emits. The command builds only on Unix hosts (K3, K9), its tests run only on Linux (K10), and `orchestration/capped` needs GNU `timeout` (H2). A macOS host (the RFC's Owner decision 8) or a second build host on another OS therefore needs those tests made portable or skipped by name first. A non-Unix host would need specification text for O3, C8, C9 and spec §6.2's paths, and is not proposed. Cross-compiling from Linux x86-64 needs nothing from the host except, for Apple targets, the platform's signing tool†, which needs a macOS host (the RFC's Owner decision 8).
