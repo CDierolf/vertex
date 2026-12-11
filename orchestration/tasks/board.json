@@ -388,7 +388,7 @@
       "status": "independent_review",
       "base_sha": "7ed51a8",
       "branch": "docs/VTX-026-adr-0012-proposed",
-      "head_sha": "5172345",
+      "head_sha": "2c9455f",
       "review": null,
       "blocker": null
     },
