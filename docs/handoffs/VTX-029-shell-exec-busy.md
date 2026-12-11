@@ -2,11 +2,11 @@
 
 Task ID: VTX-029
 Primary: Claude (vertex-implementer agent)
-Reviewer: Claude reviewer agent (a same-vendor agent review, not an independent one); not reviewed yet
+Reviewer: Claude reviewer agent (a same-vendor agent review, not an independent one); changes requested at `62b2b98`, to this file only
 Branch: `fix/VTX-029-shell-exec-busy`
 Base SHA: `a3da935` (`main`), and `5732190`, which puts the task on the board
-Head SHA: the fix and its test are `01a0fbe`; the head is the commit that adds this file, named in the report to the coordinator, since this file cannot hold its own SHA
-Status: ready for review
+Head SHA: the fix and its test are `01a0fbe`; the reviewed head was `62b2b98` (`79a1568`, which added this file, and the coordinator's board commit); the head after the review is the commit that amends this file, named in the report to the coordinator, since this file cannot hold its own SHA
+Status: in review; this file amended for R74-1 and R74-2
 
 ## Scope and acceptance criteria
 Board, in short (issue #72): `codegen::elf::end_to_end::traps::a_trap_exits_70_with_standard_error_closed` read status 126 where it expects 70 in CI run 48712244989. The failure is reproduced first, with counts, on the unchanged code, by a stress that goes through the real helper; the helper is changed so that the failure cannot arise on either path; the same stress then shows none; a deliberate reversal of the fix is caught by the stress. No assertion weakened, no test removed or ignored, 126 never accepted in place of the expected status. The handoff says whether any other test of the repository starts a freshly written executable through a shell, `tools/cli/tests/` included, without changing files outside this task's paths. Only tests change.
@@ -42,7 +42,7 @@ All proposed, for the reviewer.
 
 1. **Close the window; do not retry**, as VTX-022 did for the smoke test, with the same lock. The issue's first suggestion.
 2. **The retry in `spawn` goes.** (a) It can no longer fire, by the argument above, and no direct start was refused in 200,000 under the stress, nor in 60 runs of the whole suite, with the retry absent. (b) It never covered the shell's exec, so it made the two paths disagree: a regression of the write was hidden on the direct path and showed only as a rare 126 on the closed one. Under the stress the reversed write (R1 below) was refused at 23,931 of 100,000 direct starts, every one of which the old retry would have waited out in silence. Without the retry the same regression fails loudly on the direct path with `ExecutableFileBusy` in the message. (c) It is VTX-022's rule: nothing is retried, so nothing is hidden. The cost: if a future test of this binary forks outside `forking`, direct starts can fail with ETXTBSY instead of being retried. I consider that the right outcome, since the same break would already make the closed path read 126, the smoke test fail and the SIGPIPE control untrustworthy. A reviewer may prefer to keep it as a second guard.
-3. **What stays in the repository: the deterministic test, not the stress.** The test is fast (0.1 s) and cannot fail with the fix: a write lock is not granted while a read lock is held. Without the fix the write takes microseconds, so 100 ms leaves a wide margin; on a machine slow enough to exceed it, the test would pass when it should fail, never the other way round. It catches the reversal R1 and the near-misses R2 and R4, each 3 of 3 runs. It does not catch R3 (the file closed after the lock is released), which only the stress catches. The stress is left out: it needs 16 extra forking threads and about a minute to be decisive on the closed path, its mount uses `#[path]`, which X3's rules refuse in a committed source, and a shorter in-tree version would carry a power to detect regressions that I have not measured on CI's machines. It is described below with its command, as VTX-022 did.
+3. **What stays in the repository: the deterministic test, not the stress.** The test is fast (0.1 s) and cannot fail with the fix: a write lock is not granted while a read lock is held. Without the fix the write takes microseconds, so 100 ms leaves a wide margin; on a machine slow enough to exceed it, the test would pass when it should fail, never the other way round. It catches the reversal R1 and the near-misses R2 and R4, each 3 of 3 runs. It does not catch R3 (the file closed after the lock is released), which only the stress catches. The stress is left out: it needs 16 extra forking threads and about a minute to be decisive on the closed path, and a shorter in-tree version would carry a power to detect regressions that I have not measured on CI's machines. Committing it would need no `#[path]`: that mount is only how a file kept outside the worktree was run here. The reviewer agent's probe, a plain module file in `end_to_end/`, built and ran (R74-2); it did not run `checks.sh` with the file in place, and neither did I. It is described below with its command, as VTX-022 did.
 
 ## Exact test commands and observed results
 ### The stress (temporary, not committed)
@@ -112,6 +112,12 @@ At the head commit; its result is in the report to the coordinator, since this f
 ## Skipped tests and why
 No committed test reproduces the race itself: without `unsafe` nothing can hold a child between its fork and its exec. The committed test checks the property the fix rests on instead (no write while a start is in progress). The stress is the evidence for the race, kept out of the repository for the reasons in decision 3.
 
+## Second computation
+There is none for this change, and none is owed (`GOVERNANCE.md`, "Review and merge"):
+- **No output of the compiler.** The change computes no result of the compiler and changes none: the bytes `write_executable` writes, the processes `spawn` starts and every assertion are as before. What changes is when the file is written relative to other threads' forks, and that a refused start is no longer retried. Whether a child holds a descriptor at the moment of an exec is a property of the test process, not an output with a meaning in the specification, so there is nothing to compute a second way from the specification. The property itself is checked directly by `no_executable_is_written_while_a_process_starts`, and its effect by the stress.
+- **The status the change guards already has two computations.** What the change protects is that a run's status is the program's and not the shell's. A run's status is compared with a status written by hand in the test (`Run::assert_exits`; 70 for a trap, section 5.2), with the IR's interpreter (`interpreted`, mapped by `expected_of`, in `differential.rs`), or with both (`assert_program`).
+- **A wrong status fails an existing comparison.** The two tests that run with standard error closed, `a_trap_exits_70_with_standard_error_closed` and `without_the_mask_the_same_write_is_killed_by_sigpipe` in `traps.rs`, compare only with the hand-written 70. The same three sources also run with standard error captured through `assert_main`, which compares with the interpreter as well. A shell's 126 fails `assert_exits` against 70, which is how CI run 48712244989 caught it. No test that runs through the shell expects 126, so the defect could cause a false failure, never a false pass.
+
 ## Correctness/security review notes
 - `write_executable` still creates its file with `create_new` and mode 0700 in a fresh 0700 directory, and the directory is still removed when `Scratch` is dropped, a panic included.
 - `forking` and `without_forks` are unchanged; `reader_gone` and the smoke test are unchanged.
@@ -134,7 +140,11 @@ Read, not changed (outside this task's paths):
   - No test there runs a built program through a shell. The other intermediaries start nothing the tests wrote: `internal.rs` starts the test binary itself again, and `file_size_limit.rs` runs `timeout` and `cat` from a shell.
 
 ## Review findings and resolution
-None yet.
+At `62b2b98` (`79a1568` and the coordinator's board commit), a Claude reviewer agent that wrote none of the change reviewed pull request #74. Its verdict: changes requested, no defect found in the code. This is a same-vendor agent review, not an independent one. Its full record is on pull request #74.
+- **R74-1 (P2, blocking): this file did not say whether there is a second computation**, which `GOVERNANCE.md` ("Review and merge") requires. Resolved: the section "Second computation" above, written from the code of `end_to_end/`.
+- **R74-2 (P4): decision 3 gave the stress's `#[path]` mount as a reason to leave it out.** A committed stress needs no `#[path]`; the reviewer agent's probe, a plain module file in `end_to_end/`, built and ran. Resolved: decision 3 no longer gives that reason.
+- **Its own stress agrees.** It calls the real `run_with` from 4 threads, with extra threads that start `/bin/true` through `forking`. With 8 extra threads, 101 of 100,000 closed runs read 126 on the base and 0 of 200,000 at the head. Of its reversals, only the file dropped after the lock is released (R3 here) gets past the committed test and the plain suite, and its stress catches it, as here.
+- **An observation, not a finding:** on the closed path a refused exec shows only as 126, with no reason, since the shell's standard error is closed before its exec; see "Known limitations".
 
 ## Next ready tasks and blockers
 None from this task.
