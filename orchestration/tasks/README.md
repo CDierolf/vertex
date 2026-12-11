@@ -22,11 +22,13 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-021 | Command behaviour the specification does not decide: decision record | VTX-010 | Claude / Claude reviewer agent | done |
 | VTX-023 | ADR-0010: accept the answers that describe the command as it is | VTX-021 | Claude / Claude reviewer agent | done |
 | VTX-024 | ADR-0010: the four answers that change the command | VTX-023 | Claude / Claude reviewer agent | done |
-| VTX-025 | A file-size limit kills build and leaves its temporary file | VTX-024 | Claude / Claude reviewer agent | in_progress |
+| VTX-025 | A file-size limit kills build and leaves its temporary file | VTX-024 | Claude / Claude reviewer agent | done |
 | VTX-022 | The native smoke test fails when another test forks while it writes its executable | VTX-010 | Claude / Claude reviewer agent | done |
-| VTX-026 | A standard stream closed when the compiler starts | VTX-025 | Claude / Claude reviewer agent | backlog |
+| VTX-026 | A standard stream closed when the compiler starts | VTX-025 | Claude / Claude reviewer agent | in_progress |
 | VTX-028 | A file-size limit ends a trapping program with 153 instead of 70 | VTX-026 | Claude / Claude reviewer agent | backlog |
-| VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024, VTX-025, VTX-026, VTX-028 | Claude / Claude reviewer agent | backlog |
+| VTX-030 | A start in secure-execution mode without /dev/null: the statically linked command with an entry point of its own, measured for the owner's decision | VTX-026 | Claude / Claude reviewer agent | backlog |
+| VTX-029 | A test that runs a program with standard error closed can read the shell's 126 as the program's status | VTX-022 | Claude / Claude reviewer agent | done |
+| VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024, VTX-025, VTX-026, VTX-028, VTX-030 | Claude / Claude reviewer agent | backlog |
 | VTX-027 | Harness: executable gates, the smallest first step | VTX-011 | Claude / Claude reviewer agent | backlog |
 | VTX-012 | Memory/type system RFCs | VTX-011, VTX-027 | Claude / Claude reviewer agent | backlog |
 | VTX-013 | Runtime and concurrency design | VTX-012 | Claude / Claude reviewer agent | backlog |
