@@ -5,7 +5,7 @@ Primary: Claude (implementer agent)
 Reviewer: none yet. The coordinator names the reviewers. This record does not say any review has happened.
 Branch: `docs/VTX-031-target-independence`
 Base SHA: `5f8702b`
-Head SHA: the commit that adds this file. The checks were run on it, and a later commit records their result here (see "Exact test commands").
+Head SHA: `00c37f7` holds the documents and was checked; the commit after it records the result here (see "Exact test commands").
 Status: Proposed. This is a design draft, started in parallel with the remaining v0.1 work by the owner's decision in the coordinator's session of 2026-12-11.
 
 ## Scope and acceptance criteria
@@ -43,7 +43,7 @@ All are proposed. The ones a reviewer should question first:
 ## Exact test commands and observed results
 The measurement was made by reading the files and searching them with `grep`. Every line citation in `targets.md` was printed back with `sed` and compared (spot check of 32 citations, all matching).
 
-`orchestration/checks.sh`, run once, on the commit that adds this file, its output kept in `/tmp/claude-1000/s/949422902579/scratchpad/try-031/checks.log`. The result is recorded below by the next commit.
+`orchestration/checks.sh`, run once, on `00c37f7`, the commit that adds this file, its output kept in `/tmp/claude-1000/s/949422902579/scratchpad/try-031/checks.log`. It printed `pass` for each of: before cargo (0 tracked under `target/`, 0 Cargo configurations, 0 toolchain files), format, lint, test, test of the sources (142 passed), documentation, no doctests (0 in each of 3 crates), task board and harness. It printed `revision 00c37f705bc3e1cb6fd30d24963b7d4c3662da43` with no uncommitted file, and exited 0. The test lines report 3 tests ignored, each ignored in its source and none an execution test gated by target: `compiler/codegen/x86_64/measure.rs` l.66 (a measurement), `tools/cli/tests/many.rs` l.195 (about 1.8 GiB) and `tools/cli/tests/limit.rs` l.190 (about 6 GiB). The commit after it changes only this paragraph and one sentence of the RFC, on which section a bare "§" means. No build file is touched, so the checks were not run again.
 
 ## Skipped tests and why
 None was skipped by choice. The task builds nothing, so it has no tests of its own. The expectations "written before the implementation" do not apply: no code was written.

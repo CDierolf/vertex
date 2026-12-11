@@ -6,7 +6,7 @@ Reviewer: none yet. The coordinator names the reviewers. Nothing here says a rev
 
 The number is left for the coordinator to assign at merge, because VTX-012's RFC is drafted at the same time. This RFC decides the boundaries for the ABI and the IR, so it is accepted by the first row of `.claude/skills/vertex-rfc/SKILL.md`: a specification guardian's report, a reviewer agent's approval and a report to the owner, who may overrule it. It changes nothing in v0.1. The questions under "Owner decision" are the owner's, and are not settled by accepting it.
 
-A † marks a statement about a platform, format or ABI from the author's knowledge, not checked in this repository.
+A † marks a statement about a platform, format or ABI from the author's knowledge, not checked in this repository. A section sign (§) without a document name refers to `docs/architecture/targets.md`, unless it follows "spec".
 
 ## Problem and motivation
 
