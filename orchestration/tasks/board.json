@@ -429,7 +429,7 @@
       "status": "done",
       "base_sha": "a3da935",
       "branch": "fix/VTX-029-shell-exec-busy",
-      "head_sha": "154d3ed",
+      "head_sha": "e03b58c",
       "review": "Pull request #74, merged as 09b1622 (squash of e03b58c) on 2026-12-10. Implemented by a Claude implementer agent at 01a0fbe, with the handoff docs/handoffs/VTX-029-shell-exec-busy.md. A Claude reviewer agent that wrote none of it reviewed 62b2b98: changes requested, with no defect found in the code. R74-1 (P2, blocking): the handoff did not say whether there is a second computation, which GOVERNANCE.md requires; R74-2 (P4): one reason given for keeping the stress out of the repository was wrong. Both were fixed in the handoff at 154d3ed. At e03b58c the same reviewer agent approved, confirming that the commits since 62b2b98 change only the handoff and this task's board object and that its review of the code holds. Its own stress agrees with the implementer's: 101 of 100,000 runs with standard error closed read 126 on the base with eight extra forking threads, and none of 200,000 at the head. Of the reversals of the fix, one (the file closed after the lock is released) gets past the committed test and the suite and is caught only by the stress, which is not committed; the handoff says so. CI run 48723285416 passed on e03b58c. This is a same-vendor agent review, not an independent one.",
       "blocker": null
     },
