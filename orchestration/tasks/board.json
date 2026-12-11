@@ -388,7 +388,7 @@
       "status": "independent_review",
       "base_sha": "c3c769c",
       "branch": "docs/VTX-026-w1-accepted",
-      "head_sha": "2bc0d36",
+      "head_sha": "804b4a5",
       "review": null,
       "blocker": "W2's acceptance waits for the answer that proposes the fix of issue #69. The owner said in the coordinator's session on 2026-12-10 that the defect is fixed before v0.1 is released, with the design left open to the proposal and its review. What a descriptor closed at the start holds once the command is fixed decides what W2's text can say, so the two are settled together. The smallest decision that unblocks it: that answer, accepted by the first row. The owner also said there that an ADR with the first row's procedure is enough for a first-row answer met while implementing, so which record W2 needs is no longer open. W1's acceptance does not wait for either."
     },
