@@ -390,7 +390,7 @@
       "branch": "docs/VTX-026-w1-accepted",
       "head_sha": "2bc0d36",
       "review": null,
-      "blocker": "W2's acceptance waits for the owner: W2 is a first-row answer to a case met while implementing, and which record its acceptance needs is the owner's to say (issue #70): an RFC under docs/rfcs/, which is outside this task's allowed_paths, or ADR-0012 with the first row's procedure, as ADR-0010's and ADR-0011's first-row answers were accepted. The smallest decision that unblocks it: the owner says an ADR is enough, or widens the task's paths for an RFC. W1's acceptance and the wording owed by issue #70 do not wait for it."
+      "blocker": "W2's acceptance waits for the answer that proposes the fix of issue #69. The owner said in the coordinator's session on 2026-12-10 that the defect is fixed before v0.1 is released, with the design left open to the proposal and its review. What a descriptor closed at the start holds once the command is fixed decides what W2's text can say, so the two are settled together. The smallest decision that unblocks it: that answer, accepted by the first row. The owner also said there that an ADR with the first row's procedure is enough for a first-row answer met while implementing, so which record W2 needs is no longer open. W1's acceptance does not wait for either."
     },
     {
       "id": "VTX-028",
