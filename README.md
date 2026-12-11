@@ -31,12 +31,12 @@ Every milestone is an implementation milestone. Features become part of Vertex t
 | Lexer, token spans and source diagnostics | Merged |
 | Initial native instruction encoder and ELF64 writer | [Merged](https://github.com/CDierolf/vertex/pull/16) |
 | Abstract syntax tree and parser | [Merged](https://github.com/CDierolf/vertex/pull/19) |
-| Name resolution, type checking and verified IR | Planned |
-| Full source-to-native executable compilation | Planned for v0.1 |
+| Name resolution, type checking, the typed IR and its verifier | Merged |
+| Source-to-native compilation through the `vertex` command (Linux x86-64) | Merged; the end-to-end conformance review is still to come |
 | Web runtime, typed ORM, reactive UI and WebAssembly | Future milestones |
 | Public compile-time AST and macro APIs | [Proposed design](docs/decisions/0007-first-class-ast.md) |
 
-The independently reviewed and merged native emitter demonstrated generation and execution of a Linux x86-64 ELF executable returning 120, without an external assembler or linker. Its [CI evidence](https://github.com/CDierolf/vertex/actions/runs/48208669191) covers formatting, lint, tests, documentation and the task board. This is an emitter smoke test, not yet compilation of Vertex source.
+The independently reviewed and merged native emitter demonstrated generation and execution of a Linux x86-64 ELF executable returning 120, without an external assembler or linker. Its [CI evidence](https://github.com/CDierolf/vertex/actions/runs/48208669191) covers formatting, lint, tests, documentation and the task board. That was an emitter smoke test; compilation of Vertex source was merged afterwards.
 
 For the live status of individual tasks, see the [task board](orchestration/tasks/board.json).
 
@@ -59,7 +59,7 @@ fn main() -> i64 {
 
 See [examples/factorial.vtx](examples/factorial.vtx).
 
-The planned command-line interface is:
+The command-line interface is:
 
 ```sh
 vertex check examples/factorial.vtx
@@ -69,7 +69,7 @@ echo $?
 # Expected: 120
 ```
 
-**This is the first v0.1 end-to-end acceptance test.** The CLI exists; its complete compiler pipeline is still being integrated.
+**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged. Before v0.1 is called done, three start-up edge cases are being closed (VTX-026, VTX-028, VTX-030) and the end-to-end conformance review (VTX-011) follows them.
 
 ## Compiler architecture
 
