@@ -2,9 +2,9 @@
 # VTX-026, the reviewer agent's F1 on dd4baca: a filter makes fcntl(F_GETFL)
 # fail with EPERM where /dev/null cannot be opened. With all three
 # descriptors usable, today's command runs; B2S, which read any failed
-# fcntl as a closed descriptor, ended with 2 and wrote nothing. B2Q asks
+# fcntl as a closed descriptor, ended with 2 and wrote nothing. B2R asks
 # poll first, which reports nothing invalid, and returns: today's results.
-# The last case is B2Q's cost: with descriptor 0 closed, B2Q does not read
+# The last case is B2R's cost: with descriptor 0 closed, B2R does not read
 # the refused fcntl as "closed" (only EBADF is), so it leaves the start to
 # the runtime, which aborts as today; B2S gave 2 there.
 # fcntlerr, fcntlnosys and getflnosys give the same in the matrix.

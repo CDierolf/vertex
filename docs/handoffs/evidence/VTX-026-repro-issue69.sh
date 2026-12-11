@@ -1,7 +1,7 @@
 #!/bin/sh
 # VTX-026, issue #69's base case: descriptor 0, 1 or 2 closed where
 # /dev/null cannot be opened. Today's command is ended by SIGABRT (134)
-# before main; B2Q puts its placeholder on the descriptor and runs, or,
+# before main; B2R puts its placeholder on the descriptor and runs, or,
 # where the placeholder is refused too, ends with status 2 (W2's second
 # paragraph), with its line where standard error is usable.
 #

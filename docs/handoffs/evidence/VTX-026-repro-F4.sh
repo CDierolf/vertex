@@ -6,7 +6,7 @@
 # 2 in both). Where a filter makes poll fail with EINVAL and /dev/null
 # cannot be opened, today's fallback keeps "/" opened O_PATH on
 # descriptor 0, so a path through /proc/self/fd/0/ reaches the source,
-# and B2S put its placeholder there instead. B2Q returns when its poll
+# and B2S put its placeholder there instead. B2R returns when its poll
 # fails and so gives today's results. The last case is the cost of that:
 # with descriptor 0 closed, the runtime aborts, as today; B2S gave 0.
 #

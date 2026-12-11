@@ -1,6 +1,6 @@
 # VTX-026: the measurements behind ADR-0012 W4 (B2R), summarised
 
-This file summarises E66, the runs that measured B2R against today's command, and E65, which reproduced ChatGPT's R75-GPT-1 on B2Q, the design of `63a9aa2`. B2R is B2Q with step 3's open of `/dev/null` made by the runtime's own call, `open64("/dev/null", O_RDWR)`, in place of `OpenOptions`, which added `O_CLOEXEC`. E62 measured B2Q, B2S (the design of `dd4baca`) and B2P against today's command; its figures that this revision keeps are at the end.
+This file summarises E66, the runs that measured B2R against today's command, E65, which reproduced ChatGPT's R75-GPT-1 on B2Q, the design of `63a9aa2`, and E69 to E71, the filters on `close` of ChatGPT's R75-GPT-2 and the reviewer agent's R75d-1 on `8b72d9b`, the known limitation of issue #98. B2R is B2Q with step 3's open of `/dev/null` made by the runtime's own call, `open64("/dev/null", O_RDWR)`, in place of `OpenOptions`, which added `O_CLOEXEC`. E62 measured B2Q, B2S (the design of `dd4baca`) and B2P against today's command; its figures that this revision keeps are at the end.
 The rows themselves are not in the repository, and neither is the report of the runs:
 
 | file, on the machine that ran them | SHA-256 | in the repository |
@@ -9,6 +9,7 @@ The rows themselves are not in the repository, and neither is the report of the 
 | `try-092/mx-out.tar.gz`, 1,124,192 bytes, E66's matrix rows (`mx/out/`, `mx/out-release/`) | `2999b6963109c65efee4d6d2716cc388ab6964f33491ba83ee9766e3e8a573cf` | no |
 | `try-090/RESULTS.md`, 879,222 bytes, the report of E62 | `93ffc8f5ca7e03d72be3f7f770cabc8d5ece9e4490e6314e4ba64e5e0e487745` | no |
 | `try-090/mx-out.tar.gz`, 2,025,298 bytes, E62's matrix rows | `278c4681654ca5a6020ccc5b8bde8a610af1cf6509b80eea9cd32fb725deeb6b` | no |
+| `try-093/rows-e69-e70.tar.gz`, 323,033 bytes, E69's and E70's rows, traces and counts | `2dbef2577cf742a55c17fb503abfbc2007a8e3f6bac5c6efcd5d4d0b184447d6` | no; the residue list is, `VTX-026-start-residue.txt` |
 
 A reviewer who has none of them can rerun the cases that matter by the scripts beside this file (`VTX-026-repro-*.sh`), which take their expected lines from those rows.
 
@@ -52,6 +53,24 @@ One row is one run of one command line: `environment | config | state | command 
 | release | all | | 18,360 | 9,620 | **0** | **0** |
 
 In every row of E62's configurations (93,960 debug, 16,200 release), B2R's row is B2Q's.
+
+**What these 0 rows cover.** The configurations above: no filter; the launcher's filters, installed before exec, on `poll`, `fcntl`, `fcntl(F_GETFL)`, `epoll_create1` and `socket`; the preloaded filter on opens holding `O_CLOEXEC`; limits 1 to 5; `excl`. Filters on `close` are outside them: under those B2R can differ where today's runs (below, and W4, "What B2R's start adds").
+
+## E69 to E71: filters on `close` (issue #98)
+
+Today's command and B2R, the binaries above, debug and release alike; `/dev` in place, the plain user. The filter acts on `close(2)` alone: E69 with try-093's two sources (`lib/close-filter.c`, SHA-256 `b74c323d…`, preloaded, so installed after the loader; `lib/preexec.c`, `f75c683c…`, installed before exec), E70 and E71 with `VTX-026-close-filter.c`, which builds the same nine instructions and gave E69's 1,680 and 408 rows again, row for row.
+
+| run | filter | states, command lines | rows where today's does not give 134, per build | B2R differs, per build |
+| --- | --- | --- | --- | --- |
+| E69 | kills `close(N)`, N 0 to 2, after the loader | 8 with 0 to 2 closed or usable; `--help`, `-h`, `check ok.vtx`, `build ok.vtx -o out` | 96 | 48: 159 where today's gives 0, wherever N was closed |
+| E69 | kills `close(N)`, N 3 to 5, after the loader | 7 with 1 to 3 open only as a path; the same | 84 | 48: 159 where today's gives 0 (32) or 2 (16); in 24 more both are killed |
+| E69 | refuses `close(N)` with `EPERM`, N 0 to 5, no limit | the 15 states; the same | 180 | 0 |
+| E69 | kills `close(N)`, N 0 to 5, before exec | 17; `--help` | 102 | 12 |
+| E70 | refuses `close(N)`, N 0, 1 or 2, no limit and limits 3 to 9 | 17; `--help`, `check ok.vtx`, `build ok.vtx -o out` | 387 each | 0 each |
+| E70 | refuses `close(3)`, `close(4)`, `close(5)`, the same | the same | 387 each | 52, 22, 5 |
+| E70 | refuses every `close`, the same | the same | 387 | 79 |
+
+Of E70's differing rows, none is without a limit: status 2 (`EMFILE`) where today's gives 0, another message with the same 2, or 134 where today's gives 2 (the runtime's own open of `/dev/null` meets the limit, issue #79's abort), and once 134 where today's gives 0 (`ppp`, limit 8, every close refused). The Claude reviewer agent's runs on B2R (R75d-1), every close refused with `EPERM` or `ENOSYS`, descriptor 0 open only as a path: `check /dev/fd/5` 2 → 1, and at limits `-n 6:6 --help` 0 → 2, `-n 6:6 check ok.vtx` 0 → 2, `-n 4:4 check ok.vtx` 2 → 134; over 27 states and 5 command lines without a limit, 4 of 135 debug rows, which read `/dev/fd/4` and differ in the message. The calls the start adds, by state: `VTX-026-start-residue.txt` (E69's traces). E71 ran the nine scripts beside this file: each printed "as expected", and `-R75-GPT-2.sh` and `-R75d-1.sh` printed "NOT as expected" when given today's command as B2R.
 
 ### Where today's command aborts (134): what B2R gives
 
@@ -139,4 +158,4 @@ On E62's rows, where today's command does not abort (41,780 debug, 8,500 release
 
 ## Not run
 
-`ENFILE`; `EINTR` from `poll`; a `/dev/null` that changes between the start's check and the runtime's opens; a filter that counts opens or `dup` calls; a filter on flags other than `O_CLOEXEC`; a preloaded library that starts a thread, or opens a regular file; real root; another kernel or C library; a statically linked build; `LD_AUDIT`; CI's namespaces; release builds outside `dev` and `absent`; a timed start that fills. std's source was not read: the model of the runtime rests on traces of rustc 1.100.1.
+Filters on `close` other than those above: other actions (trap, trace, notify, log, other errors), a refusal before exec, a kill at a limit; filters on `close_range` or `dup2`; one that matches a pointer's value; a real service manager's or container runtime's filter. `ENFILE`; `EINTR` from `poll`; a `/dev/null` that changes between the start's check and the runtime's opens; a filter that counts opens or `dup` calls; a filter on flags other than `O_CLOEXEC`; a preloaded library that starts a thread, or opens a regular file; real root; another kernel or C library; a statically linked build; `LD_AUDIT`; CI's namespaces; release builds outside `dev` and `absent`; a timed start that fills. std's source was not read: the model of the runtime rests on traces of rustc 1.100.1.

@@ -2,20 +2,22 @@
 # VTX-026, the reviewer agent's F2 on dd4baca: a filter that kills the
 # process for fcntl(F_GETFL), or for any fcntl, with /dev in place. Today's
 # command runs; B2S, which called fcntl on every start, was killed by
-# SIGSYS (159). B2Q makes no fcntl call where today's start succeeds: with
-# nothing invalid it makes one poll, and with a descriptor closed it checks
-# /dev/null, which opens, and returns. Under the filter that kills every
-# fcntl, today's release build is itself killed on --help (its
-# F_DUPFD_CLOEXEC), and so is B2Q's: the same 159.
+# SIGSYS (159). B2R makes no fcntl call where today's start succeeds: with
+# nothing invalid it makes one poll, and with a descriptor closed it opens
+# /dev/null as the runtime does, which succeeds, closes what it opened, and
+# returns. Under the filter that kills every fcntl, today's release build
+# is itself killed on --help (its F_DUPFD_CLOEXEC), and so is B2R's: the
+# same 159.
 #
 # Revision: today's command is 63a9aa2, whose tools/cli is c3c769c's; B2R
 # is 63a9aa2 with the six files of VTX-026-b2r-amendment.patch, W4's texts
 # (lib.rs SHA-256
 # 6728e335185db5383fe52f207e2417b932bf3d077a271825b31883ab11f98f34). Debug
 # builds, and release builds when VERTEX_BASE_RELEASE and
-# VERTEX_B2Q_RELEASE are set (`cargo build --locked --release -p
-# vertex-cli`; measured: today's 8767d8d6c5f1a2bc..., B2Q's
-# 943cd4849444933a..., B2S's a25bce76547152949...). Needs: nothing but the
+# VERTEX_B2R_RELEASE are set (`cargo build --locked --release -p
+# vertex-cli`; measured: today's 8767d8d6c5f1a2bc..., B2R's
+# 5e3840e9f9bcc6a0...; B2S's, a25bce76547152949..., when
+# VERTEX_B2S_RELEASE is set too). Needs: nothing but the
 # launcher; no namespace. The expected lines are the matrix's rows
 # (environment `dev`, configs `getflkill`, and `fcntlkill` in release),
 # copied before this script was first run (B2R's from E66's rows).

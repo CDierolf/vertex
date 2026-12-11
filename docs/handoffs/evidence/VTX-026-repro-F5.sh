@@ -5,7 +5,7 @@
 # descriptor. Where /dev/null admits one open at a time (modelled by a
 # preloaded library, VTX-026-excl-null.c), B2S's check failed where the
 # runtime's opens succeed, and it put its placeholder where today's command
-# has /dev/null. B2Q checks with the runtime's sequence and gives today's
+# has /dev/null. B2R checks with the runtime's sequence and gives today's
 # results. The real trigger, a full system-wide file table (ENFILE), was
 # not run.
 #

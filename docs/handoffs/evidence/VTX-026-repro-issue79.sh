@@ -2,7 +2,7 @@
 # VTX-026, issue #79's base case: descriptor 0, 1 or 2 open only as a path
 # (here "/" opened O_PATH). Today's command is ended by SIGABRT (134) where
 # /dev/null cannot be opened, and also at an open-file limit of three with
-# /dev in place; B2Q closes the descriptor and puts its placeholder there.
+# /dev in place; B2R closes the descriptor and puts its placeholder there.
 # The first two cases are the limit test W4 asks for, which needs no
 # namespace; the rest need /dev without /dev/null.
 #

@@ -26,6 +26,10 @@
 #   CLOEXEC_ERR  for the R75-GPT-1 script only: gcc -O2 -shared -fPIC
 #                -o cloexec-err.so VTX-026-cloexec-filter.c
 #   CLOEXEC_KILL the same with -DKILL, giving cloexec-kill.so
+#   CLOSE_FILTER for the R75-GPT-2 and R75d-1 scripts: gcc -O2 -shared
+#                -fPIC -o close-filter.so VTX-026-close-filter.c
+#   CLOSE_PREEXEC for the R75-GPT-2 script: gcc -O2 -DPREEXEC
+#                -o close-preexec VTX-026-close-filter.c
 #   WORK         an empty directory for the case directories
 # The scripts that need /dev without /dev/null say so and are run as
 #   unshare -r -m sh VTX-026-repro-NAME.sh
@@ -56,11 +60,17 @@ n=0
 #   1 the empty file o, 2 the empty file e), c closed, p "/" opened O_PATH.
 #   CONFIG: free; a policy of the launcher (getflerr, getflkill, fcntlkill,
 #   pollinval, epollerr, ...); nN, an open-file limit of N; excl, the
-#   preloaded /dev/null that admits one open at a time; or cloexecerr and
-#   cloexeckill, the preloaded filter on opens that carry O_CLOEXEC.
+#   preloaded /dev/null that admits one open at a time; cloexecerr and
+#   cloexeckill, the preloaded filter on opens that carry O_CLOEXEC;
+#   close-kill-N, close-err-N and close-err-all, the preloaded filter on
+#   close(N) or on every close (VTX_CLOSE=kill:N, err:N, err:all); or
+#   pre-close-kill-N, the same filter installed before exec by
+#   close-preexec, which the launcher runs after setting the descriptors.
+#   Several joined by "+", as close-err-all+n4.
 #   @D in an argument stands for the case's directory.
 # Prints: LABEL | STATE | CONFIG | ARGUMENTS | status | the first line of
-# standard error | bytes on standard output | files made | links replaced.
+# standard error, with a hexadecimal address in backquotes shown as ADDR |
+# bytes on standard output | files made | links replaced.
 run() {
     label=$1 bin=$2 state=$3 config=$4
     shift 4
@@ -81,22 +91,30 @@ run() {
         case $s in c) flags="$flags -c $i" ;; p) flags="$flags -p $i" ;; esac
         i=$((i + 1))
     done
-    pre=""
-    case $config in
-        free) ;;
-        n[0-9]) flags="$flags -n ${config#n}:${config#n}" ;;
-        excl) pre="LD_PRELOAD=$EXCL" ;;
-        cloexecerr) pre="LD_PRELOAD=$CLOEXEC_ERR" ;;
-        cloexeckill) pre="LD_PRELOAD=$CLOEXEC_KILL" ;;
-        *) flags="$flags -s $config" ;;
-    esac
+    pre="" wrap=""
+    for c in $(echo "$config" | tr + ' '); do
+        case $c in
+            free) ;;
+            n[0-9]) flags="$flags -n ${c#n}:${c#n}" ;;
+            excl) pre="LD_PRELOAD=$EXCL" ;;
+            cloexecerr) pre="LD_PRELOAD=$CLOEXEC_ERR" ;;
+            cloexeckill) pre="LD_PRELOAD=$CLOEXEC_KILL" ;;
+            close-*)
+                a=${c#close-}
+                pre="VTX_CLOSE=${a%%-*}:${a#*-} LD_PRELOAD=$CLOSE_FILTER" ;;
+            pre-close-*)
+                a=${c#pre-close-}
+                wrap="\"\$CLOSE_PREEXEC\" ${a%%-*}:${a#*-}" ;;
+            *) flags="$flags -s $c" ;;
+        esac
+    done
     set -- $(for a in "$@"; do printf '%s\n' "$a" | sed "s|@D|$dir|g"; done)
-    VERTEX=$bin
-    export VERTEX LAUNCH
+    VERTEX=$bin CLOSE_PREEXEC=${CLOSE_PREEXEC:-}
+    export VERTEX LAUNCH CLOSE_PREEXEC
     (cd "$dir" && timeout -k 1 5 sh -c \
-        "exec 0<ok.vtx 1>o 2>e; $pre exec \"\$LAUNCH\" $flags -- \"\$VERTEX\" \"\$@\"" sh "$@")
+        "exec 0<ok.vtx 1>o 2>e; $pre exec \"\$LAUNCH\" $flags -- $wrap \"\$VERTEX\" \"\$@\"" sh "$@")
     status=$?
-    err=$(head -n 1 "$dir/e" | sed "s|$dir|@D|g")
+    err=$(head -n 1 "$dir/e" | sed -e "s|$dir|@D|g" -e 's/`[0-9a-f]\{6,16\}`/`ADDR`/g')
     out=$(wc -c < "$dir/o" | tr -d ' ')
     made=$(cd "$dir" && ls -A | grep -v -x -e o -e e -e ok.vtx -e bad.vtx -e 'l[012]' | tr '\n' ' ')
     replaced=""
