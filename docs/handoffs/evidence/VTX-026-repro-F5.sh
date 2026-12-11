@@ -9,22 +9,23 @@
 # results. The real trigger, a full system-wide file table (ENFILE), was
 # not run.
 #
-# Revision: today's command is c3c769c; B2Q is c3c769c with
-# tools/cli/xfsz/src/lib.rs replaced by ADR-0012 W4's text (SHA-256
-# 2772658e47c76e5902b58b4113d78d710f60320f2a5edebcd50d6fbcd2a4e528). Debug
+# Revision: today's command is 63a9aa2, whose tools/cli is c3c769c's; B2R
+# is 63a9aa2 with the six files of VTX-026-b2r-amendment.patch, W4's texts
+# (lib.rs SHA-256
+# 6728e335185db5383fe52f207e2417b932bf3d077a271825b31883ab11f98f34). Debug
 # builds (see VTX-026-repro-lib.sh). Needs: the launcher and the preload
 # (EXCL); no namespace. The expected lines are the matrix's rows
 # (environment `dev`, config `excl`), copied before this script was first
-# run.
+# run (B2R's from E66's rows).
 . "$(dirname "$0")/VTX-026-repro-lib.sh"
-need VERTEX_BASE VERTEX_B2Q LAUNCH EXCL WORK
+need VERTEX_BASE VERTEX_B2R LAUNCH EXCL WORK
 each ccu excl --help
 each ccu excl check /dev/stdin
 expect <<'EOF'
 base | ccu | excl | --help | 0 | err[] | out[0] | made[] | replaced[]
 b2s | ccu | excl | --help | 2 | err[vertex: cannot write the usage: Invalid argument (os error 22)] | out[0] | made[] | replaced[]
-b2q | ccu | excl | --help | 0 | err[] | out[0] | made[] | replaced[]
+b2r | ccu | excl | --help | 0 | err[] | out[0] | made[] | replaced[]
 base | ccu | excl | check /dev/stdin | 1 | err[/dev/stdin:1:1: error[missing-main]: no main function] | out[0] | made[] | replaced[]
 b2s | ccu | excl | check /dev/stdin | 2 | err[vertex: /dev/stdin: cannot read the source: Permission denied (os error 13)] | out[0] | made[] | replaced[]
-b2q | ccu | excl | check /dev/stdin | 1 | err[/dev/stdin:1:1: error[missing-main]: no main function] | out[0] | made[] | replaced[]
+b2r | ccu | excl | check /dev/stdin | 1 | err[/dev/stdin:1:1: error[missing-main]: no main function] | out[0] | made[] | replaced[]
 EOF

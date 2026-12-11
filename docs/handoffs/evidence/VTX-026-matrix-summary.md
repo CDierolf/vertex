@@ -1,83 +1,80 @@
-# VTX-026: the measurements behind ADR-0012 W4 (B2Q), summarised
+# VTX-026: the measurements behind ADR-0012 W4 (B2R), summarised
 
-This file summarises E62, the runs that measured B2Q against today's command and against B2S, the design of `dd4baca`, and B2P, B2Q with its steps 3 and 4 the other way round.
+This file summarises E66, the runs that measured B2R against today's command, and E65, which reproduced ChatGPT's R75-GPT-1 on B2Q, the design of `63a9aa2`. B2R is B2Q with step 3's open of `/dev/null` made by the runtime's own call, `open64("/dev/null", O_RDWR)`, in place of `OpenOptions`, which added `O_CLOEXEC`. E62 measured B2Q, B2S (the design of `dd4baca`) and B2P against today's command; its figures that this revision keeps are at the end.
 The rows themselves are not in the repository, and neither is the report of the runs:
 
 | file, on the machine that ran them | SHA-256 | in the repository |
 | --- | --- | --- |
-| `try-090/RESULTS.md`, 879,222 bytes, the report of every run | `93ffc8f5ca7e03d72be3f7f770cabc8d5ece9e4490e6314e4ba64e5e0e487745` | no |
-| `try-090/mx-out.tar.gz`, 2,025,298 bytes, the matrix rows (`mx/out/`, `mx/out-release/`) | `278c4681654ca5a6020ccc5b8bde8a610af1cf6509b80eea9cd32fb725deeb6b` | no |
+| `try-092/RESULTS.md`, 11,066 bytes, the report of E65 to E68 | `306b113cbfbe242548771807446b883de1640a645c167ecb9d172d1879c0f1e2` | no |
+| `try-092/mx-out.tar.gz`, 1,124,192 bytes, E66's matrix rows (`mx/out/`, `mx/out-release/`) | `2999b6963109c65efee4d6d2716cc388ab6964f33491ba83ee9766e3e8a573cf` | no |
+| `try-090/RESULTS.md`, 879,222 bytes, the report of E62 | `93ffc8f5ca7e03d72be3f7f770cabc8d5ece9e4490e6314e4ba64e5e0e487745` | no |
+| `try-090/mx-out.tar.gz`, 2,025,298 bytes, E62's matrix rows | `278c4681654ca5a6020ccc5b8bde8a610af1cf6509b80eea9cd32fb725deeb6b` | no |
 
-A reviewer who has neither can rerun the cases that matter by the scripts beside this file (`VTX-026-repro-*.sh`), which take their expected lines from those rows.
+A reviewer who has none of them can rerun the cases that matter by the scripts beside this file (`VTX-026-repro-*.sh`), which take their expected lines from those rows.
 
 ## What was built and run
 
-- **Today's command:** `c3c769c`, `cargo build --locked -p vertex-cli`, with `CARGO_PROFILE_DEV_DEBUG=0` for the debug build, and `--release`; rustc 1.100.1.
-- **B2Q:** the same, with the six files of `VTX-026-b2q-amendment.patch` applied; its `tools/cli/xfsz/src/lib.rs` has SHA-256 `2772658e47c76e5902b58b4113d78d710f60320f2a5edebcd50d6fbcd2a4e528`, the text W4 puts forward.
-- **B2S and B2P:** the same with their own `lib.rs`; B2S's is `dd4baca`'s text, `587dd16781140079ee985626ce2f4b14833ee0cb2ac376384f017767c2900f72`.
-- **Binaries (SHA-256):** today's `52b4471a98edde82…` (debug) and `8767d8d6c5f1a2bc…` (release); B2Q's `3dbfdf6c7eeaa04b…` and `943cd4849444933a…`; B2S's `8c84d69564d9089e…` and `a25bce76547152949…`.
+- **Today's command:** `63a9aa2`, whose `tools/cli` is `c3c769c`'s, `cargo build --locked -p vertex-cli`, with `CARGO_PROFILE_DEV_DEBUG=0` for the debug build, and `--release`; rustc 1.100.1. The binaries are byte for byte E62's: `52b4471a98edde82…` (debug), `8767d8d6c5f1a2bc…` (release).
+- **B2R:** the same, with the six files of `VTX-026-b2r-amendment.patch` applied; its `tools/cli/xfsz/src/lib.rs` has SHA-256 `6728e335185db5383fe52f207e2417b932bf3d077a271825b31883ab11f98f34`, the text W4 puts forward. Binaries `fcff7836a91bb3ed…` (debug) and `5e3840e9f9bcc6a0…` (release).
+- **B2Q, for E65 and the comparisons:** E62's binaries, `3dbfdf6c7eeaa04b…` and `943cd4849444933a…`, built from `c3c769c` with `63a9aa2`'s text (`2772658e…`).
 - **Host:** Linux 7.0.0-43 on x86-64, glibc 2.43, dash as `/bin/sh`; every run under `orchestration/capped`, the environments without a usable `/dev/null` in an unprivileged user and mount namespace (`unshare -r -m`) with an empty `tmpfs` on `/dev`.
-- **The launcher:** `VTX-026-launch4.c`: `-c N` closes a descriptor, `-p N` opens `/` with `O_PATH` on it, `-n S:H` sets the open-file limit, `-s POLICY` installs a seccomp filter.
+- **The launcher:** `VTX-026-launch4.c`: `-c N` closes a descriptor, `-p N` opens `/` with `O_PATH` on it, `-n S:H` sets the open-file limit, `-s POLICY` installs a seccomp filter. **The filter on `O_CLOEXEC`:** `VTX-026-cloexec-filter.c`, preloaded; its constructor installs, only in a program whose file name begins with `vertex`, a filter that refuses with `EPERM` (`cloexecerr`) or kills (`cloexeckill`, built with `-DKILL`) every `open` and `openat` whose flags hold `O_CLOEXEC`. It acts after the loader, whose own opens hold that flag.
 
-## The matrix
+## E65: R75-GPT-1 reproduced
+
+Traced, `-c 1 --help` with `/dev` in place: today's runtime opens `/dev/null` as `openat(AT_FDCWD, "/dev/null", O_RDWR)`, raw flags `0x2`, mode 0; B2Q's check opened it with `O_RDWR|O_CLOEXEC`, `0x80002`; B2R's open is today's, `0x2`, mode 0, in debug and release. Under `cloexecerr`, today's and B2R give 0, B2Q 2 ("cannot write the usage: Invalid argument"); under `cloexeckill` all three give 159, at the runtime's open of `/proc/self/maps`, which holds `O_CLOEXEC`.
+
+On the 540 rows of `dev` under `cloexecerr` (27 states × 20 command lines), B2Q differs from today's in 24, debug and release alike: 18 in status (`--help` and `-h` with descriptor 1 closed: today's 0, B2Q 2) and 6 in the message only (states `upu`, `cpu`, `ppu`: "Bad file descriptor" against "Invalid argument"). Under `cloexeckill`, 0. B2R differs in none of them (E66).
+
+## The matrix (E66)
 
 One row is one run of one command line: `environment | config | state | command | status | out | err | made | replaced`.
 
 - **Command lines (20):** `check ok.vtx`, `check bad.vtx`, `check missing.vtx`, `build ok.vtx -o out`, `--help`, `-h`, `frob`, the empty command line, `check /dev/stdin`, `check /dev/stdout`, `check /dev/stderr`, `check l2`, `build ok.vtx -o l1`, `build ok.vtx -o l2`, `build bad.vtx -o l2`, `build missing.vtx -o l2`, `check /proc/self/fd/0<dir>/ok.vtx`, `build ok.vtx -o /proc/self/fd/1<dir>/x1`, `build ok.vtx -o l0` and `build /dev/stdin -o out`; `l0` to `l2` are links to `/proc/self/fd/0` to `/2`.
 - **States (27):** each of descriptors 0, 1 and 2 usable (`u`), closed (`c`) or open only as a path (`p`).
-- **Configs:** `free`; filters that refuse with an error: `fcntlerr`, `getflerr` (`EPERM`), `fcntlnosys`, `getflnosys` (`ENOSYS`), `pollinval` (`EINVAL`), `pollnomem` (`ENOMEM`), `pollerr` (`EPERM`), `pollnosys` (`ENOSYS`), `epollerr`, `sockerr`; filters that kill: `fcntlkill`, `getflkill` (only `fcntl(…, F_GETFL)`), `pollkill`, `epollkill`, `sockkill`; open-file limits `n1` to `n5`; `excl`, a preloaded `/dev/null` that admits one open at a time (`VTX-026-excl-null.c`).
-- **Environments for `/dev/null`:** `dev` (the real `/dev`, as the plain user); and, under an empty `/dev`: `absent`, `dir`, `dangling` (a link to nothing), `nodevmount` (the device on a `nodev` mount), `mode000`, `ro` (mode 444), `fifo`, `prog` (a regular file holding a program) and `regular` (an empty regular file). Every environment has the 16 filters; `dev` and `absent` the five limits; `dev`, `fifo`, `prog` and `regular` `excl`.
+- **Configs:** `free`; filters that refuse with an error: `fcntlerr`, `getflerr` (`EPERM`), `fcntlnosys`, `getflnosys` (`ENOSYS`), `pollinval` (`EINVAL`), `pollnomem` (`ENOMEM`), `pollerr` (`EPERM`), `pollnosys` (`ENOSYS`), `epollerr`, `sockerr`, `cloexecerr`; filters that kill: `fcntlkill`, `getflkill` (only `fcntl(…, F_GETFL)`), `pollkill`, `epollkill`, `sockkill`, `cloexeckill`; open-file limits `n1` to `n5`; `excl`, a preloaded `/dev/null` that admits one open at a time (`VTX-026-excl-null.c`).
+- **Environments for `/dev/null`:** `dev` (the real `/dev`, as the plain user); and, under an empty `/dev`: `absent`, `dir`, `dangling` (a link to nothing), `nodevmount` (the device on a `nodev` mount), `mode000`, `ro` (mode 444), `fifo`, `prog` (a regular file holding a program) and `regular` (an empty regular file). Every environment has the 18 filters; `dev` and `absent` the five limits; `dev`, `fifo`, `prog` and `regular` `excl`.
+- **Release builds:** `dev` and `absent`, the 17 configs `free`, `epollerr`, `epollkill`, `fcntlerr`, `fcntlkill`, `fcntlnosys`, `getflerr`, `getflkill`, `getflnosys`, `n1`, `n3`, `n4`, `pollerr`, `pollinval`, `pollkill`, `cloexecerr`, `cloexeckill`.
 
-### Where today's command does not abort: rows that differ from today's
+### Where today's command does not abort: rows where B2R differs
 
-"Status" counts rows whose status differs. "Whole row" counts rows that differ in status, standard output, standard error's text, files made or links replaced, with the program's own path set aside: at limits 1 to 3 the loader's message names the program's file (`…/vertex-base: error while loading shared libraries: …` against `…/vertex-b2q: …`), and those rows (560 debug, 400 release, for every variant) differ only there.
+"Whole row" counts rows that differ in status, standard output, standard error's text, files made or links replaced, with the program's own path set aside: at limits 1 to 3 the loader's message names the program's file (`…/vertex-base: error while loading shared libraries: …` against `…/vertex-b2r: …`), and those rows (560 debug, 400 release) differ only there.
 
-Debug builds:
-
-| environment | configs | rows | today not 134 | B2S status | B2S whole row | B2P whole row | **B2Q whole row** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| dev | 22 | 11,880 | 10,200 | 738 | 776 | 641 | **0** |
-| absent | 21 | 11,340 | 1,880 | 89 | 149 | 0 | **0** |
-| dir | 16 | 8,640 | 1,080 | 89 | 149 | 0 | **0** |
-| dangling | 16 | 8,640 | 1,080 | 89 | 149 | 0 | **0** |
-| nodevmount | 16 | 8,640 | 1,080 | 89 | 149 | 0 | **0** |
-| mode000 | 16 | 8,640 | 1,080 | 89 | 149 | 0 | **0** |
-| ro | 16 | 8,640 | 1,080 | 89 | 149 | 0 | **0** |
-| fifo | 17 | 9,180 | 8,100 | 783 | 801 | 686 | **0** |
-| prog | 17 | 9,180 | 8,100 | 762 | 859 | 641 | **0** |
-| regular | 17 | 9,180 | 8,100 | 762 | 859 | 641 | **0** |
-| all | | 93,960 | 41,780 | 3,579 | 4,189 | 2,609 | **0** |
-
-Release builds, the 15 configs `free`, `epollerr`, `epollkill`, `fcntlerr`, `fcntlkill`, `fcntlnosys`, `getflerr`, `getflkill`, `getflnosys`, `n1`, `n3`, `n4`, `pollerr`, `pollinval`, `pollkill`:
-
-| environment | rows | today not 134 | B2S status | B2S whole row | B2P whole row | **B2Q whole row** |
+| build | environment | configs | rows | today not 134 | **B2R: status** | **B2R: whole row** |
 | --- | --- | --- | --- | --- | --- | --- |
-| dev | 8,100 | 7,080 | 1,026 | 1,046 | 988 | **0** |
-| absent | 8,100 | 1,420 | 94 | 140 | 0 | **0** |
-| all | 16,200 | 8,500 | 1,120 | 1,186 | 988 | **0** |
+| debug | dev | 24 | 12,960 | 11,280 | **0** | **0** |
+| debug | absent | 23 | 12,420 | 1,920 | **0** | **0** |
+| debug | dir, dangling, nodevmount, mode000, ro (each) | 18 | 9,720 | 1,120 | **0** | **0** |
+| debug | fifo, prog, regular (each) | 19 | 10,260 | 9,180 | **0** | **0** |
+| debug | all | | 104,760 | 46,340 | **0** | **0** |
+| release | dev | 17 | 9,180 | 8,160 | **0** | **0** |
+| release | absent | 17 | 9,180 | 1,460 | **0** | **0** |
+| release | all | | 18,360 | 9,620 | **0** | **0** |
 
-By filter, where today's runs and B2S differs: `getflerr`, `fcntlerr`, `getflnosys`, `fcntlnosys` (F1: B2S exits 2 with all three usable where `/dev/null` cannot be opened); `getflkill`, `fcntlkill` (F2: B2S killed, 159); `pollinval`, `pollnomem`, `n1` (F4); `excl` (F5). B2P differs only under `fcntlkill` and `getflkill` where `/dev/null` opens (159).
+In every row of E62's configurations (93,960 debug, 16,200 release), B2R's row is B2Q's.
 
-### Where today's command aborts (134): what each binary gives
+### Where today's command aborts (134): what B2R gives
 
-| build | environment | today 134 | B2Q: 0 / 1 / 2 / 134 / 159 | B2S: 0 / 1 / 2 / 134 / 159 |
-| --- | --- | --- | --- | --- |
-| debug | dev | 1,680 | 22 / 19 / 359 / 1,280 / 0 | 22 / 19 / 559 / 1,080 / 0 |
-| debug | absent | 9,460 | 500 / 380 / 2,620 / 4,400 / 1,560 | 644 / 494 / 5,682 / 1,080 / 1,560 |
-| debug | dir, dangling, nodevmount, mode000, ro (each) | 7,560 | 300 / 228 / 1,552 / 3,920 / 1,560 | 444 / 342 / 4,134 / 1,080 / 1,560 |
-| debug | fifo, prog, regular (each) | 1,080 | 0 / 0 / 0 / 1,080 / 0 | 0 / 0 / 0 / 1,080 / 0 |
-| debug | all | 52,180 | 2,022 / 1,539 / 10,739 / 28,520 / 9,360 | 2,886 / 2,223 / 26,911 / 10,800 / 9,360 |
-| release | dev | 1,020 | 20 / 17 / 343 / 640 / 0 | 20 / 17 / 443 / 540 / 0 |
-| release | absent | 6,680 | 200 / 152 / 1,588 / 3,180 / 1,560 | 276 / 213 / 4,091 / 540 / 1,560 |
-| release | all | 7,700 | 220 / 169 / 1,931 / 3,820 / 1,560 | 296 / 230 / 4,534 / 1,080 / 1,560 |
+| build | environment | today 134 | B2R: 0 / 1 / 2 / 134 / 159 |
+| --- | --- | --- | --- |
+| debug | dev | 1,680 | 22 / 19 / 359 / 1,280 / 0 |
+| debug | absent | 10,500 | 516 / 380 / 3,124 / 4,400 / 2,080 |
+| debug | dir, dangling, nodevmount, mode000, ro (each) | 8,600 | 316 / 228 / 2,056 / 3,920 / 2,080 |
+| debug | fifo, prog, regular (each) | 1,080 | 0 / 0 / 0 / 1,080 / 0 |
+| debug | all | 58,420 | 2,118 / 1,539 / 13,763 / 28,520 / 12,480 |
+| release | dev | 1,020 | 20 / 17 / 343 / 640 / 0 |
+| release | absent | 7,720 | 216 / 152 / 2,092 / 3,180 / 2,080 |
+| release | all | 8,740 | 236 / 169 / 2,435 / 3,820 / 2,080 |
 
-Where today's aborts, by config, debug; "unusable" is the six environments where `/dev/null` cannot be opened, 520 rows each per config:
+By config, debug; "unusable" is the six environments where `/dev/null` cannot be opened, 520 rows each per config; B2S's column is E62's:
 
-| config | where | today 134 | B2Q gives | B2S gives |
+| config | where | today 134 | B2R gives | B2S gave (E62) |
 | --- | --- | --- | --- | --- |
 | `free`, `sockerr`, `sockkill` | unusable | 3,120 each | 0 ×600, 1 ×456, 2 ×2,064 | the same |
 | `epollerr` | unusable | 3,120 | 2 ×3,120 (the start's end) | the same |
 | `epollkill`, `fcntlkill`, `getflkill` | unusable | 3,120 each | 159 ×3,120 | the same |
+| `cloexecerr` | unusable | 3,120 | 0 ×96, 2 ×3,024 (filled; the command's own opens hold `O_CLOEXEC` and are refused) | not run |
+| `cloexeckill` | unusable | 3,120 | 159 ×3,120, at the runtime's open of `/proc/self/maps`; today's is 159 in its other 2,280 rows | not run |
 | `fcntlerr`, `getflerr`, `fcntlnosys`, `getflnosys` | unusable | 3,120 each | **134 ×3,120** (row E: the start returns) | filled |
 | `pollinval`, `pollnomem` | unusable | 2,280 each | **134 ×2,280** (row B) | filled |
 | `n1` | dev, absent | 100, 180 | **134** (row B) | filled |
@@ -87,48 +84,59 @@ Where today's aborts, by config, debug; "unusable" is the six environments where
 | `pollerr`, `pollnosys` | every environment | 5,400 each | 134 (the runtime, whatever the descriptors) | 134 |
 | `pollkill` | every environment | — | 159, as today's, in every row | the same |
 
-The rows in bold are B2Q's cost against B2S: 17,720 debug rows where B2S filled and B2Q leaves today's abort (ADR-0012 W4, "Its cost").
+The rows in bold are B2R's cost against B2S: 17,720 debug rows where B2S filled and B2R leaves today's abort (ADR-0012 W4, "Its cost"). The loader's 127, at limits 1 to 3 (issue #94), is in 1,520 debug and 1,040 release rows, today's and B2R's alike.
 
 ### Recounting
 
-`VTX-026-recount.py` is the coordinator's script, copied unchanged. Run for this revision under `orchestration/capped` as `python3 -I verify090.py try-090/mx/out try-090/mx/out-release` on the unpacked rows, `verify090.py` being the coordinator's file, byte-identical to this copy, it printed (E64):
+`VTX-026-recount.py` is the coordinator's script with one change: the variants it counts come from `VARIANTS` in the environment, by default the three it named; with that default it prints E64's two lines on E62's rows, unchanged. Run as `VARIANTS=b2r orchestration/capped python3 -I VTX-026-recount.py mx/out` and the same for `mx/out-release`, on E66's rows, it printed:
 
 ```text
-try-090/mx/out rows where base is not 134: {'b2s': 41780, 'b2p': 41780, 'b2q': 41780} | differ (whole row): {'b2s': 4749, 'b2p': 3169, 'b2q': 560} | differ in status: {'b2s': 3579, 'b2p': 2609} | missing: {'b2s-extra': 0, 'b2p-extra': 0, 'b2q-extra': 0} | base 134 rows: 52180 kept 134: {'b2s': 10800, 'b2p': 28520, 'b2q': 28520}
-try-090/mx/out-release rows where base is not 134: {'b2s': 8500, 'b2p': 8500, 'b2q': 8500} | differ (whole row): {'b2s': 1586, 'b2p': 1388, 'b2q': 400} | differ in status: {'b2s': 1120, 'b2p': 988} | missing: {'b2s-extra': 0, 'b2p-extra': 0, 'b2q-extra': 0} | base 134 rows: 7700 kept 134: {'b2s': 1080, 'b2p': 3820, 'b2q': 3820}
+mx/out rows where base is not 134: {'b2r': 46340} | differ (whole row): {'b2r': 560} | differ in status: {} | missing: {'b2r-extra': 0} | base 134 rows: 58420 kept 134: {'b2r': 28520}
+mx/out-release rows where base is not 134: {'b2r': 9620} | differ (whole row): {'b2r': 400} | differ in status: {} | missing: {'b2r-extra': 0} | base 134 rows: 8740 kept 134: {'b2r': 3820}
 ```
 
-It compares the rows as written, so its "whole row" counts include the 560 and 400 rows that differ only in the program's path; with that path set aside, they are 4,189, 2,609 and 0 (debug) and 1,186, 988 and 0 (release), as the tables above give, and as `RESULTS.md` §0 gives them. A variant missing from its "differ in status" dictionary differs in no row. The per-environment tables were counted for this revision from the same rows, by a script kept outside the repository.
+It compares the rows as written, so its "whole row" counts are the 560 and 400 rows that differ only in the program's path; with that path set aside they are 0, as the tables above give. A variant missing from its "differ in status" dictionary differs in no row. The tables were counted from the same rows by a script kept outside the repository.
 
-## The other runs of E62
+## The other runs of E66, and E67
 
-| run | rows where today's does not abort | B2Q differs | B2S differs |
-| --- | --- | --- | --- |
-| E1's 50 command lines × 5 states, `/dev` in place | 250 | 0 | 0 |
-| E25, six environments | 273 | 0 | 0 |
-| secure-execution mode, a file capability in a nested namespace | 21 | 0 | 0 |
-| end cases, part 1 (`-c 0 -p 1 -n 1:1`, standard error a broken pipe, a reader, a file at limit 0, a file) | 12 | 0 | 6 (its own line; status 2 in all) |
-| traced starts (`strace -f`), release and debug | 2 × 35 | 0 | 2 × 5 |
+| run | rows where today's does not abort | B2R differs |
+| --- | --- | --- |
+| E1's 50 command lines × 5 states, `/dev` in place | 250 | 0 |
+| E25, six environments | 273 | 0 |
+| secure-execution mode, a file capability in a nested namespace | 21 | 0 |
+| end cases, part 1 (`-c 0 -p 1 -n 1:1`, standard error a broken pipe, a reader, a file at limit 0, a file) | 12 | 0 |
+| traced starts (`strace -f`), debug and release | 38 of 66 in each | 0 |
+| E67: a preloaded library that makes a close-on-exec socket (the reviewer agent of `63a9aa2`'s probe) | 56 of 70 | 0 |
+| E67: `poll` refused with `EAGAIN` | 12 | 0 |
+| E67: as root in the namespace, the real null device bound, `build ok.vtx -o /dev/stdout` with 1 closed or open only as a path | 2 | 0 (2, the link kept, in all) |
 
-- **Traces** (63 cases, 33 with `/dev` in place, 30 without): with all three usable B2Q adds one `poll`, the runtime's own call; with a descriptor closed or open only as a path and `/dev/null` present, `poll`, `openat("/dev/null", O_RDWR|O_CLOEXEC)`, `dup` and `close`; it calls `fcntl(F_GETFL)` only after its `openat` failed. Where it fills, `[0, 1, 2]` are open at `main` and nothing above 2. Where it ends, the descriptor it could not fill is left closed (`absent: -c 2 -s epollerr` ends with `[0, 1]`), and the line is written in eight `write` calls.
-- **End cases, part 2** (`/dev` empty; `-c 0 -p 1 -s epollerr` and `-c 0 -s epollerr`): today's 134 ×12 each, B2Q 2 ×12 each, never 141 or 153; with standard error usable, the start's line, 164 bytes.
-- **Costs:** in `lib.rs`, 8 `unsafe` (today's 2, B2S's 6), 1 `unsafe_code`, 1 `link_section`, 6 foreign declarations (today's 1, B2S's 3), 329 lines (today's 22, B2S's 217); imports 83 debug and 82 release (today's 81 and 80), adding `epoll_create1` and `exit`; `.init_array` from 0x10 to 0x18 bytes.
-- **Timing:** 1,000 release runs of `check ok.vtx` with all three usable, two rounds: medians 975 and 988 µs today, 974 and 989 µs B2Q. A start that checks `/dev/null` or fills was not timed.
-- **The amended tests:** with the six files applied to `c3c769c`, every check of `orchestration/checks.sh` passed, and the test of the sources refused today's pinned text with item 1 and with item 2, "`unsafe`, 8 time(s) here, 2 allowed", at lines 179, 197, 215, 230, 263, 296, 312 and 320 (E62; not rerun for this revision).
+In E1, E25, secure-execution mode, the end cases and E67, B2R's rows are B2Q's.
 
-## ChatGPT's criterion 3: which cases were measured on B2Q
+- **Traces** (66 cases, 36 with `/dev` in place, three of them under `cloexecerr`, 30 without): with all three usable B2R adds one `poll`, the runtime's own call; with a descriptor closed or open only as a path and `/dev/null` present, `poll`, `openat(AT_FDCWD, "/dev/null", O_RDWR)`, `dup` and `close`: in the 38 cases, 34 `poll`, 23 `openat`, 14 `dup` and 37 `close` more than today's, and no call of today's missing. It calls `fcntl(F_GETFL)` only after its `openat` failed. Where it fills, `[0, 1, 2]` are open at `main` and nothing above 2. Where it ends, the descriptor it could not fill is left closed, and the line is written in eight `write` calls (issue #96).
+- **The end of the start, traced** (E67; `-c 0 -p 1 -n 3:3 -s epollerr`): `/dev/null` opens on 0, the `dup` for 1 and the fresh open fail (`EMFILE`); today's is ended by SIGABRT; B2R closes 0, finds 0 closed and 1 open only as a path, is refused `epoll_create1` for 0, and its line names descriptor 0, status 2.
+- **End cases, part 2** (`/dev` empty; `-c 0 -p 1 -s epollerr` and `-c 0 -s epollerr`): today's 134 ×12 each, B2R 2 ×12 each, never 141 or 153; with standard error usable, the start's line, 164 bytes.
+- **Costs:** in `lib.rs`, 9 `unsafe` (today's 2, B2Q's 8), 1 `unsafe_code`, 1 `link_section`, 7 foreign declarations (today's 1, B2Q's 6), 340 lines (today's 22, B2Q's 329); imports 83 debug and 82 release (today's 81 and 80), B2Q's lists, adding `epoll_create1` and `exit`; `.init_array` from 0x10 to 0x18 bytes.
+- **Timing:** 1,000 release runs of each, all three usable, at a load average of 9 on 22 processors: `check ok.vtx`, medians 968.6 and 966.6 µs today, 975.2 and 975.3 µs B2R, in two rounds; `--help`, 928.9 and 926.7 µs. These runs do not tell the difference from noise. A start that checks `/dev/null` or fills was not timed.
+- **The amended tests (E68):** with the six files applied to `63a9aa2`, every check of `orchestration/checks.sh` passed ("test of the sources: 142 passed"); with B2R's `lib.rs` alone, today's test of the sources failed with item 1 and with item 2, "`unsafe`, 9 time(s) here, 2 allowed", at lines 181, 201, 219, 234, 267, 294, 307, 323 and 331.
 
-| case | measured on B2Q | where |
+## E62's figures kept
+
+On E62's rows, where today's command does not abort (41,780 debug, 8,500 release), B2S differed from today's in 4,189 debug and 1,186 release rows (3,579 and 1,120 in status), B2P in 2,609 and 988, B2Q in 0 and 0. By filter, B2S differed under `getflerr`, `fcntlerr`, `getflnosys`, `fcntlnosys` (F1), `getflkill`, `fcntlkill` (F2), `pollinval`, `pollnomem`, `n1` (F4) and `excl` (F5); B2P only under `fcntlkill` and `getflkill` where `/dev/null` opens. Where today's aborts, B2S gave 134 in 10,800 of 52,180 debug rows and 1,080 of 7,700 release rows. E64 recounted those rows with the coordinator's script.
+
+## ChatGPT's criterion 3: which cases were measured on B2R
+
+| case | measured on B2R | where |
 | --- | --- | --- |
 | descriptor exhaustion | yes: open-file limits 1 to 5 (debug), 1, 3 and 4 (release); the system-wide table (`ENFILE`) not run | the matrix; `VTX-026-repro-F4.sh`, `-issue79.sh` |
 | `/dev/null` missing or replaced | yes: nine environments (debug), `absent` (release) | the matrix |
 | `/dev/null` that admits one open at a time | yes, as a preload model | `excl`; `VTX-026-repro-F5.sh` |
-| descriptors a preloaded library provides | no: only on try-082's B2, the design before B2S (ADR-0012 E43, E59 §4.7) | — |
+| a filter on the flags of opens | yes: `O_CLOEXEC` refused or killed, installed after the loader; other flags not run | `cloexecerr`, `cloexeckill`; `VTX-026-repro-R75-GPT-1.sh` |
+| descriptors a preloaded library provides | yes: the reviewer agent of `63a9aa2`'s library, a close-on-exec socket (E67); one that opens a regular file not run | E67 |
 | source paths that alias a descriptor | yes: `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `l2`, `/proc/self/fd/0/…` | the matrix |
 | protected output targets | yes: `-o l0`, `l1`, `l2`, `/proc/self/fd/1/…`; links replaced are a column of every row | the matrix |
-| root and the system's `/dev/stdout` | no: only on try-082's B2 (E44, E59 §4.7); no root case was run for this revision | — |
+| root and the system's `/dev/stdout` | as root in a user namespace only (E67); real root not run | E67 |
 | descriptor placement | yes: descriptors open at `main` and at the end, in every traced start | traces |
 
 ## Not run
 
-`ENFILE`; `EINTR` from `poll`; a `/dev/null` that changes between the start's check and the runtime's opens; a filter that compares `openat`'s flags; a preloaded library that starts a thread; another kernel or C library; a statically linked build; `LD_AUDIT`; CI's namespaces; release builds outside `dev` and `absent`. std's source was not read: the model of the runtime rests on traces of rustc 1.100.1.
+`ENFILE`; `EINTR` from `poll`; a `/dev/null` that changes between the start's check and the runtime's opens; a filter that counts opens or `dup` calls; a filter on flags other than `O_CLOEXEC`; a preloaded library that starts a thread, or opens a regular file; real root; another kernel or C library; a statically linked build; `LD_AUDIT`; CI's namespaces; release builds outside `dev` and `absent`; a timed start that fills. std's source was not read: the model of the runtime rests on traces of rustc 1.100.1.

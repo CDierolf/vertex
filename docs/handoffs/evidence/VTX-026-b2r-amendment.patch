@@ -1,5 +1,5 @@
 diff --git a/tools/cli/tests/source_rules/pinned.rs b/tools/cli/tests/source_rules/pinned.rs
-index 960c98b..56265c3 100644
+index 960c98b..61dd60e 100644
 --- a/tools/cli/tests/source_rules/pinned.rs
 +++ b/tools/cli/tests/source_rules/pinned.rs
 @@ -1,7 +1,7 @@
@@ -11,7 +11,7 @@ index 960c98b..56265c3 100644
  //! line the reviewer of `192061e` asked for (I1), so that the crate is
  //! documented. Any change to `tools/cli/xfsz/src/lib.rs` or to its
  //! manifest, a comment or a line feed included, must be made here too, in a
-@@ -38,28 +38,335 @@ pub const CALL: [&str; 7] = [
+@@ -38,28 +38,346 @@ pub const CALL: [&str; 7] = [
  ];
  
  /// [`EXCEPTION`], byte for byte.
@@ -96,8 +96,9 @@ index 960c98b..56265c3 100644
 +    /// Whether the runtime's opens of `/dev/null` for `count` descriptors
 +    /// would succeed. It opens the file once and duplicates that descriptor
 +    /// for each of the others, and opens the file again where a duplicate
-+    /// fails; the same calls are made here, all held at once, so each lands
-+    /// on the number the runtime's would. Each is closed again on return.
++    /// fails; the same calls, with the same flags, are made here, all held
++    /// at once, so each lands on the number the runtime's would. Each is
++    /// closed again on return.
 +    fn null_opens(count: usize) -> bool {
 +        let mut made: [Option<Made>; 3] = [None, None, None];
 +        let mut source: Option<usize> = None;
@@ -161,10 +162,9 @@ index 960c98b..56265c3 100644
 +#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 +#[allow(unsafe_code)]
 +mod linux {
-+    use std::ffi::{c_int, c_short, c_ulong};
-+    use std::fs::OpenOptions;
++    use std::ffi::{c_char, c_int, c_short, c_ulong};
 +    use std::io;
-+    use std::os::fd::{FromRawFd, IntoRawFd, OwnedFd};
++    use std::os::fd::{FromRawFd, OwnedFd};
 +
 +    /// SIGPIPE on Linux x86-64.
 +    const SIGPIPE: c_int = 13;
@@ -177,6 +177,8 @@ index 960c98b..56265c3 100644
 +    const POLLNVAL: c_short = 0x20;
 +    /// `fcntl`'s command that reads the status flags.
 +    const F_GETFL: c_int = 3;
++    /// `open`'s flag for reading and writing.
++    const O_RDWR: c_int = 2;
 +    /// The error of a descriptor that is not open.
 +    const EBADF: i32 = 9;
 +    /// The status flag of a descriptor opened with `O_PATH`.
@@ -202,6 +204,8 @@ index 960c98b..56265c3 100644
 +        fn poll(entries: *mut PollEntry, count: c_ulong, timeout: c_int) -> c_int;
 +        /// The C library's `fcntl`, which the standard library already links.
 +        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
++        /// The C library's `open64`, which the standard library already links.
++        fn open64(path: *const c_char, flags: c_int, ...) -> c_int;
 +        /// The C library's `dup`, which the standard library already links.
 +        fn dup(fd: c_int) -> c_int;
 +        /// The C library's `close`, which the standard library already links.
@@ -304,13 +308,20 @@ index 960c98b..56265c3 100644
 +
 +    impl Made {
 +        /// `/dev/null`, opened for reading and writing as the runtime opens
-+        /// it, on the lowest free number.
++        /// it, by the same call with the same flags, `O_RDWR` alone, on the
++        /// lowest free number.
 +        pub fn open_null() -> io::Result<Made> {
-+            let file = OpenOptions::new()
-+                .read(true)
-+                .write(true)
-+                .open("/dev/null")?;
-+            Ok(Made(file.into_raw_fd()))
++            // SAFETY: the path is a C string literal, the bytes `/dev/null`
++            // and a terminating zero, alive for the whole program; `open64`
++            // reads them up to the zero and touches no other memory, and
++            // without `O_CREAT` it takes no mode. A descriptor it returns is
++            // new, and nothing else holds it.
++            let fd = unsafe { open64(c"/dev/null".as_ptr(), O_RDWR) };
++            if fd == -1 {
++                Err(io::Error::last_os_error())
++            } else {
++                Ok(Made(fd))
++            }
 +        }
 +
 +        /// A duplicate of it, on the lowest free number, as the runtime's
@@ -355,7 +366,7 @@ index 960c98b..56265c3 100644
  "##;
  
  /// [`EXCEPTION_MANIFEST`], byte for byte, so that it names no other source
-@@ -67,7 +374,7 @@ pub fn ignore_file_size_signal() {}
+@@ -67,7 +385,7 @@ pub fn ignore_file_size_signal() {}
  /// R61-1). Any change to `tools/cli/xfsz/Cargo.toml` must be made here too.
  pub const PINNED_MANIFEST: &str = r##"[package]
  name = "vertex-xfsz"
@@ -364,17 +375,22 @@ index 960c98b..56265c3 100644
  version.workspace = true
  edition.workspace = true
  rust-version.workspace = true
-@@ -75,7 +382,7 @@ license.workspace = true
+@@ -75,9 +393,10 @@ license.workspace = true
  publish.workspace = true
  
  # The workspace's lints, except `unsafe_code`: the workspace forbids it, and
 -# this crate denies it so that its one function may allow it (ADR-0011). A
-+# this crate denies it so that its module `linux` may allow it (ADR-0011, ADR-0012 W4). A
- # table of the crate's own replaces the workspace's entirely, so the
- # workspace's other lints are repeated here; a test compares the two.
+-# table of the crate's own replaces the workspace's entirely, so the
+-# workspace's other lints are repeated here; a test compares the two.
++# this crate denies it so that its module `linux` may allow it (ADR-0011,
++# ADR-0012 W4). A table of the crate's own replaces the workspace's
++# entirely, so the workspace's other lints are repeated here; a test
++# compares the two.
  [lints.rust]
+ unsafe_code = "deny"
+ missing_docs = "warn"
 diff --git a/tools/cli/tests/source_rules/rules.rs b/tools/cli/tests/source_rules/rules.rs
-index 79416f5..c6dd557 100644
+index 79416f5..80e25df 100644
 --- a/tools/cli/tests/source_rules/rules.rs
 +++ b/tools/cli/tests/source_rules/rules.rs
 @@ -13,11 +13,20 @@ use super::repository::Repository;
@@ -398,10 +414,32 @@ index 79416f5..c6dd557 100644
 +/// How often the exception holds the keyword `unsafe` and the identifiers
 +/// `unsafe_code` and `link_section` (item 2).
 +const IN_THE_EXCEPTION: [(&str, usize); 3] =
-+    [("unsafe", 8), ("unsafe_code", 1), ("link_section", 1)];
++    [("unsafe", 9), ("unsafe_code", 1), ("link_section", 1)];
  
  /// The identifiers that occur in no attribute (items 2 and 4).
  const NOT_IN_ATTRIBUTES: [&str; 2] = ["path", "doc"];
+@@ -87,8 +96,8 @@ pub fn read_as_rustc_reads_it(repository: &Repository) -> Vec<Finding> {
+     findings
+ }
+ 
+-/// Item 2: `unsafe` and `unsafe_code` occur only in the exception, and
+-/// there only as often as in the pinned text.
++/// Item 2: `unsafe`, `unsafe_code` and `link_section` occur only in the
++/// exception, and there only as often as in the pinned text.
+ pub fn unsafe_only_in_the_exception(repository: &Repository) -> Vec<Finding> {
+     let mut findings = Vec::new();
+     each_source(repository, |path, tokens| {
+@@ -112,8 +121,8 @@ pub fn unsafe_only_in_the_exception(repository: &Repository) -> Vec<Finding> {
+     findings
+ }
+ 
+-/// Item 2: `asm`, `global_asm`, `naked_asm`, `include` and `macro_export`
+-/// occur nowhere, in any position.
++/// Item 2: `asm`, `global_asm`, `naked_asm`, `include`, `macro_export`,
++/// `no_mangle` and `export_name` occur nowhere, in any position.
+ pub fn no_listed_identifier(repository: &Repository) -> Vec<Finding> {
+     let mut findings = Vec::new();
+     each_source(repository, |path, tokens| {
 diff --git a/tools/cli/tests/source_rules/rules_tests.rs b/tools/cli/tests/source_rules/rules_tests.rs
 index c4b244c..97dec1c 100644
 --- a/tools/cli/tests/source_rules/rules_tests.rs
@@ -447,7 +485,7 @@ index dd8c23d..71b7b78 100644
  //!   lints, the exception's table is the workspace's with
  //!   `unsafe_code = "deny"`, and the root keeps `forbid`; no build script,
 diff --git a/tools/cli/xfsz/Cargo.toml b/tools/cli/xfsz/Cargo.toml
-index 46d71d3..1e9cb95 100644
+index 46d71d3..0ddba28 100644
 --- a/tools/cli/xfsz/Cargo.toml
 +++ b/tools/cli/xfsz/Cargo.toml
 @@ -1,6 +1,6 @@
@@ -458,20 +496,25 @@ index 46d71d3..1e9cb95 100644
  version.workspace = true
  edition.workspace = true
  rust-version.workspace = true
-@@ -8,7 +8,7 @@ license.workspace = true
+@@ -8,9 +8,10 @@ license.workspace = true
  publish.workspace = true
  
  # The workspace's lints, except `unsafe_code`: the workspace forbids it, and
 -# this crate denies it so that its one function may allow it (ADR-0011). A
-+# this crate denies it so that its module `linux` may allow it (ADR-0011, ADR-0012 W4). A
- # table of the crate's own replaces the workspace's entirely, so the
- # workspace's other lints are repeated here; a test compares the two.
+-# table of the crate's own replaces the workspace's entirely, so the
+-# workspace's other lints are repeated here; a test compares the two.
++# this crate denies it so that its module `linux` may allow it (ADR-0011,
++# ADR-0012 W4). A table of the crate's own replaces the workspace's
++# entirely, so the workspace's other lints are repeated here; a test
++# compares the two.
  [lints.rust]
+ unsafe_code = "deny"
+ missing_docs = "warn"
 diff --git a/tools/cli/xfsz/src/lib.rs b/tools/cli/xfsz/src/lib.rs
-index da831fc..e96582f 100644
+index da831fc..e972d3a 100644
 --- a/tools/cli/xfsz/src/lib.rs
 +++ b/tools/cli/xfsz/src/lib.rs
-@@ -1,22 +1,329 @@
+@@ -1,22 +1,340 @@
 -//! The one function of the workspace that may use `unsafe` (ADR-0011).
 +//! The one crate of the workspace that may use `unsafe` (ADR-0011 X3, as
 +//! amended by ADR-0012): the call that ignores SIGXFSZ, and the start of the
@@ -553,8 +596,9 @@ index da831fc..e96582f 100644
 +    /// Whether the runtime's opens of `/dev/null` for `count` descriptors
 +    /// would succeed. It opens the file once and duplicates that descriptor
 +    /// for each of the others, and opens the file again where a duplicate
-+    /// fails; the same calls are made here, all held at once, so each lands
-+    /// on the number the runtime's would. Each is closed again on return.
++    /// fails; the same calls, with the same flags, are made here, all held
++    /// at once, so each lands on the number the runtime's would. Each is
++    /// closed again on return.
 +    fn null_opens(count: usize) -> bool {
 +        let mut made: [Option<Made>; 3] = [None, None, None];
 +        let mut source: Option<usize> = None;
@@ -618,10 +662,9 @@ index da831fc..e96582f 100644
 +#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 +#[allow(unsafe_code)]
 +mod linux {
-+    use std::ffi::{c_int, c_short, c_ulong};
-+    use std::fs::OpenOptions;
++    use std::ffi::{c_char, c_int, c_short, c_ulong};
 +    use std::io;
-+    use std::os::fd::{FromRawFd, IntoRawFd, OwnedFd};
++    use std::os::fd::{FromRawFd, OwnedFd};
 +
 +    /// SIGPIPE on Linux x86-64.
 +    const SIGPIPE: c_int = 13;
@@ -634,6 +677,8 @@ index da831fc..e96582f 100644
 +    const POLLNVAL: c_short = 0x20;
 +    /// `fcntl`'s command that reads the status flags.
 +    const F_GETFL: c_int = 3;
++    /// `open`'s flag for reading and writing.
++    const O_RDWR: c_int = 2;
 +    /// The error of a descriptor that is not open.
 +    const EBADF: i32 = 9;
 +    /// The status flag of a descriptor opened with `O_PATH`.
@@ -659,6 +704,8 @@ index da831fc..e96582f 100644
 +        fn poll(entries: *mut PollEntry, count: c_ulong, timeout: c_int) -> c_int;
 +        /// The C library's `fcntl`, which the standard library already links.
 +        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
++        /// The C library's `open64`, which the standard library already links.
++        fn open64(path: *const c_char, flags: c_int, ...) -> c_int;
 +        /// The C library's `dup`, which the standard library already links.
 +        fn dup(fd: c_int) -> c_int;
 +        /// The C library's `close`, which the standard library already links.
@@ -761,13 +808,20 @@ index da831fc..e96582f 100644
 +
 +    impl Made {
 +        /// `/dev/null`, opened for reading and writing as the runtime opens
-+        /// it, on the lowest free number.
++        /// it, by the same call with the same flags, `O_RDWR` alone, on the
++        /// lowest free number.
 +        pub fn open_null() -> io::Result<Made> {
-+            let file = OpenOptions::new()
-+                .read(true)
-+                .write(true)
-+                .open("/dev/null")?;
-+            Ok(Made(file.into_raw_fd()))
++            // SAFETY: the path is a C string literal, the bytes `/dev/null`
++            // and a terminating zero, alive for the whole program; `open64`
++            // reads them up to the zero and touches no other memory, and
++            // without `O_CREAT` it takes no mode. A descriptor it returns is
++            // new, and nothing else holds it.
++            let fd = unsafe { open64(c"/dev/null".as_ptr(), O_RDWR) };
++            if fd == -1 {
++                Err(io::Error::last_os_error())
++            } else {
++                Ok(Made(fd))
++            }
 +        }
 +
 +        /// A duplicate of it, on the lowest free number, as the runtime's

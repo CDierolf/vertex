@@ -1,23 +1,31 @@
 # VTX-026 (ADR-0012 W4): what the VTX-026-repro-*.sh scripts share. POSIX sh.
 #
 # Each script runs a few command lines of the reviewer agent's matrix on
-# today's command and on B2Q, and on B2S, dd4baca's design, when it is
-# given, and compares what they print with the lines it expects, which
-# were copied from the matrix rows before the script was run (W4's
-# evidence, docs/handoffs/evidence/VTX-026-matrix-summary.md).
+# today's command and on B2R, and on B2S (dd4baca's design) and B2Q
+# (63a9aa2's) when they are given, and compares what they print with the
+# lines it expects, which were copied from the matrix rows before the
+# script was run (W4's evidence, VTX-026-matrix-summary.md). Only
+# VTX-026-repro-R75-GPT-1.sh expects B2Q's lines, and it expects no B2S
+# lines: give each script only the binaries whose lines it lists.
 #
 # What a script needs in its environment:
 #   VERTEX_BASE  today's command: c3c769c, `cargo build --locked -p vertex-cli`,
 #                debug profile with CARGO_PROFILE_DEV_DEBUG=0, rustc 1.100.1
-#                (measured binary: SHA-256 52b4471a98edde82...)
-#   VERTEX_B2Q   the same with tools/cli/xfsz/src/lib.rs replaced by W4's
-#                text, SHA-256 2772658e47c76e59...
-#                (measured binary: SHA-256 3dbfdf6c7eeaa04b...)
+#                (measured binary: SHA-256 52b4471a98edde82...; 63a9aa2
+#                gives the same bytes)
+#   VERTEX_B2R   the same with the six files of VTX-026-b2r-amendment.patch,
+#                W4's texts (lib.rs SHA-256 6728e335185db538...); measured
+#                binary: SHA-256 fcff7836a91bb3ed... (63a9aa2 with the patch)
 #   VERTEX_B2S   optional: the same with dd4baca's text, SHA-256
 #                587dd16781140079... (measured binary: 8c84d69564d9089e...)
+#   VERTEX_B2Q   optional: the same with 63a9aa2's text, SHA-256
+#                2772658e47c76e59... (measured binary: 3dbfdf6c7eeaa04b...)
 #   LAUNCH       gcc -O2 -o launch4 VTX-026-launch4.c
 #   EXCL         for the F5 script only:
 #                gcc -shared -fPIC -O2 -o excl-null.so VTX-026-excl-null.c -ldl
+#   CLOEXEC_ERR  for the R75-GPT-1 script only: gcc -O2 -shared -fPIC
+#                -o cloexec-err.so VTX-026-cloexec-filter.c
+#   CLOEXEC_KILL the same with -DKILL, giving cloexec-kill.so
 #   WORK         an empty directory for the case directories
 # The scripts that need /dev without /dev/null say so and are run as
 #   unshare -r -m sh VTX-026-repro-NAME.sh
@@ -47,8 +55,9 @@ n=0
 #   STATE: three letters for descriptors 0, 1 and 2: u usable (0 is ok.vtx,
 #   1 the empty file o, 2 the empty file e), c closed, p "/" opened O_PATH.
 #   CONFIG: free; a policy of the launcher (getflerr, getflkill, fcntlkill,
-#   pollinval, epollerr, ...); nN, an open-file limit of N; or excl, the
-#   preloaded /dev/null that admits one open at a time.
+#   pollinval, epollerr, ...); nN, an open-file limit of N; excl, the
+#   preloaded /dev/null that admits one open at a time; or cloexecerr and
+#   cloexeckill, the preloaded filter on opens that carry O_CLOEXEC.
 #   @D in an argument stands for the case's directory.
 # Prints: LABEL | STATE | CONFIG | ARGUMENTS | status | the first line of
 # standard error | bytes on standard output | files made | links replaced.
@@ -77,6 +86,8 @@ run() {
         free) ;;
         n[0-9]) flags="$flags -n ${config#n}:${config#n}" ;;
         excl) pre="LD_PRELOAD=$EXCL" ;;
+        cloexecerr) pre="LD_PRELOAD=$CLOEXEC_ERR" ;;
+        cloexeckill) pre="LD_PRELOAD=$CLOEXEC_KILL" ;;
         *) flags="$flags -s $config" ;;
     esac
     set -- $(for a in "$@"; do printf '%s\n' "$a" | sed "s|@D|$dir|g"; done)
@@ -98,18 +109,21 @@ run() {
 }
 
 # each STATE CONFIG ARGUMENT...: the case on today's command, on B2S when
-# VERTEX_B2S is set, and on B2Q, in that order. With RELEASE=1, on the
-# release builds named by VERTEX_BASE_RELEASE, VERTEX_B2S_RELEASE and
-# VERTEX_B2Q_RELEASE instead, labelled base-rel, b2s-rel and b2q-rel.
+# VERTEX_B2S is set, on B2Q when VERTEX_B2Q is set, and on B2R, in that
+# order. With RELEASE=1, on the release builds named by
+# VERTEX_BASE_RELEASE, VERTEX_B2S_RELEASE, VERTEX_B2Q_RELEASE and
+# VERTEX_B2R_RELEASE instead, labelled base-rel, b2s-rel, b2q-rel, b2r-rel.
 each() {
     if [ "${RELEASE:-0}" = 1 ]; then
         run base-rel "$VERTEX_BASE_RELEASE" "$@"
         [ -n "${VERTEX_B2S_RELEASE:-}" ] && run b2s-rel "$VERTEX_B2S_RELEASE" "$@"
-        run b2q-rel "$VERTEX_B2Q_RELEASE" "$@"
+        [ -n "${VERTEX_B2Q_RELEASE:-}" ] && run b2q-rel "$VERTEX_B2Q_RELEASE" "$@"
+        run b2r-rel "$VERTEX_B2R_RELEASE" "$@"
     else
         run base "$VERTEX_BASE" "$@"
         [ -n "${VERTEX_B2S:-}" ] && run b2s "$VERTEX_B2S" "$@"
-        run b2q "$VERTEX_B2Q" "$@"
+        [ -n "${VERTEX_B2Q:-}" ] && run b2q "$VERTEX_B2Q" "$@"
+        run b2r "$VERTEX_B2R" "$@"
     fi
     return 0
 }
@@ -119,7 +133,9 @@ each() {
 expect() {
     if [ -n "${VERTEX_B2S:-}" ]; then cat; else grep -v '^b2s '; fi |
         if [ -n "${VERTEX_B2S_RELEASE:-}" ]; then cat; else grep -v '^b2s-rel '; fi |
-        if [ -n "${VERTEX_BASE_RELEASE:-}" ]; then cat; else grep -v -e '^base-rel ' -e '^b2q-rel '; fi \
+        if [ -n "${VERTEX_B2Q:-}" ]; then cat; else grep -v '^b2q '; fi |
+        if [ -n "${VERTEX_B2Q_RELEASE:-}" ]; then cat; else grep -v '^b2q-rel '; fi |
+        if [ -n "${VERTEX_BASE_RELEASE:-}" ]; then cat; else grep -v -e '^base-rel ' -e '^b2r-rel '; fi \
         > "$WORK/expected"
     if diff "$WORK/expected" "$WORK/actual" > "$WORK/diff"; then
         echo "as expected: $(wc -l < "$WORK/actual" | tr -d ' ') lines"

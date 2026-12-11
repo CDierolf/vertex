@@ -9,15 +9,17 @@
 # the runtime, which aborts as today; B2S gave 2 there.
 # fcntlerr, fcntlnosys and getflnosys give the same in the matrix.
 #
-# Revision: today's command is c3c769c; B2Q is c3c769c with
-# tools/cli/xfsz/src/lib.rs replaced by ADR-0012 W4's text (SHA-256
-# 2772658e47c76e5902b58b4113d78d710f60320f2a5edebcd50d6fbcd2a4e528). Debug
+# Revision: today's command is 63a9aa2, whose tools/cli is c3c769c's; B2R
+# is 63a9aa2 with the six files of VTX-026-b2r-amendment.patch, W4's texts
+# (lib.rs SHA-256
+# 6728e335185db5383fe52f207e2417b932bf3d077a271825b31883ab11f98f34). Debug
 # builds (see VTX-026-repro-lib.sh). Needs: an unprivileged user and mount
 # namespace, so run it as `unshare -r -m sh VTX-026-repro-F1.sh`.
 # The expected lines are the matrix's rows (environment `absent`, config
-# `getflerr`), copied before this script was first run.
+# `getflerr`), copied before this script was first run (B2R's from
+# E66's rows).
 . "$(dirname "$0")/VTX-026-repro-lib.sh"
-need VERTEX_BASE VERTEX_B2Q LAUNCH WORK
+need VERTEX_BASE VERTEX_B2R LAUNCH WORK
 nodev
 each uuu getflerr check ok.vtx
 each uuu getflerr check bad.vtx
@@ -26,14 +28,14 @@ each cuu getflerr check ok.vtx
 expect <<'EOF'
 base | uuu | getflerr | check ok.vtx | 0 | err[] | out[0] | made[] | replaced[]
 b2s | uuu | getflerr | check ok.vtx | 2 | err[] | out[0] | made[] | replaced[]
-b2q | uuu | getflerr | check ok.vtx | 0 | err[] | out[0] | made[] | replaced[]
+b2r | uuu | getflerr | check ok.vtx | 0 | err[] | out[0] | made[] | replaced[]
 base | uuu | getflerr | check bad.vtx | 1 | err[bad.vtx:2:14: error[invalid-token]: unexpected character `@`] | out[0] | made[] | replaced[]
 b2s | uuu | getflerr | check bad.vtx | 2 | err[] | out[0] | made[] | replaced[]
-b2q | uuu | getflerr | check bad.vtx | 1 | err[bad.vtx:2:14: error[invalid-token]: unexpected character `@`] | out[0] | made[] | replaced[]
+b2r | uuu | getflerr | check bad.vtx | 1 | err[bad.vtx:2:14: error[invalid-token]: unexpected character `@`] | out[0] | made[] | replaced[]
 base | uuu | getflerr | build ok.vtx -o out | 0 | err[] | out[0] | made[out ] | replaced[]
 b2s | uuu | getflerr | build ok.vtx -o out | 2 | err[] | out[0] | made[] | replaced[]
-b2q | uuu | getflerr | build ok.vtx -o out | 0 | err[] | out[0] | made[out ] | replaced[]
+b2r | uuu | getflerr | build ok.vtx -o out | 0 | err[] | out[0] | made[out ] | replaced[]
 base | cuu | getflerr | check ok.vtx | 134 | err[] | out[0] | made[] | replaced[]
 b2s | cuu | getflerr | check ok.vtx | 2 | err[] | out[0] | made[] | replaced[]
-b2q | cuu | getflerr | check ok.vtx | 134 | err[] | out[0] | made[] | replaced[]
+b2r | cuu | getflerr | check ok.vtx | 134 | err[] | out[0] | made[] | replaced[]
 EOF

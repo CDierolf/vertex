@@ -1,4 +1,8 @@
+# The coordinator's recount (verify090.py), with one change for VTX-026's
+# revision after 63a9aa2: the variants come from the environment, VARIANTS
+# (by default the three it named), so that it counts B2R.
 import sys, glob, os, collections
+VARIANTS=tuple(os.environ.get('VARIANTS','b2s b2p b2q').split())
 def load(path):
     rows={}
     for line in open(path, errors='replace'):
@@ -12,12 +16,12 @@ for d in sys.argv[1:]:
         if os.path.basename(bpath).startswith('log-'): continue
         env=os.path.basename(bpath)[:-9]
         base=load(bpath)
-        for v in ('b2s','b2p','b2q'):
+        for v in VARIANTS:
             other=load(d+'/'+env+'-'+v+'.txt')
             for k,r in base.items():
                 if k not in other: missing[v]+=1; continue
                 if r[0].split()[0] in ('134','abort','ABRT') or r[0].startswith('134'):
-                    if v=='b2s': base134+=1
+                    if v==VARIANTS[0]: base134+=1
                     if other[k][0].startswith('134'): kept134[v]+=1
                     continue
                 tot[v]+=1
