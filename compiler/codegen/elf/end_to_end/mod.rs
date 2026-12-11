@@ -34,7 +34,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, PoisonError, RwLock};
+use std::sync::{Condvar, Mutex, PoisonError, RwLock, mpsc};
 use std::time::{Duration, Instant};
 
 /// The most generated programs that run at the same time.
@@ -189,6 +189,8 @@ fn spawn(path: &Path, stderr: Stderr) -> Child {
     let mut command = if stderr == Stderr::Closed {
         // Only a shell closes a descriptor of a child without unsafe code.
         // `exec` keeps the process: the program has the shell's identity.
+        // If that exec were refused, the shell would exit 126 and the test
+        // would read the shell's status as the program's.
         let mut shell = Command::new("/bin/sh");
         shell.arg("-c").arg("exec \"$0\" 2>&-").arg(path);
         shell
@@ -207,18 +209,11 @@ fn spawn(path: &Path, stderr: Stderr) -> Child {
             command.stderr(reader_gone());
         }
     }
-    // Another test thread may fork while this one still has the file open
-    // for writing; the copy closes at that child's exec, until then this
-    // exec is refused with ETXTBSY. The lock is not held while waiting.
-    for _ in 0..200 {
-        match forking(|| command.spawn()) {
-            Err(error) if error.kind() == ErrorKind::ExecutableFileBusy => {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            result => return result.expect("the program starts"),
-        }
-    }
-    panic!("the executable stayed busy");
+    // No child holds the file open for writing (`Scratch::write_executable`),
+    // so neither this exec nor the shell's is refused with ETXTBSY. Nothing
+    // is retried: a refusal fails the test here. The lock is not held while
+    // the program runs.
+    forking(|| command.spawn()).expect("the program starts")
 }
 
 /// Taken shared around every start of a process in the compiler's tests
@@ -236,7 +231,11 @@ fn spawn(path: &Path, stderr: Stderr) -> Child {
 ///   without testing anything. [`reader_gone`] makes that pipe.
 /// - A file open for writing. Until that child's exec, an exec of the file
 ///   is refused with ETXTBSY: the native smoke test in `elf/mod.rs` failed
-///   so (VTX-022). [`spawn`] retries instead.
+///   so (VTX-022), and so did a run with standard error closed, where the
+///   shell's exec was refused and the test read the shell's status 126 as
+///   the program's (VTX-029, CI run 48712244989). Both write their
+///   executable inside [`without_forks`]: the smoke test, and every run of
+///   this harness in [`Scratch::write_executable`]. Nothing retries.
 ///
 /// Every fork of this process is inside [`forking`], so while this is held
 /// exclusively none happens, and a descriptor opened and closed in that time
@@ -249,8 +248,9 @@ static FORKS: RwLock<()> = RwLock::new(());
 
 /// Runs `start`, which starts a process, so that it cannot fork while
 /// [`without_forks`] runs. Every start of a process in the compiler's tests
-/// goes through here. `start` must not call [`without_forks`] or
-/// [`reader_gone`]: the lock is not reentrant, so make the pipe first.
+/// goes through here. `start` must not call [`without_forks`],
+/// [`reader_gone`] or [`Scratch::write_executable`]: the lock is not
+/// reentrant, so write the file and make the pipe first.
 pub(super) fn forking<T>(start: impl FnOnce() -> T) -> T {
     let _shared = FORKS.read().unwrap_or_else(PoisonError::into_inner);
     start()
@@ -364,16 +364,21 @@ impl Scratch {
         }
     }
 
-    /// Writes an executable file, closed before this returns.
+    /// Writes an executable file, opened and closed while no thread can
+    /// fork, so that no child holds it open for writing when it is run
+    /// ([`FORKS`]).
     fn write_executable(&self, image: &[u8]) -> PathBuf {
         let path = self.0.join("program");
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o700)
-            .open(&path)
-            .expect("a new file");
-        file.write_all(image).expect("the image is written");
+        without_forks(|| {
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o700)
+                .open(&path)
+                .expect("a new file");
+            file.write_all(image).expect("the image is written");
+            drop(file);
+        });
         path
     }
 }
@@ -402,4 +407,42 @@ fn a_program_that_does_not_end_is_killed_and_reaped() {
         built("fn down(n: i64) -> i64 { return down(n + 1) }\nfn main() -> i64 { return down(0) }");
     let run = run_limited(&endless, Stderr::Captured, Duration::from_secs(5));
     assert_eq!(run.status, None, "{run:?}");
+}
+
+/// The harness writes no executable while a process is being started. A
+/// child forked while the file is open for writing keeps a copy of the
+/// descriptor until its exec, and until then an exec of the file is
+/// refused with ETXTBSY, which a run with standard error closed reads as
+/// the shell's status 126 (VTX-029). One thread stays inside [`forking`]
+/// until it is let go; the write must not finish before.
+#[test]
+fn no_executable_is_written_while_a_process_starts() {
+    let scratch = Scratch::new();
+    let scratch = &scratch;
+    let (entered, inside) = mpsc::channel();
+    let (hold, held) = mpsc::channel::<()>();
+    let (wrote, written) = mpsc::channel();
+    let early = std::thread::scope(|scope| {
+        scope.spawn(move || {
+            forking(|| {
+                entered.send(()).expect("the test waits");
+                // Returns when the test drops `hold`.
+                let _ = held.recv();
+            });
+        });
+        inside.recv().expect("the other thread is inside forking");
+        scope.spawn(move || {
+            let path = scratch.write_executable(b"not a program");
+            wrote.send(path).expect("the test waits");
+        });
+        let early = written.recv_timeout(Duration::from_millis(100)).is_ok();
+        drop(hold);
+        early
+    });
+    assert!(
+        !early,
+        "the file was written while a process was being started"
+    );
+    let path = written.recv().expect("written once the start was over");
+    assert_eq!(fs::read(path).expect("the file"), b"not a program");
 }
