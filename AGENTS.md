@@ -34,7 +34,7 @@ Definition of done: accepted criteria demonstrated, tests pass, relevant docs up
 See orchestration/PLAYBOOK.md for operational coordination and docs/handoffs/TEMPLATE.md for evidence format.
 
 ## Agent harness
-The agents, skills and hooks that carry out this charter are checked in under .claude/ and described in .claude/README.md. They are part of the repository: changed by pull request, reviewed, and validated in CI by orchestration/check_harness.py. Run anything this repository builds only through orchestration/capped.
+Claude's agents, skills and hooks that carry out this charter are checked in under .claude/ and described in .claude/README.md. They are part of the repository: changed by pull request, reviewed, and validated in CI by orchestration/check_harness.py. Run anything this repository builds only through orchestration/capped.
 
 ## Mandatory engineering priorities
 

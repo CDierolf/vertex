@@ -1,6 +1,6 @@
 # Reviewer quality scoreboard
 
-Initial baseline; no reviews measured yet. See CODE_REVIEW.md and GRIPES.md. ChatGPT left the project on 2026-12-09: its column is closed, and reviews from that date are by reviewer agents under GOVERNANCE.md.
+Initial baseline; no reviews measured yet. See CODE_REVIEW.md and GRIPES.md. ChatGPT was out of the project from 2026-12-09 to 2026-12-11, and reviews of those days are by Claude reviewer agents alone. Both columns are open; who reviews what is in GOVERNANCE.md.
 
 | Metric | ChatGPT | Claude |
 |---|---:|---:|
