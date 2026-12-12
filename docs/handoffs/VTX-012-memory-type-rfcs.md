@@ -2,11 +2,11 @@
 
 Task ID: VTX-012
 Primary: Claude (implementer agent)
-Reviewer: none for this revision yet. The coordinator names the reviewers. This record does not say any review of this revision has happened.
+Reviewer: none of this revision. The reviews of earlier heads are listed in RFC-0001's header and answered in the table at the end; none is independent.
 Branch: `docs/VTX-012-memory-type-rfcs`
 Base SHA: `4b95dda`, the board's base for the task.
-Head SHA: the commit that adds this revision, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it). Before it: `55116ac` (the first draft), `8309ade` (the first revision), `9eb3a32` (the second revision), and the coordinator's commits `b17ed5a`, `e2f47a0` and `d49e9a8` (a merge of `main` and board changes).
-Status: Proposed. A design draft. The board on `main` gives VTX-012 no dependency: on 2026-12-11 the owner decided that its draft starts at once, beside the remaining work on v0.1 (the board entry records it). This third revision answers, as the coordinator disposed of them on pull request #93: findings R93-10 to R93-12 of a Claude reviewer agent's same-vendor agent review of `d49e9a8`; the specification guardian agent's report on `d49e9a8`; and findings R93-GPT-3 to R93-GPT-5 of ChatGPT's cross-vendor static review of `d49e9a8`, which was posted through the owner's account and attributed there to ChatGPT, and is not the owner's review. It was made together with VTX-031's draft (pull request #92), by the same writer, so that the pair agree.
+Head SHA: the commit that adds this revision, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it). Before it: `55116ac` (the first draft), `8309ade`, `9eb3a32` and `a65e5e1` (the first three revisions), and the coordinator's commits `b17ed5a`, `e2f47a0`, `d49e9a8` and `2e2d070` (a merge of `main` and board changes).
+Status: Proposed. A design draft. The board on `main` gives VTX-012 no dependency: on 2026-12-11 the owner decided that its draft starts at once, beside the remaining work on v0.1. This fourth revision answers, as the coordinator disposed of them on pull request #93: findings R93-20 to R93-26 of a Claude reviewer agent's same-vendor agent review of `2e2d070`, and findings G9293c-1 to G9293c-7 of the Claude specification guardian agent's report on `2e2d070` and VTX-031's `ac62cf3`. It was made together with VTX-031's draft (pull request #92), by the same writer, so that the pair agree. The coordinator's disposition is that both drafts merge as Proposed, with acceptance left to the owner on each draft's list.
 
 ## Scope and acceptance criteria
 A design task: three RFCs, no code. The acceptance text of VTX-012 in `orchestration/tasks/board.json`, clause by clause:
@@ -16,14 +16,14 @@ A design task: three RFCs, no code. The acceptance text of VTX-012 in `orchestra
 | Evaluate ownership, GC and reference counting | RFC-0001, "Five options against PILLARS.md" (A, A′, B to E) |
 | Evaluate errors, generics and aggregates | RFC-0002, "Summary" and "Alternatives" |
 | An approved roadmap for v0.2 | RFC-0003: the order of steps, put to the owner as a change to `ROADMAP.md` (Owner decision 9) |
-| It waited for VTX-027 | No longer: the owner's decision of 2026-12-11, in the board entry; `depends_on` is empty on `main`. RFC-0003 proposes that the implementation steps wait for VTX-011 and VTX-027 (issue #51's order) |
-| Each of issue #83's mechanisms: accepted, changed, deferred or rejected, with reason and evidence | RFC-0001, "The mechanisms of issue #83" (nine rows). The evidence is the semantics and other languages' known behaviour, marked "from my knowledge"; nothing was measured |
+| It waited for VTX-027 | No longer: the owner's decision of 2026-12-11; `depends_on` is empty on `main`. RFC-0003 proposes that the implementation steps wait for VTX-011 and VTX-027 |
+| Each of issue #83's mechanisms: accepted, changed, deferred or rejected, with reason and evidence | RFC-0001, "The mechanisms of issue #83" (nine rows), marked "from my knowledge" where it relies on other languages; nothing was measured |
 | The compiler–runtime contract after the issue's table | RFC-0001, "The compiler–runtime contract of issue #83" (seven rows) |
 | Compare ownership alone, counting, tracing, actor-local collection and hybrids against PILLARS.md | RFC-0001, "Five options against PILLARS.md" |
-| Observable semantics before any mechanism and any performance claim | RFC-0001, "Observable semantics" (M1 to M12) and "The move rule", before "The baseline mechanism"; no performance claim is made |
+| Observable semantics before any mechanism and any performance claim | RFC-0001, M1 to M12 and "The move rule", before "The baseline mechanism"; no performance claim |
 | Each safety and concurrency invariant: taken, changed, declined or deferred | RFC-0001, "The invariants of issue #83" (seven rows) |
-| Choose the baseline, record what is deferred | RFC-0001, "Summary" and the mechanisms table |
-| Reproducible measurements and verification | RFC-0001, "Verification and measurement" (V1 to V7, P1 to P8), moved back there from RFC-0003 in this revision; step 4's RT1 to RT5 in RFC-0003 |
+| Choose the baseline, record what is deferred | RFC-0001, "Summary" and the mechanisms table, Proposed until the owner answers Owner decisions 3 and 4 (RFC-0001's header) |
+| Reproducible measurements and verification | RFC-0001, V1 to V7 and P1 to P8; step 4's RT1 to RT5 in RFC-0003 |
 | "Independent-of-author" review | RFC-0003, Owner decision 12 |
 | Coordinated with issue #48 in VTX-013 | RFC-0001's #48 table; RFC-0003, "What this leaves to other tasks" |
 | Changes neither v0.1's scope nor any dependency | RFC-0001, "Problem and motivation"; RFC-0002, "Amendments" (every change is v0.2's, by a step) |
@@ -31,103 +31,92 @@ A design task: three RFCs, no code. The acceptance text of VTX-012 in `orchestra
 | Issue #86: native handles, pinning, callback roots, ARC and JNI | RFC-0001, "What the model allows of issue #86" |
 
 ## Specification and ADR references
-`docs/specification/language-v0.1.md` sections 1 to 7 (l.49 L4, l.104, l.145 S1, l.177 S4, l.205–216 S5 and S6, l.288 C1, l.378 O5); `grammar.ebnf` l.9 (`type = "i64" | "Bool"`); ADR-0002 (D1, D2, D4), ADR-0004 (S1 to S8 and "Requirements"), ADR-0005 (T1 to T5, l.34, l.35, l.77), ADR-0006 (O5, O8), ADR-0008, ADR-0009 (Z1 to Z5); `docs/architecture/compiler.md`; `PROJECT.md`; `ROADMAP.md` l.7; `PILLARS.md`; `GOVERNANCE.md` l.11. Issues #83, #48, #84 and #86, read from the coordinator's copies; they are design input. VTX-031's draft as revised with this revision.
+`docs/specification/language-v0.1.md` sections 1 to 7 (l.49 L4, l.104, l.145 S1, l.177 S4, l.205–216 S5 and S6, l.288 C1, l.378 O5); `grammar.ebnf` l.9; ADR-0002 (D1, D2, D4), ADR-0004 (S1 to S8 and "Requirements"), ADR-0005 (T1 to T5, l.34, l.35, l.77), ADR-0006 (O5, O8), ADR-0008, ADR-0009 (Z1 to Z5); `docs/architecture/compiler.md`; `PROJECT.md`; `ROADMAP.md` l.7; `PILLARS.md`; `GOVERNANCE.md` l.11; `.claude/skills/vertex-rfc/SKILL.md`, the first row ("anything breaking" among its changes). Issues #83, #48, #84 and #86, read from the coordinator's copies; they are design input. VTX-031's draft as revised with this revision.
 
 ## Implementation and files changed
-Sizes in bytes, before this revision and after it:
+Sizes in bytes, before this revision (`a65e5e1`) and after it:
 
 | File | Before | After |
 | --- | --- | --- |
-| `docs/rfcs/0001-memory-model.md` | 34,324 | 39,580 |
-| `docs/rfcs/0002-types-aggregates-errors-generics.md` | 30,038 | 38,969 |
-| `docs/rfcs/0003-v0.2-roadmap.md` | 28,432 | 24,456 |
-| The three together | 92,794 | 103,005 |
+| `docs/rfcs/0001-memory-model.md` | 39,580 | 40,273 |
+| `docs/rfcs/0002-types-aggregates-errors-generics.md` | 38,969 | 39,827 |
+| `docs/rfcs/0003-v0.2-roadmap.md` | 24,456 | 26,839 |
 
-- **RFC-0001**: M6's kinds of access, with "write" narrowed to stores and `inout` borrows (R93-12); M12's one order for every access to an indexed place, and the rule against holding an address across an index expression or a later argument (R93-GPT-3); the move rule's first row; "Bounded stack" claimed for destruction only (R93-11); the fixtures of the indexed programs; V1 to V7 and protocol P, moved here from RFC-0003, with V4's selection under C1, V5's new mutant and V7's overlapping operands. It grew by 5,256 bytes, of which V and P, moved in as the coordinator disposed, are about 3,300. Cut to offset: the workload table under "Value types" (folded into one sentence), the "New traps" bullet (the amendment list has it), the ADR-0004 paragraph merged into the one before, the move rule's examples (the fixtures have them), and words in the summary, "Problem and motivation" and the contract table.
-- **RFC-0002**: A7's reading for a cycle through a generic type that holds an array (R93-10); G5's rule against polymorphic recursion, with where descriptors live, who owns them, what building one costs and that it cannot fail (R93-GPT-4); G5's probed stack storage of run-time size (the pair); "write or move" in A2 and the ABI; the declined alternative; the one amendment list, moved here from RFC-0003, with the guardian's eight missing amendments and the new first-error change; the tests. The interaction table became one sentence, and the amendment rows that restated "Tokens", "Terminators", "Nesting" and "the prelude" point to them instead.
-- **RFC-0003**: the summary's and the dependencies' false wording about the board; step 3's interval and loop; step 4's RT1 to RT5 (R93-GPT-5), the native floor and R3; the proposed change to `ROADMAP.md`; the amendment list and V and P moved out; the shared table; the owner's list in two kinds.
-- This handoff.
+- **RFC-0001**: the header names the reviews made and the sections that stay Proposed until Owner decisions 3 and 4 are answered (G9293c-4); M6's "share a moment" (R93-24); M9's overflow on the stack as on the heap (R93-23); M12's root that is an expression, evaluated first (R93-25); the target row scoped to Linux (R92-34, G9293c-7); V1 at two levels (R93-21); V5's mutant of the size's overflow check (R93-23); three fixtures. Cut to offset: the "Reviewer" line; M12's sentence listing every kind of access (now one parenthesis); the `x + bump(inout x)` example; open question 3 (RFC-0003's step 4 has it); the invariants' paragraph on stack exhaustion and the long-destruction clause (both now point to the shared table); V4's sentence on sanitizers, shortened; "it does not conform to that sentence as written"; a parenthesis on shared immutable values.
+- **RFC-0002**: the header (reviews; no part waits); "nothing refused for its size; polymorphic recursion refused (G5)" in the summary, G5 and the alternatives, and the declined first draft's reason made "for their size" (R93-22, G9293c-1); G5's *Data*: an overflowing size is the trap on the stack as on the heap (R93-23, G9293c-2); the ABI: `inout` scalars by address (R93-20), and the hidden result address never one an argument reaches (R93-26); the trap's amendment row now from step 1; the tests of `p = swap(p)` and of the 64-level and 40-level chains. Cut to offset: the ABI's cost paragraph and its external-boundary sentence, shortened; the declined alternative's reason, shortened; the section 5.1 row's `overlapping-access` example; "Implementation dependencies", to one sentence.
+- **RFC-0003**: the status names what waits for Owner decisions 9 to 11 (G9293c-4); the header; the decisions each step needs first; step 1's trap and evidence; RT1's typed operations (R93-20); RT3's provenances and two levels (R93-21); RT5's positive tests and the use after free inside a live region, with its mutant (R93-20, R93-21); the owner's list: 2 split from 3, 4 waiting with 3 (G9293c-4), 6 and 8 naming their refusals (R93-22, G9293c-1), and 13 to 16 added (G9293c-5). Cut to offset: the RT introduction, shortened; "Grammar/type/ABI/IR impact" and "Implementation dependencies", each to one sentence; the inventory of today's compiler under "Problem and motivation".
 
-The amendment list went whole to RFC-0002 and V and P whole to RFC-0001, rather than split row by row: that moves least text, keeps one list of each, and puts each where most of it belongs (about three quarters of the amendment rows are RFC-0002's; V1, V3, V4, V6, V7 and P test RFC-0001's rules). Both RFCs are accepted by the first row, so the guardian's point, that these belong with the RFCs and not with the roadmap, holds either way.
+RFC-0003 grew most, by the four owner items and RT1, RT3 and RT5, which the findings add. RFC-0001 and RFC-0002 are over the 30 KB guide.
 
-This revision changes no board file, and no source, specification or decision.
+This revision changes no board file, and no source, specification or decision. The table shared with VTX-031 is unchanged.
 
 ## Decisions (accepted vs proposed)
 All are proposed. The ones a reviewer should question first:
-1. **One order for every access to an indexed place** (M12): all index expressions in source order, then the place located from the root outward with each index checked against the length at that moment, then the access; an assignment evaluates its value between the first two. No implementation holds an address into a place across an index expression or a later argument unless a borrow M6 enforces covers it. Observable consequence: `a[9][1 / 0]` traps for the division, not for the index.
-2. **Polymorphic recursion is refused** (G5, `recursive-instantiation`), not run in shared code. Within a group of functions that call one another, every type argument is one of the caller's own parameters, bare, so every type a running program holds is fixed by the source and destruction keeps M5's claims. The other choice (descriptors in each frame, types of run-time depth) is declined in RFC-0002's alternatives: destroying a value nested inline n deep would need state growing with n. Like A7, the rule refuses some finite groups.
-3. **A7 follows a generic type's declaration**: a cycle through `Vec[Tree]` passes "behind an array" when `Vec`'s parameter stands behind an array everywhere in `Vec`'s declaration. So `Tree { kids: Vec[Tree] }` is accepted and `Bad { b: Box[Bad] }` refused.
-4. **Copying and comparing may allocate** (a work list; M9) and keep a stack independent of depth; only destruction claims no allocation. Comparing overlapping operands is allowed, which excludes link-rewriting walks for comparison.
-5. **Ownership errors, `recursive-type` and `recursive-instantiation` are errors of the checking phase** (O5), so the first in source order among them and the type errors is reported.
-6. **V4's debug mode is chosen through the compiler library**, and C1 is unchanged.
-7. **Which owner decisions wait**: 3 and 9 to 12 wait for the owner's answer; 1, 2 and 4 to 8 are decided by accepting the RFCs by the first row and reported, and the owner may overrule them (RFC-0003, "Owner decision"). This reading of GOVERNANCE.md l.11 is mine and is the place to question.
-8. Kept from earlier revisions: value semantics with single ownership; `match` on a place borrows; a plain argument copied where it stands; indirection past a budget; aggregates by address; dead statements checked; a prelude scope; probes as step 3.
+1. **A root that is an expression is evaluated first** (M12), before the place's index expressions, into a temporary nothing else reaches. It follows section 5.1's left-to-right order, and no index expression can change a temporary. The other choice, indices first, would also be sound; forbidding the indexing of a call result was the third.
+2. **The hidden result address** is the destination itself only when it is a variable or a field of one (no index to check before the call), no argument overlaps it, and it holds nothing to destroy; otherwise a temporary. The "no index" clause is mine, beyond R93-26: passing `a[i]`'s address would locate it before the call's arguments run, against M12.
+3. **An `inout` argument of any type is passed by address**, `i64` and `Bool` included. RFC-0002 had said only aggregates; `bump(inout x: i64)` had no stated convention.
+4. **An overflowing size is the out-of-memory trap wherever its storage would be**, checked before any storage is had, and the trap's text comes in step 1, since plain structs can already overflow. Exhaustion is only for a size that fits.
+5. **Place references** (RT1): typed addresses of slots, fields and bounds-checked elements, never stored, offset or converted, and returned only as a hidden result address. They come with steps 1 and 5; RT1 names them as allowed in program functions.
+6. **Two lifetime levels** (RT3): regions from *obtain* to *release*, blocks from *allocate* to *free*; only allocate and free touch the free parts of a live region.
+7. **The owner's list**: item 2 keeps ownership's semantics and gives "no counting, no collector" to item 3; item 4 waits with 3; items 13 to 16 are reported, each as a first-row change (breaking, an accepted decision's rule, the ABI, meaning). This reading of GOVERNANCE.md l.11 and the RFC skill is mine.
+8. **What stays Proposed in RFC-0001** until items 3 and 4 are answered: the Summary's sentence on counting and collection, "Value types, and a reference type later", the contract table and "Alternatives". M1 to M12, the move rule, the invariants, the tests and V and P do not wait.
 
 ## Exact test commands and observed results
-The six indexed programs of R93-GPT-3, decided by hand. The "As the text stood" column was written against `d49e9a8`'s text before any of this revision; the other columns against this revision's rules. No v0.2 compiler exists, so nothing was compiled, and no model was run this time. `a: Array[i64]` where elements are plain, `Array[Array[i64]]` where they are owning; `consume` takes its argument owned; `clear`, `grow`, `pop_all`, `g` and `h` take `inout a` and may empty or reallocate it.
+The programs of this revision's findings, decided by hand before the text was changed. No v0.2 compiler exists, so nothing was compiled and no model was run.
 
-| Program | As the text stood at `d49e9a8` | Rule now | Accepted? | At run time |
-| --- | --- | --- | --- | --- |
-| `let x = a[consume(a)]` | **Not decided.** M12 said a place's index expressions are evaluated "where its place stands", not whether the root's use comes before them. Read with the root first, the move rule passes the use and the move, M6 sees two points, and the program is **accepted and unsound**: the element is read from a value `consume` destroyed, whatever the implementation does | M12, then the move rule's first row: the root's use comes after the index, which moved `a` | rejected, `use-after-move` | not built |
-| `let x = a[0][clear(inout a)]` | **Not decided** for a read: only assignment stated the order. Accepted under either reading; with `a[0]` located first (index checked, then `clear`), the read is of a destroyed inner array: **accepted and unsound** under that reading | M12: `0`, then `clear` (its `inout` span ends with the call), then locate, checking `0` against the length 0 | accepted | traps, index out of range |
-| `f(a[i], grow(inout a))`, plain elements | **Decided**: M7 copies a plain element where it stands, `i` checked there; RFC-0002's ABI makes the copy, since a later argument writes `a` | the same, M12 | accepted | `f` gets the old element; an `i` out of range traps before `grow` runs |
-| `a[i] = pop_all(inout a)` | **Decided**: M12's assignment order | the same | accepted | `pop_all` runs, then `i` is checked against 0: traps, index out of range |
-| `let x = a[g(inout a)][h(inout a)]` | **Not decided** for a read. Accepted under either reading; with `a[g(..)]` located before `h` runs, the element is read from storage `h` may have freed: **accepted and unsound** under that reading | M12: `g`, then `h` (two `inout` spans that do not cross), then locate with both lengths as `h` left them | accepted | reads, or traps out of range against the lengths after `h` |
-| `f(a[i], grow(inout a))`, owning elements | **Decided**: A3 borrows an owning element passed as an argument; M6: that shared span covers `grow`'s `inout` borrow of the overlapping `a` | the same | rejected, `overlapping-access` | not built |
+| Finding | Program | As the text stood at `2e2d070` | Now |
+| --- | --- | --- | --- |
+| R93-20 | `fn bump(inout x: i64) -> i64 { x = x + 1; return 0 }`; `main`: `let mut a = Array[i64](); push(inout a, 1); bump(inout a[0]); return a[0]` | no lowering RT1 allowed | accepted; a reference to `a[0]` checked against `len(a)`; exits 2 |
+| R93-22 | `struct Wrap[T] { v: T }`; `fn f[T](owned x: T, n: i64) -> i64 { if n == 0 { return 0 } return f(Wrap(v: x), n - 1) }` | `recursive-instantiation`, while the summary, the alternatives and Owner decision 8 said nothing is refused | the same error, and all three say so |
+| R93-23 | a chain of structs each holding two of the one before, a value of the last made in `main`, 64 levels | the trap or exhaustion, so a compiler skipping the check passed | the out-of-memory trap, status 70; V5's mutant fails it |
+| R93-23 | the same at 40 levels (8 TiB) | the trap or exhaustion | exhaustion inside the stack (from step 3) where the value is on the stack; the trap where it is on the heap |
+| R93-24 | `f(inout b, inout b[1])`, `f` growing `b` | accepted under the strict reading of "cross" (the spans end together) | `overlapping-access` |
+| R93-25 | `get(inout a)[cnt(inout a)]` on an empty `a`; each pushes, `get` returns a copy, `cnt` returns `len(a) - 1` | not decided: root first traps, indices first exits 2 | root first: traps, index out of range |
+| R93-26 | `struct Q { x: i64; y: i64 }`; `fn swap(q: Q) -> Q { return Q(x: q.y, y: q.x) }`; `main`: `let mut p = Q(x: 1, y: 2); p = swap(p); return p.x * 10 + p.y` | 21 by M12, or 22 with `p`'s address as the result address | 21 |
+| R93-26 | the same with two `Array[i64]` fields and `q` taken `owned` | the callee could overwrite a field before moving it | fields exchanged; V1 reports no leak or double free |
 
-Three were decided as the text stood (3, 4, 6) and three were not (1, 2, 5). Each of the three was accepted and unsound under one admissible reading: program 1 whatever the implementation did; programs 2 and 5 where the implementation located the outer place before the later index ran. The fixtures (RFC-0001) add the nested and reassigning variants: `a[0][consume(a)]` rejected; `a[0][reset(inout a)]` reading the new array; `replace(inout a[i], fill(inout a))` rejected; `f(inout a[g(inout a)])` accepted; `a[9][1 / 0]` trapping for the division. V5 adds the mutant that locates a place before one of its index expressions.
-
-The other programs of this revision:
-
-| Program | Rule | Accepted? |
-| --- | --- | --- |
-| R93-10: `struct Vec[T] { items: Array[T] }`, `struct Tree { kids: Vec[Tree] }` | RFC-0002 A7: the cycle passes behind `Vec`'s array | accepted |
-| R93-10's counterpart: `struct Box[T] { v: T }`, `struct Bad { b: Box[Bad] }` | A7: `T` is not behind an array in `Box` | rejected, `recursive-type` |
-| R93-GPT-4: `f[T]` calling `f[Wrap[T]]` | RFC-0002 G5 | rejected, `recursive-instantiation` |
-| `f[A, B]` calling `f[B, A]`; `f[T]` calling `g[T]` calling `f[T]` | G5: bare parameters of the caller | accepted |
-| R93-11: `n == n.children[0]` with `n: Node` equatable; `a == a` | M6: two shared borrows; RFC-0001 "Bounded stack" | accepted; may allocate a work list (M9) |
-| R93-12: `let a = Array[i64]()` then `let b = a` | M6: a move needs a whole variable, not an assignable place | accepted |
-| The guardian's first-error change: `fn f(x: Foo) -> i64 { return 0 }` | RFC-0002, "Invalid v0.1 sources whose first error changes" | invalid in both: a parsing `syntax` error in v0.1, a checking-phase error in v0.2 |
-
-- The shared table was written once (`/tmp/claude-1000/s/949422902579/scratchpad/try-012/shared-table-r3.md`) and put in RFC-0003 and in VTX-031's RFC from that one text. Its sha256, the same in both, is `3e761f6d50b3b5ee5fe5e2e8b24f19addf94be34417c8779f0f6dfb30f359ee7`, over the 5,356 bytes from its heading to the next heading.
-- `orchestration/checks.sh` is run once on this commit after it is made. Its output is kept in `/tmp/claude-1000/s/949422902579/scratchpad/try-012/checks6.log` and reported to the coordinator with the commit's SHA. It is not quoted here, since recording it would take a further commit.
+- The shared table is unchanged in both drafts: 5,356 bytes from its heading to the next heading, sha256 `3e761f6d50b3b5ee5fe5e2e8b24f19addf94be34417c8779f0f6dfb30f359ee7`, compared with Python against `/tmp/claude-1000/s/949422902579/scratchpad/try-012/shared-table-r3.md`.
+- `orchestration/checks.sh` is run once on this commit after it is made. Its output is kept in `/tmp/claude-1000/s/949422902579/scratchpad/try-012/checks7.log` and reported to the coordinator with the commit's SHA, not quoted here, since that would take a further commit.
 
 ## Skipped tests and why
-No code was written, so the task has no tests of its own. The tables above are checks of the text by hand, not tests.
+No code was written, so the task has no tests of its own. The table above is a check of the text by hand, not a test.
 
 ## Correctness/security review notes
 - Every statement about another language, runtime, platform or ABI is marked "from my knowledge, not checked here". This revision adds none.
-- The memory-safety claim rests on M3 to M7, M12, the move rule, A7, G5's instantiation rule, a correct compiler and runtime, step 3's probes and step 4's RT1 to RT5. It is argued and to be tested (V1 to V7, RT5), not proved.
+- The memory-safety claim rests on M3 to M7, M12, the move rule, A7, G5's instantiation rule, the ABI's two address rules, a correct compiler and runtime, step 3's probes and step 4's RT1 to RT5. It is argued and to be tested (V1 to V7, RT5), not proved. RFC-0001's argument that no value contains itself is an obligation on later RFCs, not a rule (the guardian's note).
 
 ## Known limitations and outstanding questions
 - Nothing was measured: K, the code-size budget, P's workloads, RT4's bound.
-- All three RFCs together grew by about 10 KB, and RFC-0001 and RFC-0002 are each about 9 KB over the 30 KB guide (above for what moved and what was cut).
-- A7 and G5's instantiation rule refuse some finite groups; a later RFC may widen them.
-- Open questions remain in each RFC: how an explicit discard is spelled, and what a call with nothing to return gives (RFC-0002, 1 and 6); whether `match` becomes an expression; equality by declaration; L9.
+- RFC-0001 and RFC-0002 are each about 10 KB over the 30 KB guide.
+- A7 and G5's instantiation rule refuse some well-typed programs; a later RFC may widen them.
+- Open questions remain in each RFC: how an explicit discard is spelled, what a call with nothing to return gives (RFC-0002, 1 and 6), whether `match` becomes an expression, equality by declaration, L9.
 
 ## Review findings and resolution
-As the coordinator disposed of them on pull request #93:
+As the coordinator disposed of them on pull request #93, one row per finding:
 
 | Finding | Where it is answered |
 | --- | --- |
-| R93-10, A7 and `Tree { kids: Vec[Tree] }` | RFC-0002 A7 ("behind an array"); both programs in its tests |
-| R93-11, copying and comparing | RFC-0001, "Bounded stack": destruction only; V7 with overlapping operands |
-| R93-12, "write" in M6 | RFC-0001 M6: a move is its own kind; a write is a store or an `inout` borrow |
-| The description's "the other vendor's review" | The coordinator's; the draft description says it rests on the owner's decision (Owner decision 12) |
-| R93-GPT-3, indexed places | RFC-0001 M12, the move rule's first row, the fixtures, V5; the table above |
-| R93-GPT-4, descriptor depth | RFC-0002 G5 (refused, `recursive-instantiation`; descriptors in frames), the declined alternative, the tests |
-| R93-GPT-5, privileged runtime IR | RFC-0003, step 4's record, RT1 to RT5, and step 4's evidence |
-| ChatGPT's note on long destruction | The shared table's "Long destruction" row; RFC-0001's invariants table |
-| Guardian: S4, S1, section 3 l.104, L4, O5, C1 and V4, ADR-0005 l.34 | RFC-0002, "Amendments", one row each |
-| Guardian: an identifier in a type position | RFC-0002, "Invalid v0.1 sources whose first error changes" |
-| Guardian: the handoff's sentence about the board | This handoff's status and acceptance table; RFC-0003's summary and dependencies |
-| Guardian: the form | Amendments in RFC-0002, V and P in RFC-0001; the order as a proposed change to `ROADMAP.md`; the owner's list in two kinds |
-| Guardian, the pair: R3 before step 4; probes for run-time-sized frames; the stack check for a backend that is not a CPU backend; the VTX-013 row (capability refusal, P8's gate); the FFI task | The shared table, in both drafts; RFC-0002 G5; RFC-0003, steps 3, 4 and 6 |
+| R93-20, RT1 and `bump(inout a[0])` | RFC-0003 RT1 (place references, `len`, growth) and RT5's positive tests; RFC-0002 "ABI": `inout` scalars by address |
+| R93-21, RT3's provenances; V1 at two levels | RFC-0003 RT3; RFC-0001 V1; RT5's use after free inside a live region and its mutant |
+| R93-22, "nothing refused" | RFC-0002 summary, G5's heading and the alternatives (both rows); RFC-0003 Owner decisions 6 and 8 |
+| R93-23, the overflowing size on the stack | RFC-0002 G5 *Data*; RFC-0001 M9 and V5; RFC-0002's test at 64 and 40 levels; RFC-0003 step 1; the trap's amendment row |
+| R93-24, "cross" | RFC-0001 M6: "share a moment"; the fixture `f(inout b, inout b[1])` |
+| R93-25, a call as root | RFC-0001 M12: evaluated first; the fixture; RFC-0002's section 5.1 row |
+| R93-26, the hidden result address | RFC-0002 "ABI"; the tests of `p = swap(p)`, plain and owning |
+| G9293c-1, refusals (R93-22) | as R93-22; Owner decision 6 names A7's refusal |
+| G9293c-2, status 70 or undefined (R93-23) | as R93-23 |
+| G9293c-3, three silences (R93-24 to R93-26) | as those three rows |
+| G9293c-4, what waits for the owner | RFC-0001's header (decisions 3 and 4); RFC-0003's status (9 to 11); RFC-0002's header (nothing waits); Owner decisions 2 to 4 |
+| G9293c-5, four items GOVERNANCE.md requires | RFC-0003 Owner decisions 13 to 16, each reported with its reason; "all of them" replaced |
+| G9293c-6, spec l.327 and ADR-0006 l.74 | VTX-031's draft only |
+| G9293c-7, the stack's size (R92-34) | RFC-0001's target row, scoped to Linux; the floor's binding is VTX-031's |
+| The coordinator: headers | Each RFC names the reviews made; this handoff's "Reviewer" line |
+| The coordinator: merging as Proposed | This handoff's status; the description draft |
 
-Earlier findings (R93-1 to R93-9, and the reports on `55116ac`) were answered in `8309ade` and `9eb3a32`; the reviewer of `d49e9a8` found R93-1 to R93-9 fixed.
+Earlier findings (R93-1 to R93-12, R93-GPT-3 to R93-GPT-5, and the reports on `55116ac` and `d49e9a8`) were answered in `8309ade`, `9eb3a32` and `a65e5e1`; the reviewer of `2e2d070` found no contradiction left among them.
 
 ## Next ready tasks and blockers
-After acceptance and the owner's decisions: step 1, once its board task exists (proposed after VTX-011 and VTX-027) and VTX-031's R0 and R1 are done. The coordinator's: the FFI task, created from the shared table's row; VTX-013's entry amended as that table says; tasks for the strings and modules RFCs if the owner agrees (Owner decision 11).
+Merging as Proposed needs no owner answer. Nothing is acted on until the owner accepts: no `ROADMAP.md` change, no step or FFI task, no edit to VTX-013's row. After acceptance and the owner's answers: step 1, once its board task exists (proposed after VTX-011 and VTX-027) and VTX-031's R0 and R1 are done.
 
 ## Owner approval if applicable
-Twelve matters, in one list: RFC-0003, "Owner decision". Items 3 and 9 to 12 wait for the owner's answer; items 1, 2 and 4 to 8 are reported with acceptance and may be overruled. VTX-031's Owner decision 11 (32-bit targets) bears on these RFCs too. None has been asked or answered here.
+Sixteen matters, in one list: RFC-0003, "Owner decision". Items 3, 4 and 9 to 12 wait for the owner's answer; items 1, 2, 5 to 8 and 13 to 16 are reported with acceptance and may be overruled. VTX-031's Owner decision 11 (32-bit targets) bears on these RFCs too. None has been asked or answered here.
