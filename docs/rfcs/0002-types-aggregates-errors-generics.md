@@ -3,7 +3,7 @@ Status: Proposed
 Task: VTX-012
 Author: Claude (Claude Code; implementer agent for VTX-012)
 Reviews: those RFC-0001's header lists, of the three RFCs together; none of this revision.
-Acceptance: the first row of `.claude/skills/vertex-rfc/SKILL.md`. No part waits for an owner's answer; its owner matters, RFC-0003's Owner decisions 6 to 8, 13 and 15, are reported.
+Acceptance: the first row of `.claude/skills/vertex-rfc/SKILL.md`. The aggregate alternatives' "Classes with reference semantics" row stays Proposed until the owner answers RFC-0003's Owner decision 4; this RFC's owner matters, its Owner decisions 6 to 8, 13 and 15, are reported.
 Number: 0002, provisional; the coordinator assigns numbers at merge (VTX-031's RFC is unnumbered).
 Builds on: RFC-0001, whose rules M1 to M12 hold for every type here and whose verification V and protocol P test this RFC too. Companion: RFC-0003 (the order of v0.2's steps, for the owner, the table shared with VTX-031, the owner's list). This RFC holds the one list of amendments of accepted text for both. Syntax is illustrative until specification text fixes it.
 
@@ -177,7 +177,7 @@ The one list for RFC-0001 and RFC-0002, kept here because most rows are this RFC
 | Section 4.3, ADR-0004 S6 | the move and overlap rules check dead statements too, each statement that definitely returns read as if it fell through | RFC-0001, the move rule | 5 |
 | ADR-0004, "Requirements" | "without constant evaluation or data-flow analysis" amended: the move rule is a forward analysis over the tree, with no constant evaluation and no iteration to a fixed point | RFC-0001, the move rule | 5 |
 | Section 4.5, ADR-0004 S8 | unchanged: still no warnings; `unused-result` is an error | E3 | 2 |
-| Section 5.1 | "passes them by value": arguments pass in modes, a shared one observably a value (M1, M7); "evaluated left to right": a place is accessed where it stands, a root that is an expression first, then all its index expressions, then located from the root outward (M12), so `f(x, bump(inout x))` with `x: i64` passes the old `x` and `a[consume(a)]` is `use-after-move`; `P = e` evaluates `e` before locating P; destruction (M5); "the result of a call statement is discarded", except a `Result` or a type parameter (E3) | RFC-0001, M1, M5, M7, M12; E3 | 1, 2, 5 |
+| Section 5.1 | "passes them by value": arguments pass in modes, a shared one observably a value (M1, M7); "evaluated left to right": a place is accessed where it stands, a root that is not a variable or parameter first, then all its index expressions, then located from the root outward (M12), so `f(x, bump(inout x))` with `x: i64` passes the old `x` and `a[consume(a)]` is `use-after-move`; `P = e` evaluates `e` before locating P; destruction (M5); "the result of a call statement is discarded", except a `Result` or a type parameter (E3) | RFC-0001, M1, M5, M7, M12; E3 | 1, 2, 5 |
 | Section 5.2; ADR-0005 T2, T3 | traps: out of memory, index out of range, with their messages | RFC-0001, M9; A3; G5 | 1 (a size that overflows), 4, 5 |
 | Section 5.4; ADR-0005 T5 | how exhaustion ends stays undefined, but it never writes outside the stack | RFC-0003, step 3 | 3 |
 | ADR-0005 l.34 ("The same source program must behave the same on the later WebAssembly backend") | except the behaviours the specification names as target-dependent: where memory runs out (M9) and the stack (section 5.4). VTX-031's RFC names the same line for a missing capability | RFC-0001, M9 | 4 |
