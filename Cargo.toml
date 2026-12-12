@@ -3,8 +3,9 @@
 # Three packages: the compiler library, which turns source text into
 # executable bytes and touches no file; the command-line tool, which owns
 # arguments, files and the process exit status; and `vertex-xfsz`, the one
-# function of the workspace that may use `unsafe` (ADR-0011), a path
-# dependency of the command-line tool under tools/cli/xfsz/.
+# crate of the workspace that may use `unsafe` (ADR-0011's X3, as ADR-0012's
+# W4 amends it), a path dependency of the command-line tool under
+# tools/cli/xfsz/.
 [workspace]
 resolver = "3"
 members = ["compiler", "tools/cli"]
@@ -19,11 +20,11 @@ license = "MIT"
 publish = false
 
 [workspace.lints.rust]
-# One exception, accepted in ADR-0011 (X3, docs/decisions/0011-file-size-limit.md):
-# the crate `vertex-xfsz` under tools/cli/xfsz/ does not take the workspace's
-# lints. Its own lint tables are these, the clippy lints below included, with
-# `unsafe_code = "deny"`, and its one function makes one `unsafe` call,
-# `signal(SIGXFSZ, SIG_IGN)`. Every other crate takes the workspace's lints.
+# One exception, accepted in ADR-0011 (X3, docs/decisions/0011-file-size-limit.md)
+# and amended by ADR-0012 (W4): the crate `vertex-xfsz` under tools/cli/xfsz/
+# does not take the workspace's lints. Its own lint tables are these, the
+# clippy lints below included, with `unsafe_code = "deny"`, and the `unsafe` it
+# holds is what X3 lists. Every other crate takes the workspace's lints.
 # A test pins that crate's manifest byte for byte: a change to these tables
 # needs tools/cli/xfsz/Cargo.toml and the test's copy of it, in
 # tools/cli/tests/source_rules/pinned.rs, changed with it.

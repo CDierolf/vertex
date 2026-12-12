@@ -727,7 +727,8 @@ Each is weighed as above. The specification text, where there is any, is quoted 
 
 **Amended since acceptance**, each time as a first-row answer, with a guardian's report, a reviewer agent's approval and the owner told:
 - in pull request #61, one claim is narrowed: a listed spelling fails the test when it is "added to a file the test reads", not "anywhere in the workspace's sources" ("What `forbid` and the check are");
-- in pull request #66, put forward there and in force only once it merges: a change that removes or weakens the harness's checks that guard the exception, the two that make sure the test runs and rustdoc's count of doctests, is itself an amendment of X3 ("What happens when the test is not run").
+- in pull request #66, put forward there and in force only once it merges: a change that removes or weakens the harness's checks that guard the exception, the two that make sure the test runs and rustdoc's count of doctests, is itself an amendment of X3 ("What happens when the test is not run");
+- in pull request #75, merged as `84e305b`: ADR-0012's W4 amends X3 in full, so that the crate `vertex-xfsz` also holds the command's start before the Rust runtime's, in a module `start` in safe code, with every `unsafe` of the crate in a module `linux`: nine `unsafe` and seven foreign functions. Its text, sentence by sentence, with the check's items as amended, is ADR-0012's "The complete amendment of ADR-0011 X3". Until VTX-026's implementing step merges, the code is as X3 was accepted, and the test of the sources checks that.
 
 **Question.** May the workspace hold one function that uses `unsafe`, called first in `main` of the `vertex` command, to ignore SIGXFSZ?
 
