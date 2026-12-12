@@ -1,0 +1,103 @@
+VTX-026, ADR-0012 W4 "What B2R's start adds" (issue #98): every system call
+B2R's start makes that today's command does not make after its loader, as a
+seccomp filter sees a call: its number (named here) and six raw arguments.
+An argument that is an address of the process (2^40 to 2^47) is shown as P:
+a filter can compare its value but cannot read what it points at. A filter
+cannot count calls or remember earlier ones, so a call is "repeated" if
+today's command makes one with the same number and arguments anywhere after
+its loader, from the runtime's poll of 0 to 2 on, and "new" otherwise.
+
+Measured: try-093, E69, the implementer agent, 2026-12-11. try-092's 66
+traced start cases (tr/start.sh; VTX-026-matrix-summary.md), today's command
+and B2R, debug and release (SHA-256 52b4471a..., 8767d8d6...; fcff7836...,
+5e3840e9...; built from 63a9aa2, with VTX-026-b2r-amendment.patch for B2R;
+8b72d9b's tools/cli is the same), each traced whole with
+strace -f -qq -e raw=all inside unshare -r -m: 132 case-builds. Linux
+7.0.0-43, x86-64, glibc 2.43, rustc 1.100.1. B2R's start runs from its poll
+of 0 to 2 to the runtime's. A case is the environment (dev: /dev in place;
+absent: /dev without /dev/null), the launcher's flags (-c N closed, -p N "/"
+opened O_PATH, -n S:H a limit on open files, -s POLICY a filter installed
+before exec), a preloaded library if any, the build (both: debug and
+release alike) and today's status; the command line is
+`check /proc/self/fd/3` unless another is shown. "Also in today's loader":
+today's loader makes the same call (it opens and closes its libraries on the
+lowest free descriptor), which a filter installed before exec sees and one
+installed after the loader does not.
+
+## New where today's command runs (today's status is not 134)
+close(0): in 24 of the 36 case-builds where B2R's start makes it, today's runs; today's loader makes it in 26 of the 36
+    dev    -c 0 [both] today 2, also in today's loader
+    dev    -c 0 -c 1 -c 2 [both] today 2, also in today's loader
+    dev    -c 0 -p 1 [both] today 1, also in today's loader
+    dev    -c 0 -c 2 [both] today 2, also in today's loader
+    dev    -c 0 -s getflkill [both] today 2, also in today's loader
+    dev    -c 0 -c 1 -s fcntlkill [both] today 2, also in today's loader
+    dev    -c 0 -s getflerr [both] today 2, also in today's loader
+    dev    -c 0 -s epollerr [both] today 2, also in today's loader
+    dev    -c 0 -s epollkill [both] today 2, also in today's loader
+    dev    -c 0 -c 1 [preload excl-null] [both] today 2, also in today's loader
+    dev    -c 0 -c 1 -c 2 [preload excl-null] [both] today 2, also in today's loader
+    dev    -c 0 -c 1 -c 2 [preload cloexec-err] --help [both] today 0, also in today's loader
+close(0x1): in 14 of the 28 case-builds where B2R's start makes it, today's runs; today's loader makes it in 4 of the 28
+    dev    -c 1 [both] today 2, also in today's loader
+    dev    -c 0 -c 1 -c 2 [both] today 2
+    dev    -c 0 -c 1 -s fcntlkill [both] today 2
+    dev    -c 0 -c 1 [preload excl-null] [both] today 2
+    dev    -c 0 -c 1 -c 2 [preload excl-null] [both] today 2
+    dev    -c 1 [preload cloexec-err] --help [both] today 0, also in today's loader
+    dev    -c 0 -c 1 -c 2 [preload cloexec-err] --help [both] today 0
+close(0x2): in 14 of the 18 case-builds where B2R's start makes it, today's runs; today's loader makes it in 6 of the 18
+    dev    -c 2 [both] today 2, also in today's loader
+    dev    -c 0 -c 1 -c 2 [both] today 2
+    dev    -p 0 -c 2 [both] today 1, also in today's loader
+    dev    -c 0 -c 2 [both] today 2
+    dev    -c 2 -s epollerr [both] today 2, also in today's loader
+    dev    -c 0 -c 1 -c 2 [preload excl-null] [both] today 2
+    dev    -c 0 -c 1 -c 2 [preload cloexec-err] --help [both] today 0
+close(0x3): in 16 of the 18 case-builds where B2R's start makes it, today's runs; today's loader makes it in 14 of the 18
+    dev    -p 0 [both] today 1, also in today's loader
+    dev    -p 1 [both] today 1, also in today's loader
+    dev    -p 2 [both] today 1, also in today's loader
+    dev    -p 0 -p 1 -p 2 [both] today 1, also in today's loader
+    dev    -c 0 -p 1 [both] today 1
+    dev    -p 0 -c 2 [both] today 1
+    dev    -p 0 -p 1 [preload excl-null] [both] today 1, also in today's loader
+    dev    -p 1 [preload cloexec-err] --help [both] today 2, also in today's loader
+close(0x4): in 4 of the 4 case-builds where B2R's start makes it, today's runs; today's loader makes it in 0 of the 4
+    dev    -p 0 -p 1 -p 2 [both] today 1
+    dev    -p 0 -p 1 [preload excl-null] [both] today 1
+close(0x5): in 2 of the 2 case-builds where B2R's start makes it, today's runs; today's loader makes it in 0 of the 2
+    dev    -p 0 -p 1 -p 2 [both] today 1
+
+## Where today's command aborts (134): the calls above in those cases, and the calls made only there (rows E to G)
+brk(0): 2 case-builds: absent -c 0 -s epollerr
+brk(P): 2 case-builds: absent -c 0 -s epollerr
+close(0): 12 case-builds: dev -c 0 -p 1 -n 3:3; dev -p 0 -p 1 -n 4:4; absent -p 0; absent -p 0 -p 1 -p 2; absent -p 0 -c 2; absent -p 0 -p 1 -n 4:4
+close(0x1): 14 case-builds: dev -c 0 -p 1 -n 3:3; dev -p 0 -p 1 -n 4:4; absent -p 1; absent -p 0 -p 1 -p 2; absent -c 0 -p 1; absent -c 0 -p 1 -n 3:3; absent -p 0 -p 1 -n 4:4
+close(0x2): 4 case-builds: absent -p 2; absent -p 0 -p 1 -p 2
+close(0x3): 2 case-builds: dev -p 0 -p 1 -n 4:4
+epoll_create1(0x80000): 36 case-builds: dev -c 0 -p 1 -n 3:3; dev -p 0 -p 1 -n 4:4; absent -c 0; absent -c 1; absent -c 2; absent -p 0; absent -p 1; absent -p 2; absent -c 0 -c 1 -c 2; absent -p 0 -p 1 -p 2; absent -c 0 -p 1; absent -p 0 -c 2; absent -c 0 -c 2; absent -c 0 -p 1 -n 3:3; absent -p 0 -p 1 -n 4:4; absent -c 0 -s epollerr; absent -c 0 -s epollkill; absent -c 2 -s epollerr
+exit_group(0x2): 4 case-builds: absent -c 0 -s epollerr; absent -c 2 -s epollerr
+fcntl(0, 0x3, 0): 16 case-builds: dev -c 0 -p 1 -n 3:3 [release]; dev -p 0 -p 1 -n 4:4 [release]; absent -c 0 [release]; absent -p 0 [release]; absent -c 0 -c 1 -c 2 [release]; absent -p 0 -p 1 -p 2 [release]; absent -c 0 -p 1 [release]; absent -p 0 -c 2 [release]; absent -c 0 -c 2 [release]; absent -c 0 -p 1 -n 3:3 [release]; absent -p 0 -p 1 -n 4:4 [release]; absent -c 0 -s getflkill [release]; absent -c 0 -c 1 -s fcntlkill [release]; absent -c 0 -s getflerr [release]; absent -c 0 -s epollerr [release]; absent -c 0 -s epollkill [release]
+fcntl(0, 0x3, P): 16 case-builds: dev -c 0 -p 1 -n 3:3 [debug]; dev -p 0 -p 1 -n 4:4 [debug]; absent -c 0 [debug]; absent -p 0 [debug]; absent -c 0 -c 1 -c 2 [debug]; absent -p 0 -p 1 -p 2 [debug]; absent -c 0 -p 1 [debug]; absent -p 0 -c 2 [debug]; absent -c 0 -c 2 [debug]; absent -c 0 -p 1 -n 3:3 [debug]; absent -p 0 -p 1 -n 4:4 [debug]; absent -c 0 -s getflkill [debug]; absent -c 0 -c 1 -s fcntlkill [debug]; absent -c 0 -s getflerr [debug]; absent -c 0 -s epollerr [debug]; absent -c 0 -s epollkill [debug]
+fcntl(0x1, 0x3, 0): 9 case-builds: dev -c 0 -p 1 -n 3:3 [release]; dev -p 0 -p 1 -n 4:4 [release]; absent -c 1 [release]; absent -p 1 [release]; absent -c 0 -c 1 -c 2 [release]; absent -p 0 -p 1 -p 2 [release]; absent -c 0 -p 1 [release]; absent -c 0 -p 1 -n 3:3 [release]; absent -p 0 -p 1 -n 4:4 [release]
+fcntl(0x1, 0x3, P): 9 case-builds: dev -c 0 -p 1 -n 3:3 [debug]; dev -p 0 -p 1 -n 4:4 [debug]; absent -c 1 [debug]; absent -p 1 [debug]; absent -c 0 -c 1 -c 2 [debug]; absent -p 0 -p 1 -p 2 [debug]; absent -c 0 -p 1 [debug]; absent -c 0 -p 1 -n 3:3 [debug]; absent -p 0 -p 1 -n 4:4 [debug]
+fcntl(0x2, 0x3, 0): 7 case-builds: absent -c 2 [release]; absent -p 2 [release]; absent -c 0 -c 1 -c 2 [release]; absent -p 0 -p 1 -p 2 [release]; absent -p 0 -c 2 [release]; absent -c 0 -c 2 [release]; absent -c 2 -s epollerr [release]
+fcntl(0x2, 0x3, P): 7 case-builds: absent -c 2 [debug]; absent -p 2 [debug]; absent -c 0 -c 1 -c 2 [debug]; absent -p 0 -p 1 -p 2 [debug]; absent -p 0 -c 2 [debug]; absent -c 0 -c 2 [debug]; absent -c 2 -s epollerr [debug]
+rt_sigaction(0x19, P, P, 0x8): 4 case-builds: absent -c 0 -s epollerr; absent -c 2 -s epollerr
+rt_sigaction(0xd, P, P, 0x8): 4 case-builds: absent -c 0 -s epollerr; absent -c 2 -s epollerr
+write(0x2, P, 0x1): 2 case-builds: absent -c 0 -s epollerr
+write(0x2, P, 0x17): 2 case-builds: absent -c 0 -s epollerr
+write(0x2, P, 0x21): 2 case-builds: absent -c 0 -s epollerr
+write(0x2, P, 0x5d): 2 case-builds: absent -c 0 -s epollerr
+write(0x2, P, 0xb): 2 case-builds: absent -c 0 -s epollerr
+
+## Repeated: made by today's command too, after its loader, with the same number and arguments
+dup(0): 16 cases
+dup(0x2): 2 cases
+dup(0x3): 6 cases
+openat(0xffffffffffffff9c, P, 0x2, 0): 88 cases
+poll(P, 0x3, 0): 132 cases
+
+## Check: where today's runs, B2R's start closes exactly the descriptors it opened or duplicated, and makes no call but poll, openat, dup and close
+ok: 76 case-builds
