@@ -38,3 +38,4 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-016 | Reactive UI and browser backend plan | VTX-015 | Claude / Claude reviewer agent | backlog |
 | VTX-032 | Mobile architecture: native iOS and Android applications from the same language, components and logic | VTX-013, VTX-016, VTX-031 | Claude / Claude reviewer agent | backlog |
 | VTX-017 | Platform and self-host planning | VTX-016 | Claude / Claude reviewer agent | backlog |
+| VTX-033 | Harness fast path: dependency-aware planning of up to three non-overlapping tasks, durable claims and bounded rework, and an advisory merge-gate check (issue #100) | None | Claude / Claude reviewer agent | backlog |

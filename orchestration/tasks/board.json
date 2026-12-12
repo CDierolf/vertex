@@ -661,6 +661,25 @@
       "head_sha": null,
       "review": null,
       "blocker": null
+    },
+    {
+      "id": "VTX-033",
+      "title": "Harness fast path: dependency-aware planning of up to three non-overlapping tasks, durable claims and bounded rework, and an advisory merge-gate check (issue #100)",
+      "depends_on": [],
+      "allowed_paths": [
+        "orchestration/fastpath.py",
+        "orchestration/tests/",
+        "orchestration/FASTPATH.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #100, the harness fast path. ChatGPT's bot opened it and issue #99, its background, and each says it was opened at the owner's direction; issue #51, the owner-requested proposal that VTX-027 answers, is its precursor. The owner chose in the coordinator's session on 2026-12-11 to start it now, code only. VTX-026 and the rest of the v0.1 release chain come first in priority; that is an order for the coordinator, not a prerequisite on the board. A small Python standard-library companion to the existing harness, orchestration/fastpath.py, with its tests under orchestration/tests/ and its operating notes in orchestration/FASTPATH.md. It reads orchestration/tasks/board.json and never writes it; it plans which tasks the board allows to run at once, at most three, never two whose allowed_paths overlap, and never a task the board does not mark ready; it records claims, test and review results and recovery in a SQLite file outside the repository, with two failed rounds of tests or review ending in blocked; and it evaluates the merge gate of .claude/skills/vertex-merge/SKILL.md over evidence it is handed, as advice only. It launches no model, runs no code, makes no network request, writes nothing to GitHub and merges nothing; the coordinator still dispatches every agent and merges only through vertex-merge. ChatGPT's source of 2026-12-11 (issue #100, comment 7641542220, an archive whose SHA-256 the coordinator verified) is the starting point: the implementer reads it, keeps or changes it, tests first against this repository's real board, and the handoff says what was kept, what was changed and why. Its tests run with the standard library only, under orchestration/capped where they start processes, and every claim in FASTPATH.md is covered by a test or stated as not covered. Its limits of three tasks at once and two failed rounds are the tool's advice: they change neither CODE_REVIEW.md nor the playbook's limit of three agents, and where the tool's store and board.json disagree, board.json is right. Its merge check neither satisfies nor pre-empts VTX-027: VTX-027's decision record keeps, changes or rejects it, and its tests show that it refuses every board orchestration/check_board.py refuses and that today's board passes both; where it refuses more, its handoff lists each such case. CI does not run orchestration/tests/ and orchestration/mutate.py runs only cargo test, so the handoff says how the tests were run and how their power to catch defects was measured. Wiring it into orchestration/checks.sh, CI or the coordinator's skills is not part of this task: that changes the harness's own rules and comes as its own pull request for the owner to approve. Done when the pull request is merged on a Claude reviewer agent's approval of its exact head, ChatGPT's cross-vendor review has been asked for and answered, and the measurements #100 asks for are stated as observed or as not yet available.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
     }
   ]
 }
