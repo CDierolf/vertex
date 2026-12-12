@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-"""The harness fast path: advice for the coordinator, and nothing more. It
-reads board.json and never writes it, plans at most three tasks with disjoint
-allowed_paths, keeps claims and rounds in a SQLite file outside every git
-checkout, and checks the merge gate over evidence it is handed. It starts no
-process, opens no connection and merges nothing. orchestration/FASTPATH.md
-is its manual; where its store and board.json disagree, board.json is right.
-"""
+"""The harness fast path: advice for the coordinator, and nothing more. It never
+writes board.json, starts no process, opens no connection and merges nothing.
+orchestration/FASTPATH.md is its manual. Where store and board.json disagree,
+board.json is right."""
 from __future__ import annotations
 
 import argparse
@@ -31,9 +28,8 @@ DEFAULT_TTL, MAX_TTL, MAX_LABEL, MAX_KEY = 600, 86400, 120, 160
 
 STATUSES = frozenset({"backlog", "spec_required", "ready", "in_progress", "independent_review",
                       "validation", "awaiting_approval", "done", "blocked"})
-NEEDS_DONE = frozenset({"ready", "in_progress", "independent_review", "validation",
-                        "awaiting_approval", "done"})
 OPEN = frozenset({"in_progress", "independent_review", "validation", "awaiting_approval"})
+NEEDS_DONE = OPEN | {"ready", "done"}
 WORKING = frozenset({"leased", "testing", "rework", "review", "verification"})
 ACTIVE = WORKING | {"needs_reconcile"}
 CLAIM_STATES = ACTIVE | {"blocked", "released"}
@@ -112,7 +108,7 @@ def path_segments(path: Any) -> tuple[str, ...]:
     _text(path, "an allowed path")
     parts = tuple((path[:-1] if path.endswith("/") else path).split("/"))
     if path.startswith("/") or "\\" in path or any(
-            part in ("", ".", "..") or any(ord(c) < 32 or ord(c) == 127 for c in part)
+            part in ("", ".", "..") or any(ord(c) < 32 or 127 <= ord(c) < 160 for c in part)
             for part in parts):
         raise ValueError(f"invalid allowed path {path!r}")
     return parts
@@ -217,13 +213,12 @@ def validate_board(board: Any) -> dict[str, dict]:
 
 def _check_claims(claims: Any) -> list[dict]:
     """Claims as Store.claims() gives them; only task and status are read."""
-    checked = []
-    for claim in claims:
+    checked = list(claims)
+    for claim in checked:
         status = claim.get("status") if isinstance(claim, dict) else None
         if not isinstance(status, str) or status not in CLAIM_STATES \
                 or not isinstance(claim.get("task"), str):
             raise ValueError("a claim must name its task and one of the store's states")
-        checked.append(claim)
     return sorted(checked, key=lambda claim: claim["task"])
 
 def _holder(item: dict, by: str) -> dict:
@@ -513,22 +508,27 @@ class Store:
         return [dict(claim, lease_expired=claim["status"] in ACTIVE and claim["lease_until"] <= now)
                 for claim in claims]
 
-    def release(self, task_id: str, reason: str, *, now: int | None = None) -> str:
-        """Ends a parked claim once the coordinator has reconciled it. The task
-        can then be claimed again, under a new token, with its failed rounds kept."""
+    def release(self, task_id: str, reason: str, *, board: Any = None,
+                now: int | None = None) -> str:
+        """Ends a parked claim the coordinator has reconciled, its failed rounds kept;
+        or a blocked one while board.json marks its task ready or in progress, its
+        rounds then counted afresh. Either task can then be claimed again."""
         _text(task_id, "the task")
         _label(reason, "the reason")
+        on_board = None if board is None else validate_board(board).get(task_id, {}).get("status")
         now = _now(now)
         with self._transaction():
             row = next(iter(self._rows(task_id)), None)
             if row is None:
                 raise ValueError(f"no claim for {task_id}")
-            if row["status"] != "needs_reconcile":
-                raise Refused(f"only a claim in needs_reconcile can be released; "
-                              f"{task_id} is {row['status']}")
-            self._swap(row, now, status="released")
+            unblock = row["status"] == "blocked" and on_board in ("ready", "in_progress")
+            if row["status"] != "needs_reconcile" and not unblock:
+                raise Refused(f"{task_id} is {row['status']}: only needs_reconcile is released, "
+                              "or blocked while board.json marks it ready or in progress")
+            self._swap(row, now, status="released", **({"failed_rounds": 0} if unblock else {}))
             self._event(f"release:{task_id}:{row['generation']}", row, "released",
-                        row["head_sha"], "released", now, json.dumps({"reason": reason}))
+                        row["head_sha"], "released", now,
+                        json.dumps({"reason": reason, "from": row["status"]}))
         return "released"
 
     def stats(self) -> dict:
@@ -687,10 +687,9 @@ def state_path(value: str) -> Path:
 def _open_store(args: argparse.Namespace) -> Store:
     if args.state is None:
         raise ValueError(f"{args.action} needs --state, a path outside every git checkout")
-    path = state_path(args.state)
     previous = os.umask(0o077)  # a new store is readable by its owner only
     try:
-        return Store(path)
+        return Store(state_path(args.state))
     finally:
         os.umask(previous)
 
@@ -736,7 +735,8 @@ def _recover(args: argparse.Namespace) -> int:
 
 def _release(args: argparse.Namespace) -> int:
     with _open_store(args) as store:
-        return _render({"task": args.task, "state": store.release(args.task, args.reason)})
+        state = store.release(args.task, args.reason, board=load_json(args.board))
+    return _render({"task": args.task, "state": state})
 
 def _status(args: argparse.Namespace) -> int:
     board = _board(args)
