@@ -181,7 +181,7 @@ class Rounds(StoreTest):
         self.store.transition("A", token, HEAD, "new_revision", "k2", now=1002, next_head=NEXT)
         self.store.transition("A", token, NEXT, "tests_failed", "k3", now=1003)
         for kind in ("tests_started", "tests_passed", "new_revision", "renew",
-                     "reconcile_required", "usage_observed", "review_approved_reported"):
+                     "reconcile_required", "review_approved_reported"):
             with self.subTest(kind=kind), self.assertRaisesRegex(Refused, "does not accept"):
                 self.store.transition("A", token, NEXT, kind, f"x-{kind}", now=1004,
                                       next_head=LATER if kind == "new_revision" else None)
@@ -362,25 +362,6 @@ class Schema(StoreTest):
             fastpath.Store(junk)
 
 
-class Metadata(StoreTest):
-    def test_only_counts_and_short_labels(self):
-        token = self.claim()
-        self.store.transition("A", token, HEAD, "usage_observed", "u1", now=1001,
-                              metadata={"tokens_in": 180, "tokens_out": 65, "source": "subagent"})
-        self.assertEqual(self.store.stats()["tokens_reported"], {"in": 180, "out": 65})
-        bad = [{"prompt": "private"}, {"tokens_in": -1}, {"tokens_in": "180"},
-               {"tokens_in": True}, {"source": "x" * 121}, {"source": ["x"]}, ["source"]]
-        for number, metadata in enumerate(bad):
-            with self.subTest(metadata=metadata), self.assertRaises(ValueError):
-                self.store.transition("A", token, HEAD, "usage_observed", f"b{number}",
-                                      now=1002, metadata=metadata)
-        with self.assertRaisesRegex(ValueError, "usage_observed"):
-            self.store.transition("A", token, HEAD, "renew", "b9", now=1002,
-                                  metadata={"tokens_in": 1})
-        self.assertEqual(self.store.transition("A", token, HEAD, "renew", "ok", now=1002,
-                                               metadata={"source": "x" * 120}), "leased")
-
-
 class Stats(StoreTest):
     def test_rounds_per_task(self):
         a = self.claim("A")
@@ -392,7 +373,6 @@ class Stats(StoreTest):
         self.assertEqual(stats["claims_by_status"], {"rework": 2})
         self.assertEqual(stats["failed_rounds"], {"A": {"tests": 1, "review": 0},
                                                   "B": {"tests": 0, "review": 1}})
-        self.assertEqual(stats["tokens_reported"], {"in": 0, "out": 0})
 
 
 if __name__ == "__main__":

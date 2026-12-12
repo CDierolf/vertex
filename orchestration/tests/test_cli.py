@@ -54,8 +54,7 @@ class Command(unittest.TestCase):
     def test_the_live_board_is_never_written(self):
         before, stat = BOARD.read_bytes(), BOARD.stat()
         for argv in (["validate"], ["plan"], ["--state", self.state, "plan"],
-                     ["--state", self.state, "status"], ["--state", self.state, "recover", "--mark"],
-                     ["--state", self.state, "metrics"]):
+                     ["--state", self.state, "status"], ["--state", self.state, "recover", "--mark"]):
             with self.subTest(argv=argv):
                 self.assertEqual(run(*argv)[0], 0)
         self.assertEqual(BOARD.read_bytes(), before)
@@ -81,7 +80,7 @@ class Command(unittest.TestCase):
         self.assertEqual(out["disagreements"], [])
         status, out, _ = run(*common, "plan")
         self.assertEqual([h["task"] for h in out["held"]], ["A"])
-        status, out, _ = run(*common, "metrics")
+        status, out, _ = run(*common, "status")
         self.assertEqual(out["board"]["lanes_in_use"], 1)
         self.assertEqual(out["store"]["failed_rounds"], {"A": {"tests": 1, "review": 0}})
         self.assertIn("not_available", out)
