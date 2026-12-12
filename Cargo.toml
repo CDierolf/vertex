@@ -23,8 +23,8 @@ publish = false
 # One exception, accepted in ADR-0011 (X3, docs/decisions/0011-file-size-limit.md)
 # and amended by ADR-0012 (W4): the crate `vertex-xfsz` under tools/cli/xfsz/
 # does not take the workspace's lints. Its own lint tables are these, the
-# clippy lints below included, with `unsafe_code = "deny"`, and the `unsafe` it
-# holds is what X3 lists. Every other crate takes the workspace's lints.
+# clippy lints below included, with `unsafe_code = "deny"`, and it holds no
+# `unsafe` but what X3 lists. Every other crate takes the workspace's lints.
 # A test pins that crate's manifest byte for byte: a change to these tables
 # needs tools/cli/xfsz/Cargo.toml and the test's copy of it, in
 # tools/cli/tests/source_rules/pinned.rs, changed with it.
