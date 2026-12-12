@@ -388,7 +388,7 @@
       "status": "independent_review",
       "base_sha": "5f8702b",
       "branch": "docs/VTX-026-fix-put-forward",
-      "head_sha": "2f24108",
+      "head_sha": "a989b06",
       "review": null,
       "blocker": "W2 and W4, rewritten from the evidence of the start-up investigation, are put forward together in pull request #75 by the first row; no code is written before they are accepted. The smallest decision that unblocks the task: their acceptance, with a specification guardian agent's report, a reviewer agent's approval of the exact head, and the owner told."
     },
