@@ -7,7 +7,9 @@ checkout. It evaluates the merge gate of `.claude/skills/vertex-merge/SKILL.md` 
 is handed. It launches no model, starts no process, opens no network connection, writes nothing
 to GitHub and merges nothing. The coordinator still chooses, dispatches, verifies and merges as
 `orchestration/PLAYBOOK.md` and the skills say. Where the fast path and those documents differ,
-they are right. Where its store and `board.json` disagree, `board.json` is right.
+they are right. Where its store and `board.json` disagree, `board.json` decides what may start.
+A claim whose lease is live still keeps the lane and the paths it was given until it is
+reconciled or the lease ends (see "Planning", "How the board and the store fit").
 
 Python's standard library is all it needs. Issue #100 asked for it; VTX-033 built it; the
 handoff `docs/handoffs/VTX-033-fastpath.md` says what was kept from the first draft, what
@@ -127,19 +129,47 @@ covered: other locales.
 - The invariants hold on the live board and on the live board with every candidate made
   ready (`test_plan AnyBoard`).
 
-With `--state`, the store's claims are read too, and `board.json` wins (`test_plan
-TheStoreAndTheBoard`, ten tests):
+### How the board and the store fit
+
+With `--state`, the store's claims are read too. Two rules fit together.
+
+**`board.json` decides what may start.** Only a task it marks ready, without a blocker and
+with its dependencies done, is planned or claimed. No claim makes a task startable, and a
+blocked claim runs again only when `board.json` allows it (see "Recovery").
+
+**A live claim keeps what it was given.** Each claim stores the `allowed_paths` its task had on
+the board it was claimed against. While the claim is active (not blocked, not released) and its
+lease is live, it holds its lane and those paths, whatever any `board.json` says. Two processes
+may read two different boards: an older one, a newer one, or one edited by hand. If a board no
+longer marks the task ready or open, or gives it other paths, that is reported as a
+disagreement to reconcile. It is not taken as proof that the worker stopped. Once the lease has
+ended, `board.json` alone decides, as in the table.
+
+This is shown three ways:
+- across boards, one after another and on the plan (`test_store ReservationsAcrossSnapshots`,
+  four tests);
+- across two processes with two different boards whose tasks overlap: eight rounds, exactly one
+  claim each (`test_store Race.test_two_processes_two_snapshots_never_both_claim`);
+- on claims handed to `plan` (`test_plan
+  TheStoreAndTheBoard.test_a_live_claim_holds_its_lane_and_paths_whatever_the_board_says`).
+
+`plan` judges leases by `now`, the current time unless it is given. A claim handed to it
+without `lease_until` is read as one whose lease has ended.
 
 | The store says | board.json says | Effect |
 |---|---|---|
-| an active claim | ready | the claim holds a lane and its paths; the task is not also queued |
-| an active claim | an open status | the task holds its lane once, by the board |
-| any claim | done | the claim holds nothing; no disagreement |
-| an active claim | backlog, spec_required, blocked, or no such task | the claim holds nothing; disagreement: "board.json is right: the claim holds no lane and no path" |
+| an active claim, lease live | anything | the claim holds a lane and its stored paths with the board's; the task is not queued. If board.json marks the task done, backlog, spec_required or blocked, or has no such task, or gives it other paths: disagreement "board.json decides what starts; this live lease keeps its paths: reconcile, or let it end" |
+| an active claim, lease ended | ready | the claim holds a lane and its paths; the task is not also queued |
+| an active claim, lease ended | an open status | the task holds its lane once, by the board (not covered for a live lease) |
+| an active claim, lease ended | done | the claim holds nothing; no disagreement |
+| an active claim, lease ended | backlog, spec_required, blocked, or no such task | the claim holds nothing; disagreement: "board.json is right: the claim holds no lane and no path" |
 | blocked | ready | queued with "the store records two failed rounds: escalate"; disagreement: "board.json is right about the status; the store advises escalation" |
 | blocked | anything but blocked or done | the same disagreement (not covered for statuses other than ready) |
 | blocked | blocked | nothing; they agree |
 | released | anything | nothing |
+
+The rows for an ended lease are `test_plan TheStoreAndTheBoard` (eleven tests) and
+`ReservationsAcrossSnapshots.test_the_lease_s_end_frees_the_paths_unless_the_board_still_says_ready`.
 
 ## The store
 
@@ -147,15 +177,35 @@ The store is one SQLite file. Each change happens in one `BEGIN IMMEDIATE` trans
 
 - A task may be claimed only when `plan` would let it start now: it is ready, unblocked, not
   already claimed, a lane is free, and its paths overlap nothing that holds a lane. The claim
-  returns a random token (`test_store Claims`, six tests). Once `board.json` marks a claimed
-  task done, the claim stops holding its lane (`Claims.test_three_lanes_then_none_then_one_when_the_board_says_done`).
-- Processes racing for the same file see each other's claims whole. Twelve rounds of two
-  processes claiming one task give exactly one winner each. Four rounds of four processes
-  claiming four tasks on an empty file give exactly three claims each (`test_store Race`).
-- Events are append-only. Triggers refuse UPDATE and DELETE on the events table. The schema is
-  version 1. A file with other tables, a later version, or not SQLite at all is refused and
-  left as it is (`test_store Schema`). The triggers guard against accidents, not against the
-  file's owner.
+  returns a random token and stores the task's `allowed_paths` (`test_store Claims`, six tests).
+- A claim on a task `board.json` marks done keeps its lane until its lease ends
+  (`Claims.test_three_lanes_then_none_then_one_when_done_and_the_lease_ends`).
+- Processes racing for the same file see each other's claims whole (`test_store Race`):
+  - twelve rounds of two processes claiming one task give exactly one winner each;
+  - four rounds of four processes claiming four tasks on an empty file give exactly three
+    claims each;
+  - eight rounds of two processes, each with its own board, give exactly one claim each.
+- Events are append-only: triggers refuse UPDATE and DELETE on the events table. The triggers
+  guard against accidents, not against the file's owner.
+- The schema is version 1, and the file carries the application id `0x56545833` in its SQLite
+  header. The program accepts an existing file only if the following are exactly its own:
+  the version, the application id, and the text of every table, column, constraint and
+  trigger. Any other file is refused and left byte for byte as it was. This covers:
+  - a later version;
+  - a file with other tables;
+  - a version-1 file missing a trigger;
+  - one with an extra table or index, or another application id;
+  - one with an altered constraint;
+  - one with no tables;
+  - a file that is not SQLite.
+
+  (`test_store Schema`, eight tests.)
+- Without an injected time, the time a change is judged by is read once `BEGIN IMMEDIATE`
+  holds the lock, not before. A worker whose lease ends while it waits for the lock is refused,
+  and its lease is not renewed
+  (`TheClockIsReadUnderTheLock.test_a_lease_that_ends_while_the_worker_waits_is_not_renewed`).
+  `claim`, `recover` and `release` read the clock the same way. Not covered: those three under
+  contention.
 - A restart loses nothing (`Recovery.test_restart_keeps_everything`).
 - `status` reports claims, disagreements, counts by state and by event, failed rounds per task,
   and counts from the board. It lists what it cannot measure under `not_available` (`test_store
@@ -209,12 +259,17 @@ with another next head, is refused. Keys starting with `claim:`,
   - from `blocked`, only while `board.json` marks the task `ready` or `in_progress`. Any other
     status, or no such task, refuses it, and the claim stays blocked. So `board.json`, not the
     store, decides whether a blocked task runs again
-    (`ReleaseFromBlocked.test_refused_while_the_board_says_otherwise`). The release is
-    recorded with its reason, and the task's failed rounds then count afresh: a new claim has
-    two rounds again. The events keep the old rounds, and `status` still counts them
-    (`ReleaseFromBlocked.test_released_while_the_board_marks_it_ready_or_in_progress`,
-    `ReleaseFromBlocked.test_a_new_claim_after_it_has_two_rounds_again`,
+    (`ReleaseFromBlocked.test_refused_while_the_board_says_otherwise`). The release is recorded
+    with its reason (`ReleaseFromBlocked.test_released_while_the_board_marks_it_ready_or_in_progress`,
     `test_cli Command.test_release_from_blocked_follows_the_board`).
+- **The epoch rule.** A task's failed rounds count within an epoch. A release from `blocked`
+  ends the epoch: the claim's count of failed rounds goes back to 0, and a new claim has two
+  rounds again before it is blocked. The old epoch's rounds are not erased. The events keep
+  every failed round, with the release and its reason, and `status` counts them all.
+  A lease that ran out ends no epoch: a release from `needs_reconcile` keeps the count
+  (`ReleaseFromBlocked.test_a_new_claim_after_it_has_two_rounds_again`,
+  `ReleaseFromBlocked.test_released_while_the_board_marks_it_ready_or_in_progress`,
+  `ReleaseFromBlocked.test_a_parked_claim_keeps_its_failed_round`).
 - The reason is required: text of 1 to 120 characters, not only spaces
   (`ReleaseFromBlocked.test_a_reason_is_required`). The command reads `board.json` for every
   release, so a board the fast path refuses refuses a release too. Not covered: that last
@@ -229,13 +284,28 @@ numbered by its line. That is advice about the evidence given. vertex-merge stil
 line against GitHub, and this program reads nothing from GitHub (`test_gate TheGate`, nine
 tests; `test_cli Command.test_gate_command`).
 
+**The trust boundary.** The program knows only what the evidence says, and checks nothing
+against GitHub or git. `CANDIDATE_ONLY` says the evidence, as given, meets the eight lines. It
+is not evidence that the real gate passed. In particular:
+- it cannot know which jobs CI defines. The caller must hand the full inventory, read from
+  GitHub for that head, in `checks.expected`;
+- it cannot see which board object a later commit changed. The caller must say so in
+  `after_review.board_objects_changed`.
+
+A caller that hands an incomplete inventory, or a wrong list of objects, gets advice that means
+nothing. Before the tool is wired into the harness, evidence must be bound to the task, the
+exact diff, the full check inventory and the base combination, read fresh. That is the
+integration PR's business.
+
 ```json
-{"head_sha": "<40 hex>", "changed_files": ["orchestration/fastpath.py"],
+{"head_sha": "<40 hex>", "task": "VTX-033", "changed_files": ["orchestration/fastpath.py"],
  "review": {"agent": "vertex-reviewer", "verdict": "APPROVED", "sha": "<40 hex>", "posted": true,
             "wrote_any_of_change": false, "continued_from_author_context": false},
- "after_review": {"changed_files": ["orchestration/tasks/board.json"],
+ "after_review": {"changed_files": ["orchestration/tasks/board.json",
+                                    "docs/handoffs/VTX-033-fastpath.md"],
+                  "board_objects_changed": ["VTX-033"],
                   "confirmed_by_same_reviewer_for": "<head>", "confirmation_posted": true},
- "checks": {"sha": "<head>", "jobs": [{"name": "checks", "bucket": "pass"}]},
+ "checks": {"sha": "<head>", "expected": ["checks"], "jobs": [{"name": "checks", "bucket": "pass"}]},
  "findings": {"open_p0_p1": 0, "open_blocking_p2": 0, "without_disposition": 0},
  "decisions": {"owner_reserved": false, "rfc_or_adr": true, "guardian_report": true,
                "owner_approved_this_change": false},
@@ -249,8 +319,8 @@ tests; `test_cli Command.test_gate_command`).
 |---|---|
 | 1 | the agent is `vertex-reviewer`, the verdict is APPROVED or APPROVED WITH NONBLOCKING SUGGESTIONS, and it is posted |
 | 2 | the reviewer wrote none of the change and was not continued from an author's context |
-| 3 | the verdict's SHA is the head; or later commits change only `board.json` and `docs/handoffs/`, and the same reviewer confirmed the head in a posted comment (`after_review`, needed only then) |
-| 4 | `checks.sha` is the head and every job, each with its own name, is in bucket `pass`; a skipped job does not pass |
+| 3 | the verdict's SHA is the head; or later commits change nothing but the task's own board object and its own handoff, and the same reviewer confirmed the head in a posted comment. `after_review` and `task` are needed only then. Its own handoff is a file `docs/handoffs/<task>-*.md`. If `board.json` changed, `board_objects_changed` must be exactly `[<task>]`. Another task's object or handoff, a name that only begins like the task's, a subdirectory or another extension does not hold (`TheGate.test_a_reviewer_sha_and_a_head_that_differ_by_board_and_handoff_only`) |
+| 4 | `checks.sha` is the head. `checks.expected` names every job CI defines, each once. Every one of them is reported, each job reported is one of them, and each is in bucket `pass`. A skipped job does not pass, and a defined job not reported is not a pass (`TheGate.test_each_line`) |
 | 5 | all three counts are the integer 0 |
 | 6 | a change under `docs/specification/`, `docs/decisions/` or `docs/architecture/` has its RFC or ADR and a guardian's report; a change the caller marks owner-reserved, or one touching `GOVERNANCE.md`, `AGENTS.md`, `CODE_REVIEW.md`, `PILLARS.md`, `LICENSE`, `CLAUDE.md`, the vertex-merge or vertex-review skill or the vertex-reviewer agent, has the owner's approval of exactly this change |
 | 7 | the branch merges into today's `main` without conflict and CI ran on that combination |
