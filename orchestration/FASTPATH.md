@@ -60,29 +60,33 @@ orchestration/capped python3 -I orchestration/fastpath.py gate --evidence eviden
 ## The board
 
 `validate` refuses every board that `orchestration/check_board.py` refuses. Today's board
-passes both. A corpus of 80 hand-written cases, each with the verdict of both programs written
+passes both. A corpus of 93 hand-written cases, each with the verdict of both programs written
 down before the code, shows this, along with 120 seeded random edits of the real board
 (`test_board AgreementWithCheckBoard`, four tests). The live board and a frozen copy taken at
 `b8ce4aa` (SHA-256 `91aeeaa1...1ecc`) both pass, and the frozen copy has 33 tasks and a longest
 chain of 21 (`test_board TheRealBoard`). The tasks it returns are the board's own objects,
 unchanged (`TheRealBoard.test_returned_tasks_are_the_boards_own_and_unchanged`). Every
-refusal is a `ValueError` whose message names the task (`Limits.test_messages_name_the_task`).
+refusal is a `ValueError`. A refusal about one task names it
+(`Limits.test_messages_name_the_task`); a refusal about the whole board, such as its
+`schema_version`, names no task.
 
-It refuses more than `check_board.py` does. These 36 cases are exactly the ones in which they
-differ, and the test asserts that set (`AgreementWithCheckBoard.
-test_beyond_is_exactly_what_only_the_fast_path_refuses`):
+It refuses more than `check_board.py` does. Of the corpus, 49 cases are refused by the fast path
+alone, and the test asserts that these and no others in the corpus split that way
+(`AgreementWithCheckBoard.test_beyond_is_exactly_what_only_the_fast_path_refuses`). They are
+examples, not every such board: the same defect in another task or field splits the same way.
+The table gives each kind:
 
 | Refused only by the fast path | Why |
 |---|---|
 | a key twice in one object | JSON keeps the last value silently; the fast path will not choose between two |
-| `schema_version` missing, `2`, `true` or `1.0` | the fast path knows schema 1 and nothing else |
+| `schema_version` missing, `2`, `true`, `1.0` or `NaN` | the fast path knows schema 1 and nothing else |
 | `tasks` an empty object or an empty string | check_board.py iterates them as nothing; the fast path wants a list |
-| an id that is a number, empty or null | paths, briefs and the store key on text ids |
+| an id that is a number, a fraction, `true`, empty or null; a finished task's id with a lone surrogate | paths, briefs and the store key on text ids; check_board.py reads an id as text only when it prints a startable task |
 | `depends_on` an empty string, an object keyed by an id, or a string whose letters are ids | check_board.py iterates any of these; the fast path wants a list of ids |
-| `allowed_paths` missing, empty or a string | a task with no declared paths cannot be checked for overlap |
-| an allowed path that is a number, empty, absolute, `/`, climbs with `..` anywhere, holds `.`, an empty segment, two trailing slashes, a backslash, a control character or a lone surrogate | overlap is decided by comparing segments; each of these makes the comparison mean something other than it says |
-| primary null, primary a number, reviewer empty | a brief names both |
-| a finished task with no title, a title that is a number, a finished task whose title has a lone surrogate | check_board.py reads titles only of tasks it prints; the fast path reads every title |
+| `allowed_paths` missing, empty, a string or an object | a task with no declared paths cannot be checked for overlap |
+| an allowed path that is a number, a list, empty, absolute, `/`, climbs with `..` anywhere, holds `.`, an empty segment, two trailing slashes, a backslash, a control character (U+0000 to U+001F, DEL, or U+0080 to U+009F) or a lone surrogate | overlap is decided by comparing segments; each of these makes the comparison mean something other than it says (`Limits.test_every_control_character_is_refused_in_a_path`) |
+| a primary that is null, a number or empty; a reviewer that is empty; a primary or reviewer with a lone surrogate | a brief names both, as text |
+| a finished task with no title; a title that is a number, null or empty, on a startable task too; a finished task whose title has a lone surrogate | check_board.py prints a startable task's title whatever it is, and reads no finished task's title; the fast path wants every title as text |
 | a chain of 257 tasks; a chain of 1100 listed root first | the fast path refuses chains longer than 256 (`Limits.test_chain_limit_at_below_and_above`); check_board.py fails with RecursionError only for long chains listed deepest first |
 
 No case is refused by `check_board.py` and accepted by the fast path. Both the corpus and the
@@ -97,8 +101,9 @@ covered: other locales.
 
 `plan` is advice. It says which tasks may start now and why each other one may not.
 
-- Only tasks `board.json` marks `ready` are planned, and never one with a `blocker` or with a
-  dependency that is not done (`test_plan WhatIsNeverPlanned`, two tests).
+- Only tasks `board.json` marks `ready` are planned, and never one with a dependency that is
+  not done or with a `blocker` of any value but null: an empty string, `false` and `0` block
+  too (`test_plan WhatIsNeverPlanned`, three tests).
 - Tasks in `in_progress`, `independent_review`, `validation` and `awaiting_approval` hold a lane
   and their paths. `blocked`, `backlog`, `spec_required` and `done` hold neither (`test_plan
   Lanes.test_open_tasks_hold_lanes_and_paths`, `Lanes.test_three_open_tasks_leave_no_lane`).
@@ -123,16 +128,17 @@ covered: other locales.
   ready (`test_plan AnyBoard`).
 
 With `--state`, the store's claims are read too, and `board.json` wins (`test_plan
-TheStoreAndTheBoard`, nine tests):
+TheStoreAndTheBoard`, ten tests):
 
 | The store says | board.json says | Effect |
 |---|---|---|
-| an active claim | ready | the claim holds a lane and its paths |
+| an active claim | ready | the claim holds a lane and its paths; the task is not also queued |
 | an active claim | an open status | the task holds its lane once, by the board |
 | any claim | done | the claim holds nothing; no disagreement |
 | an active claim | backlog, spec_required, blocked, or no such task | the claim holds nothing; disagreement: "board.json is right: the claim holds no lane and no path" |
 | blocked | ready | queued with "the store records two failed rounds: escalate"; disagreement: "board.json is right about the status; the store advises escalation" |
 | blocked | anything but blocked or done | the same disagreement (not covered for statuses other than ready) |
+| blocked | blocked | nothing; they agree |
 | released | anything | nothing |
 
 ## The store
@@ -174,13 +180,14 @@ Every event names the claim's token, its current full head SHA and an idempotenc
 | `renew` | any working state | unchanged |
 
 - Two failed rounds, of tests or of review in any mix, end the claim in `blocked`. Blocked
-  accepts nothing, cannot be released, and the task cannot be claimed again (`test_store
-  Rounds`, seven tests). Nothing in the program lifts a blocked claim. The coordinator
-  escalates, as the plan says.
+  accepts no event, and while the claim is blocked the task cannot be claimed again
+  (`test_store Rounds`, seven tests). The coordinator escalates, as the plan says, and
+  `board.json` decides what happens next: see "Recovery".
 - An event at an old head is refused as stale, so a new revision voids the report of
   approval made at the old one (`Rounds.test_approval_reported_is_not_a_merge_and_a_new_head_voids_it`).
 - The same key with the same event returns the state recorded the first time and records
-  nothing new. A key reused for a different event is refused. Keys starting with `claim:`,
+  nothing new. A key reused for a different event, or for the same event at another head or
+with another next head, is refused. Keys starting with `claim:`,
   `release:` or `recovery:` are reserved (`test_store Idempotency`).
 
 ## Recovery
@@ -189,12 +196,29 @@ Every event names the claim's token, its current full head SHA and an idempotenc
   (`Recovery.test_a_lease_is_renewed_by_every_event`, `Claims.test_arguments`).
 - Once a lease runs out, the worker's events are refused. `recover --mark` parks each working
   claim whose lease has run out as `needs_reconcile`, and it keeps its lane and paths. Nothing
-  takes such a claim over (`Recovery.test_expired_claims_are_parked_and_never_taken_over`,
+  takes such a claim over, and `recover` goes on reporting its lease as run out
+  (`Recovery.test_expired_claims_are_parked_and_never_taken_over`,
   `test_plan TheStoreAndTheBoard.test_a_parked_claim_still_holds`).
-- `release` ends a claim only from `needs_reconcile`, after the coordinator has looked at the
-  worktree and at GitHub. The task can then be claimed again, under a new token, with its
-  failed rounds kept, and the old token is refused (`Recovery.
-  test_release_then_a_new_claim_and_the_stale_worker_is_refused`, `Recovery.test_parking_by_hand`).
+- `release --reason` ends a claim in two cases, and in no other state
+  (`ReleaseFromBlocked.test_only_blocked_or_parked_claims_are_released`):
+  - from `needs_reconcile`, after the coordinator has looked at the worktree and at GitHub.
+    The task can then be claimed again, under a new token, with its failed rounds kept, and
+    the old token is refused (`Recovery.test_release_then_a_new_claim_and_the_stale_worker_is_refused`,
+    `Recovery.test_parking_by_hand`, `ReleaseFromBlocked.test_a_parked_claim_keeps_its_failed_round`).
+    A lease running out says nothing about the work, so it does not wipe a failed round.
+  - from `blocked`, only while `board.json` marks the task `ready` or `in_progress`. Any other
+    status, or no such task, refuses it, and the claim stays blocked. So `board.json`, not the
+    store, decides whether a blocked task runs again
+    (`ReleaseFromBlocked.test_refused_while_the_board_says_otherwise`). The release is
+    recorded with its reason, and the task's failed rounds then count afresh: a new claim has
+    two rounds again. The events keep the old rounds, and `status` still counts them
+    (`ReleaseFromBlocked.test_released_while_the_board_marks_it_ready_or_in_progress`,
+    `ReleaseFromBlocked.test_a_new_claim_after_it_has_two_rounds_again`,
+    `test_cli Command.test_release_from_blocked_follows_the_board`).
+- The reason is required: text of 1 to 120 characters, not only spaces
+  (`ReleaseFromBlocked.test_a_reason_is_required`). The command reads `board.json` for every
+  release, so a board the fast path refuses refuses a release too. Not covered: that last
+  sentence.
 - Leases follow the wall clock. Not covered: a clock that jumps.
 
 ## The merge gate
