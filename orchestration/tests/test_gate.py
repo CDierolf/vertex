@@ -15,13 +15,15 @@ def evidence():
     """A pull request that passes every line: a code change to the fast path."""
     return {
         "head_sha": HEAD,
+        "task": "VTX-033",
         "changed_files": ["orchestration/fastpath.py", "orchestration/tests/test_gate.py",
                           "docs/handoffs/VTX-033-fastpath.md"],
         "review": {"agent": "vertex-reviewer", "verdict": "APPROVED", "sha": HEAD,
                    "posted": True, "wrote_any_of_change": False,
                    "continued_from_author_context": False},
-        "checks": {"sha": HEAD, "jobs": [{"name": "Rust", "bucket": "pass"},
-                                         {"name": "Task board", "bucket": "pass"}]},
+        "checks": {"sha": HEAD, "expected": ["Rust", "Task board"],
+                   "jobs": [{"name": "Rust", "bucket": "pass"},
+                            {"name": "Task board", "bucket": "pass"}]},
         "findings": {"open_p0_p1": 0, "open_blocking_p2": 0, "without_disposition": 0},
         "decisions": {"owner_reserved": False},
         "base": {"merges_into_main_without_conflict": True, "ci_ran_on_that_combination": True},
@@ -78,6 +80,16 @@ class TheGate(unittest.TestCase):
             (4, ("checks", "jobs"), [{"name": "Rust", "bucket": "pass"},
                                      {"name": "Rust", "bucket": "pass"}]),
             (4, ("checks", "jobs"), [{"bucket": "pass"}]),
+            # Review R103-GPT-4, written before the fix: the caller hands the full
+            # inventory of jobs CI defines; a job of it not reported is not a pass, and
+            # a job reported outside it shows the inventory incomplete.
+            (4, ("checks", "expected"), DELETE),
+            (4, ("checks", "expected"), []),
+            (4, ("checks", "expected"), "Rust"),
+            (4, ("checks", "expected"), ["Rust", "Task board", "Docs"]),
+            (4, ("checks", "expected"), ["Rust"]),
+            (4, ("checks", "expected"), ["Rust", "Rust", "Task board"]),
+            (4, ("checks", "expected"), ["Rust", "Task board", 3]),
             (5, ("findings", "open_p0_p1"), 1),
             (5, ("findings", "open_blocking_p2"), 1),
             (5, ("findings", "without_disposition"), 2),
@@ -111,9 +123,24 @@ class TheGate(unittest.TestCase):
         record["after_review"] = {
             "changed_files": ["orchestration/tasks/board.json",
                               "docs/handoffs/VTX-033-fastpath.md"],
+            "board_objects_changed": ["VTX-033"],
             "confirmed_by_same_reviewer_for": HEAD, "confirmation_posted": True}
         self.assertEqual(fastpath.gate_issues(record), [])
+        handoff_only = copy.deepcopy(record)
+        handoff_only["after_review"].update(changed_files=["docs/handoffs/VTX-033-fastpath.md"],
+                                            board_objects_changed=[])
+        self.assertEqual(fastpath.gate_issues(handoff_only), [])
         for key, value in (("changed_files", ["orchestration/fastpath.py"]),
+                           # Review R103-GPT-4, written before the fix: only the task's
+                           # own board object and its own handoff.
+                           ("board_objects_changed", ["VTX-026"]),
+                           ("board_objects_changed", ["VTX-033", "VTX-026"]),
+                           ("board_objects_changed", []),
+                           ("board_objects_changed", "VTX-033"),
+                           ("changed_files", ["docs/handoffs/VTX-026-closed-streams.md"]),
+                           ("changed_files", ["docs/handoffs/VTX-0330-x.md"]),
+                           ("changed_files", ["docs/handoffs/evidence/VTX-033-x.md"]),
+                           ("changed_files", ["docs/handoffs/VTX-033-x.txt"]),
                            ("changed_files", []),
                            ("changed_files", ["docs/handoffs/../../x.py"]),
                            # Written after the code, when mutant M16 survived:
@@ -124,6 +151,14 @@ class TheGate(unittest.TestCase):
             broken = copy.deepcopy(record)
             broken["after_review"][key] = value
             with self.subTest(key=key, value=value):
+                self.assertEqual(lines(broken), [3])
+        no_board_list = copy.deepcopy(record)
+        del no_board_list["after_review"]["board_objects_changed"]
+        for broken in (no_board_list, changed(("task",), DELETE), changed(("task",), "VTX-026")):
+            if "after_review" not in broken:
+                broken["review"]["sha"] = NEXT
+                broken["after_review"] = copy.deepcopy(record["after_review"])
+            with self.subTest(task=broken.get("task")):
                 self.assertEqual(lines(broken), [3])
 
     def test_decisions_follow_the_changed_files(self):

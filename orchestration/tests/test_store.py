@@ -5,11 +5,15 @@ The expected states were written by hand from the transition table in
 FASTPATH.md before Store was rewritten."""
 from __future__ import annotations
 
+import hashlib
 import multiprocessing
 import sqlite3
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from support import BASE, HEAD, LATER, NEXT, board, fastpath, task
 
@@ -56,13 +60,17 @@ class Claims(StoreTest):
         with self.assertRaisesRegex(ValueError, "unknown task"):
             self.claim("Z")
 
-    def test_three_lanes_then_none_then_one_when_the_board_says_done(self):
+    def test_three_lanes_then_none_then_one_when_done_and_the_lease_ends(self):
         for name in "ABC":
             self.assertRegex(self.claim(name), r"\A[0-9a-f]{32}\Z")
         with self.assertRaisesRegex(Refused, "no free lane"):
             self.claim("D")
         finished = board(task("A", status="done"), task("B"), task("C"), task("D"))
-        self.assertTrue(self.claim("D", value=finished))
+        # Changed for review R103-GPT-1: while A's lease is live, board.json marking A
+        # done is not taken as proof that its worker stopped; the lease's end is.
+        with self.assertRaisesRegex(Refused, "no free lane"):
+            self.claim("D", value=finished, now=1599)
+        self.assertTrue(self.claim("D", value=finished, now=1600))
 
     def test_lanes_and_paths_held_by_the_board(self):
         value = board(task("RUN", ["docs/specification/x.md"], status="in_progress"),
@@ -99,6 +107,65 @@ class Claims(StoreTest):
                                          now=1000, ttl=1))
 
 
+class ReservationsAcrossSnapshots(StoreTest):
+    """Review R103-GPT-1, written before the fix: a claim keeps the paths it was given
+    while its lease is live, whatever another process's board.json says, and its lane
+    with them. Board.json still decides what may start."""
+
+    FIRST = board(task("A", ["docs/rfcs/"]), task("B", ["docs/rfcs/b.md"]), task("C"))
+    SECONDS = {
+        "A missing": board(task("B", ["docs/rfcs/b.md"]), task("C")),
+        "A done": board(task("A", ["docs/rfcs/"], status="done"), task("B", ["docs/rfcs/b.md"]),
+                        task("C")),
+        "A backlog": board(task("A", ["docs/rfcs/"], status="backlog"),
+                           task("B", ["docs/rfcs/b.md"]), task("C")),
+        "A blocked on the board": board(task("A", ["docs/rfcs/"], status="blocked"),
+                                        task("B", ["docs/rfcs/b.md"]), task("C")),
+        "A ready elsewhere": board(task("A", ["elsewhere/"]), task("B", ["docs/rfcs/b.md"]),
+                                   task("C")),
+    }
+
+    def test_a_live_claim_keeps_its_paths_whatever_the_snapshot(self):
+        self.claim("A", value=self.FIRST, now=1000)
+        for name, second in self.SECONDS.items():
+            with self.subTest(second=name):
+                with self.assertRaisesRegex(Refused, "allowed_paths overlap A"):
+                    self.claim("B", value=second, now=1599)
+                result = fastpath.plan(second, self.store.claims(), now=1599)
+                self.assertEqual(result["queued"],
+                                 [{"task": "B", "reason": "allowed_paths overlap A"}])
+                self.assertEqual([(h["task"], h["by"]) for h in result["held"]], [("A", "store")])
+                self.assertIn("docs/rfcs/", result["held"][0]["allowed_paths"])
+                self.assertEqual([d["task"] for d in result["disagreements"]], ["A"])
+                self.assertRegex(result["disagreements"][0]["resolution"], "reconcile")
+        self.assertEqual(self.store.claims()[0]["allowed_paths"], ["docs/rfcs/"])
+
+    def test_the_lease_s_end_frees_the_paths_unless_the_board_still_says_ready(self):
+        self.claim("A", value=self.FIRST, now=1000)
+        for name in ("A missing", "A done", "A backlog", "A blocked on the board"):
+            with self.subTest(second=name):
+                result = fastpath.plan(self.SECONDS[name], self.store.claims(), now=1600)
+                self.assertEqual([p["task"] for p in result["planned"]], ["B", "C"])
+        with self.assertRaisesRegex(Refused, "allowed_paths overlap A"):
+            self.claim("B", value=self.SECONDS["A ready elsewhere"], now=1600)
+        self.assertTrue(self.claim("B", value=self.SECONDS["A missing"], now=1600))
+
+    def test_a_reconciled_claim_frees_its_paths_before_the_lease_ends(self):
+        token = self.claim("A", value=self.FIRST, now=1000)
+        self.store.transition("A", token, HEAD, "reconcile_required", "p", now=1001)
+        with self.assertRaisesRegex(Refused, "allowed_paths overlap A"):
+            self.claim("B", value=self.SECONDS["A missing"], now=1002)
+        self.store.release("A", "worktree checked", now=1003)
+        self.assertTrue(self.claim("B", value=self.SECONDS["A missing"], now=1004))
+
+    def test_lanes_hold_across_snapshots(self):
+        for name in "ABC":
+            self.claim(name, value=board(task("A", ["a/"]), task("B", ["b/"]), task("C", ["c/"])))
+        with self.assertRaisesRegex(Refused, "no free lane"):
+            self.claim("D", value=board(task("D", ["d/"])), now=1599)
+        self.assertTrue(self.claim("D", value=board(task("D", ["d/"])), now=1600))
+
+
 class Race(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="vtx033-race-")
@@ -124,6 +191,29 @@ class Race(unittest.TestCase):
             fastpath.Store(path).close()
             results = self.run_race(path, board(task("A")), ["A", "A"])
             self.assertEqual(sum(r is not None for r in results), 1, results)
+
+    def test_two_processes_two_snapshots_never_both_claim(self):
+        # Review R103-GPT-1: each process sees only its own task, and each snapshot
+        # alone allows its claim; the two overlap, so exactly one wins.
+        first = board(task("A", ["docs/rfcs/"]))
+        second = board(task("B", ["docs/rfcs/b.md"]))
+        for round_number in range(8):
+            path = Path(self.tmp.name) / f"snap-{round_number}.sqlite"
+            fastpath.Store(path).close()
+            barrier = self.ctx.Barrier(2)
+            answers = self.ctx.Queue()
+            racers = [self.ctx.Process(target=race, args=(str(path), value, name, barrier,
+                                                          answers))
+                      for value, name in ((first, "A"), (second, "B"))]
+            for racer in racers:
+                racer.start()
+            results = [answers.get(timeout=60) for _ in racers]
+            for racer in racers:
+                racer.join(timeout=30)
+                self.assertEqual(racer.exitcode, 0)
+            self.assertEqual(sum(r is not None for r in results), 1, results)
+            with fastpath.Store(path) as store:
+                self.assertEqual(len(store.claims()), 1)
 
     def test_four_processes_four_tasks_three_lanes(self):
         value = board(task("A"), task("B"), task("C"), task("D"))
@@ -462,11 +552,99 @@ class Schema(StoreTest):
         with self.assertRaisesRegex(ValueError, "schema version 2"):
             fastpath.Store(later)
 
+    # Review R103-GPT-2, written before the fix: a version-1 file is ours only if its
+    # schema is exactly ours, triggers included; any other is refused and left as it is.
+    def refused_unchanged(self, path):
+        before = hashlib.sha256(path.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(ValueError, "schema"):
+            fastpath.Store(path)
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), before)
+
+    def altered(self, statement):
+        """Our store, closed, then changed by one statement."""
+        path = Path(self.tmp.name) / "altered.sqlite"
+        fastpath.Store(path).close()
+        db = sqlite3.connect(path, isolation_level=None)
+        db.execute(statement)
+        db.close()
+        return path
+
+    def test_a_version_1_file_missing_a_trigger_is_refused(self):
+        for trigger in ("events_no_delete", "events_no_update"):
+            with self.subTest(trigger=trigger):
+                self.refused_unchanged(self.altered(f"DROP TRIGGER {trigger}"))
+                (Path(self.tmp.name) / "altered.sqlite").unlink()
+
+    def test_a_version_1_file_with_more_or_other_objects_is_refused(self):
+        for statement in ("CREATE TABLE extra (x)", "CREATE INDEX by_owner ON claims (owner)",
+                          "PRAGMA application_id=7"):
+            with self.subTest(statement=statement):
+                self.refused_unchanged(self.altered(statement))
+                (Path(self.tmp.name) / "altered.sqlite").unlink()
+
+    def test_a_version_1_file_with_an_altered_constraint_is_refused(self):
+        self.assertTrue(any("CHECK (ttl > 0)" in st for st in fastpath.SCHEMA))
+        path = Path(self.tmp.name) / "loose.sqlite"
+        db = sqlite3.connect(path, isolation_level=None)
+        for statement in fastpath.SCHEMA:
+            db.execute(statement.replace("CHECK (ttl > 0)", "CHECK (ttl >= 0)"))
+        db.close()
+        self.refused_unchanged(path)
+
+    def test_a_version_1_file_without_tables_is_refused(self):
+        path = Path(self.tmp.name) / "bare.sqlite"
+        db = sqlite3.connect(path, isolation_level=None)
+        db.execute("PRAGMA user_version=1")
+        db.close()
+        self.refused_unchanged(path)
+
     def test_a_file_that_is_not_sqlite(self):
         junk = Path(self.tmp.name) / "junk.sqlite"
         junk.write_bytes(b"this is not a database" * 100)
         with self.assertRaises(sqlite3.DatabaseError):
             fastpath.Store(junk)
+
+
+class Clock:
+    def __init__(self, now):
+        self.now = now
+
+    def time(self):
+        return self.now
+
+
+class TheClockIsReadUnderTheLock(StoreTest):
+    """Review R103-GPT-3, written before the fix: without an injected time, the time
+    an event is judged by is read after BEGIN IMMEDIATE, not before it."""
+
+    def test_a_lease_that_ends_while_the_worker_waits_is_not_renewed(self):
+        token = self.claim("A", now=1000, ttl=10)
+        clock = Clock(1005.0)
+        opened, go, outcome = threading.Event(), threading.Event(), {}
+
+        def worker():
+            with fastpath.Store(self.path) as store:
+                opened.set()
+                go.wait(30)
+                try:
+                    outcome["state"] = store.transition("A", token, HEAD, "renew", "late")
+                except Refused as refused:
+                    outcome["refused"] = str(refused)
+
+        blocker = sqlite3.connect(self.path, isolation_level=None)
+        self.addCleanup(blocker.close)
+        with mock.patch.object(fastpath, "time", clock):
+            thread = threading.Thread(target=worker)
+            thread.start()
+            self.assertTrue(opened.wait(30))
+            blocker.execute("BEGIN IMMEDIATE")
+            go.set()
+            time.sleep(0.5)  # the worker is now waiting for the lock
+            clock.now = 1020.0
+            blocker.execute("COMMIT")
+            thread.join(30)
+        self.assertRegex(outcome.get("refused", ""), "lease expired", outcome)
+        self.assertEqual(self.store.claims()[0]["lease_until"], 1010)
 
 
 class Stats(StoreTest):

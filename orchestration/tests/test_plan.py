@@ -285,9 +285,35 @@ class TheStoreAndTheBoard(unittest.TestCase):
 
     def test_malformed_claims_are_refused(self):
         for claims in ([{"task": "A"}], [{"status": "leased"}], [{"task": "A", "status": "won"}],
-                       ["A"], [{"task": 1, "status": "leased"}]):
+                       ["A"], [{"task": 1, "status": "leased"}],
+                       # Review R103-GPT-1: a lease's end and the stored paths, when given.
+                       [{"task": "A", "status": "leased", "lease_until": "2000"}],
+                       [{"task": "A", "status": "leased", "lease_until": True}],
+                       [{"task": "A", "status": "leased", "allowed_paths": "a/"}],
+                       [{"task": "A", "status": "leased", "allowed_paths": ["../a/"]}]):
             with self.subTest(claims=claims), self.assertRaises(ValueError):
                 fastpath.plan(board(task("A")), claims)
+        for now in ("1000", True, 1000.5):
+            with self.subTest(now=now), self.assertRaises(ValueError):
+                fastpath.plan(board(task("A")), now=now)
+
+    def test_a_live_claim_holds_its_lane_and_paths_whatever_the_board_says(self):
+        # Review R103-GPT-1, written before the fix: a claim given its lease's end and
+        # its stored paths holds both while the lease is live, here on a task the board
+        # marks done; once the lease has ended, board.json alone decides.
+        live = {"task": "D", "status": "testing", "lease_until": 2000,
+                "allowed_paths": ["area/A/"]}
+        value = board(task("A"), task("B"), task("D", status="done"))
+        result = fastpath.plan(value, [live], now=1999)
+        self.assertEqual([(h["task"], h["by"]) for h in result["held"]], [("D", "store")])
+        self.assertIn("area/A/", result["held"][0]["allowed_paths"])
+        self.assertEqual(result["queued"], [{"task": "A", "reason": "allowed_paths overlap D"}])
+        self.assertEqual((ids(result["planned"]), result["lanes"]["in_use"]), (["B"], 1))
+        self.assertEqual([(d["task"], d["board"]) for d in result["disagreements"]],
+                         [("D", "done")])
+        result = fastpath.plan(value, [live], now=2000)
+        self.assertEqual((result["held"], ids(result["planned"]), result["disagreements"]),
+                         ([], ["A", "B"], []))
 
 
 if __name__ == "__main__":
