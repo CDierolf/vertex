@@ -51,6 +51,17 @@ class Command(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(out, json.loads(json.dumps(fastpath.plan(frozen_board()))))
 
+    def test_a_new_store_is_its_owners_alone_and_the_umask_comes_back(self):
+        # Written after the code (VTX-033 handoff): the claim tokens live in this file.
+        import os
+        before = os.umask(0o022)
+        try:
+            self.assertEqual(run("--state", self.state, "plan")[0], 0)
+            self.assertEqual(os.umask(0o022), 0o022)
+        finally:
+            os.umask(before)
+        self.assertEqual(self.state.stat().st_mode & 0o077, 0)
+
     def test_the_live_board_is_never_written(self):
         before, stat = BOARD.read_bytes(), BOARD.stat()
         for argv in (["validate"], ["plan"], ["--state", self.state, "plan"],
