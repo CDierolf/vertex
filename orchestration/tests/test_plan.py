@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import itertools
+import random
 import unittest
 
 from support import (BOARD, board, fastpath, frozen_board, ids, live_board,
@@ -184,6 +185,27 @@ class Overlap(unittest.TestCase):
         for left, right, expected in cases:
             with self.subTest(left=left, right=right):
                 self.assertEqual(fastpath.overlapping(left, right), expected)
+
+    def test_a_second_computation_agrees(self):
+        # Written after the code: the definition, pair by pair, against overlapping()
+        # on seeded random lists drawn from few names, so that nesting is common.
+        def by_definition(left, right):
+            def segments(path):
+                return path[:-1].split("/") if path.endswith("/") else path.split("/")
+            return any(a[:len(b)] == b or b[:len(a)] == a
+                       for a in map(segments, left) for b in map(segments, right))
+        rng = random.Random(33)
+        names = ["a", "b", "ab", "a.b", "é", "a-"]
+        def paths():
+            return ["/".join(rng.choice(names) for _ in range(rng.randint(1, 4)))
+                    + rng.choice(["", "/"]) for _ in range(rng.randint(1, 6))]
+        outcomes = set()
+        for _ in range(3000):
+            left, right = paths(), paths()
+            expected = by_definition(left, right)
+            outcomes.add(expected)
+            self.assertEqual(fastpath.overlapping(left, right), expected, (left, right))
+        self.assertEqual(outcomes, {True, False})
 
 
 class TheStoreAndTheBoard(unittest.TestCase):

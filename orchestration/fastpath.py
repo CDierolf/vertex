@@ -129,11 +129,17 @@ def _paths(value: Any) -> bool:
     return True
 
 def overlapping(left: list[str], right: list[str]) -> bool:
-    """Whether a path of one list is a path of the other or lies under one."""
-    for mine in map(path_segments, left):
-        for theirs in map(path_segments, right):
-            if mine[:len(theirs)] == theirs or theirs[:len(mine)] == mine:
-                return True
+    """Whether a path of one list is a path of the other or lies under one. Sorted,
+    a path follows the paths it lies under, so one pass with a stack finds them."""
+    stack, sides = [], [0, 0]  # (path, list) the next path may lie under; how many of each
+    for path, side in sorted({("/".join(path_segments(p)) + "/", side)
+                              for side, paths in enumerate((left, right)) for p in paths}):
+        while stack and not path.startswith(stack[-1][0]):
+            sides[stack.pop()[1]] -= 1
+        if sides[1 - side]:
+            return True
+        stack.append((path, side))
+        sides[side] += 1
     return False
 
 # The board ----------------------------------------------------------------
@@ -354,7 +360,6 @@ def _next_state(row: dict, event: str, head: str, now: int) -> str:
         return "blocked"
     return row["status"] if after is None else after
 
-
 class Store:
     """The SQLite file of claims, rounds and recovery. Each change is one BEGIN
     IMMEDIATE transaction: other processes see it whole or not at all."""
@@ -409,10 +414,6 @@ class Store:
                 else self.db.execute(query + " WHERE task_id=?", (task_id,)))
         return [dict(zip(COLUMNS, row)) for row in rows]
 
-    def _row(self, task_id: str) -> dict | None:
-        rows = self._rows(task_id)
-        return rows[0] if rows else None
-
     def claims(self) -> list[dict]:
         """Every claim, by task id: owner, generation, heads, status, rounds, lease."""
         return [{key: row[key] for key in SHOWN} for row in self._rows()]
@@ -450,7 +451,7 @@ class Store:
         now, token = _now(now), secrets.token_hex(16)
         with self._transaction():
             held, _ = _held(by_id, self.claims())
-            row = self._row(task_id)
+            row = next(iter(self._rows(task_id)), None)
             reason = _refusal(by_id[task_id], row and row["status"],
                               [(h["task"], h["allowed_paths"]) for h in held], MAX_LANES)
             if reason:
@@ -481,7 +482,7 @@ class Store:
         _check_key(key)
         now = _now(now)
         with self._transaction():
-            row = self._row(task_id)
+            row = next(iter(self._rows(task_id)), None)
             if row is None or row["token"] != token:
                 raise Refused("stale claim token")
             old = self.db.execute(
@@ -519,7 +520,7 @@ class Store:
         _label(reason, "the reason")
         now = _now(now)
         with self._transaction():
-            row = self._row(task_id)
+            row = next(iter(self._rows(task_id)), None)
             if row is None:
                 raise ValueError(f"no claim for {task_id}")
             if row["status"] != "needs_reconcile":
