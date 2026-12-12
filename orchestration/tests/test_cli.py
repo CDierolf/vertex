@@ -112,6 +112,29 @@ class Command(unittest.TestCase):
         status, out, _ = run(*common, "release", "--task", "A", "--reason", "lost")
         self.assertEqual((status, out["state"]), (0, "released"))
 
+    def test_release_from_blocked_follows_the_board(self):
+        # Review R103-4, written before the release from blocked existed.
+        common = ["--board", self.board, "--state", self.state]
+        token = run(*common, "claim", "--task", "A", "--worker", "w", "--head", HEAD,
+                    "--base", BASE)[1]["token"]
+        for key, kind, head, extra in (("f1", "tests_failed", HEAD, []),
+                                       ("r1", "new_revision", HEAD, ["--next-head", NEXT]),
+                                       ("f2", "tests_failed", NEXT, [])):
+            status, out, _ = run(*common, "event", "--task", "A", "--token", token, "--head",
+                                 head, "--kind", kind, "--key", key, *extra)
+        self.assertEqual((status, out["state"]), (0, "blocked"))
+        marked = self.dir / "marked.json"
+        marked.write_text(json.dumps(board(task("A", status="blocked"), task("B"))),
+                          encoding="utf-8")
+        status, out, err = run("--board", marked, "--state", self.state, "release",
+                               "--task", "A", "--reason", "owner: one more try")
+        self.assertEqual((status, out), (2, None))
+        self.assertIn("ready or in progress", err)
+        status, out, _ = run(*common, "release", "--task", "A", "--reason", "owner: one more try")
+        self.assertEqual((status, out["state"]), (0, "released"))
+        status, out, _ = run(*common, "plan")
+        self.assertEqual([p["task"] for p in out["planned"]], ["A", "B"])
+
     def test_gate_command(self):
         good = self.dir / "good.json"
         good.write_text(json.dumps(evidence()), encoding="utf-8")

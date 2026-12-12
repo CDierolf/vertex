@@ -145,6 +145,28 @@ BEYOND = [
      edit(setter("A", "title", "\ud800")), False, True),
     ("a chain of 257 tasks", chain(257), False, True),
     ("a chain of 1100 tasks, root first", chain(1100, deepest_first=False), False, True),
+    # Added for review R103-2; the first six are the reviewer's, the rest from its probe.
+    # check_board.py prints a startable task's title whatever it is, never reads a
+    # finished task's id or anyone's primary or reviewer as text, and keeps NaN.
+    ("an empty title on a ready task", edit(setter("B", "title", "")), False, True),
+    ("an empty primary", edit(setter("A", "proposed_primary", "")), False, True),
+    ("a done task whose id has a lone surrogate", encode(board(
+        task("\ud800", ["s/"], status="done"), task("B", ["b/"], deps=["\ud800"]))), False, True),
+    ("a primary with a lone surrogate", edit(setter("A", "proposed_primary", "\udc00")),
+     False, True),
+    ("a reviewer with a lone surrogate", edit(setter("A", "proposed_reviewer", "\udc00")),
+     False, True),
+    ("an id true", encode(board(dict(task("x", status="backlog"), id=True))), False, True),
+    ("an id that is a fraction", encode(board(dict(task("x", status="backlog"), id=1.5))),
+     False, True),
+    ("a null title on a ready task", edit(setter("B", "title", None)), False, True),
+    ("an allowed path with DEL", edit(setter("C", "allowed_paths", ["c\u007fd"])), False, True),
+    ("an allowed path with a C1 control character",
+     edit(setter("C", "allowed_paths", ["c\u0085d"])), False, True),
+    ("an allowed path that is a list", edit(setter("C", "allowed_paths", [["c/"]])), False, True),
+    ("allowed_paths an object", edit(setter("C", "allowed_paths", {"c/": 1})), False, True),
+    ("schema_version NaN",
+     encode(small()).replace(b'"schema_version": 1', b'"schema_version": NaN'), False, True),
 ]
 CORPUS = BOTH_ACCEPT + BOTH_REFUSE + BEYOND
 
@@ -266,6 +288,18 @@ class Limits(unittest.TestCase):
         check = CheckBoard()
         self.addCleanup(check.close)
         self.assertTrue(check.fastpath_refuses(b"[" * 100000 + b"]" * 100000))
+
+    def test_every_control_character_is_refused_in_a_path(self):
+        # Review R103-3 (mutant R5): DEL was refused, but no test said so. The C1
+        # range, U+0080 to U+009F, was let through although FASTPATH.md says control
+        # characters are refused; this test came first, then the fix.
+        controls = [chr(n) for n in (*range(32), *range(127, 160))]
+        for char in controls:
+            with self.subTest(char=hex(ord(char))), self.assertRaises(ValueError):
+                fastpath.path_segments(f"c{char}d/")
+        for char in ("\u00a0", "\u00e9", " ", "~"):
+            with self.subTest(char=hex(ord(char))):
+                self.assertEqual(fastpath.path_segments(f"c{char}d/"), (f"c{char}d",))
 
     def test_messages_name_the_task(self):
         cases = [

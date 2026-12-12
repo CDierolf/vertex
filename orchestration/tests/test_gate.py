@@ -156,8 +156,9 @@ class TheGate(unittest.TestCase):
         record["code"] = {"is_code": False}
         record["decisions"]["owner_approved_this_change"] = True
         self.assertEqual(lines(record), [])
+        # docsx/ and docs.py: review R103-3 (mutant R4), a prefix is not the docs/ directory.
         for path in ("orchestration/fastpath.py", ".github/workflows/ci.yml", "Cargo.lock",
-                     "compiler/lexer/src/lib.rs"):
+                     "compiler/lexer/src/lib.rs", "docsx/run.py", "docs.py"):
             code_change = changed(("changed_files",), [path])
             code_change["code"] = {"is_code": False}
             with self.subTest(path=path):

@@ -170,6 +170,17 @@ class WhatIsNeverPlanned(unittest.TestCase):
         self.assertEqual(result["queued"],
                          [{"task": "D", "reason": "board.json records a blocker"}])
 
+    def test_a_blocker_is_any_value_but_null(self):
+        # Review R103-3 (mutant R6): an empty, false or zero blocker still blocks.
+        for blocker in ("", False, 0, [], {}):
+            with self.subTest(blocker=blocker):
+                result = fastpath.plan(board(task("A", blocker=blocker),
+                                             task("B", status="backlog", blocker=blocker)))
+                self.assertEqual(result["planned"], [])
+                self.assertEqual(result["queued"],
+                                 [{"task": "A", "reason": "board.json records a blocker"}])
+                self.assertEqual(result["awaiting_authorization"], [])
+
 
 class Overlap(unittest.TestCase):
     def test_by_whole_segments(self):
@@ -222,6 +233,8 @@ class TheStoreAndTheBoard(unittest.TestCase):
         self.assertEqual(result["held"][1]["by"], "store")
         self.assertEqual(ids(result["planned"]), ["B"])
         self.assertEqual(result["lanes"]["in_use"], 2)
+        # Review R103-3 (mutant R2): what holds a lane is not also queued.
+        self.assertEqual(result["queued"], [])
 
     def test_a_parked_claim_still_holds(self):
         self.assertEqual(ids(self.plan(("A", "needs_reconcile"))["held"]), ["E", "A"])
@@ -258,6 +271,12 @@ class TheStoreAndTheBoard(unittest.TestCase):
         self.assertEqual(result["disagreements"], [{
             "task": "A", "store": "blocked", "board": "ready",
             "resolution": "board.json is right about the status; the store advises escalation"}])
+
+    def test_a_claim_blocked_in_both_is_no_disagreement(self):
+        # Review R103-3 (mutant R1): the store and board.json agree.
+        result = self.plan(("A", "blocked"), tasks=(task("A", status="blocked"), task("B")))
+        self.assertEqual((ids(result["held"]), ids(result["planned"])), ([], ["B"]))
+        self.assertEqual((result["queued"], result["disagreements"]), ([], []))
 
     def test_a_released_claim_holds_nothing(self):
         result = self.plan(("A", "released"))
