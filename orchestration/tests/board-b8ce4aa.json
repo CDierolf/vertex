@@ -1,0 +1,685 @@
+{
+  "schema_version": 1,
+  "note": "Assignments from 2026-12-09: Claude implements and a Claude reviewer agent that did not write the change reviews (GOVERNANCE.md); earlier entries record the Claude and ChatGPT arrangement as it was. Later planning tasks are not authorization to implement future releases.",
+  "tasks": [
+    {
+      "id": "VTX-001",
+      "title": "Review and accept v0.1 language semantics",
+      "depends_on": [],
+      "allowed_paths": [
+        "docs/specification/",
+        "docs/decisions/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Resolve statement termination, literal ranges, Bool and error semantics; owner accepts grammar/spec.",
+      "status": "done",
+      "base_sha": "458c206",
+      "branch": "rfc/VTX-001-accept-spec",
+      "head_sha": "f3ebd5e",
+      "review": "ChatGPT: scoped static review of pull request #3, final disposition at c4dc513 (merged as 9b0787a). Pull request #8: first-round review at 359d0ab with one blocking finding and two others, fixed in 6ce5111; independent disposition at f3ebd5e, approved with no remaining blocking finding; merged by ChatGPT as 0e8d66b.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-002",
+      "title": "Review ABI, IR and ELF architecture",
+      "depends_on": [
+        "VTX-001"
+      ],
+      "allowed_paths": [
+        "docs/architecture/compiler.md",
+        "docs/decisions/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Define stack layout, call convention, IR invariants, encoding and ELF format; owner accepts design.",
+      "status": "done",
+      "base_sha": "0e8d66b",
+      "branch": "impl/VTX-002-native-bootstrap",
+      "head_sha": "9c6115c",
+      "review": "Claude: independent review of pull request #9 at 9c6115c, approved with no blocking finding and six non-blocking notes; the ELF layout was built by hand and executed (exit status 120). Squash-merged by Claude as 1411baf.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-003",
+      "title": "Bootstrap Rust workspace and CI",
+      "depends_on": [
+        "VTX-001",
+        "VTX-002"
+      ],
+      "allowed_paths": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "compiler/",
+        "tools/cli/",
+        ".github/workflows/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Workspace builds; formatter, lint and test commands run in Linux CI; module interfaces documented.",
+      "status": "done",
+      "base_sha": "2939768",
+      "branch": "feat/VTX-003-workspace-ci",
+      "head_sha": "c0b5944",
+      "review": "ChatGPT: independent review of pull request #11 at c0b5944, approved with one non-blocking note (the broken-pipe test can pass without exercising the failure; later CLI tests must force it). CI run 48202479460 passed both jobs. Merged by ChatGPT as 6284d79. Two module-note corrections from a same-vendor cross-check followed in a separate pull request.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-004",
+      "title": "Lexer and source diagnostics",
+      "depends_on": [
+        "VTX-003"
+      ],
+      "allowed_paths": [
+        "compiler/lexer/",
+        "compiler/diagnostics/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Tokenizes all accepted syntax with spans; malformed token/overflow tests; token interface agreed.",
+      "status": "done",
+      "base_sha": "835f644",
+      "branch": "feat/VTX-004-lexer",
+      "head_sha": "77d6fd3",
+      "review": "ChatGPT: independent review of pull request #14 at 77d6fd3, approved with no blocking finding; the token and diagnostic interfaces are accepted. CI run 48204156847 passed both jobs. Merged by ChatGPT as 09a5922. One non-blocking follow-up: amend specification section 6.2 and ADR-0006 O4 with a precise contract for escaping the path in a diagnostic header, before VTX-010 exposes diagnostics. That follow-up is done: pull request #20, approved by ChatGPT at e62c259 with no blocking finding, CI run 48211980152, merged by ChatGPT as ccf61d4.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-005",
+      "title": "ELF writer and encoder",
+      "depends_on": [
+        "VTX-003"
+      ],
+      "allowed_paths": [
+        "compiler/codegen/x86_64/",
+        "compiler/codegen/elf/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Emit known instruction bytes and minimal runnable ELF; validate permissions, bounds and fixups.",
+      "status": "done",
+      "base_sha": "40394fb8ed813121c47a50163a34a8b642998ab6",
+      "branch": "feat/VTX-005-native-emission",
+      "head_sha": "cdcb9b7f585427a9602c4dc6d00096d08431794a",
+      "review": "Claude independently approved #16 at cdcb9b7, reproduced all 79 compiler and 3 CLI tests, verified ELF headers and instruction disassembly, and executed native smoke and recursive probes (exit 120). Final-head CI 48208669191 passed; Claude merged as aacd21d. Five nonblocking follow-ups recorded in handoff.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-006",
+      "title": "AST and parser",
+      "depends_on": [
+        "VTX-004"
+      ],
+      "allowed_paths": [
+        "compiler/ast/",
+        "compiler/parser/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "Pratt precedence and accepted grammar; source spans; negative tests.",
+      "status": "done",
+      "base_sha": "40394fb",
+      "branch": "feat/VTX-006-parser",
+      "head_sha": "4279c4b",
+      "review": "ChatGPT: independent review of pull request #19 at 4279c4b, approved with no blocking finding; all seven interface and implementation decisions accepted for VTX-007. CI run 48210187619 passed both jobs. Merged by ChatGPT as feee0f8, after ADR-0008 (pull request #18) was approved at caa577b and merged as d50af34. Carried forward: the tree's public fields are an internal representation, not a stable user-facing API; each later recursive pass is to be tested at its own stack budget; the mutation, differential and stack measurements are the author's and were not rerun by the reviewer.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-007",
+      "title": "Semantic analysis and type checker",
+      "depends_on": [
+        "VTX-006"
+      ],
+      "allowed_paths": [
+        "compiler/semantic/",
+        "compiler/types/"
+      ],
+      "proposed_primary": "ChatGPT",
+      "proposed_reviewer": "Claude",
+      "acceptance": "Name resolution, mutability, type checking, returns and entry point validated.",
+      "status": "done",
+      "base_sha": "6f2e96cb68b67778757e3ba93e05cab195e75fb8",
+      "branch": "feat/VTX-007-type-checker",
+      "head_sha": "c327e4e5657cf4768ee3866dc7f5276af94eb97d",
+      "review": "Claude: independent review of pull request #24. Changes requested at 08bf68b: an error in one operand hid a sibling's own error, so the first error in source order was not always reported, and four test gaps. The reading of specification section 4.2 was settled in pull request #26 (approved by ChatGPT, merged as f7262a9) and the code corrected. Approved at c327e4e with no open blocking finding: the five checks rerun locally (180 compiler tests, 3 CLI), 49 adversarial programs, 47 single-change mutations all caught, and the checker's stack use measured at the parser's nesting limit (256 KiB is enough, unoptimised). CI on c327e4e passed both jobs. Merged by Claude as cf05eb8. The interface is sufficient for VTX-018.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-008",
+      "title": "Typed IR and verifier",
+      "depends_on": [
+        "VTX-002"
+      ],
+      "allowed_paths": [
+        "compiler/ir/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "ChatGPT",
+      "acceptance": "IR data structures with a closed operation set, a deterministic textual dump and the verifier: basic blocks, operations, branches, calls and typed slots; a negative test for every verifier rule.",
+      "status": "done",
+      "base_sha": "6f2e96c",
+      "branch": "feat/VTX-008-ir",
+      "head_sha": "8a6ab86",
+      "review": "ChatGPT: independent review of pull request #25 at 8a6ab86, approved for internal integration with no blocking finding. CI run 48224403972 passed both jobs. Merged by ChatGPT as 0082867. Agreed: dense result names, parameters as the first slots, value types derived and not stored, canonical Bool, an explicit entry, unreachable blocks checked for types, Verified as the proof that VTX-009 consumes, the closed operation set, separate type enums, and the builder and interpreter in VTX-018. Not accepted: leaving out source ranges; VTX-018 keeps them in a side table. Carried forward as a gate: the memory of the initialisation check must be bounded before VTX-010 merges (issue #27, VTX-019). Three documentation notes were corrected in the pull request that records this. The reviewer checked a model of the analysis against per-slot reachability on 30,000 graphs; the mutation and scale measurements are the author's and were not rerun by the reviewer.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-018",
+      "title": "Lowering to IR",
+      "depends_on": [
+        "VTX-007",
+        "VTX-008"
+      ],
+      "allowed_paths": [
+        "compiler/ir/lower/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Checked programs lower to IR that the verifier accepts: typed locals, control flow, calls, short circuit and definite return.",
+      "status": "done",
+      "base_sha": "cf05eb8",
+      "branch": "feat/VTX-018-lowering",
+      "head_sha": "5942b96",
+      "review": "Claude reviewer agent: same-vendor agent review of pull request #29, not an independent review; ChatGPT left the project on 2026-12-09 before reviewing it. Approved at 5103ef6 with two things to fix and four notes: the interpreter's depth limit was untested, its two limits shared one outcome and the mutation run had left the interpreter out; and a sentence of the handoff was wrong. Fixed in 5942b96 (OutOfSteps and TooDeep, four tests of the limits); the handoff in 2c5d4da. Approved again at 2c5d4da with no open blocking finding: the five checks rerun by the reviewer (303 compiler tests, 3 CLI) and eight changes to the limits all caught; the reviewer confirmed that 5b69fbd changes no code and that the approval extends to it; that commit adds only the review record and the board's reviewer field. CI on 5b69fbd passed both jobs. Merged by the coordinator session as dd68faf under the owner's rule of 2026-12-09. The reviewer did not rerun the author's 113-change mutation run or the earlier cross-check. The exit status is the low 8 bits of the returned value, which VTX-009 must account for.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-019",
+      "title": "Initialisation check in bounded memory",
+      "depends_on": [
+        "VTX-008"
+      ],
+      "allowed_paths": [
+        "compiler/ir/initialization.rs",
+        "compiler/ir/initialization/",
+        "compiler/ir/tests/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #27: the verifier's definite-initialisation check stays exact, and its peak auxiliary allocation is bounded linearly in the function, for malformed IR too. Loops, unreachable blocks, joins, invalid numbers, error order and the absence of recursion are as before. The differential test is kept and extended with large, independent slot and block counts and a source-shaped case; measured peak memory and time are reported.",
+      "status": "done",
+      "base_sha": "cf05eb8",
+      "branch": "feat/VTX-019-bounded-init",
+      "head_sha": "284bacf",
+      "review": "Claude reviewer agent: same-vendor agent review of pull request #30, not an independent review. Changes requested at 2da9ae4: the second step, a queue that took the earliest waiting block first, was 63 to 143 times slower than the old check (optimised) on a shape the reviewer built, growing with size, and the handoff claimed the time was of the old check's order. Fixed in 01e43ab: passes in the order of the graph. Approved at a2fe056 with suggestions that did not block: the worst case is the cube of the size, as the old check's was, not the square; the unoptimised build is slower than the old check on hand-written IR where every slot needs the second step (12 to 18 times in the reviewer's measurement; 4 to 12 in the author's, timed through all of verify). Documentation corrected in 284bacf and the handoff. Confirmed at 6401f4f and at 139b693, the merged head. The reviewer reran the five checks (322 compiler tests, 3 CLI), compared every graph of 3 and of 4 blocks, with a fixed set of patterns of loads and stores, with the old check (262,039 functions, no difference), measured time and peak memory on shapes of its own (memory linear in each), and agreed with the reasons given for the surviving mutations. It did not rerun the mutation lists or the source-program table. CI passed both jobs on 139b693. Merged by the coordinator session as 82245de under the owner's rule of 2026-12-09. VTX-010's dependency on this task is met. Issue #27 asked for independent review; this was a same-vendor agent review under the owner's rule of 2026-12-09, and the coordinator closed the issue on 2026-12-09 after the owner left merge decisions to it, with a comment that says which review this was.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-009",
+      "title": "Native code generation",
+      "depends_on": [
+        "VTX-005",
+        "VTX-008"
+      ],
+      "allowed_paths": [
+        "compiler/codegen/x86_64/",
+        "compiler/codegen/elf/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Verified IR emits machine code; calling convention and recursive factorial correct.",
+      "status": "done",
+      "base_sha": "dd68faf",
+      "branch": "feat/VTX-009-codegen",
+      "head_sha": "15dd9a1",
+      "review": "Claude reviewer agent: same-vendor agent review of pull request #33, not an independent review. Approved at bb2f607 with two suggestions that did not block. P3: no committed test passed more than three arguments on the stack, and two mutations of the reviewer's own survived (arguments beyond the ninth never pushed; parameters from the tenth on read 8 bytes too high), though the code was right; fixed in 15dd9a1, where the conformance test also runs 12, 13, 20, 41 and 64 parameters, and both mutations then fail it. P3: the handoff said a program too large to generate needs source of several gigabytes, where about 100 MB reaches 2 GiB of code by the reviewer's measurement; corrected in abc91c1. Confirmed at 69dfd80, the merged head, with two P4 corrections to the handoff, made in the commit that records this. The reviewer ran orchestration/checks.sh (384 compiler tests, 1 ignored; 3 command-line), derived the new encodings by hand from the Intel rules and compared a nine-argument program with objdump, ran 12 probes of its own (up to 65 parameters, a chain of 30 calls with every parity of stack arguments, 5,000 locals, every operator and comparison over 18 edge values with all traps, hand-built IR, the largest legal frame), reproduced the differential tally and the measurements (byte counts exactly, times within about 30%), and ran seven mutations: five of its own and two of the author's survivors again. It accepted the thirteen proposed decisions of the handoff, two with a note, and found the gap in specification section 6.3 real: no exit status is defined for a program too large to generate, which is left to VTX-010 and the specification's change procedure. It could not verify the author's first mutation script, the list of 68 mutations or the prober's 155 programs, none of which is in the repository. CI passed both jobs on 69dfd80 (run 48331865973). Merged by the coordinator session as c29119b under the owner's rule of 2026-12-09.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-020",
+      "title": "Source size limit: decision and specification text",
+      "depends_on": [
+        "VTX-009"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0009-source-size-limit.md",
+        "docs/specification/language-v0.1.md",
+        "compiler/diagnostics/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "ADR-0009 answers what check and build do with a program too large for code generation, and is accepted the way GOVERNANCE.md requires of a foundational change: a specification guardian's report of what changes for a user, a reviewer agent's approval of the record, and a report to the owner. The specification gains its text and the compiler's list of diagnostic kinds gains source-too-large in the same change, so that the two never differ. No behaviour is implemented: that is VTX-010.",
+      "status": "done",
+      "base_sha": "e683f82",
+      "branch": "docs/adr-0009-source-size-limit",
+      "head_sha": "57fe9f1",
+      "review": "Claude specification guardian agent and Claude reviewer agent: same-vendor agent reviews of pull request #37, not independent ones. At 29f2ead, when the pull request held the record alone: the guardian reported what changes for a user of the language and had no objection once eight corrections were made (the row of acceptance; the specification text and the kind in the same change as the record; Z4 narrowed to code generation; the amendments to ADR-0006 named; Z3 worded so that O5 holds; what the length is; the specification's line on decision authority; the question, the priorities of PILLARS.md and what would change the decision). The reviewer agreed with the decision and the number and requested changes: P2, the memory at the limit was understated, since the program that needs the most memory is not the densest (about 9 GiB by its estimate, not 6); P3, the argument for the bound left out kept operands and calls, and it supplied a bound read off the code generator (at most 63.5 bytes of code and 2 slots and values for each byte of source); P3, the validation did not cover those; P3, Z4 made no exception for running out of memory; P4, four inaccuracies. It reran both tables of measurements with the same results and found no denser program than 44.65 bytes of code for each byte of source. All taken in 57fe9f1. At ec4331b: the guardian had no objection once two more corrections were made (a range in the specification's header that took in ADR-0007; a section of GOVERNANCE.md cited by a wrong name); the reviewer approved with suggestions that did not block (P3, an attribution; P4, the start of a function missing from the table of the bound; P4, a wording; P4, the pull request's description), reran orchestration/checks.sh (384 compiler tests, 1 ignored; 3 command-line) and the three deliberate changes of the handoff. All taken in abe204f, which also set ADR-0009 to Accepted, by the coordinator. At abe204f, the merged head: the guardian had no objection and the reviewer approved. CI passed both jobs on it (run 48365125529). Merged by the coordinator session as 1252f9f under the owner's rule of 2026-12-09. The coordinator reports that it told the owner of the accepted decision in its session on 2026-12-09; the owner may overrule it.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-010",
+      "title": "Compiler CLI integration",
+      "depends_on": [
+        "VTX-009",
+        "VTX-018",
+        "VTX-019",
+        "VTX-020"
+      ],
+      "allowed_paths": [
+        "tools/cli/",
+        "compiler/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "vertex check and build; diagnostic failures leave no new artifact; direct ELF output.",
+      "status": "done",
+      "base_sha": "1252f9f",
+      "branch": "feat/VTX-010-cli",
+      "head_sha": "176dbef",
+      "review": "Claude reviewer agent: a same-vendor agent review of pull request #39, not an independent one. Before the review: a separate mutation run on 6018ab4 (115 single-line changes, 89 caught, 26 survived, no defect of the code), whose real gaps the implementer closed with tests; a probe by a prober agent that wrote its expectations from the specification before reading the code, on 6018ab4 (1,134 cases, all agree after it corrected three of its own expectations and a fault of its harness; no finding; three more gaps of the specification named); and CI run 48373907746 on 6018ab4, which failed in a test of VTX-009: a race in that task's harness, where another test thread could fork between the making of a pipe and the closing of its reading end. Fixed in 78cbb4c, and the same window in the command's own tests in 62aa584. At 176dbef, the merged head, the reviewer approved with suggestions that did not block. It reran orchestration/checks.sh (26 unit tests of the command, 65 integration tests with 1 ignored, 395 compiler tests with 1 ignored), reran the tests-first commit 633e08e with the handoff's results, ran 64 cases of its own written from the specification before reading the command's code (all agree), made 12 deliberate changes of its own (all caught), reran the eleven surviving mutations and found each argument right, and compared its own escaper and its own exit statuses with the command's. Its rulings: each of the ten proposed decisions may merge as an implementation choice, and none of the ten changes what the language means; of the five gaps of the specification, a standard error that cannot be written is decision 10, the command's other lines are all escaped, which is the conservative choice, the position of an invalid encoding is the lexer's existing behaviour (VTX-004) and not changed here, the specification decides the umask case and the command conforms, and status 2 for build without -o on a rejected source is acceptable; the three lines of Cargo.lock, outside the task's paths, are cargo's record of the command's dependency on the compiler crate: acceptable, not a blocking breach of scope; the argument for the fix of the race is right, from reading the code (it did not rerun the stress test, which only the implementer ran: 17 wrong exits in 100,000 with the old harness, 0 in 100,000 with the new). Findings: F1, P3, the ten proposed decisions are recorded only in the handoff and need a Proposed ADR before VTX-011 relies on any of them: accepted, and VTX-021 is that task, on which VTX-011 now depends. F2, a note for that record: an existing output that is not a regular file is replaced, as O1 says: accepted as a question for VTX-021. Not run at 176dbef: the ignored test the_densest_line_builds_at_the_limit (over the default memory cap). Its workload, the same source byte for byte, was run once by the implementer through the release binary at f4d536d, an earlier commit of the branch, with the cap raised to 9,000,000 KiB: 6.93 s, 5.24 GiB, a 745,002,373-byte executable. Neither the reviewer nor the prober ran it. Not run by anyone: the command as root, a file system that reports write errors late, a build killed while it writes. CI passed both jobs on 176dbef (run 48404201881). Merged by the coordinator session as c683e7d under the owner's rule of 2026-12-09. After the merge the coordinator built the command from main and examples/factorial.vtx with it: the executable exits 120.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-021",
+      "title": "Command behaviour the specification does not decide: decision record",
+      "depends_on": [
+        "VTX-010"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0010-command-behaviour.md",
+        "docs/specification/language-v0.1.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "ADR-0010 proposes an answer to each of the ten decisions and five gaps of the specification that the handoff of VTX-010 lists, and to the question of an existing output that is not a regular file (finding F2 of the review of pull request #39), saying for each what a user sees. It follows .claude/skills/vertex-rfc/SKILL.md: a specification guardian's report of what changes for a user, a reviewer agent's approval of the record, and a report to the owner, who may overrule it. Specification text is added only for answers that are accepted, in the same change as the acceptance. No behaviour of the command changes in this task: an answer that differs from what VTX-010 implemented names the task that changes the command. The task is done when ADR-0010 has merged with an answer to each question, Proposed or Accepted. Work that depends on this task may follow a Proposed answer, if its handoff says so, only where the answer fills a case the accepted specification does not decide and is what the command already does. An answer that changes accepted text or the command's behaviour is neither implemented nor relied on by a conformance fixture until it is accepted; the record says which answers those are.",
+      "status": "done",
+      "base_sha": "cc83e29",
+      "branch": "docs/adr-0010-command-behaviour",
+      "head_sha": "0560e71",
+      "review": "Claude specification guardian agent and Claude reviewer agent: same-vendor agent reviews of pull request #41, not independent ones. The record merged with every answer Proposed; nothing is accepted by it. At 9e47f0e: the guardian had no objection to merging the record as Proposed once it no longer let answers that change accepted text be implemented while only proposed, and reported that C2, C3, C8 and C9 change accepted text and need the first row of the procedure; it also found that the command on main exits 2 for build bad.vtx -o -out where check bad.vtx exits 1, against O7 as written, which C3 and C4 accepted together would resolve (the coordinator reproduced it). The reviewer requested changes: R1, P2, C9 judged a symbolic link by the link while GNU ld and rust-lld go by what it names; R2 to R6, P3, texts of C1, C2 and C4 that contradict each other, C6's closing line missing from C5, a follow-up naming tests that do not exist and missing the one a cap breaks, C13's reason not covering standard output, C12's text wider than its question; R7, P4, small inaccuracies. All taken in d7ed120, with the board's acceptance tightened in 3aab317 so that no answer that changes accepted text or the command's behaviour is implemented or relied on by a fixture before it is accepted. At d7ed120: the guardian had no objection to merging as Proposed and asked for corrections before acceptance (two texts that did not apply cleanly in some orders of acceptance; C8 against C9 on a link to the source; a link to a directory and a link that cannot be examined under C9; C12 narrows ADR-0009 Z4 and so changes accepted text); the reviewer approved with suggestions that did not block (S1, P3, the corrected statements about GNU ld were themselves wrong: ld goes by the size of what the output names; S2, P3, C8 against C9; S3, P4). All taken in 0560e71. At 0560e71, the merged head: the guardian had no objection to merging as Proposed, having applied the texts in all 512 subsets in both orders; the reviewer approved, having applied them in all 986,409 orders of acceptance with the same result in each and rerun the traces of ld, rustc and the command. Three P4 suggestions of that review are deferred to the acceptance of the answers they concern and are named in the acceptance of VTX-023 (N3, the placement instruction of C1) and VTX-024 (N1 and N2, C9's wording for a link that cannot be examined). An open question of the record, a file-size limit under which build is killed by SIGXFSZ and leaves its temporary file, is VTX-025. orchestration/checks.sh at 0560e71: the coordinator's first run failed one of the compiler's 395 unit tests and did not keep its name, and the coordinator pushed before reading that line; its second run passed all six checks. The reviewer's first run failed in codegen::elf::tests::native_smoke_returns_120 with 'Text file busy', in a file the change does not touch, and its second passed: that failure is VTX-022. CI passed both jobs on 0560e71 (run 48433983091). Merged by the coordinator session as 9fa4443 under the owner's rule of 2026-12-09. The coordinator reports that it told the owner of the proposed answers, and of the four that would change the command, in its session on 2026-12-09.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-023",
+      "title": "ADR-0010: accept the answers that describe the command as it is",
+      "depends_on": [
+        "VTX-021"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0010-command-behaviour.md",
+        "docs/specification/language-v0.1.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "The answers of ADR-0010 that are what the command already does, C1, C3 with C4, C5, C7, C10, C11, C12, C13, C14, C15 and C16, are put forward for acceptance, each as the row of .claude/skills/vertex-rfc/SKILL.md the record's status line gives it. C1, C3 with C4, C5, C12, C13 and C14 add specification text and need the first row: a specification guardian's report of what changes for a user, a reviewer agent's approval, and a report to the owner, who may overrule (C3 and C12 also change accepted text). C7, C10, C11, C15 and C16 are the second row. For each answer accepted, its status line in the record says Accepted and the specification gains exactly the text the record quotes, by the record's rules for applying the texts, in the same change; an answer that is not accepted stays Proposed and says why. The reviewer's suggestion N3 on pull request #41 (the placement instruction of C1) is made. No behaviour of the command changes in this task. If C3 and C4 are accepted, the specification and the command afterwards agree on build bad.vtx -o -out against check bad.vtx. If they are not, the record says so, and the coordinator adds the task of the record's second follow-up (an operand that begins with - becomes a path in the command), on which VTX-011 then depends in place of this agreement.",
+      "status": "done",
+      "base_sha": "7167ab9",
+      "branch": "docs/adr-0010-accept-as-is",
+      "head_sha": "fa24065",
+      "review": "Claude specification guardian agent and Claude reviewer agent: same-vendor agent reviews of pull request #45, not independent ones. At 147a98d, where every answer still said Proposed: the guardian had no objection to accepting all twelve answers, named the first row for C1, C3 with C4, C5, C12, C13 and C14 and the second for C7, C10, C11, C15 and C16, found the pull request's list of what changes for a user right for this command and incomplete for other compilers (its fuller list is now in the description and in the report to the owner), and offered two corrections: C5's sentence on standard output did not cover a usage error, and C12's 'does not then exit with status 0 or 1' could be read to forbid a compiler that recovers and finishes. It ran only git and gh. The reviewer approved with one suggestion, F1 (P3), the same gap in C5. It wrote its own script: the six units applied to main's specification in all 720 orders give the committed specification byte for byte, the old words and anchors of C2, C6, C8 and C9 still occur exactly once in every subset and order (16 subsets, 65 runs), and all 362,880 orders of the nine units agree. It ran 236 cases of its own against the built command with no disagreement with any added sentence, 212 runs under memory limits, and traced that no source is opened on a usage error; it reran the implementer's script and its 81 cases; orchestration/checks.sh passed all six checks. Dispositions: both corrections and F1 were taken at once, in the guardian's wording, in 76c0894, with the record's Amendments split into what is in force and what stays proposed; the coordinator set the twelve answers to Accepted in 2879696. At fa24065, the merged head: the guardian had no objection to merging with the twelve Accepted and found that the acceptance commit changes only the status wording on thirteen lines, the date line and the two lines for the reports and the pull request; the reviewer approved, compared those lines by script, reran its text script on the corrected quotations with the same results, ran 65 usage errors that each wrote nothing to standard output and the 212-run memory sweep again, found the command's binary byte-identical to the one it probed at 147a98d, and orchestration/checks.sh passed all six checks. One P4 from both, G1: the record's Supersedes line says O6 stands as written until VTX-024 although the twelve already amend it; Amendments states it correctly; deferred to VTX-024, whose acceptance now names it. The reviewer's suggestion to place the standard-output sentence in section 6.1 was not taken. Not established by anyone: a full disk or a quota (C12's own example; a file-size error stood in and gave status 2); a read-only filesystem; anything as root. CI passed both jobs on fa24065 (run 48444643622). Merged by the coordinator session as 01d1d33 under the owner's rule of 2026-12-09. The acceptance of the first-row answers, C3 and C12 named as changing accepted text, was reported to the owner in the coordinator's session on 2026-12-09, after the merge; the owner may overrule any of them.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-024",
+      "title": "ADR-0010: the four answers that change the command",
+      "depends_on": [
+        "VTX-023"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0010-command-behaviour.md",
+        "docs/specification/language-v0.1.md",
+        "tools/cli/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "C2 (--help and -h), C6 (a cap of 100 diagnostics), C8 (an output that is the source) and C9 (an existing output that is not a regular file, or a link to one) of ADR-0010, in two steps that are separate pull requests. First, each answer is put forward for acceptance as the row of .claude/skills/vertex-rfc/SKILL.md it falls under (C2, C8 and C9 the first row; C6 the second), with the reviewer's suggestions N1 and N2 on pull request #41 made in C9's text; the record's Supersedes line is corrected as finding G1 on pull request #45 asks (until then O1 and O2 stand as written, and O6 as the twelve accepted answers amend it); the owner is told and may overrule; the specification gains the quoted text of each accepted answer in the same change. That pull request touches the record and the specification only, and it merges before any code for the answers is written. Second, each accepted answer is implemented in tools/cli/, tests first, with the tests the record's Follow-up lists, each shown to fail without the change; the tests of VTX-010 that pin the old behaviour change with it. An answer that is not accepted is not implemented. With the second step, the comment on FORKS in tools/cli/tests/common/mod.rs is given the reason of VTX-022 (every fork is inside forking, so none can copy a descriptor that is opened and closed under the exclusive lock) in place of the stronger one it has, which says that spawn returns only after the child's exec.",
+      "status": "done",
+      "base_sha": "108f541",
+      "branch": "feat/VTX-024-command-changes",
+      "head_sha": "7e5b45e",
+      "review": "Claude specification guardian agent and Claude reviewer agent: same-vendor agent reviews, not independent ones. First step, pull request #50 (the record and the specification only), merged as 108f541. At adce2e3: the guardian had no objection to C6, and none to C2, C8 and C9 once corrections were made (a paragraph on the interval, since the specification would be ahead of the command until the second step merged; a sentence for a standard output closed when the compiler starts; O7 named in Supersedes and Amendments, since C8 and C9 extend its status 2; and, as an option, 'acts on whatever is there then' for the rename); the reviewer requested changes: F1 (P2, blocking C2: with standard output closed at the start, a C2 built on Rust's standard library exits 0, because the runtime puts /dev/null on descriptor 1, where the text read literally required 2; the command at that commit, which had no C2 yet, gave 2), F2 (O7 not named among the texts) and F3. Dispositions: the guardian's sentence 'If standard output is closed when the compiler starts, the status is 0 or 2' and its corrections taken, the optional one included, F2 and F3 made, and the coordinator set the four answers to Accepted. At 6ac7bd9, the merged head: the guardian had no objection, with P4 notes (the interval paragraph left out a hard or symbolic link to the source: added in the second step); the reviewer approved with one P4 suggestion on the handoff, made in the second step's first commit. The owner was told in session of the acceptance of C2, C8 and C9, which change accepted text, and has not overruled any. Second step, pull request #53 (the command), merged as f9cb929. Before review, at 1749dd8: a Claude mutator agent ran 62 single-line defects (49 caught; five of the 13 survivors were missing tests, then added), and a Claude prober agent compared the command with a reference written from section 6 and the accepted answers on 28,727 generated cases with no disagreement, the same oracle failing on the command before the change. At a454fab: the guardian and the reviewer each found the same defect, the reviewer as F1 (P2, blocking): vertex --help with standard output open only for reading wrote nothing and exited 0, because Rust's Stdout reports EBADF as written; neither the prober's oracle nor the first probes had that state of standard output in their lists. The reviewer also found F2 (a test count in the record), F3 (a unit test's directory left behind on failure) and F4 (FIFO tests with no time limit); the guardian asked for corrections to the record's Review entry, a sentence that the interval ends with the merge, and Proposed answers for two cases the text does not decide. Dispositions: test first, then the usage written through a duplicate of descriptor 1; F2 to F4 made; C17 and C18 recorded as Proposed. At fa8fb9b: the reviewer approved with one suggestion, F5 (the record disagreed with itself on whether section 6.3 decides C17); the guardian had no objection to merging once a clause was added, and found that C18 as then proposed, 'the rename decides', gives up C8's and C9's guard exactly when it cannot be checked. Disposition: C18's answer became to refuse, in the record and in the command, tests first; the approval of fa8fb9b was not used to merge. At 7e5b45e, the merged head: the guardian had no objection to merging, with one sentence asked for C18 before acceptance; the reviewer approved with one P4 suggestion, F6 (a sentence of C18 untrue of one of its four cases), deferred with a disposition. The reviewer ran 210 cases of its own in each round, 28 states of the output on both binaries and fault injection for the branches that cannot be produced, traced that the output path is never opened, reran the mutation list (89 of 98 caught at 7e5b45e; the nine survivors argued in the handoff and its reports), ran the crate's tests 20 times and the FIFO tests 40 times under load without a failure, and orchestration/checks.sh passed all six checks. CI passed on 7e5b45e (Rust; Task board). Not established: nothing was run as root; no FUSE, NFS or overlayfs; the branch where both looks fail was produced only by fault injection; the window between looking and renaming, which section 6.1 admits. C17 and C18 merged as Proposed in pull request #53, the command following them, and were accepted on 2026-12-10 in pull request #54, which also made the guardian's sentence for C18 and F6; the reports on that pull request are its record. That pull request also added one sentence to VTX-025's acceptance, naming vertex --help under a file-size limit: the coordinator's integration of the board, outside this task's paths.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-025",
+      "title": "A file-size limit kills build and leaves its temporary file",
+      "depends_on": [
+        "VTX-024"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0011-file-size-limit.md",
+        "docs/specification/language-v0.1.md",
+        "tools/cli/",
+        "Cargo.lock"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "The open question of ADR-0010: under a file-size limit (ulimit -f) build is killed by SIGXFSZ, status 153 from a shell, and leaves its temporary file in the destination directory; the output path is unchanged. The same limit kills vertex --help when its standard output is a file: since C2 of ADR-0010 the usage goes to standard output, and with SIGXFSZ at its default vertex --help >file under ulimit -f 0 is killed, status 153 from a shell, with nothing written (found by the guardian of pull request #53; the open question of ADR-0010 says so); the answer covers that case too. A record of its own, ADR-0011, proposes an answer with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. The acceptance, with any specification text, merges in its own pull request before any code is written; then the command changes, tests first. The task is done when the answer has been accepted and implemented, or has been rejected with the reason recorded in ADR-0011. Whenever it ends with the behaviour left as it is (the answer rejected, or an accepted answer that leaves the outcome open), ADR-0011 states the limitation this leaves for a user of v0.1, so that VTX-011, which waits for this task, can carry it into the evidence for the release gate. It waits for VTX-024 because both change the specification's section 6 and tools/cli/. Cargo.lock was added to this task's paths on 2026-12-10, in a pull request of its own, for one purpose: X3 of ADR-0011, accepted in pull request #57, puts the one unsafe call in a crate of its own, vertex-xfsz under tools/cli/xfsz/, and a path dependency inside the workspace makes Cargo write five lines into Cargo.lock, without which cargo build --locked refuses: the crate's [[package]] entry, which is a blank line, the header, its name and its version, and one line in vertex-cli's dependencies. The task may change Cargo.lock by exactly those five lines and by nothing else: no other package, no source or checksum line, no change to another entry's version, and no change of the lock file's format. .claude/skills/vertex-next/SKILL.md asks for a reviewed pull request that changes the paths before the code, and the owner allowed this change in the coordinator's session on 2026-12-10, after the coordinator's report on X3 was posted on pull request #57.",
+      "status": "done",
+      "base_sha": "823270a",
+      "branch": "feat/vtx-025-xfsz",
+      "head_sha": "6f3fe21",
+      "review": "First step, ADR-0011 as Proposed: pull request #56, merged as 53d7d6b (squash of 192061e) on 2026-12-10. A Claude specification guardian agent and a Claude reviewer agent, neither of which wrote it, reported on four heads (1087ea8, 2b1ce59, 69c8895, 192061e); at 192061e the guardian found that it may merge as Proposed and the reviewer agent approved with nonblocking suggestions. Both are same-vendor agent reviews, not independent ones. Their open points are conditions of the acceptance and of the implementing step and are listed in the coordinator's merge note on that pull request. Second step, the acceptance of X3 and X4: pull request #57, merged as 791e889 (squash of 1c1f464) on 2026-12-10. A Claude specification guardian agent and a Claude reviewer agent, neither of which wrote it and neither of which reported on #56, reported on e85f2f1 and on 1c1f464. On e85f2f1 the guardian found X3 acceptable once three points of the record's text were corrected (C1 to C3) and X4 right as written, and the reviewer agent approved with nonblocking suggestions (N1 to N6); d6446b1 made each of them. At 1c1f464 the guardian found that X3 may be accepted by the merge of that head, and X4 with it, and the reviewer agent approved with nonblocking suggestions. Both are same-vendor agent reviews, not independent ones. The coordinator's report to the owner on X3 is a comment on that pull request. The guardian's P4-1 to P4-4 and the reviewer's R1 to R5 are corrected in the record at its next change, at the implementing step. Steps (a) and (b) of ADR-0011's Follow-up merged on 2026-12-10: Cargo.lock in this task's paths (pull request #58, 03711e2, approved at 92351fc by a Claude reviewer agent that did not write it), and the harness's statements of the rule with the root Cargo.toml's comment (pull request #59, 823270a, approved with a nonblocking suggestion at 3cdea18 by another such agent). Both are same-vendor agent reviews, not independent ones. Third step, the code: on feat/vtx-025-xfsz, pull request #61, implemented at 7d34534 (tests first; handoff docs/handoffs/VTX-025-xfsz.md). On f994de2 a mutation agent, a prober agent and a specification guardian agent reported, none of which wrote the change: the product change was well covered (33 of 36 mutations caught) and the check of the sources was not (329 of 575); the second computation found no disagreement in verdicts and 1,512 cells of the command agreeing with its table, and time growing faster than the input in the reader of doc comments; the guardian found the code to do what X3 and X4 say and the record's changes not fit to merge until three points of its text were corrected (F1 to F3). 5b79ab3 answers all three reports, with a smaller reader of doc comments. On 190bf2a the same three agents reported again: the mutation check caught 121 of 126 mutations of the new reader of doc comments and 92 to 100 percent in the other parts of the check, with three tests missing; the second computation found no input that the test passes and rustdoc compiles as a doctest (3,561 passed items, none with a doctest) and the reader linear; the guardian found nothing narrowed and four points of the record's text to correct before it could merge. 87c7314 answers all three. On 6be7420 (87c7314 and the board) the mutation agent found no survivor left that a test could kill in place, the guardian asked for two sentences of the record, and a reviewer agent that had not seen the task before requested changes: the product change sound, and four inputs the check of the sources passed and items 1 to 3 say it refuses (R61-1 a target path naming a file the test does not pin or read; R61-2 a first line rustc drops; R61-3 a link named .cargo; R61-4 a project table), with R61-5 (a deep key overflows the stack) and R61-6 (a sentence on what a child inherits, which the implementer's runs and the coordinator's show to be right as it stood). 5584ed1 answers them, with two more routes of the same kind that the implementer's own survey found and closed. On a156f5c (5584ed1 and the board) the same reviewer agent found R61-1 to R61-5 fixed, withdrew R61-6, and requested changes for R61-7 (a crate root in the repository's root reaches the root's target/ by a mod declaration) with R61-8 (a toolchain file); the mutation agent found no rule removable and seventeen cases without a test; the guardian found one claim of X3 false against the record's own routes, which a924050 narrows as a first-row amendment (added to a file the test reads), the owner told on the pull request. 2db7c79 answers all three and names one more route as not closed, a build output tracked under target/, for which the coordinator owes a check in the harness. On 786abad (2db7c79 and the board) the reviewer agent approved, with two suggestions (R61-9, R61-10), and approved the amendment of X3 as that head words it; the guardian asked for the narrowed claim in the options table too and for the approval not to be told before it happened; the mutation agent found the seventeen killed, no rule removable, and nine cases without a test, of which the implementer showed eight red against their mutants and argued the ninth to be no difference. 3e3cbbd carries those: text of the record and the handoff, and tests. On 6f3fe21 (3e3cbbd and the board), the merged head: the reviewer agent approved with one nonblocking suggestion on the pull request's description (R61-11, a count, corrected), the amendment of X3 included; the guardian found that the record's changes may merge at that head, with one P4 on a sentence of the record, made in the pull request that sets this entry to done; the mutation agent confirmed eight of the nine new tests kill their mutants and withdrew the ninth as no difference. CI passed on 6f3fe21 (run 48643002735: Rust; Task board). Third step merged by the coordinator session as 82946d1 (squash of 6f3fe21) on 2026-12-10, under the owner's rule of 2026-12-09. Findings and dispositions of the third step, each posted on pull request #61 with the report it answers: R61-1 to R61-5 and R61-7, R61-8 (the reviewer agent: inputs the test passed and should refuse, a deep manifest, a toolchain file) fixed, tests first; R61-6 withdrawn by the reviewer after the implementer's and the coordinator's runs; R61-9 to R61-11 made; the guardian's findings on five heads made, among them the amendment; the mutation agent's missing tests added on each head. Named by the record as not stopped by the test: an attribute a macro assembles from its arguments, a [workspace] below the root, a registry or git dependency, a build output tracked under target/, linker arguments, anything set outside the repository. Not established: a signal sent before the call in main; which status file the tests' guard reads; that the reader of doc comments refuses everything rustdoc would compile (argued and sampled); the toolchain-file route end to end; anything but Linux x86-64. The owner was told on pull request #61 of every rule the step adds for later tasks, of those routes and of the amendment, and may overrule any of it. After the merge: pull request #63, merged as ce14dbb, whose reviewer agent found on main that a Cargo configuration could switch off the test's refusal of that configuration, that a toolchain file could put another program in Cargo's place, and that a manifest could stop the test being run; the harness now asks git for a tracked build output, a Cargo configuration and a toolchain file before Cargo is run, and runs the test of the sources by name (that pull request and the one that sets this entry to done). Those are checks of the harness, which review guards. All of these are same-vendor agent reviews, not independent ones.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-022",
+      "title": "The native smoke test fails when another test forks while it writes its executable",
+      "depends_on": [
+        "VTX-010"
+      ],
+      "allowed_paths": [
+        "compiler/codegen/elf/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "codegen::elf::tests::native_smoke_returns_120 no longer fails with ETXTBSY (text file busy) when another test thread forks while the test still has its executable open for writing. The failure is reproduced first, with counts, on the unchanged code; the same stress then shows none with the fix. Only test code changes: nothing the compiler does for a user changes.",
+      "status": "done",
+      "base_sha": "cc83e29",
+      "branch": "fix/VTX-022-smoke-test-busy",
+      "head_sha": "d37f4ec",
+      "review": "Claude reviewer agent: a same-vendor agent review of pull request #43, not an independent one. How the defect was found: the implementer of VTX-021 saw one unexplained failure of the checks on a change of documents only; the coordinator then ran the compiler's unit tests 80 times on main and 2 runs failed, both in codegen::elf::tests::native_smoke_returns_120 with ETXTBSY; the reviewer of pull request #41 hit the same failure in one run. The implementer's stress, a temporary test that copies the harness's way of starting processes: unchanged, 26,051 of 100,000 failed with three other threads and 0 of 10,000 with none; with the fix, 0 of 100,000; with the lock taken shared, 893 of 10,000. At d37f4ec, the merged head, the reviewer approved with suggestions that did not block. It reran orchestration/checks.sh (all six pass), ran the compiler's unit tests 40 times with no failure, and ran a stress of its own that calls the real harness: 4,654 of 20,000 failed on main, 0 of 100,000 with the fix. It made four deliberate changes to the fix and its stress caught each: the lock taken shared (817 of 20,000), the file closed outside the closure (21 of 100,000), the smoke test started outside forking and reader_gone without the lock (both seen in the SIGPIPE control: 16 of 74,783 and 45 of 56,861). It traced the smoke test: the standard library starts a process with posix_spawn (clone3 with CLONE_VM and CLONE_VFORK, no CLONE_FILES), and the parent's clone3 returned before the child's execve did, which agrees with the handoff's point that the comment of VTX-010 gave too strong a reason; the new comment does not depend on it. It found every start of a process in the compiler's test binary inside forking, no deadlock, and no assertion weakened. Findings, all P4: N1, the handoff and the board named different heads: fixed in this record. N2, the pull request's description said the implementer's stress ran through the harness when it copies its pattern: the description was corrected before the merge. N3, two loose ends: the reviewer's measurement of the harness's retry (about 123 retries in each run of the compiler's unit tests, 1,228 in 10 runs, each of 643 traced ones succeeding at the second attempt) is now in the handoff as the reviewer's; the comment in tools/cli/tests/common/mod.rs that still gives the stronger reason is named in VTX-024's acceptance. Not checked by anyone: the kernel's source for when a vfork parent wakes; other platforms. CI passed both jobs on d37f4ec (run 48438206543). Merged by the coordinator session as b4698b4 under the owner's rule of 2026-12-09.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-026",
+      "title": "A standard stream closed when the compiler starts",
+      "depends_on": [
+        "VTX-025"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0012-closed-standard-streams.md",
+        "docs/specification/language-v0.1.md",
+        "tools/cli/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Found by the reviewer agent of pull request #50 and reproduced by the coordinator: started with standard input closed, vertex check /dev/stdin exits with status 1 (missing-main), as it does for an empty file, because the Rust runtime opens /dev/null on a closed descriptor 0, 1 or 2 before main; a compiler without that runtime finds no file and exits with status 2 for a source that cannot be read. The accepted text does not address the case: row 2 of section 6.3 gives status 2 for input that cannot be read, and nothing says whether a source that names a descriptor closed when the compiler starts is such input or is the empty file the runtime put there. A record of its own, ADR-0012, says for each of the three streams what the accepted text and the answers of ADR-0010 already decide (C2's text on a closed standard output and C13 on standard error, as accepted), proposes an answer for what is left, with the options and what each costs, through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. The acceptance, with any specification text, merges in its own pull request before any code is written; the command changes, tests first, only if the accepted answer needs it. The task is done when the answer has been accepted and, where it changes the command, implemented, or has been rejected with the reason recorded in ADR-0012. Whenever it ends with the case left open, ADR-0012 states the limitation this leaves for a user of v0.1, so that VTX-011, which waits for this task, can carry it into the evidence for the release gate. It waits for VTX-025 because both change the specification's section 6 and tools/cli/. Since VTX-025 merged (82946d1), tools/cli/ also holds the crate vertex-xfsz (tools/cli/xfsz/) and the test of the sources (tools/cli/tests/unsafe_exception.rs with tools/cli/tests/source_rules/): main of the command begins with the call of vertex_xfsz::ignore_file_size_signal and nothing is put before it, and the rules of ADR-0011's items 1 to 7 bind whatever this task writes. Those files lie in this task's paths and are not this task's to change: adding a spelling to what the test refuses is an ordinary reviewed change, narrowing a rule or changing the exception's one call amends X3 of ADR-0011, a first-row answer, and any other unsafe needs a decision of its own. tools/cli/tests/common/, the helpers every test of the command compiles in, is compiled into the test of the sources too: this task may change it for its own tests, and a change there is read in review as a change to that test's binary. This sentence is the coordinator's integration of the board after VTX-025. Since pull request #71 (5d5106a): W1 of ADR-0012 is accepted; W2 is Proposed. The owner's release decision of 2026-12-10, given in the coordinator's session and recorded in ADR-0012 (W3), is that v0.1 is not released with the defect of issue #69: where /dev/null cannot be opened and descriptor 0, 1 or 2 is closed when the command starts, the Rust runtime ends it with SIGABRT before main. By the coordinator's choice this task carries the fix. The proposal for it is an answer of ADR-0012, put forward together with W2 by the first row, because what a descriptor closed at the start holds in the fixed command decides what W2's text can say, and with an amendment of X3 of ADR-0011 if the fix adds unsafe; it weighs what ADR-0012 lists under \"The proposal for the fix\", and it is accepted, with any specification text, in its own pull request before any code is written. The command is then changed, tests first. With this, the task is done when W2 has been accepted, or rejected with the reason recorded, and the fix that answer names is merged with its tests and the evidence that answer requires, so that issue #69 can be closed as verified. A pointer in ADR-0011 to an amendment of X3 lies outside this task's paths and is made in a reviewed pull request of its own. What the reports on pull requests #67 and #71 left owed is issue #70. This sentence is the coordinator's integration of the board after pull request #71.",
+      "status": "in_progress",
+      "base_sha": "5d5106a",
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": "W2's acceptance waits for the answer that proposes the fix of issue #69, with which it is put forward. The smallest decision that unblocks it: what a descriptor closed when the command starts holds in the fixed command, accepted by the first row. The evidence for that proposal is being gathered; no design is chosen."
+    },
+    {
+      "id": "VTX-028",
+      "title": "A file-size limit ends a trapping program with 153 instead of 70",
+      "depends_on": [
+        "VTX-026"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0014-trap-under-file-size-limit.md",
+        "docs/specification/language-v0.1.md",
+        "compiler/codegen/x86_64/",
+        "compiler/codegen/elf/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Found by the implementer agent of VTX-025 while writing ADR-0011 and reproduced by the coordinator on 2026-12-10 with the command built from main at ef2e40a: a program built from fn main() -> i64 { return 1 / 0 } exits with status 70 when its standard error is a file and no limit is set, and is ended by the signal SIGXFSZ, status 153 from a shell, with nothing written, when it is run under ulimit -f 0 with standard error a regular file and SIGXFSZ at its default; with SIGXFSZ ignored by the parent, or with standard error /dev/null, the status is 70. Section 5.2 of the specification (ADR-0005 T1) says that the exit status is the guarantee and that a trap blocks SIGPIPE; it names no other signal. Two of its sentences bear on the case and point different ways: the status is 70 whether standard error is open, closed, or a pipe whose reader has gone, and here standard error is open; and the guarantee holds once the write returns, and here the write does not return. Which of them governs is for ADR-0014 to say, and this entry does not decide it. A record of its own, ADR-0014, says what the accepted text decides and what it does not, proposes an answer with the options and what each costs (among them blocking SIGXFSZ in the trap's one rt_sigprocmask together with SIGPIPE, and leaving the routine as it is and saying so in section 5.2), through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. Whatever the record proposes to rely on in the kernel is observed first with real compiler output or, where that is not yet possible, with a stand-in process that the record names as one, as ADR-0005 did; that a blocked SIGXFSZ makes the write fail and lets the trap exit with 70 was expected and not run when this task was written. The acceptance, with any specification text, merges in its own pull request before any code is written; an answer that changes section 5.2's text or T1 is of the first row of that skill's table, so the owner is told and may overrule it. Then code generation changes, tests first, only if the accepted answer needs it: each new test is shown to fail without the change, the golden bytes of the trap routine and every test that fixes them are brought up to date in the same change, a mutation check with orchestration/mutate.py covers the changed lines, and a second computation of the routine's bytes or of its behaviour is compared with the first. The task is done when the answer has been accepted and, where it changes code generation, implemented, or has been rejected with the reason recorded in ADR-0014. Whenever it ends with the behaviour left as it is, ADR-0014 states the limitation this leaves for a user of v0.1, so that VTX-011, which waits for this task, can carry it into the evidence for the release gate. It waits for VTX-026 because all three of VTX-025, VTX-026 and this task change docs/specification/language-v0.1.md, and one at a time keeps each acceptance to its own text.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-030",
+      "title": "A start in secure-execution mode without /dev/null: the statically linked command with an entry point of its own, measured for the owner's decision",
+      "depends_on": [
+        "VTX-026"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0015-secure-execution-start.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #78: when the vertex command is started in what ld.so(8) calls secure-execution mode with descriptor 0, 1 or 2 closed and /dev/full or /dev/null cannot be opened as the device it expects, the C library ends the process with SIGSEGV before any code of the command runs; with standard error closed and standard input and standard output open, section 6.3 of the specification (C13) gives each command line a status, so this departs from it. Measured on probes by an implementer agent on 2026-12-11 (rustc 1.100.1, glibc 2.43, x86-64; summarised on issue #78): the kernel does not end the process; with dynamic linking nothing in the executable runs before the loader's check; static linking alone does not help, because the check is then in the C library's start, before .preinit_array and .init_array; a statically linked probe with an entry point of its own that fills the closed descriptors before the C library's start exited 0 in every such case run. By the owner's decision of 2026-12-11, given in the coordinator's session and recorded on issue #78: the fix proposed now for issues #69 and #79, under VTX-026, is the small one, with the command still dynamically linked, put forward by the first row before any code; this task is separate; no waiver is given, and v0.1 is not released with issue #78 open and undecided. This task brings the owner what the decision needs. A record of its own, ADR-0015, through .claude/skills/vertex-rfc/SKILL.md: the vertex command itself, as it stands after VTX-026, is built outside the repository as a static-pie executable with an entry point of its own, every run through orchestration/capped, and measured against today's command: secure-execution starts with and without /dev, by every means that can be had without real root and with what could not be run named (a set-user-ID or set-group-ID start, a security module); the matrices of VTX-026 again, so that nothing regresses; its size; what it loses or changes at run time; every unsafe item it needs, counted as ADR-0011 X3's rules count, and which of those rules would have to be amended (assembly at the entry; where the build flags live, in the repository or outside it, and what then vouches that a built command is the fixed one); what it does to orchestration/checks.sh and CI; and whether another C library changes the picture, if one can be had within the rules. The record states the options with each one's strongest case and its cost against PILLARS.md's order, among them adopting the static command for v0.1, adopting it later, and releasing with the departure recorded, and recommends one. It merges as Proposed with a specification guardian agent's report and a reviewer agent's approval. The decision is the owner's (CLAUDE.md, rule 8: a release decision, and a change to how the command is built and to the unsafe exception's rules that the first row of the RFC skill's table would have to carry): the owner is asked in the coordinator's session with the record before them, and the answer is recorded in it. No code, build flag or rule of the test of the sources changes under this task: if the owner adopts the static command, the work is a task of its own with its own paths, accepted by the first row before any code. The task is done when ADR-0015 records the owner's decision; issue #78 is closed only by a fix merged and verified or by the owner's recorded decision to release with the departure.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-029",
+      "title": "A test that runs a program with standard error closed can read the shell's 126 as the program's status",
+      "depends_on": [
+        "VTX-022"
+      ],
+      "allowed_paths": [
+        "compiler/codegen/elf/end_to_end/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #72. CI run 48712244989 failed once on a change of documents only: codegen::elf::end_to_end::traps::a_trap_exits_70_with_standard_error_closed read status 126 where it expects 70, and passed when the job was run again. The cause as read from compiler/codegen/elf/end_to_end/mod.rs, not reproduced: Scratch::write_executable writes the program outside the lock without_forks, so a child another test thread forks meanwhile holds the file open for writing until its exec; spawn retries only when starting the process itself is refused with ETXTBSY, and with standard error closed the process started is /bin/sh, whose own exec of the program is refused, so the shell exits with 126 and the test reads that as the program's status. The task: the failure is reproduced first, with counts, on the unchanged code, by a stress that goes through the real helper; the helper is changed so that it cannot arise on either path (writing the executable while no thread can fork is the fix to weigh first, as VTX-022 did for the smoke test); the same stress then shows none. A deliberate reversal of the fix is caught by the stress. No assertion is weakened and no test is removed or ignored; a status of 126 is never accepted in place of the expected one. The handoff says whether any other test of the repository starts a freshly written executable through a shell, in tools/cli/tests/ as well, and names what it finds without changing files outside this task's paths. Only tests change: nothing under compiler/ outside compiler/codegen/elf/end_to_end/, and no generated code.",
+      "status": "done",
+      "base_sha": "a3da935",
+      "branch": "fix/VTX-029-shell-exec-busy",
+      "head_sha": "e03b58c",
+      "review": "Pull request #74, merged as 09b1622 (squash of e03b58c) on 2026-12-10. Implemented by a Claude implementer agent at 01a0fbe, with the handoff docs/handoffs/VTX-029-shell-exec-busy.md. A Claude reviewer agent that wrote none of it reviewed 62b2b98: changes requested, with no defect found in the code. R74-1 (P2, blocking): the handoff did not say whether there is a second computation, which GOVERNANCE.md requires; R74-2 (P4): one reason given for keeping the stress out of the repository was wrong. Both were fixed in the handoff at 154d3ed. At e03b58c the same reviewer agent approved, confirming that the commits since 62b2b98 change only the handoff and this task's board object and that its review of the code holds. Its own stress agrees with the implementer's: 101 of 100,000 runs with standard error closed read 126 on the base with eight extra forking threads, and none of 200,000 at the head. Of the reversals of the fix, one (the file closed after the lock is released) gets past the committed test and the suite and is caught only by the stress, which is not committed; the handoff says so. CI run 48723285416 passed on e03b58c. This is a same-vendor agent review, not an independent one.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-011",
+      "title": "End-to-end conformance and review",
+      "depends_on": [
+        "VTX-010",
+        "VTX-021",
+        "VTX-023",
+        "VTX-024",
+        "VTX-025",
+        "VTX-026",
+        "VTX-028",
+        "VTX-030"
+      ],
+      "allowed_paths": [
+        "tests/conformance/",
+        "examples/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Factorial exit 120, all required valid/invalid tests, ELF inspection, deterministic rebuild; evidence for owner release gate. It waits for VTX-025 on the owner's recommendation of 2026-12-09, given in the coordinator's session, so that v0.1 does not pass final conformance with the behaviour under a file-size limit (build killed by SIGXFSZ, its temporary file left behind) undecided. If VTX-025 ends with that behaviour left as it is, the evidence for the release gate names it as a known limitation of v0.1, with the reason ADR-0011 records. It waits for VTX-026 for the same reason: the case of a standard stream closed when the compiler starts is decided, or recorded as a known limitation of v0.1 with the reason ADR-0012 gives, before conformance is passed. One thing may not be recorded as a known limitation: by the owner's release decision of 2026-12-10, given in the coordinator's session and recorded in ADR-0012 (W3), v0.1 is not released with the defect of issue #69 (the command ended by SIGABRT where /dev/null cannot be opened and a standard descriptor is closed), so its fix is merged under VTX-026 and its resolution verified, and the evidence for the release gate carries that evidence, before conformance is passed. It waits for VTX-028 for the same reason again: a program that traps can be ended by SIGXFSZ when its write of the message starts at or past a limit on file size, a case on which section 5.2's sentences about the status point different ways (VTX-028); that is decided, or recorded as a known limitation of v0.1 with the reason ADR-0014 gives, before conformance is passed. From ADR-0011, Follow-up 4, copied here as that record asks before this task is briefed: with X4 of ADR-0011 accepted, no fixture of this task assumes either reading of ADR-0010's open question on a limit on file size for compilers in general; none asserts that a conforming compiler must exit with status 2 under a limit on file size, or that it may be ended instead. The evidence carries the limitation statement of ADR-0011 that matches what is accepted and implemented when this task runs. It waits for VTX-030 by the owner's decision of 2026-12-11, given in the coordinator's session and recorded on issue #78: v0.1 is not released with issue #78 (the command ended by SIGSEGV in a secure-execution start where /dev/full or /dev/null cannot be opened and a standard descriptor is closed) open and undecided; the owner decides on the evidence of ADR-0015 whether the statically linked command is adopted or the departure is recorded, and the evidence for the release gate carries that decision. If the owner adopts the statically linked command for v0.1, this task also waits for the task that implements it, which the coordinator adds to its prerequisites in a reviewed change when the owner decides, and the evidence carries that implementation's verification: conformance is passed on the command that is released.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-027",
+      "title": "Harness: executable gates, the smallest first step",
+      "depends_on": [
+        "VTX-011"
+      ],
+      "allowed_paths": [
+        "docs/decisions/0013-harness-gates.md",
+        "orchestration/check_board.py",
+        "orchestration/gate/",
+        "orchestration/checks.sh"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #51, the owner-requested proposal to harden the agent harness with deterministic gates and recovery (the owner pointed the coordinator to it in the coordinator's session on 2026-12-09; it is a proposal for review, not a change to governance, permissions or release requirements), is the input to this task. First, a decision record, docs/decisions/0013-harness-gates.md, written through .claude/skills/vertex-rfc/SKILL.md with a specification guardian's report, answers each of the issue's five points and each line of its proposed acceptance evidence: taken, changed or declined, with the reason and what it would cost; it says which later steps need the owner's approval before anything is done (separate identities, branch protection, credentials, repository settings, any change to GOVERNANCE.md or to the rulesets) and proposes them as tasks without starting them. The record is accepted before any code is written, by the second row of that skill (the guardian's verdict that it leaves the meaning of the language alone, and a reviewer agent's approval), in its own pull request. If the record is rejected, the task ends with the reason in it. If the accepted record declines the issue's point 1, the task ends there, with the reason in the record. Otherwise the validator is built as the accepted record takes or changes that point. The smallest step the issue asks for first is this: a deterministic validator in orchestration/, extending orchestration/check_board.py and not duplicating it, that decides from the repository and from GitHub whether a pull request may be merged: a reviewer agent's verdict naming the exact head, CI passed on that head, the base current, the task's dependencies done, no blocking finding recorded as open; it rejects evidence that is missing, stale, contradictory or cannot be fetched, and fails closed. It never replaces a reviewer agent's review or a decision reserved to the owner, and it performs no external change itself. Tests, written first, show each rejection the issue lists that this step covers (a stale SHA, stale CI, an unresolved blocking finding, an unmet dependency, a missing approval, a validator that fails or is unavailable), and a dry run over merged pull requests of this repository shows what it would have decided, with any disagreement explained. The record is then brought up to date, with a guardian's report again, to say what was measured and what the step does not cover, including that CI does not run orchestration/checks.sh and so does not run the new tests, and how the new code was checked with deliberate defects, since orchestration/mutate.py runs only the compiler's tests. The issue's line \"No reduction in current quality gates, owner authority, or security protections\" is a condition of this task, not a point the record may decline: orchestration/checks.sh changes only to run the new tests and loses no check; the run of orchestration/check_board.py that orchestration/checks.sh and CI make today stays offline and decides as it does now, and anything that needs GitHub is a separate invocation; orchestration/capped, orchestration/check_harness.py, orchestration/mutate.py, orchestration/watch.sh and orchestration/PLAYBOOK.md do not change. No governance file, no skill, no hook, no permission, no ruleset and no credential changes in this task, and orchestration/tasks/ stays the coordinator's. The issue also asks that any immediate material security risk be assessed separately: the coordinator's assessment of 2026-12-09 is in its comment on issue #51 and is not part of this task; the record restates it and says whether it still holds. It waits for VTX-011 so that the release work for v0.1 is not held up, as the issue recommends.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-012",
+      "title": "Memory/type system RFCs",
+      "depends_on": [],
+      "allowed_paths": [
+        "docs/rfcs/",
+        "docs/specification/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Evaluate ownership, GC/reference counting, errors, generics and aggregates; approved roadmap for v0.2. The evaluation of the memory model says what each option would allow of what issue #48 asks for VTX-013: actors that share no unguarded mutable state, and messages passed by transfer of ownership or by safe immutable sharing. The issue is design input, not a requirement accepted here. It waited for VTX-027, the first step of hardening the harness, as issue #51 recommends: after conformance for v0.1 and before the memory, type-system and concurrency milestones. On 2026-12-11 the owner decided in the coordinator's session (the coordinator's report of it, not the owner's approval of any text) that this task's draft starts at once, beside the remaining work on v0.1, and no longer waits for VTX-011 or VTX-027; what the draft proposes is accepted only by the reviewed RFC procedure, and nothing in it changes v0.1. Issue #83, the owner's design direction for memory management (the owner said in the coordinator's session on 2026-12-11 that ChatGPT added it at the owner's direction, for when the project reaches garbage collection), is design input to this task and not an accepted memory model. The memory RFC answers each mechanism the issue proposes to evaluate (allocation avoidance by unboxed values, escape analysis and scalar replacement; ownership and lifetimes inferred by the compiler; regions; a precise generational tracing collector local to each actor; incremental or concurrent tracing where warranted; shared immutable storage; transfer of ownership between actors without copying; adaptive collector policy; explicit deterministic resource scopes): accepted, changed, deferred or rejected, with the reason and the evidence; answers in the same way the contract between compiler and runtime that the issue sets out after its table (precise metadata for roots and object layout, with stack maps, roots in registers and safepoints; relocation and pinning; read and write barriers; stack and region promotion and transfer of ownership that preserve observable semantics; no correctness of safe application code that depends on the allocation strategy; the boundaries of FFI and unsafe code, with handles, pinned objects, callbacks and raw pointers; one coherent memory model for the user, not competing policies by default); compares ownership alone, reference counting, a conventional tracing collector, a collector local to each actor and hybrids against PILLARS.md; states the observable semantics of memory, aliasing, ownership, resources and actor isolation before any mechanism and before any performance claim, and answers each safety and concurrency invariant the issue lists (taken, changed, declined or deferred, with the reason; the parts on actors, scheduling and cancellation deferred to VTX-013, whose decisions they are); chooses the baseline and records what is deferred; and defines the reproducible measurements and the verification the issue asks for, claiming only what measurements establish. Where the issue asks for review \"independent-of-author\", the project's rule stands: a reviewer agent that did not write the change, a same-vendor agent review that is never called independent (the coordinator's reading; the owner has not said that an outside reviewer is meant). The issue is coordinated with issue #48 in VTX-013. It changes neither the scope of v0.1 nor any task's dependencies. Issue #84, the owner's design direction for native compilation to more than one platform and for target independence (the owner said in the coordinator's session on 2026-12-11 that ChatGPT added it at the owner's direction, as issue #83), is design input and not an accepted decision; its task is VTX-031. Where the memory and type-system RFCs decide something that depends on the target (the size and alignment of types, layout, what crosses an ABI or FFI boundary), they say so, and say whether the observable semantics stay portable there (taken, changed, deferred or declined, with the reason). Issue #86, the owner's design direction for native iOS and Android applications as a first-class architectural target (the owner said in the coordinator's session on 2026-12-11 that it is new from ChatGPT and left to the coordinator's discretion when it is taken up), is design input and not an accepted decision; its task is VTX-032. The memory RFC says what its model allows of what that issue asks of memory: ownership of native handles, pinning, roots held by callbacks, and working beside ARC and JNI references.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-031",
+      "title": "Target independence: the boundaries between what is shared and what belongs to a CPU, a platform ABI, an executable format and an operating system",
+      "depends_on": [],
+      "allowed_paths": [
+        "docs/architecture/targets.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "A design task: no backend, executable writer or runtime for another target is built under it. Issue #84, the owner's design direction for native compilation to more than one platform and for target independence (the owner said in the coordinator's session on 2026-12-11 that ChatGPT added it at the owner's direction, as issue #83), is design input to this task and not an accepted decision, a promise of support for any platform, or a change to the scope of v0.1. Asked in the same session whether the boundaries the issue asks for should be designed earlier than platform planning's place at the end of the order (VTX-017), the owner answered: definitely earlier. Where in the order this task stood until later that day was the coordinator's proposal under that answer, told to the owner in the same session, who assented: after conformance for v0.1 (VTX-011) and the first step of hardening the harness (VTX-027), beside VTX-012, and before the runtime design (VTX-013), which waited and still waits for it. On 2026-12-11 the owner decided in the coordinator's session (the coordinator's report of it, not the owner's approval of any text) that this task's draft starts at once, with VTX-012's, beside the remaining work on v0.1, and no longer waits for VTX-011 or VTX-027; what the draft proposes is accepted only by the reviewed RFC procedure, and nothing in it changes v0.1. The RFC, by the reviewed RFC or ADR procedure, measures the compiler as it stands against the issue (where the specification and the accepted decisions, the front end, the IR, the lowering, the code generator, the ELF writer and the command assume Linux or x86-64 today, each named) and answers each of the issue's points: a shared front end and verified IR with portable observable semantics and no Linux assumption in it; machine-code backends kept apart from the platform ABI and from the executable writer; ELF, PE/COFF and Mach-O with linking, the platforms' protections, debug and unwind data, without bypassing a platform's security; the interfaces a portable runtime needs; cross-compilation with the target explicit and reproducible; WebAssembly as a consumer of the shared IR: taken, changed, deferred or declined, with the reason, weighed against PILLARS.md and the roadmap. It decides the boundaries, proposes tiers of supported targets and what each needs, says which choices bind VTX-012 and VTX-013, weighs the issue's order of work (Linux x86-64, then Linux ARM64, then macOS ARM64 and Windows x86-64, WebAssembly by the roadmap), and defines the evidence the issue asks for, so that support for a target is claimed only where the compiler's output was run there, with emulation and skipped tests reported as such. The targets the issue lists are candidates. A tier that promises support for a platform, any change to the roadmap, the platforms' SDK licences, signing and distribution terms, and any cost, hardware to run on included, are the owner's to decide. Syntax in the issue is illustrative until formally accepted. Linux x86-64 stays the one supported target until a later accepted decision says otherwise. Issue #86, the owner's design direction for native iOS and Android applications as a first-class architectural target (the owner said in the coordinator's session on 2026-12-11 that it is new from ChatGPT and left to the coordinator's discretion when it is taken up), is design input whose task is VTX-032; of it this task answers what belongs to the boundaries: an ARM64 backend with distinct layers for the Apple and Android ABIs, device and simulator or emulator targets told apart, and a library with a verified C-compatible ABI as a form of output beside an executable.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-013",
+      "title": "Runtime and concurrency design",
+      "depends_on": [
+        "VTX-011",
+        "VTX-012",
+        "VTX-027",
+        "VTX-031"
+      ],
+      "allowed_paths": [
+        "docs/architecture/",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Accepted memory, cancellation, task scheduling and platform interface decisions before runtime work. Issue #48, the owner's design direction for first-class actor concurrency and fault tolerance (the owner confirmed in the coordinator's session on 2026-12-09 that the issue is theirs; it records a recommendation the owner asked ChatGPT for), is design input to this task and not an accepted decision. The concurrency RFC answers each point of its proposed direction (isolated actors with typed messages, native multicore scheduling, supervision and fault tolerance, structured concurrency, backpressure and overload, asynchronous I/O and observability, distributed actors later): taken, changed or declined, with the reason; says how the guarantees fit the memory model VTX-012 accepts, cancellation, scheduling and the platform interfaces; states the semantics and the failure modes before any performance claim, weighed against PILLARS.md; includes the adversarial lifecycle and memory-safety testing the issue asks for; and defines the reproducible comparisons with Elixir/OTP that the issue lists, claiming only what measurements establish. Syntax in it is illustrative until formally accepted. The issue changes neither the scope of v0.1 nor any task's dependencies. Issue #83, the owner's design direction for memory management, is design input to VTX-012; where it speaks of actors (a heap and a collector local to each actor, roots in mailboxes and suspended tasks, transfer between actors, cancellation and termination), the concurrency RFC answers it together with VTX-012's accepted memory model. Issue #84, the owner's design direction for native compilation to more than one platform and for target independence (the owner said in the coordinator's session on 2026-12-11 that ChatGPT added it at the owner's direction, as issue #83), is design input and not an accepted decision; its task is VTX-031. This task waits for VTX-031. The runtime design answers the issue's fourth point within the boundaries VTX-031 decides: interfaces for allocation, collection, actor scheduling, asynchronous I/O, threads, synchronisation, the filesystem, networking, processes and FFI that do not assume Linux (epoll, kqueue and IOCP weighed behind them), with the capabilities a target lacks and its limits written down: taken, changed, deferred or declined, with the reason. Issue #86, the owner's design direction for native iOS and Android applications as a first-class architectural target (the owner said in the coordinator's session on 2026-12-11 that it is new from ChatGPT and left to the coordinator's discretion when it is taken up), is design input and not an accepted decision; its task is VTX-032. The runtime design says what it allows of what that issue asks of the runtime: work that must stay on a platform's UI thread, with no unguarded mutable sharing between the UI, actors and native callbacks, and a process that the platform suspends, resumes, ends or puts under memory pressure. Since 2026-12-11 it waits for VTX-011 and VTX-027 directly: until then it waited for them through VTX-012 and VTX-031, whose drafts the owner decided that day to start at once (the coordinator's report of its session), and that decision was about those two drafts only, so this task keeps the place issue #51 recommends.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-014",
+      "title": "Web runtime design and implementation plan",
+      "depends_on": [
+        "VTX-013"
+      ],
+      "allowed_paths": [
+        "docs/architecture/web-ui.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Define HTTP, routing, TLS boundary and SSR acceptance before implementation.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-015",
+      "title": "ORM and database implementation plan",
+      "depends_on": [
+        "VTX-014"
+      ],
+      "allowed_paths": [
+        "docs/architecture/data.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Typed schema/query IR, PostgreSQL integration, migrations and reactive invalidation contracts.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-016",
+      "title": "Reactive UI and browser backend plan",
+      "depends_on": [
+        "VTX-015"
+      ],
+      "allowed_paths": [
+        "docs/architecture/web-ui.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Define component state, event protocol, incremental DOM, Wasm and isolation tests. Issue #84, the owner's design direction for native compilation to more than one platform and for target independence (the owner said in the coordinator's session on 2026-12-11 that ChatGPT added it at the owner's direction, as issue #83), is design input and not an accepted decision; its task is VTX-031. This plan answers the issue's sixth point within the boundaries VTX-031 decides: the Wasm backend keeps its place in the roadmap (v0.7), consumes the shared verified IR, reaches browser APIs through a minimal explicit host bridge without making JavaScript a language a Vertex developer must write, and tells browser, WASI and native capabilities apart: taken, changed, deferred or declined, with the reason. Issue #86, the owner's design direction for native iOS and Android applications as a first-class architectural target (the owner said in the coordinator's session on 2026-12-11 that it is new from ChatGPT and left to the coordinator's discretion when it is taken up), is design input and not an accepted decision; its task is VTX-032. What that issue asks to have coordinated early is answered here, without designing the mobile renderer: whether the plan keeps the meaning of components, state and events apart from reconciliation, layout and rendering, and whether a renderer onto a platform's native views can sit behind the same component model as the browser's (taken, changed, deferred or declined, with the reason).",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-032",
+      "title": "Mobile architecture: native iOS and Android applications from the same language, components and logic",
+      "depends_on": [
+        "VTX-013",
+        "VTX-016",
+        "VTX-031"
+      ],
+      "allowed_paths": [
+        "docs/architecture/mobile.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "A design task: nothing for a mobile target is built under it. Issue #86, the owner's design direction for native iOS and Android applications as a first-class architectural target (the owner said in the coordinator's session on 2026-12-11 that it is new from ChatGPT and left to the coordinator's discretion when it is taken up), is design input to this task and not an accepted RFC, a commitment to implement, or a change to the scope of v0.1. Where in the order this task stands is the coordinator's choice under that discretion: after the foundational decisions the issue names, on the compiler and the ABIs (VTX-031) and on the runtime (VTX-013, which follows VTX-012), and after the reactive UI plan (VTX-016), whose component model the issue asks to reuse; what the issue asks to have settled early is carried by those tasks' own entries. The RFC, by the reviewed RFC or ADR procedure, weighs the proposal against PILLARS.md and the roadmap and answers each of its sections (compiled native artifacts for both platforms with no mandatory JavaScript engine, WebView, JIT or bytecode interpreter; a shared reactive UI with native rendering; typed bindings to device and operating-system APIs with a controlled extension ABI; the mobile runtime and memory model; the developer workflow, signing and distribution; the incremental steps and their gates): taken, changed, deferred or declined, with the reason. It addresses explicitly native widgets against a renderer of the project's own, the separation of UI semantics from the renderer, what the platform SDKs, FFI and ABIs require, the platforms' lifecycle and memory constraints, and the links to issues #84, #83 and #48. It proposes the phases of support, with implementation tasks and acceptance gates for when their prerequisites are met, and defines the evidence and the comparisons the issue asks for, claiming an advantage only where measurements on real devices establish it, with emulation and skipped cases reported apart. The platforms' SDK licences, signing, store and distribution terms, any cost, a promise of support for a platform, and where mobile stands among the roadmap's releases are the owner's to decide. Syntax in the issue is illustrative until formally accepted.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-017",
+      "title": "Platform and self-host planning",
+      "depends_on": [
+        "VTX-016"
+      ],
+      "allowed_paths": [
+        "docs/architecture/platform.md",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Scope auth/jobs/cache/observe/tooling/self-host work into independent release-specific tasks. Issue #84, the owner's design direction for native compilation to more than one platform and for target independence (the owner said in the coordinator's session on 2026-12-11 that ChatGPT added it at the owner's direction, as issue #83), is design input and not an accepted decision; its task is VTX-031. Platform planning scopes the work on further targets into release-specific tasks from the tiers VTX-031 proposes and the owner accepts. Issue #86, the owner's design direction for native iOS and Android applications as a first-class architectural target (the owner said in the coordinator's session on 2026-12-11 that it is new from ChatGPT and left to the coordinator's discretion when it is taken up), is design input and not an accepted decision; its task is VTX-032.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-033",
+      "title": "Harness fast path: dependency-aware planning of up to three non-overlapping tasks, durable claims and bounded rework, and an advisory merge-gate check (issue #100)",
+      "depends_on": [],
+      "allowed_paths": [
+        "orchestration/fastpath.py",
+        "orchestration/tests/",
+        "orchestration/FASTPATH.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #100, the harness fast path. ChatGPT's bot opened it and issue #99, its background, and each says it was opened at the owner's direction; issue #51, the owner-requested proposal that VTX-027 answers, is its precursor. The owner chose in the coordinator's session on 2026-12-11 to start it now, code only. VTX-026 and the rest of the v0.1 release chain come first in priority; that is an order for the coordinator, not a prerequisite on the board. A small Python standard-library companion to the existing harness, orchestration/fastpath.py, with its tests under orchestration/tests/ and its operating notes in orchestration/FASTPATH.md. It reads orchestration/tasks/board.json and never writes it; it plans which tasks the board allows to run at once, at most three, never two whose allowed_paths overlap, and never a task the board does not mark ready; it records claims, test and review results and recovery in a SQLite file outside the repository, with two failed rounds of tests or review ending in blocked; and it evaluates the merge gate of .claude/skills/vertex-merge/SKILL.md over evidence it is handed, as advice only. It launches no model, runs no code, makes no network request, writes nothing to GitHub and merges nothing; the coordinator still dispatches every agent and merges only through vertex-merge. ChatGPT's source of 2026-12-11 (issue #100, comment 7641542220, an archive whose SHA-256 the coordinator verified) is the starting point: the implementer reads it, keeps or changes it, tests first against this repository's real board, and the handoff says what was kept, what was changed and why. Its tests run with the standard library only, under orchestration/capped where they start processes, and every claim in FASTPATH.md is covered by a test or stated as not covered. Its limits of three tasks at once and two failed rounds are the tool's advice: they change neither CODE_REVIEW.md nor the playbook's limit of three agents, and where the tool's store and board.json disagree, board.json is right. Its merge check neither satisfies nor pre-empts VTX-027: VTX-027's decision record keeps, changes or rejects it, and its tests show that it refuses every board orchestration/check_board.py refuses and that today's board passes both; where it refuses more, its handoff lists each such case. CI does not run orchestration/tests/ and orchestration/mutate.py runs only cargo test, so the handoff says how the tests were run and how their power to catch defects was measured. Wiring it into orchestration/checks.sh, CI or the coordinator's skills is not part of this task: that changes the harness's own rules and comes as its own pull request for the owner to approve. Done when the pull request is merged on a Claude reviewer agent's approval of its exact head, ChatGPT's cross-vendor review has been asked for and answered, and the measurements #100 asks for are stated as observed or as not yet available.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    }
+  ]
+}
