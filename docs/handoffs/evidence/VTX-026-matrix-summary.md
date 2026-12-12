@@ -102,19 +102,21 @@ The 78, six rows each (three command lines, debug and release), paired with `ppu
 
 `uup` killed at `close(3)` after the loader gives 159 where today's gives 0 (8 rows), but E72 ran its counterpart, `uuu` under the same filters (96 rows): under `kill:3` both commands are killed, 159, since with 0 to 2 usable today's runtime opens and closes `/proc/self/maps` and the source on 3; under `kill:4`, `kill:5` and `err:3` to `err:5`, 0 for both, as expected before the run. So C13 does not set B2R apart there. E71 ran the nine scripts beside this file: each printed "as expected", and `-R75-GPT-2.sh` and `-R75d-1.sh` printed "NOT as expected" when given today's command as B2R.
 
-**Issue #102, open** (ADR-0012 W4, "What B2R's start adds"). Where a limit on open files is reached only because standard error is unusable, so that the compiler lacks a descriptor to open the source or write the output, is the status 2, by section 6.3's last sentence, or the status with standard error writable, by C13? The record does not decide it. The rows below are neither counted among #98's departures nor excused. Each is a binary's row against the same binary's row with descriptor 2 usable, the rest the same. Those with no filter are E66's, counted by `try-093/e66-c13.py` from `try-092/mx/out` and `out-release` (no run; the five command lines that name descriptor 2 left out; every row has its pair; output `try-093/e66-c13.txt`):
+**Issue #102, open** (ADR-0012 W4, "What B2R's start adds"). At a limit on open files, the compiler's status can change with standard error's state, in either direction, `--help` among the command lines: does C13 give the status, or section 6.3's last sentence? The record does not decide it. The rows below are neither counted among #98's departures nor excused, and none is said to depart or not to. Each is a binary's row against the same binary's row with descriptor 2 usable, the rest the same. Those with no filter are E66's, counted by `try-093/e66-c13.py` from `try-092/mx/out` and `out-release` (output `try-093/e66-c13.txt`; the five command lines that name descriptor 2 left out), and E70's, counted by `try-093/e70-c13-nofilter.py` from `e70-l.txt` (output `e70-c13-nofilter.txt`), which gives the reviewer agent's count of R75f-2; no run, and every row has its pair:
 
 | rows | where | status, against descriptor 2 usable | binaries |
 | --- | --- | --- | --- |
 | 66: 12 with standard error alone unusable, 54 with 0 or 1 as well | E69, E70, under #98's filters | 2 against 0 | B2R |
-| 6 | E70, `uup`, limit 4, no filter | 2 against 0 | today's |
+| 20 a binary | E70, no filter: `uup` limit 4 (6), `pup` limit 5 (6), `upp` limit 5 (4), `ppp` limit 6 (4) | 2 against 0 | today's and B2R, row for row |
+| 14 | E70, no filter: `pup` limit 4 (6), `upp` limit 4 (4), `ppp` limit 5 (4) | 0 against 2 | B2R; today's aborts there (134) |
 | 9 a build, so 18 a binary | E66, `dev`, `n4`, `uup` against `uuu` | 2 against 0 on 7 command lines, against 1 on 2 | today's and B2R, row for row |
 | 25 a build, so 50 a binary | E66, `dev`, `n4`, `ucp`, `cup`, `ccp` against `ucu`, `cuu`, `ccu` | 2 against 0 or 1 | today's and B2R, row for row |
 | 27, debug only | E66, `dev`, `n5`, `cpp`, `pcp`, `pup`, `upp` | 2 against 0 or 1 | today's and B2R, row for row |
 | 18 a build, and 3 more in debug: 39 | E66, `dev`, `n4`, `cpp`, `pcp`, `pup`, `upp`; `n5`, `ppp` | 0 or 1 against 2 | B2R; today's aborts there (134) |
-| 60 a build, so 120; today's 15 a build | E66, `dev` and `absent`, `n3`, `uuc`, `puc`, `upc`, `ppc` | 2 against the loader's 127 (issue #94) | B2R; today's in `dev`, `uuc` only, and aborts elsewhere |
+| B2R 120 a build, so 240 a binary; today's 15 a build, so 30 a binary | E66, `dev` and `absent`, `n3`, `uuc`, `puc`, `upc`, `ppc` | 2 against the loader's 127 (issue #94) | B2R; today's in `dev`, `uuc` only, and aborts elsewhere |
+| B2R 12, today's 6 | E70, limit 3, no filter: `uuc`, and for B2R `puc` | 2 against the loader's 127 (issue #94) | B2R; today's in `uuc` only |
 
-With no filter, today's command and B2R give 2 against 0 or 1 in the same 95 rows each, 61 debug and 34 release (release ran no `n5`); `check bad.vtx`, a program the checker rejects, and `--help` are among them. Elsewhere with no filter the status changes with standard error's state only where a command aborts, 134: today's where `/dev/null` cannot be opened or at a limit, and B2R at limits 1 and 2 (issues #69 and #79).
+With no filter, today's command and B2R give 2 against 0 or 1 in the same 95 rows each of E66, 61 debug and 34 release (release ran no `n5`), and in the same 20 each of E70, which re-measure E66's cases but for `ppp` at limit 6 and the release rows at limit 5; `check bad.vtx`, a program the checker rejects, and `--help` are among them. Elsewhere with no filter the status changes with standard error's state only where a command aborts, 134: today's where `/dev/null` cannot be opened or at a limit, and B2R at limits 1 and 2 (issues #69 and #79).
 
 ### Where today's command aborts (134): what B2R gives
 
