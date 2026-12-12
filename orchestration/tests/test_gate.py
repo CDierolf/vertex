@@ -116,6 +116,9 @@ class TheGate(unittest.TestCase):
         for key, value in (("changed_files", ["orchestration/fastpath.py"]),
                            ("changed_files", []),
                            ("changed_files", ["docs/handoffs/../../x.py"]),
+                           # Written after the code, when mutant M16 survived:
+                           ("changed_files", ["docs/decisions/0013-x.md"]),
+                           ("changed_files", ["docs/handoffs-old/x.md"]),
                            ("confirmed_by_same_reviewer_for", NEXT),
                            ("confirmation_posted", False)):
             broken = copy.deepcopy(record)

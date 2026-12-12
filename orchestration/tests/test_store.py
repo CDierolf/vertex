@@ -236,6 +236,11 @@ class Idempotency(StoreTest):
         other = self.claim("B")
         with self.assertRaisesRegex(Refused, "idempotency key"):
             self.store.transition("B", other, HEAD, "tests_failed", "f1", now=1003)
+        # Written after the code, when mutant M12 survived: the same key and event at a
+        # new head would otherwise return the old state and lose a failed round.
+        self.store.transition("A", token, HEAD, "new_revision", "r1", now=1004, next_head=NEXT)
+        with self.assertRaisesRegex(Refused, "idempotency key"):
+            self.store.transition("A", token, NEXT, "tests_failed", "f1", now=1005)
 
     def test_keys(self):
         token = self.claim()
