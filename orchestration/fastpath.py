@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""The harness fast path: advice for the coordinator, and nothing more. It never
-writes board.json, starts no process, opens no connection and merges nothing.
-orchestration/FASTPATH.md is its manual. Where store and board.json disagree,
-board.json is right."""
+"""The harness fast path: advice for the coordinator, and nothing more. It never writes
+board.json, starts no process, opens no connection and merges nothing. See FASTPATH.md."""
 from __future__ import annotations
 
 import argparse
@@ -49,13 +47,13 @@ HEX = frozenset("0123456789abcdef")
 HOLDS_NOTHING = "board.json is right: the claim holds no lane and no path"
 ESCALATION = "board.json is right about the status; the store advises escalation"
 ESCALATE = "the store records two failed rounds: escalate"
+LIVE = "board.json decides what starts; this live lease keeps its paths: reconcile, or let it end"
 
 
 class Refused(ValueError):
     """A well-formed request that the rules refuse: a claim, an event or a release."""
 
 # Reading ------------------------------------------------------------------
-
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """object_pairs_hook: a key twice in one object is refused, not overwritten."""
     value: dict[str, Any] = {}
@@ -139,7 +137,6 @@ def overlapping(left: list[str], right: list[str]) -> bool:
     return False
 
 # The board ----------------------------------------------------------------
-
 def _check_task(item: Any) -> str:
     """One task's fields, each as check_board.py needs it or stricter; returns its id."""
     if not isinstance(item, dict):
@@ -210,43 +207,52 @@ def validate_board(board: Any) -> dict[str, dict]:
     return by_id
 
 # Planning -----------------------------------------------------------------
-
 def _check_claims(claims: Any) -> list[dict]:
-    """Claims as Store.claims() gives them; only task and status are read."""
+    """Claims as Store.claims() gives them. A claim without lease_until is read as one
+    whose lease has ended, and one without allowed_paths as having stored none."""
     checked = list(claims)
     for claim in checked:
         status = claim.get("status") if isinstance(claim, dict) else None
         if not isinstance(status, str) or status not in CLAIM_STATES \
-                or not isinstance(claim.get("task"), str):
-            raise ValueError("a claim must name its task and one of the store's states")
+                or not isinstance(claim.get("task"), str) \
+                or type(claim.get("lease_until", 0)) is not int \
+                or not _paths(claim.get("allowed_paths", ["-"])):
+            raise ValueError("a claim must name its task, one of the store's states, and "
+                             "if given an integer lease_until and valid allowed_paths")
     return sorted(checked, key=lambda claim: claim["task"])
 
-def _holder(item: dict, by: str) -> dict:
-    return {"task": item["id"], "board_status": item["status"],
-            "allowed_paths": list(item["allowed_paths"]), "by": by}
+def _holder(ident: str, item: dict | None, by: str) -> dict:
+    return {"task": ident, "board_status": item and item["status"],
+            "allowed_paths": list(item["allowed_paths"]) if item else [], "by": by}
 
 def _disagreement(claim: dict, board_status: str | None, resolution: str) -> dict:
     return {"task": claim["task"], "store": claim["status"], "board": board_status,
             "resolution": resolution}
 
-def _held(by_id: dict[str, dict], claims: list[dict]) -> tuple[list[dict], list[dict]]:
-    """What holds a lane and its paths: open tasks by board.json, active claims while
-    board.json marks their task ready; and where the store and board.json disagree."""
-    held = [_holder(by_id[i], "board") for i in sorted(by_id) if by_id[i]["status"] in OPEN]
+def _held(by_id: dict[str, dict], claims: list[dict],
+          now: int) -> tuple[list[dict], list[dict]]:
+    """Lanes and paths held, by open tasks, and by active claims with their stored paths while
+    their lease is live, else while board.json marks them ready; and the disagreements."""
+    held = {i: _holder(i, by_id[i], "board") for i in sorted(by_id) if by_id[i]["status"] in OPEN}
     disagreements = []
     for claim in claims:
         item = by_id.get(claim["task"])
-        board_status = None if item is None else item["status"]
-        if claim["status"] == "released" or board_status == "done":
+        board_status, stored = item and item["status"], claim.get("allowed_paths", [])
+        live = claim["status"] in ACTIVE and claim.get("lease_until", 0) > now
+        if claim["status"] == "released" or (board_status == "done" and not live):
             continue
         if claim["status"] == "blocked":
             if board_status != "blocked":
                 disagreements.append(_disagreement(claim, board_status, ESCALATION))
-        elif board_status == "ready":
-            held.append(_holder(item, "store"))
+        elif live or board_status == "ready":
+            holder = held.setdefault(claim["task"], _holder(claim["task"], item, "store"))
+            holder["allowed_paths"] += [p for p in stored if p not in holder["allowed_paths"]]
+            if live and (board_status not in OPEN | {"ready"}
+                         or stored and set(stored) != set(item["allowed_paths"])):
+                disagreements.append(_disagreement(claim, board_status, LIVE))
         elif board_status not in OPEN:
             disagreements.append(_disagreement(claim, board_status, HOLDS_NOTHING))
-    return held, disagreements
+    return list(held.values()), disagreements
 
 def _refusal(item: dict, claim_status: str | None, taken: list, slots: int) -> str | None:
     """Why a task may not start now, or None. taken: (task, paths) holding lanes."""
@@ -272,14 +278,14 @@ def _awaiting(by_id: dict[str, dict]) -> list[dict]:
             if t["status"] in ("backlog", "spec_required") and t.get("blocker") is None
             and all(by_id[d]["status"] == "done" for d in t["depends_on"])]
 
-def plan(board: Any, claims: Any = (), slots: int = MAX_LANES) -> dict:
+def plan(board: Any, claims: Any = (), slots: int = MAX_LANES, now: int | None = None) -> dict:
     """Advice on which ready tasks may start now, first in id order, with
     what holds lanes, what waits and why. See FASTPATH.md, "Planning"."""
     if type(slots) is not int or not 1 <= slots <= MAX_LANES:
         raise ValueError(f"slots must be an integer from 1 to {MAX_LANES}")
     by_id = validate_board(board)
     claims = _check_claims(claims)
-    held, disagreements = _held(by_id, claims)
+    held, disagreements = _held(by_id, claims, _now(now))
     taken = [(h["task"], h["allowed_paths"]) for h in held]
     states = {claim["task"]: claim["status"] for claim in claims}
     planned, queued = [], []
@@ -300,28 +306,29 @@ def plan(board: Any, claims: Any = (), slots: int = MAX_LANES) -> dict:
             "awaiting_authorization": _awaiting(by_id), "disagreements": disagreements}
 
 # The store ----------------------------------------------------------------
-
+APPLICATION_ID = 0x56545833  # "VTX3", in the SQLite header of every store
 SCHEMA = (
-    "CREATE TABLE claims (task_id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL,"
-    " owner TEXT NOT NULL, generation INTEGER NOT NULL CHECK (generation > 0),"
-    " version INTEGER NOT NULL CHECK (version > 0), head_sha TEXT NOT NULL,"
-    " base_sha TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('leased', 'testing',"
-    " 'rework', 'review', 'verification', 'needs_reconcile', 'blocked', 'released')),"
-    " failed_rounds INTEGER NOT NULL CHECK (failed_rounds >= 0), ttl INTEGER NOT NULL"
-    " CHECK (ttl > 0), lease_until INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
-    "CREATE TABLE events (sequence INTEGER PRIMARY KEY AUTOINCREMENT,"
-    " idempotency_key TEXT UNIQUE NOT NULL, task_id TEXT NOT NULL REFERENCES claims(task_id),"
-    " generation INTEGER NOT NULL, event TEXT NOT NULL, old_head TEXT NOT NULL,"
-    " new_head TEXT NOT NULL, result_status TEXT NOT NULL, happened_at INTEGER NOT NULL,"
-    " metadata_json TEXT NOT NULL)",
+    "CREATE TABLE claims (task_id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, owner TEXT NOT"
+    " NULL, generation INTEGER NOT NULL CHECK (generation > 0), version INTEGER NOT NULL CHECK"
+    " (version > 0), head_sha TEXT NOT NULL, base_sha TEXT NOT NULL, paths_json TEXT NOT NULL,"
+    " status TEXT NOT NULL CHECK (status IN ('leased', 'testing', 'rework', 'review',"
+    " 'verification', 'needs_reconcile', 'blocked', 'released')), failed_rounds INTEGER NOT NULL"
+    " CHECK (failed_rounds >= 0), ttl INTEGER NOT NULL CHECK (ttl > 0), lease_until INTEGER NOT"
+    " NULL, updated_at INTEGER NOT NULL)",
+    "CREATE TABLE events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, idempotency_key TEXT UNIQUE"
+    " NOT NULL, task_id TEXT NOT NULL REFERENCES claims(task_id), generation INTEGER NOT NULL,"
+    " event TEXT NOT NULL, old_head TEXT NOT NULL, new_head TEXT NOT NULL, result_status TEXT NOT"
+    " NULL, happened_at INTEGER NOT NULL, metadata_json TEXT NOT NULL)",
     *(f"CREATE TRIGGER events_no_{action.lower()} BEFORE {action} ON events"
       " BEGIN SELECT RAISE(ABORT, 'events are append-only'); END"
       for action in ("UPDATE", "DELETE")),
+    f"PRAGMA application_id={APPLICATION_ID}",
     "PRAGMA user_version=1",
 )
+EXPECTED = {s.split()[2]: s for s in SCHEMA if s.startswith("CREATE")}  # name: its SQL
 COLUMNS = ("task", "token", "owner", "generation", "version", "head_sha", "base_sha", "status",
            "failed_rounds", "ttl", "lease_until")
-SHOWN = tuple(c for c in COLUMNS if c not in ("token", "version", "ttl"))
+SHOWN = (*(c for c in COLUMNS if c not in ("token", "version", "ttl")), "allowed_paths")
 
 def _check_key(key: Any) -> str:
     """An idempotency key: 1 to MAX_KEY printable characters, none reserved."""
@@ -380,10 +387,11 @@ class Store:
         self.close()
 
     @contextlib.contextmanager
-    def _transaction(self) -> Iterator[None]:
+    def _transaction(self, now: int | None = None) -> Iterator[int]:
+        """BEGIN IMMEDIATE; yields the time to judge by, read once the lock is held."""
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            yield
+            yield _now(now)
             self.db.execute("COMMIT")
         except BaseException:
             if self.db.in_transaction:
@@ -391,26 +399,31 @@ class Store:
             raise
 
     def _prepare(self) -> None:
-        """Creates the schema in an empty file; leaves every other file as it is."""
+        """Creates the schema in an empty file. Any other file must be exactly ours,
+        triggers included, or it is refused and left as it is."""
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 1:
-            return
-        if version != 0:
+        if version not in (0, 1):
             raise ValueError(f"the store has schema version {version}; this program knows 1")
-        if self.db.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]:
+        found = dict(self.db.execute("SELECT name, sql FROM sqlite_master WHERE sql NOT NULL"))
+        if version == 0 and found:
             raise ValueError("not a fast-path state file: it holds other tables")
-        for statement in SCHEMA:
+        if version == 1 and (self.db.execute("PRAGMA application_id").fetchone()[0]
+                             != APPLICATION_ID or EXPECTED != {
+                                 name: sql for name, sql in found.items()
+                                 if not name.startswith("sqlite_")}):
+            raise ValueError("the store's schema is not this program's version 1")
+        for statement in SCHEMA if version == 0 else ():
             self.db.execute(statement)
 
     def _rows(self, task_id: str | None = None) -> list[dict]:
         query = ("SELECT task_id, token, owner, generation, version, head_sha, base_sha, status, "
-                 "failed_rounds, ttl, lease_until FROM claims")
+                 "failed_rounds, ttl, lease_until, paths_json FROM claims")
         rows = (self.db.execute(query + " ORDER BY task_id") if task_id is None
                 else self.db.execute(query + " WHERE task_id=?", (task_id,)))
-        return [dict(zip(COLUMNS, row)) for row in rows]
+        return [dict(zip(COLUMNS, row), allowed_paths=json.loads(row[-1])) for row in rows]
 
     def claims(self) -> list[dict]:
-        """Every claim, by task id: owner, generation, heads, status, rounds, lease."""
+        """Every claim, by task id: owner, generation, heads, status, rounds, lease, paths."""
         return [{key: row[key] for key in SHOWN} for row in self._rows()]
 
     def _swap(self, row: dict, now: int, **fields: Any) -> None:
@@ -443,22 +456,23 @@ class Store:
         _sha(base, "base")
         if type(ttl) is not int or not 1 <= ttl <= MAX_TTL:
             raise ValueError(f"the lease must last 1 to {MAX_TTL} seconds")
-        now, token = _now(now), secrets.token_hex(16)
-        with self._transaction():
-            held, _ = _held(by_id, self.claims())
+        token = secrets.token_hex(16)
+        with self._transaction(now) as now:
+            held, _ = _held(by_id, self.claims(), now)
             row = next(iter(self._rows(task_id)), None)
             reason = _refusal(by_id[task_id], row and row["status"],
                               [(h["task"], h["allowed_paths"]) for h in held], MAX_LANES)
             if reason:
                 raise Refused(reason)
             fields = dict(token=token, owner=owner, head_sha=head, base_sha=base, ttl=ttl,
-                          lease_until=now + ttl, status="leased")
+                          lease_until=now + ttl, status="leased",
+                          paths_json=json.dumps(by_id[task_id]["allowed_paths"]))
             if row is None:
                 row = {"task": task_id, "generation": 1}
-                self.db.execute(
+                self.db.execute(  # the column names come from this file, never from input
                     "INSERT INTO claims (task_id, generation, version, failed_rounds, updated_at, "
-                    "token, owner, head_sha, base_sha, ttl, lease_until, status) "
-                    "VALUES (?, 1, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?)", (task_id, now, *fields.values()))
+                    f"{', '.join(fields)}) VALUES (?, 1, 1, 0, ?{', ?' * len(fields)})",
+                    (task_id, now, *fields.values()))
             else:
                 row = dict(row, generation=row["generation"] + 1)
                 self._swap(row, now, generation=row["generation"], **fields)
@@ -475,8 +489,7 @@ class Store:
         _sha(head, "head")
         new_head = _event_head(event, head, next_head)
         _check_key(key)
-        now = _now(now)
-        with self._transaction():
+        with self._transaction(now) as now:
             row = next(iter(self._rows(task_id)), None)
             if row is None or row["token"] != token:
                 raise Refused("stale claim token")
@@ -497,8 +510,7 @@ class Store:
     def recover(self, *, now: int | None = None, mark: bool = False) -> list[dict]:
         """Every claim and whether its lease ran out; with mark, parks each such working
         claim as needs_reconcile. It never resumes, releases or reassigns one."""
-        now = _now(now)
-        with self._transaction():
+        with self._transaction(now) as now:
             for row in self._rows() if mark else ():
                 if row["status"] in WORKING and row["lease_until"] <= now:
                     self._swap(row, now, status="needs_reconcile")
@@ -510,14 +522,12 @@ class Store:
 
     def release(self, task_id: str, reason: str, *, board: Any = None,
                 now: int | None = None) -> str:
-        """Ends a parked claim the coordinator has reconciled, its failed rounds kept;
-        or a blocked one while board.json marks its task ready or in progress, its
-        rounds then counted afresh. Either task can then be claimed again."""
+        """Ends a parked claim, failed rounds kept, or a blocked one while board.json marks
+        its task ready or in progress, starting a new epoch of rounds; events keep the old."""
         _text(task_id, "the task")
         _label(reason, "the reason")
         on_board = None if board is None else validate_board(board).get(task_id, {}).get("status")
-        now = _now(now)
-        with self._transaction():
+        with self._transaction(now) as now:
             row = next(iter(self._rows(task_id)), None)
             if row is None:
                 raise ValueError(f"no claim for {task_id}")
@@ -543,7 +553,6 @@ class Store:
         return {"claims_by_status": by_status, "events_by_kind": by_kind, "failed_rounds": rounds}
 
 # The merge gate -----------------------------------------------------------
-
 VERDICTS = frozenset({"APPROVED", "APPROVED WITH NONBLOCKING SUGGESTIONS"})
 OWNER_FILES = frozenset({"GOVERNANCE.md", "AGENTS.md", "CODE_REVIEW.md", "PILLARS.md", "LICENSE",
                          "CLAUDE.md", ".claude/skills/vertex-merge/SKILL.md",
@@ -581,11 +590,14 @@ def _line3_revision(evidence: dict, head: str, files: list) -> list[str]:
         return ["the verdict names no full SHA"]
     if reviewed == head:
         return []
-    after, issues = _section(evidence, "after_review"), []
-    later = after.get("changed_files")
-    if not _paths(later) or any(p != BOARD_PATH and not p.startswith("docs/handoffs/")
-                                for p in later):
-        issues.append("the commits after the verdict change more than the board and the handoff")
+    after, task, issues = _section(evidence, "after_review"), evidence.get("task"), []
+    later = after.get("changed_files")  # the task's own handoff: docs/handoffs/<task>-*.md
+    if not isinstance(task, str) or not _paths(later) or any(
+            p != BOARD_PATH and not (p.startswith(f"docs/handoffs/{task}-") and p.endswith(".md")
+                                     and p.count("/") == 2) for p in later) \
+            or (BOARD_PATH in later and after.get("board_objects_changed") != [task]):
+        issues.append("the commits after the verdict change more than the task's own board "
+                      "object and handoff")
     if after.get("confirmed_by_same_reviewer_for") != head \
             or after.get("confirmation_posted") is not True:
         issues.append("the same reviewer has not confirmed the new head in a posted comment")
@@ -593,11 +605,14 @@ def _line3_revision(evidence: dict, head: str, files: list) -> list[str]:
 
 def _line4_ci(evidence: dict, head: str, files: list) -> list[str]:
     checks = _section(evidence, "checks")
-    jobs = checks.get("jobs")
+    jobs, expected = checks.get("jobs"), checks.get("expected")
     if checks.get("sha") != head:
         return ["the CI results are not for the head"]
     if not isinstance(jobs, list) or not jobs:
         return ["no CI job is reported"]
+    if not isinstance(expected, list) or not expected or not all(
+            isinstance(n, str) and n for n in expected) or len(set(expected)) < len(expected):
+        return ["the evidence does not name every job CI defines, each once"]
     issues, names = [], set()
     for job in jobs:
         name = job.get("name") if isinstance(job, dict) else None
@@ -607,7 +622,9 @@ def _line4_ci(evidence: dict, head: str, files: list) -> list[str]:
         names.add(name)
         if job.get("bucket") != "pass":
             issues.append(f"CI job {name} did not pass")
-    return issues
+    return issues + [f"CI job {name} is defined but not reported" for name in expected
+                     if name not in names] + [f"CI job {name} is not in the inventory given"
+                                              for name in sorted(names - set(expected))]
 
 def _line5_findings(evidence: dict, head: str, files: list) -> list[str]:
     findings = _section(evidence, "findings")
@@ -666,13 +683,10 @@ def gate_issues(evidence: Any) -> list[dict]:
     return [{"line": line, "issue": text} for line, text in sorted(issues, key=lambda i: i[0])]
 
 # The command --------------------------------------------------------------
-
-NOT_AVAILABLE = [
+NOT_AVAILABLE = [  # what issue #100 asks to measure that this program cannot see
     "time waiting for an agent: board.json records no time at which a task became ready",
-    "throughput: needs a before-and-after window of real use",
-    "context and tokens: this program records none",
-    "stalled pull requests: needs GitHub, which this program does not read",
-]
+    "throughput: needs a before-and-after window of real use", "tokens: none are recorded",
+    "stalled pull requests: needs GitHub, which this program does not read"]
 
 def state_path(value: str) -> Path:
     """The store's path, refused inside this repository or any git checkout."""
