@@ -31,7 +31,7 @@ def row(config, state, command, status=None, out=None, err=None, files=None, nul
     out = out if out is not None else (USAGE if help_ else b'')
     err = err if err is not None else (b'' if help_ else LONG_ERR)
     files = files if files is not None else f'ok.vtx:{OK_SHA},'
-    e66_out = ' '.join(out[:40].decode('latin-1'))[:60]
+    e66_out = ' '.join(out[:40].decode('latin-1')).replace('\n', '\\n')[:60]  # od -c shows a newline as \n
     e66_err = err[:300].decode('latin-1').replace('\n', '|')[:220]
     return (f't | {config} | {state} | {command} | {status} | out[{e66_out}] | err[{e66_err}] | made[] | '
             f'replaced[] | O:{b64(out)} | E:{b64(err)} | F:{files} | N:{null}')
