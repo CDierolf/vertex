@@ -34,7 +34,8 @@ def e66_rows(path):
             continue
         parts = line.rstrip('\n').split(' | ')
         if len(parts) != 9:
-            sys.exit(f'against-e66: FAIL: {path}: malformed row')
+            print(f'against-e66: FAIL: {path}: malformed row')
+            sys.exit(2)
         key = tuple(parts[:3]) + (re.sub(r'(/proc/self/fd/[0-9])/\S+/priv/c[0-9]+/', r'\1@D/', parts[3]),)
         rows[key] = parts[4:]
     return rows
@@ -47,7 +48,8 @@ def our_rows(path, program, cases):
             continue
         parts = line.rstrip('\n').split(' | ')
         if len(parts) != 13:
-            sys.exit(f'against-e66: FAIL: {path}: malformed row')
+            print(f'against-e66: FAIL: {path}: malformed row')
+            sys.exit(2)
         key = tuple(parts[:3]) + (re.sub(r'(/proc/self/fd/[0-9])/\S+/priv/c[0-9]+/', r'\1@D/', parts[3]),)
 
         def mapped(data):
@@ -70,8 +72,12 @@ def main(e66_dir, e66_label, our_dir, our_label, runs, suffix=''):
         if not name.endswith(f'-{e66_label}.txt') or name.startswith('log-'):
             continue
         env = name[:-len(f'-{e66_label}.txt')]
-        theirs = e66_rows(os.path.join(e66_dir, name))
-        ours = our_rows(os.path.join(our_dir, f'{env}-{our_label}.txt'), program, cases)
+        try:
+            theirs = e66_rows(os.path.join(e66_dir, name))
+            ours = our_rows(os.path.join(our_dir, f'{env}-{our_label}.txt'), program, cases)
+        except (OSError, UnicodeDecodeError, ValueError) as error:
+            print(f'against-e66: FAIL: {env}: {error}')
+            return 2
         if set(theirs) != set(ours):
             print(f'against-e66: FAIL: {env}: {len(set(theirs) - set(ours))} keys of E66 missing here, '
                   f'{len(set(ours) - set(theirs))} here not in E66')
