@@ -55,14 +55,27 @@ def mx_debug():
     return {e: (c, STATES, MX_CMDS) for e, c in envs.items()}
 
 
+E1_SOURCES = ['/dev/stdin', '/dev/fd/0', '/proc/self/fd/0', '/dev/stdout', '/dev/fd/1', '/proc/self/fd/1',
+              '/dev/stderr', '/dev/fd/2', '/proc/self/fd/2', 'l0', 'l1', 'l2']
+E1_OUTPUTS = ['/dev/stdin', '/dev/stdout', '/dev/stderr', '/dev/fd/1', '/proc/self/fd/1', 'l0', 'l1', 'l2', 'lout']
+E1_CMDS = (['check ok.vtx', 'check bad.vtx', 'check missing.vtx', 'build ok.vtx -o out', 'build bad.vtx -o out',
+            '--help', '-h', 'frob'] + [c for s in E1_SOURCES for c in (f'check {s}', f'build {s} -o out')]
+           + [c for o in E1_OUTPUTS for c in (f'build ok.vtx -o {o}', f'build bad.vtx -o {o}')])
+E25_CMDS = ['check ok.vtx', 'check bad.vtx', 'check missing.vtx', 'check ../big.vtx', 'build ok.vtx -o out',
+            'build bad.vtx -o out', '--help', 'frob', 'check /dev/stdin', 'check /dev/fd/0', 'check /proc/self/fd/0',
+            'check l0', 'build /dev/stdin -o out', 'check /dev/stdout', 'check l1', 'check /dev/stderr', 'check l2',
+            'build ok.vtx -o l0', 'build ok.vtx -o l1', 'build ok.vtx -o l2', 'build ok.vtx -o lout']
+
 # Each SPEC: environment -> (configurations, states, command lines). "test" is
 # the small matrix of VTX-026-streams-negative.sh.
 SPECS = {
     'mx-debug': mx_debug,
     'mx-release': lambda: {e: (R17, STATES, MX_CMDS) for e in ('dev', 'absent')},
+    'e1': lambda: {'dev': (['free'], ['uuu', 'cuu', 'ucu', 'uuc', 'ccc'], E1_CMDS)},
+    'e25': lambda: {e: (['free'], ['uuu', 'cuu', 'ucu', 'uuc', 'ccu', 'cuc', 'ucc', 'ccc'], E25_CMDS)
+                    for e in ('dev', 'absent', 'dir', 'dangling', 'nodevmount', 'mode000')},
     'test': lambda: {'t': (['free', 'n4'], ['uuu', 'cuu'], ['--help', 'check bad.vtx'])},
 }
-SPECS_EXTRA = {}  # filled by the drivers of E1 and E25 (VTX-026-em-spec.py), when imported
 TAGS = ['out[', 'err[', 'made[', 'replaced[', 'O:', 'E:', 'F:', 'N:']
 DIGESTS = re.compile(r'^([^,:/]+:[0-9a-f]{64},)*$')
 STATUS = re.compile(r'^[0-9]+(\([a-z0-9]+\))?$')
@@ -167,10 +180,9 @@ def main(argv):
         sys.exit(__doc__ or 'usage: VTX-026-streams.py SPEC DIR BASE NEW [--sha BASE=HEX NEW=HEX]')
     spec_name, directory, base, new = argv[:4]
     shas = dict(a.split('=', 1) for a in argv[5:]) if len(argv) > 4 and argv[4] == '--sha' else {}
-    specs = dict(SPECS, **SPECS_EXTRA)
-    if spec_name not in specs:
+    if spec_name not in SPECS:
         fail(f'no matrix {spec_name!r}')
-    spec = specs[spec_name]()
+    spec = SPECS[spec_name]()
     totals = collections.Counter()
     aborts = collections.Counter()
     report = []
