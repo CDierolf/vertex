@@ -31,7 +31,7 @@ The implementer agent of VTX-025 found it while writing ADR-0011, and the coordi
   | `trap-all` | 3 | every signal, `ff ff ff ff ff ff ff ff` | eight, R+217 to R+224 |
 
 - **The host.** Linux 7.0.0-48-generic, x86-64, an ordinary user (uid 1000). dash 0.5.12-12ubuntu3, bash 5.3.9, Python 3.14.4, strace 6.19, util-linux 2.41.3, Linux man-pages 6.17. Files on btrfs, and again on tmpfs.
-- **The runs.** Every run went through `orchestration/capped`, whose processes have SIGXFSZ neither ignored nor blocked and no limit on file size. The drivers set each case up in the child before it becomes the program: Python ignores SIGPIPE and SIGXFSZ in itself, and an ignored disposition survives `execve`, so each child sets both back to the default first, and a `grep` of `/proc/self/status` started the same way shows the state each case starts in. The scripts are `docs/handoffs/evidence/VTX-028-*`, and `docs/handoffs/evidence/VTX-028-observations.md` holds their outputs condensed. The full outputs, the binaries and their SHA-256 are in `vertex-evidence/VTX-028/` beside the repository on the owner's machine, with `RESULTS.md` naming each command (R1 to R6 below) and the runs discarded and why.
+- **The runs.** Every run went through `orchestration/capped`, whose processes have SIGXFSZ neither ignored nor blocked and no limit on file size. The drivers set each case up in the child before it becomes the program: Python ignores SIGPIPE and SIGXFSZ in itself, and an ignored disposition survives `execve`, so each child sets both back to the default first, and a `grep` of `/proc/self/status` started the same way shows the state each case starts in. The scripts are `docs/handoffs/evidence/VTX-028-*`, and `docs/handoffs/evidence/VTX-028-observations.md` holds their outputs condensed. The full outputs, the binaries and their SHA-256 are in `vertex-evidence/VTX-028/` beside the repository on the owner's machine, with `RESULTS.md` naming each command (R1 to R7 below) and the runs discarded and why.
 
 ### What a trap does today
 Section 5.2 and ADR-0005 T1, and the routine `compiler/codegen/x86_64/generate/runtime.rs` generates, whose bytes `golden.rs` fixes:
@@ -85,7 +85,7 @@ option 1 stand-in:
 **R5, core dumps.** signal(7) gives SIGXFSZ the default action "Core". With core dumps allowed (`RLIMIT_CORE` raised to its hard limit, `core_pattern` `core` on this host), the real output ended by SIGXFSZ reported a core dump and left `core.<pid>` in its working directory: 20 bytes under a 20-byte limit, an empty file under a limit of 0. The option 1 stand-in exited 70 and left no file. ADR-0005 rejected the hardware fault (its alternative A) in part because it "writes a core file where core dumps are enabled". On a host whose `core_pattern` pipes to a program, core(5) says `RLIMIT_CORE` is not enforced, so such a program would be given the dump; this was not run.
 
 ### The whole class: every signal a write to descriptor 2 raises in the writing process
-Section 5.2 names SIGPIPE, and this task found SIGXFSZ. What follows lists what this host's manual pages (R6) and the runs (R4) establish for the trap's one `write` on Linux. "Knowledge" marks what was neither read nor run here.
+Section 5.2 names SIGPIPE, and this task found SIGXFSZ. What follows lists what this host's manual pages (R6) and the runs (R1, R3, R4) establish for the trap's one `write` on Linux. "Knowledge" marks what was neither read nor run here.
 
 | Signal, default action | How the trap's write raises it | Where it is established | Today | Option 1 | Option 4 | Option 3 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -113,7 +113,7 @@ Section 5.2, sentence by sentence, against a trap whose write starts at or past 
 1. **"A trap does three things and nothing else (T1): 1. blocks SIGPIPE with `rt_sigprocmask`, ignoring the result; 2. makes one `write` …; 3. terminates the process with `exit_group(70)`."** The routine does exactly that (R3), and the process is ended in step 2. The sentence prescribes the steps, not their outcome, and "nothing else" forbids blocking SIGXFSZ as well. Today's routine conforms to it.
 2. **"The exit status is the guarantee and the message is best effort."** The status is called the guarantee, with no condition in this sentence.
 3. **"The status is 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears."** Standard error is open, so the status is 70. Today's routine departs from it.
-4. **"The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would."** The write does not return to the program, so the guarantee is not reached, and today's routine conforms. But the reason the sentence gives is blocking, and ADR-0005 introduces it as a limit for "a full pipe whose reader has stalled". Nothing in either says it was meant for a write that ends the process.
+4. **"The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would."** The write does not return to the program, so the guarantee is not reached, and today's routine conforms. But the reason the sentence gives is blocking, and ADR-0005 gives it as one of two limits, with the example "a full pipe whose reader has stalled". Nothing in either says it was meant for a write that ends the process.
 5. **The messages (T2) and "They carry no source location".** Silent on the case.
 6. **"A trap is identified by the pair of status 70 and the message."** Here there is neither, so the trap cannot be identified. That describes the case and does not decide it.
 7. **"A program whose `main` returns 70 exits with the same status and writes nothing."** Silent on the case.
@@ -284,9 +284,9 @@ VTX-034's ADR-0016 changes the same two lines of the header. The acceptances mer
 **Applied to a scratch copy** of the specification at `576d2f4` (R7, `docs/handoffs/evidence/VTX-028-apply-texts.py`):
 - each old text and anchor occurs exactly once;
 - each new text is this record's quoted line, verbatim;
-- the diff is the eight lines changed or added: the two of the header, item 1, and the two new sentences.
+- the diff is eight lines marked `-` or `+`: the two lines of the header and item 1, each replaced, and the two new sentences.
 
-Option 2's texts were applied the same way, with Y1's third text, and also apply: each old text and anchor once, and a diff of ten lines.
+Option 2's texts were applied the same way, with Y1's third text, and also apply: each old text and anchor once, and ten lines marked `-` or `+`.
 
 **How the texts are placed.**
 - Item 1 keeps "three things and nothing else": blocking two signals in one call is still the first thing.
