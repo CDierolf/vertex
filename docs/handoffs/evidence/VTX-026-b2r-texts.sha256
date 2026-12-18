@@ -1,0 +1,6 @@
+6728e335185db5383fe52f207e2417b932bf3d077a271825b31883ab11f98f34  tools/cli/xfsz/src/lib.rs
+84ad0a1fea263b544da6acd14e1bdc9e54f52ca56c28137e6753add40dbe56e3  tools/cli/xfsz/Cargo.toml
+b5aa31f6d06e03304ed4fcc2316abfa4c6cc054934b29d84597801fdc887366f  tools/cli/tests/source_rules/pinned.rs
+bc7ea9180c9cc48fb32a259f6e31a81fa88bc95ccd96e50cf0744bfbbbc6f426  tools/cli/tests/source_rules/rules.rs
+a29ac0ab4b9c33448d767150a117cecafd6f68fa0f4f49553ffe3c7e0240f046  tools/cli/tests/source_rules/rules_tests.rs
+f8acae8572a036aade9157f187ba4c55e4e29be813d073a063d4a5395a7f7b61  tools/cli/tests/unsafe_exception.rs
