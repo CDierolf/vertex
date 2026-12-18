@@ -24,6 +24,11 @@
 #   pollagain: `poll` refused with EAGAIN by the launcher's filter, in dev,
 #             six states, two command lines, by VTX-026-mx-case.sh.
 #   end:      cpp at a limit of four under epollerr, in dev.
+# Each row is printed whole after its case has run (changed on 2026-12-18,
+# after the first run: the label was printed before the case, so dash's
+# report "Aborted" of a case ended by SIGABRT, which goes to this script's
+# standard error, split the row in two when both went to one file; the
+# first run's output is kept beside the second's).
 # Every binary runs as $P/vertex and every case in $P/c, made afresh for
 # each binary, so that two binaries that behave the same write the same
 # bytes. Inside `capped unshare -r -m`.
@@ -90,12 +95,12 @@ for env in dev absent; do
             for args in "check /dev/stdin" "--help" "build ok.vtx -o l1" "check l2" "check ok.vtx"; do
                 for b in $labels; do
                     use "$b"
-                    printf '%s | preload-%s-%s | ' "$b" "$env" "$mode"
                     if [ $mode = log ]; then
-                        PRELOAD_LOG=1 LD_PRELOAD=$PRELOAD sh "$here/VTX-026-em-case.sh" "$P/c" x "$closed" $args
+                        row=$(PRELOAD_LOG=1 LD_PRELOAD=$PRELOAD sh "$here/VTX-026-em-case.sh" "$P/c" x "$closed" $args)
                     else
-                        LD_PRELOAD=$PRELOAD sh "$here/VTX-026-em-case.sh" "$P/c" x "$closed" $args
+                        row=$(LD_PRELOAD=$PRELOAD sh "$here/VTX-026-em-case.sh" "$P/c" x "$closed" $args)
                     fi
+                    printf '%s | preload-%s-%s | %s\n' "$b" "$env" "$mode" "$row"
                 done
             done
         done
@@ -109,7 +114,6 @@ for spec in "pollagain uuu" "pollagain cuu" "pollagain ucu" "pollagain uuc" "pol
     for args in "check ok.vtx" "--help"; do
         for b in $labels; do
             use "$b"
-            printf '%s | ' "$b"
             if [ $# -eq 3 ]; then
                 # a filter and a limit at once, which VTX-026-mx-case.sh
                 # does not combine: the launcher takes both
@@ -118,10 +122,11 @@ for spec in "pollagain uuu" "pollagain cuu" "pollagain ucu" "pollagain uuc" "pol
                 : > o; : > e
                 timeout -k 1 3 setpriv --securebits=+noroot,+noroot_locked -- sh -c "exec 0<ok.vtx 1>o 2>e; exec \"\$LAUNCH\" -c 0 -p 1 -p 2 -n 4:4 -s $cfg -- \"\$VERTEX\" \"\$@\"" sh $args
                 s=$?
-                echo "dev | epollerr+n4 | $state | $args | $s | err[$(head -c 300 e | tr '\n' '|')] | O:$(base64 -w0 < o) | E:$(base64 -w0 < e)"
+                echo "$b | dev | epollerr+n4 | $state | $args | $s | err[$(head -c 300 e | tr '\n' '|')] | O:$(base64 -w0 < o) | E:$(base64 -w0 < e)"
                 cd "$P" || exit 96
             else
-                sh "$here/VTX-026-mx-case.sh" "$P/c" dev "$1" "$2" $args
+                row=$(sh "$here/VTX-026-mx-case.sh" "$P/c" dev "$1" "$2" $args)
+                echo "$b | $row"
             fi
         done
     done
