@@ -351,3 +351,63 @@ From `matrix.py`'s rows (the full table, with options 4 and 3, is `out/matrix.ts
 | option1 | brokensocket | 0 bytes | default | exited 70 | 70 | - | 0 |
 | option1 | brokensocket | 0 bytes | ignored | exited 70 | 70 | - | 0 |
 | option1 | brokensocket | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+
+## R7: the texts applied to a copy of the specification (`apply-texts.py`)
+```text
+== y1
+in the record verbatim: True: 1. blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, ignoring the 
+in the record verbatim: True: It is 70 as well when a limit on the size of the files a process may w
+in the record verbatim: True: A signal the trap does not block can still end the process, and the st
+1 occurrence(s) of: 1. blocks SIGPIPE with `rt_sigprocmask`, ignoring the result;
+1 occurrence(s) of: The status is 70 whether standard error is open, closed, or a pipe who
+1 occurrence(s) of: The guarantee holds once the `write` returns: the write is blocking, s
+1 occurrence(s) of: the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012.
+1 occurrence(s) of: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-0
+diff exit 1 (1 means differences)
+8
+== option2
+in the record verbatim: True: The status is 70 whether standard error is open, closed, or a pipe who
+in the record verbatim: True: Under a limit on the size of the files a process may write (`RLIMIT_FS
+in the record verbatim: True: This is the rule of section 5.2 for a trap, except for what section 5.
+1 occurrence(s) of: The status is 70 whether standard error is open, closed, or a pipe who
+1 occurrence(s) of: The guarantee holds once the `write` returns: the write is blocking, s
+1 occurrence(s) of: This is the rule of section 5.2 for a trap.
+1 occurrence(s) of: the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012.
+1 occurrence(s) of: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-0
+diff exit 1 (1 means differences)
+10
+```
+
+Y1's diff (`diff -u` of the specification at the revision above and the copy):
+```text
+--- docs/specification/language-v0.1.md	2026-12-18 17:33:34.366606785 -0600
++++ spec-y1.md	2026-12-18 17:52:51.459267388 -0600
+@@ -1,8 +1,8 @@
+ # Vertex language v0.1 — bootstrap specification
+ 
+ Status: Accepted for the v0.1 bootstrap compiler.
+-Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012. Each record names its own.
+-Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-0012 in `docs/decisions/`.
++Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009, ADR-0010, ADR-0012 and ADR-0014. Each record names its own.
++Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012 and ADR-0014 in `docs/decisions/`.
+ 
+ This document and `grammar.ebnf` are normative.
+ Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
+@@ -251,13 +251,15 @@
+ 
+ A trap does three things and nothing else (T1):
+ 
+-1. blocks SIGPIPE with `rt_sigprocmask`, ignoring the result;
++1. blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, ignoring the result;
+ 2. makes one `write` of the message line to file descriptor 2, ignoring the result, including a short write;
+ 3. terminates the process with `exit_group(70)`.
+ 
+ The exit status is the guarantee and the message is best effort.
+ The status is 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears.
++It is 70 as well when a limit on the size of the files a process may write (`RLIMIT_FSIZE`, which `ulimit -f` sets) stops the write to standard error short of the whole message: the part before the limit appears, and nothing when the write would start at or past the limit (Y1).
+ The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would.
++A signal the trap does not block can still end the process, and the status is then not specified: one that another process sends, or one that the write raises because a process asked the system to signal the program when what it writes to changes (as `O_ASYNC` with `F_SETOWN` does); and so can a filter on system calls (Y1).
+ 
+ The messages are `vertex: trap: division by zero` and `vertex: trap: integer overflow in division`, each followed by a newline (T2).
+ They carry no source location in v0.1.
+```

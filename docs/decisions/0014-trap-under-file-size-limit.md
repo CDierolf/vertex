@@ -281,6 +281,13 @@ The specification's header changes in the same commit:
 
 VTX-034's ADR-0016 changes the same two lines of the header. The acceptances merge one at a time, and the second is written against the first.
 
+**Applied to a scratch copy** of the specification at `576d2f4` (R7, `docs/handoffs/evidence/VTX-028-apply-texts.py`):
+- each old text and anchor occurs exactly once;
+- each new text is this record's quoted line, verbatim;
+- the diff is the eight lines changed or added: the two of the header, item 1, and the two new sentences.
+
+Option 2's texts were applied the same way, with Y1's third text, and also apply: each old text and anchor once, and a diff of ten lines.
+
 **How the texts are placed.**
 - Item 1 keeps "three things and nothing else": blocking two signals in one call is still the first thing.
 - The new status sentence follows the old one and leaves it as it is. It names the limit and not "a regular file", because the operating system decides which files the limit reaches. Only regular files were seen limited (R1).
