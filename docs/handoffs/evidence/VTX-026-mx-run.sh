@@ -16,7 +16,10 @@
 # Environment: BIN (the binaries: BIN/vertex-base, BIN/vertex-head, and
 # -release), OUT (the directory for the rows), RUNS (a directory with
 # ok.vtx, bad.vtx, openrw and an empty priv/), LAUNCH, EXCL, CLOEXEC_ERR,
-# CLOEXEC_KILL, CAPPED (orchestration/capped).
+# CLOEXEC_KILL, CAPPED (orchestration/capped). Optional, added on
+# 2026-12-18 to finish a run that was cut off, and changing nothing when
+# unset: ONLY, the environments to run (by default all of the build's),
+# and MAXJOBS, the jobs at once (by default 4, never more).
 #
 # Expected, written before the run (2026-12-17):
 #   - where today's command does not give 134, the built command's row
@@ -61,12 +64,15 @@ job() {
     echo "exit $?" >> "$out/log-$env-$b.txt"
     echo "end $env $b$SUF $(date -Is)" >> "$out/LOG"
 }
+max=${MAXJOBS:-4}
+case $max in [1-4]) ;; *) echo "MAXJOBS must be 1 to 4" >&2; exit 64 ;; esac
 running=0
 for spec in "${specs[@]}"; do
     set -- $spec
     env=$1; secs=$2; shift 2
+    case " ${ONLY:-$env} " in *" $env "*) ;; *) continue ;; esac
     for b in base head; do
-        if [ "$running" -ge 4 ]; then wait -n; running=$((running - 1)); fi
+        if [ "$running" -ge "$max" ]; then wait -n; running=$((running - 1)); fi
         job "$env" "$b" "$secs" "$@" &
         running=$((running + 1))
     done

@@ -6,7 +6,9 @@
 # namespace of its own; at most four at once. Rebuilt from try-069's
 # run-e1.sh and m/run-*.sh.
 #   VTX-026-em-run.sh
-# Environment: BIN, OUT, RUNS, CAPPED, as VTX-026-mx-run.sh.
+# Environment: BIN, OUT, RUNS, CAPPED, as VTX-026-mx-run.sh; optional,
+# added on 2026-12-18 and changing nothing when unset, MAXJOBS, the jobs at
+# once (by default 4, never more).
 #
 # Expected, written before the run (2026-12-17), as E66 found for B2R and
 # E62 for B2Q, in each build:
@@ -28,12 +30,14 @@ job() {
     echo "exit $?" >> "$out/log-$env-$b.txt"
     echo "end $kind $env $b$suf $(date -Is)" >> "$out/LOG"
 }
+max=${MAXJOBS:-4}
+case $max in [1-4]) ;; *) echo "MAXJOBS must be 1 to 4" >&2; exit 64 ;; esac
 running=0
 for suf in "" -release; do
     for spec in "e1 dev" "e25 dev" "e25 absent" "e25 dir" "e25 dangling" "e25 nodevmount" "e25 mode000"; do
         set -- $spec
         for b in base head; do
-            if [ "$running" -ge 4 ]; then wait -n; running=$((running - 1)); fi
+            if [ "$running" -ge "$max" ]; then wait -n; running=$((running - 1)); fi
             job "$1" "$2" "$b" "$suf" &
             running=$((running + 1))
         done
