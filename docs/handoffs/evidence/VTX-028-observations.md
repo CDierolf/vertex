@@ -206,3 +206,148 @@ real, limit 0 bytes, err opened for appending at 20 bytes: killed by SIGXFSZ, co
 option1, limit 20 bytes, err opened for appending at 20 bytes: exited 70; files named core*: none
 option1, limit 0 bytes, err opened for appending at 20 bytes: exited 70; files named core*: none
 ```
+
+## R1 in full for the real output and option 1: the file's size after each run
+
+From `matrix.py`'s rows (the full table, with options 4 and 3, is `out/matrix.tsv` in `<evidence>`). "bytes written" counts the message's bytes in place: for a file, the longest common prefix of the message and what the file holds where the write went.
+
+| program | standard error | limit | SIGXFSZ in the parent | outcome | shell status | file size after | bytes written |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| real | file trunc, 0 bytes before | none | default | exited 70 | 70 | 31 | 31 |
+| real | file trunc, 0 bytes before | none | ignored | exited 70 | 70 | 31 | 31 |
+| real | file trunc, 0 bytes before | none | blocked | exited 70 | 70 | 31 | 31 |
+| real | file trunc, 0 bytes before | 0 bytes | default | killed by SIGXFSZ | 153 | 0 | 0 |
+| real | file trunc, 0 bytes before | 0 bytes | ignored | exited 70 | 70 | 0 | 0 |
+| real | file trunc, 0 bytes before | 0 bytes | blocked | exited 70 | 70 | 0 | 0 |
+| real | file trunc, 0 bytes before | 10 bytes | default | exited 70 | 70 | 10 | 10 |
+| real | file trunc, 0 bytes before | 10 bytes | ignored | exited 70 | 70 | 10 | 10 |
+| real | file trunc, 0 bytes before | 10 bytes | blocked | exited 70 | 70 | 10 | 10 |
+| real | file trunc, 0 bytes before | 30 bytes | default | exited 70 | 70 | 30 | 30 |
+| real | file trunc, 0 bytes before | 30 bytes | ignored | exited 70 | 70 | 30 | 30 |
+| real | file trunc, 0 bytes before | 30 bytes | blocked | exited 70 | 70 | 30 | 30 |
+| real | file trunc, 0 bytes before | 31 bytes | default | exited 70 | 70 | 31 | 31 |
+| real | file trunc, 0 bytes before | 31 bytes | ignored | exited 70 | 70 | 31 | 31 |
+| real | file trunc, 0 bytes before | 31 bytes | blocked | exited 70 | 70 | 31 | 31 |
+| real | file append, 20 bytes before | 20 bytes | default | killed by SIGXFSZ | 153 | 20 | 0 |
+| real | file append, 20 bytes before | 20 bytes | ignored | exited 70 | 70 | 20 | 0 |
+| real | file append, 20 bytes before | 20 bytes | blocked | exited 70 | 70 | 20 | 0 |
+| real | file append, 20 bytes before | 25 bytes | default | exited 70 | 70 | 25 | 5 |
+| real | file append, 20 bytes before | 25 bytes | ignored | exited 70 | 70 | 25 | 5 |
+| real | file append, 20 bytes before | 25 bytes | blocked | exited 70 | 70 | 25 | 5 |
+| real | file append, 40 bytes before | 20 bytes | default | killed by SIGXFSZ | 153 | 40 | 0 |
+| real | file append, 40 bytes before | 20 bytes | ignored | exited 70 | 70 | 40 | 0 |
+| real | file append, 40 bytes before | 20 bytes | blocked | exited 70 | 70 | 40 | 0 |
+| real | file offset0, 100 bytes before | 20 bytes | default | exited 70 | 70 | 100 | 20 |
+| real | file offset0, 100 bytes before | 20 bytes | ignored | exited 70 | 70 | 100 | 20 |
+| real | file offset0, 100 bytes before | 20 bytes | blocked | exited 70 | 70 | 100 | 20 |
+| real | devnull | none | default | exited 70 | 70 | - | 0 |
+| real | devnull | none | ignored | exited 70 | 70 | - | 0 |
+| real | devnull | none | blocked | exited 70 | 70 | - | 0 |
+| real | devnull | 0 bytes | default | exited 70 | 70 | - | 0 |
+| real | devnull | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| real | devnull | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| real | devfull | none | default | exited 70 | 70 | - | 0 |
+| real | devfull | none | ignored | exited 70 | 70 | - | 0 |
+| real | devfull | none | blocked | exited 70 | 70 | - | 0 |
+| real | devfull | 0 bytes | default | exited 70 | 70 | - | 0 |
+| real | devfull | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| real | devfull | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| real | pipe | none | default | exited 70 | 70 | - | 31 |
+| real | pipe | none | ignored | exited 70 | 70 | - | 31 |
+| real | pipe | none | blocked | exited 70 | 70 | - | 31 |
+| real | pipe | 0 bytes | default | exited 70 | 70 | - | 31 |
+| real | pipe | 0 bytes | ignored | exited 70 | 70 | - | 31 |
+| real | pipe | 0 bytes | blocked | exited 70 | 70 | - | 31 |
+| real | pty | none | default | exited 70 | 70 | - | 32 |
+| real | pty | none | ignored | exited 70 | 70 | - | 32 |
+| real | pty | none | blocked | exited 70 | 70 | - | 32 |
+| real | pty | 0 bytes | default | exited 70 | 70 | - | 32 |
+| real | pty | 0 bytes | ignored | exited 70 | 70 | - | 32 |
+| real | pty | 0 bytes | blocked | exited 70 | 70 | - | 32 |
+| real | closed | none | default | exited 70 | 70 | - | 0 |
+| real | closed | none | ignored | exited 70 | 70 | - | 0 |
+| real | closed | none | blocked | exited 70 | 70 | - | 0 |
+| real | closed | 0 bytes | default | exited 70 | 70 | - | 0 |
+| real | closed | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| real | closed | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| real | brokenpipe | none | default | exited 70 | 70 | - | 0 |
+| real | brokenpipe | none | ignored | exited 70 | 70 | - | 0 |
+| real | brokenpipe | none | blocked | exited 70 | 70 | - | 0 |
+| real | brokenpipe | 0 bytes | default | exited 70 | 70 | - | 0 |
+| real | brokenpipe | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| real | brokenpipe | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| real | brokensocket | none | default | exited 70 | 70 | - | 0 |
+| real | brokensocket | none | ignored | exited 70 | 70 | - | 0 |
+| real | brokensocket | none | blocked | exited 70 | 70 | - | 0 |
+| real | brokensocket | 0 bytes | default | exited 70 | 70 | - | 0 |
+| real | brokensocket | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| real | brokensocket | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| option1 | file trunc, 0 bytes before | none | default | exited 70 | 70 | 31 | 31 |
+| option1 | file trunc, 0 bytes before | none | ignored | exited 70 | 70 | 31 | 31 |
+| option1 | file trunc, 0 bytes before | none | blocked | exited 70 | 70 | 31 | 31 |
+| option1 | file trunc, 0 bytes before | 0 bytes | default | exited 70 | 70 | 0 | 0 |
+| option1 | file trunc, 0 bytes before | 0 bytes | ignored | exited 70 | 70 | 0 | 0 |
+| option1 | file trunc, 0 bytes before | 0 bytes | blocked | exited 70 | 70 | 0 | 0 |
+| option1 | file trunc, 0 bytes before | 10 bytes | default | exited 70 | 70 | 10 | 10 |
+| option1 | file trunc, 0 bytes before | 10 bytes | ignored | exited 70 | 70 | 10 | 10 |
+| option1 | file trunc, 0 bytes before | 10 bytes | blocked | exited 70 | 70 | 10 | 10 |
+| option1 | file trunc, 0 bytes before | 30 bytes | default | exited 70 | 70 | 30 | 30 |
+| option1 | file trunc, 0 bytes before | 30 bytes | ignored | exited 70 | 70 | 30 | 30 |
+| option1 | file trunc, 0 bytes before | 30 bytes | blocked | exited 70 | 70 | 30 | 30 |
+| option1 | file trunc, 0 bytes before | 31 bytes | default | exited 70 | 70 | 31 | 31 |
+| option1 | file trunc, 0 bytes before | 31 bytes | ignored | exited 70 | 70 | 31 | 31 |
+| option1 | file trunc, 0 bytes before | 31 bytes | blocked | exited 70 | 70 | 31 | 31 |
+| option1 | file append, 20 bytes before | 20 bytes | default | exited 70 | 70 | 20 | 0 |
+| option1 | file append, 20 bytes before | 20 bytes | ignored | exited 70 | 70 | 20 | 0 |
+| option1 | file append, 20 bytes before | 20 bytes | blocked | exited 70 | 70 | 20 | 0 |
+| option1 | file append, 20 bytes before | 25 bytes | default | exited 70 | 70 | 25 | 5 |
+| option1 | file append, 20 bytes before | 25 bytes | ignored | exited 70 | 70 | 25 | 5 |
+| option1 | file append, 20 bytes before | 25 bytes | blocked | exited 70 | 70 | 25 | 5 |
+| option1 | file append, 40 bytes before | 20 bytes | default | exited 70 | 70 | 40 | 0 |
+| option1 | file append, 40 bytes before | 20 bytes | ignored | exited 70 | 70 | 40 | 0 |
+| option1 | file append, 40 bytes before | 20 bytes | blocked | exited 70 | 70 | 40 | 0 |
+| option1 | file offset0, 100 bytes before | 20 bytes | default | exited 70 | 70 | 100 | 20 |
+| option1 | file offset0, 100 bytes before | 20 bytes | ignored | exited 70 | 70 | 100 | 20 |
+| option1 | file offset0, 100 bytes before | 20 bytes | blocked | exited 70 | 70 | 100 | 20 |
+| option1 | devnull | none | default | exited 70 | 70 | - | 0 |
+| option1 | devnull | none | ignored | exited 70 | 70 | - | 0 |
+| option1 | devnull | none | blocked | exited 70 | 70 | - | 0 |
+| option1 | devnull | 0 bytes | default | exited 70 | 70 | - | 0 |
+| option1 | devnull | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| option1 | devnull | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| option1 | devfull | none | default | exited 70 | 70 | - | 0 |
+| option1 | devfull | none | ignored | exited 70 | 70 | - | 0 |
+| option1 | devfull | none | blocked | exited 70 | 70 | - | 0 |
+| option1 | devfull | 0 bytes | default | exited 70 | 70 | - | 0 |
+| option1 | devfull | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| option1 | devfull | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| option1 | pipe | none | default | exited 70 | 70 | - | 31 |
+| option1 | pipe | none | ignored | exited 70 | 70 | - | 31 |
+| option1 | pipe | none | blocked | exited 70 | 70 | - | 31 |
+| option1 | pipe | 0 bytes | default | exited 70 | 70 | - | 31 |
+| option1 | pipe | 0 bytes | ignored | exited 70 | 70 | - | 31 |
+| option1 | pipe | 0 bytes | blocked | exited 70 | 70 | - | 31 |
+| option1 | pty | none | default | exited 70 | 70 | - | 32 |
+| option1 | pty | none | ignored | exited 70 | 70 | - | 32 |
+| option1 | pty | none | blocked | exited 70 | 70 | - | 32 |
+| option1 | pty | 0 bytes | default | exited 70 | 70 | - | 32 |
+| option1 | pty | 0 bytes | ignored | exited 70 | 70 | - | 32 |
+| option1 | pty | 0 bytes | blocked | exited 70 | 70 | - | 32 |
+| option1 | closed | none | default | exited 70 | 70 | - | 0 |
+| option1 | closed | none | ignored | exited 70 | 70 | - | 0 |
+| option1 | closed | none | blocked | exited 70 | 70 | - | 0 |
+| option1 | closed | 0 bytes | default | exited 70 | 70 | - | 0 |
+| option1 | closed | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| option1 | closed | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| option1 | brokenpipe | none | default | exited 70 | 70 | - | 0 |
+| option1 | brokenpipe | none | ignored | exited 70 | 70 | - | 0 |
+| option1 | brokenpipe | none | blocked | exited 70 | 70 | - | 0 |
+| option1 | brokenpipe | 0 bytes | default | exited 70 | 70 | - | 0 |
+| option1 | brokenpipe | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| option1 | brokenpipe | 0 bytes | blocked | exited 70 | 70 | - | 0 |
+| option1 | brokensocket | none | default | exited 70 | 70 | - | 0 |
+| option1 | brokensocket | none | ignored | exited 70 | 70 | - | 0 |
+| option1 | brokensocket | none | blocked | exited 70 | 70 | - | 0 |
+| option1 | brokensocket | 0 bytes | default | exited 70 | 70 | - | 0 |
+| option1 | brokensocket | 0 bytes | ignored | exited 70 | 70 | - | 0 |
+| option1 | brokensocket | 0 bytes | blocked | exited 70 | 70 | - | 0 |
