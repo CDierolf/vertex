@@ -1,0 +1,261 @@
+# The harness fast path
+
+`orchestration/fastpath.py` gives the coordinator advice, and that is all it does. It reads
+`orchestration/tasks/board.json` and never writes it. It plans which tasks may run at once. It
+keeps claims, rounds of tests and review, and recovery in a SQLite file outside every git
+checkout. It evaluates the merge gate of `.claude/skills/vertex-merge/SKILL.md` over evidence it
+is handed. It launches no model, starts no process, opens no network connection, writes nothing
+to GitHub and merges nothing. The coordinator still chooses, dispatches, verifies and merges as
+`orchestration/PLAYBOOK.md` and the skills say. Where the fast path and those documents differ,
+they are right. Where its store and `board.json` disagree, `board.json` is right.
+
+Python's standard library is all it needs. Issue #100 asked for it; VTX-033 built it; the
+handoff `docs/handoffs/VTX-033-fastpath.md` says what was kept from the first draft, what
+changed, and what was measured.
+
+Each claim below names the test that covers it as `file Class.test_name`. A claim no test covers
+says so.
+
+## Running it
+
+Run it from a checkout of `main`, through `orchestration/capped`, like anything else the
+repository builds:
+
+```sh
+orchestration/capped python3 -I orchestration/fastpath.py validate
+orchestration/capped python3 -I orchestration/fastpath.py plan
+mkdir -p "$HOME/.local/state/vertex-fastpath"
+S="$HOME/.local/state/vertex-fastpath/state.sqlite"
+orchestration/capped python3 -I orchestration/fastpath.py --state "$S" plan
+orchestration/capped python3 -I orchestration/fastpath.py --state "$S" claim \
+  --task VTX-NNN --worker implementer --head FULL_HEAD_SHA --base FULL_BASE_SHA
+orchestration/capped python3 -I orchestration/fastpath.py --state "$S" event \
+  --task VTX-NNN --token "$TOKEN" --head FULL_HEAD_SHA --kind tests_failed --key VTX-NNN:r1:tests
+orchestration/capped python3 -I orchestration/fastpath.py --state "$S" recover --mark
+orchestration/capped python3 -I orchestration/fastpath.py --state "$S" release \
+  --task VTX-NNN --reason "worktree checked, nothing in flight"
+orchestration/capped python3 -I orchestration/fastpath.py --state "$S" status
+orchestration/capped python3 -I orchestration/fastpath.py gate --evidence evidence.json
+```
+
+- The program prints JSON. It exits 0 on success. It exits 2 when an action is refused or the
+  gate's advice is BLOCKED, and it then prints one line, `fastpath: refused: ...`, with no
+  traceback (`test_cli Command.test_refusals_print_one_line_and_no_traceback`,
+  `Command.test_gate_command`).
+- No action writes `board.json` (`test_cli Command.test_the_live_board_is_never_written`,
+  `test_board TheRealBoard.test_live_board_validates_and_is_not_written`).
+- `--state` must lie outside this repository and outside every directory that has a `.git`, and
+  its directory must already exist (`test_cli StatePath.test_outside_every_checkout`).
+- A new store is readable by its owner alone, and the umask is restored afterwards (`test_cli
+  Command.test_a_new_store_is_its_owners_alone_and_the_umask_comes_back`). Keep the claim
+  token private: anyone holding it can record events for that claim.
+- The module imports only standard modules that cannot start a process or open a socket. Its
+  source names no call that runs code, writes a file or connects anywhere, except one
+  `sqlite3.connect`, and it uses `os` for `umask` alone (`test_cli NoSideEffects`, three
+  tests). This is a static check of names, not a sandbox. A call spelled some other way would
+  pass it, and only a reviewer reading the file would catch that.
+- Run as a program with `python3 -I`, it validates the live board (`test_cli
+  AsAProgram.test_python_runs_it_on_the_live_board`).
+
+## The board
+
+`validate` refuses every board that `orchestration/check_board.py` refuses. Today's board
+passes both. A corpus of 80 hand-written cases, each with the verdict of both programs written
+down before the code, shows this, along with 120 seeded random edits of the real board
+(`test_board AgreementWithCheckBoard`, four tests). The live board and a frozen copy taken at
+`b8ce4aa` (SHA-256 `91aeeaa1...1ecc`) both pass, and the frozen copy has 33 tasks and a longest
+chain of 21 (`test_board TheRealBoard`). The tasks it returns are the board's own objects,
+unchanged (`TheRealBoard.test_returned_tasks_are_the_boards_own_and_unchanged`). Every
+refusal is a `ValueError` whose message names the task (`Limits.test_messages_name_the_task`).
+
+It refuses more than `check_board.py` does. These 36 cases are exactly the ones in which they
+differ, and the test asserts that set (`AgreementWithCheckBoard.
+test_beyond_is_exactly_what_only_the_fast_path_refuses`):
+
+| Refused only by the fast path | Why |
+|---|---|
+| a key twice in one object | JSON keeps the last value silently; the fast path will not choose between two |
+| `schema_version` missing, `2`, `true` or `1.0` | the fast path knows schema 1 and nothing else |
+| `tasks` an empty object or an empty string | check_board.py iterates them as nothing; the fast path wants a list |
+| an id that is a number, empty or null | paths, briefs and the store key on text ids |
+| `depends_on` an empty string, an object keyed by an id, or a string whose letters are ids | check_board.py iterates any of these; the fast path wants a list of ids |
+| `allowed_paths` missing, empty or a string | a task with no declared paths cannot be checked for overlap |
+| an allowed path that is a number, empty, absolute, `/`, climbs with `..` anywhere, holds `.`, an empty segment, two trailing slashes, a backslash, a control character or a lone surrogate | overlap is decided by comparing segments; each of these makes the comparison mean something other than it says |
+| primary null, primary a number, reviewer empty | a brief names both |
+| a finished task with no title, a title that is a number, a finished task whose title has a lone surrogate | check_board.py reads titles only of tasks it prints; the fast path reads every title |
+| a chain of 257 tasks; a chain of 1100 listed root first | the fast path refuses chains longer than 256 (`Limits.test_chain_limit_at_below_and_above`); check_board.py fails with RecursionError only for long chains listed deepest first |
+
+No case is refused by `check_board.py` and accepted by the fast path. Both the corpus and the
+random edits check that. JSON nested 100000 deep is refused with a `ValueError`
+(`Limits.test_deep_json_is_refused_with_a_value_error`).
+
+The agreement holds under a UTF-8 locale. `check_board.py` fails when it prints a lone surrogate
+in a candidate's id or title, and it does so through the encoding of standard output. Not
+covered: other locales.
+
+## Planning
+
+`plan` is advice. It says which tasks may start now and why each other one may not.
+
+- Only tasks `board.json` marks `ready` are planned, and never one with a `blocker` or with a
+  dependency that is not done (`test_plan WhatIsNeverPlanned`, two tests).
+- Tasks in `in_progress`, `independent_review`, `validation` and `awaiting_approval` hold a lane
+  and their paths. `blocked`, `backlog`, `spec_required` and `done` hold neither (`test_plan
+  Lanes.test_open_tasks_hold_lanes_and_paths`, `Lanes.test_three_open_tasks_leave_no_lane`).
+- At most three lanes are in use, and fewer with `--slots` 1 or 2. Any other value is refused
+  (`Lanes.test_fewer_slots`).
+- Ready tasks are taken in id order, whatever the order of the board. Each one is planned when
+  a lane is free and its paths overlap nothing that holds a lane or was planned before it
+  (`Lanes.test_three_at_most_in_id_order_whatever_the_board_order`). This is greedy. It does
+  not search for the largest set of tasks that could run together.
+- Two paths overlap when one is the other or lies under it, compared by whole segments and
+  case-sensitively: `docs/rfcs/` overlaps `docs/rfcs/0001.md` and not `docs/rfcs-old/`
+  (`test_plan Overlap.test_by_whole_segments`).
+- Tasks whose dependencies are done but which `board.json` marks `backlog` or `spec_required`
+  are listed as `awaiting_authorization`. Making them ready is the coordinator's decision.
+- On the board at `b8ce4aa` nothing is ready and VTX-026 holds one lane (`test_plan
+  TheBoardAtTheBase`). If VTX-012, VTX-031 and VTX-033 were made ready, VTX-031 and VTX-033
+  would be planned and VTX-012 queued: it comes first in id order, and its
+  `docs/specification/` overlaps VTX-026's `docs/specification/language-v0.1.md`
+  (`TheBoardAtTheBase.test_if_the_three_candidates_were_ready`). VTX-012 and VTX-031 also
+  share `docs/rfcs/` (`TheBoardAtTheBase.test_vtx012_and_vtx031_share_docs_rfcs`).
+- The invariants hold on the live board and on the live board with every candidate made
+  ready (`test_plan AnyBoard`).
+
+With `--state`, the store's claims are read too, and `board.json` wins (`test_plan
+TheStoreAndTheBoard`, nine tests):
+
+| The store says | board.json says | Effect |
+|---|---|---|
+| an active claim | ready | the claim holds a lane and its paths |
+| an active claim | an open status | the task holds its lane once, by the board |
+| any claim | done | the claim holds nothing; no disagreement |
+| an active claim | backlog, spec_required, blocked, or no such task | the claim holds nothing; disagreement: "board.json is right: the claim holds no lane and no path" |
+| blocked | ready | queued with "the store records two failed rounds: escalate"; disagreement: "board.json is right about the status; the store advises escalation" |
+| blocked | anything but blocked or done | the same disagreement (not covered for statuses other than ready) |
+| released | anything | nothing |
+
+## The store
+
+The store is one SQLite file. Each change happens in one `BEGIN IMMEDIATE` transaction.
+
+- A task may be claimed only when `plan` would let it start now: it is ready, unblocked, not
+  already claimed, a lane is free, and its paths overlap nothing that holds a lane. The claim
+  returns a random token (`test_store Claims`, six tests). Once `board.json` marks a claimed
+  task done, the claim stops holding its lane (`Claims.test_three_lanes_then_none_then_one_when_the_board_says_done`).
+- Processes racing for the same file see each other's claims whole. Twelve rounds of two
+  processes claiming one task give exactly one winner each. Four rounds of four processes
+  claiming four tasks on an empty file give exactly three claims each (`test_store Race`).
+- Events are append-only. Triggers refuse UPDATE and DELETE on the events table. The schema is
+  version 1. A file with other tables, a later version, or not SQLite at all is refused and
+  left as it is (`test_store Schema`). The triggers guard against accidents, not against the
+  file's owner.
+- A restart loses nothing (`Recovery.test_restart_keeps_everything`).
+- `status` reports claims, disagreements, counts by state and by event, failed rounds per task,
+  and counts from the board. It lists what it cannot measure under `not_available` (`test_store
+  Stats.test_rounds_per_task`, `test_cli Command.test_a_whole_round_through_the_command`).
+- Not covered: two processes waiting on the lock for more than 10 seconds. The second is then
+  refused with SQLite's "database is locked". Not covered either: a store on a network file
+  system, where SQLite's locking cannot be trusted.
+
+## Rounds
+
+Every event names the claim's token, its current full head SHA and an idempotency key.
+
+| Event | Accepted in | State after |
+|---|---|---|
+| `tests_started` | leased | testing |
+| `tests_failed` | leased, testing | rework (blocked at the second failed round) |
+| `tests_passed` | leased, testing | review |
+| `review_changes_requested` | review | rework (blocked at the second failed round) |
+| `review_approved_reported` | review | verification; this records a report and approves nothing |
+| `new_revision` with `--next-head` | any working state | testing, at the new head |
+| `reconcile_required` | any working state | needs_reconcile |
+| `renew` | any working state | unchanged |
+
+- Two failed rounds, of tests or of review in any mix, end the claim in `blocked`. Blocked
+  accepts nothing, cannot be released, and the task cannot be claimed again (`test_store
+  Rounds`, seven tests). Nothing in the program lifts a blocked claim. The coordinator
+  escalates, as the plan says.
+- An event at an old head is refused as stale, so a new revision voids the report of
+  approval made at the old one (`Rounds.test_approval_reported_is_not_a_merge_and_a_new_head_voids_it`).
+- The same key with the same event returns the state recorded the first time and records
+  nothing new. A key reused for a different event is refused. Keys starting with `claim:`,
+  `release:` or `recovery:` are reserved (`test_store Idempotency`).
+
+## Recovery
+
+- Each accepted event renews the lease, which lasts 600 seconds by default and at most 86400
+  (`Recovery.test_a_lease_is_renewed_by_every_event`, `Claims.test_arguments`).
+- Once a lease runs out, the worker's events are refused. `recover --mark` parks each working
+  claim whose lease has run out as `needs_reconcile`, and it keeps its lane and paths. Nothing
+  takes such a claim over (`Recovery.test_expired_claims_are_parked_and_never_taken_over`,
+  `test_plan TheStoreAndTheBoard.test_a_parked_claim_still_holds`).
+- `release` ends a claim only from `needs_reconcile`, after the coordinator has looked at the
+  worktree and at GitHub. The task can then be claimed again, under a new token, with its
+  failed rounds kept, and the old token is refused (`Recovery.
+  test_release_then_a_new_claim_and_the_stale_worker_is_refused`, `Recovery.test_parking_by_hand`).
+- Leases follow the wall clock. Not covered: a clock that jumps.
+
+## The merge gate
+
+`gate --evidence FILE` checks the eight lines of the vertex-merge gate against a JSON file the
+caller writes. It prints `CANDIDATE_ONLY` (exit 0) or `BLOCKED` (exit 2), with each issue
+numbered by its line. That is advice about the evidence given. vertex-merge still checks every
+line against GitHub, and this program reads nothing from GitHub (`test_gate TheGate`, nine
+tests; `test_cli Command.test_gate_command`).
+
+```json
+{"head_sha": "<40 hex>", "changed_files": ["orchestration/fastpath.py"],
+ "review": {"agent": "vertex-reviewer", "verdict": "APPROVED", "sha": "<40 hex>", "posted": true,
+            "wrote_any_of_change": false, "continued_from_author_context": false},
+ "after_review": {"changed_files": ["orchestration/tasks/board.json"],
+                  "confirmed_by_same_reviewer_for": "<head>", "confirmation_posted": true},
+ "checks": {"sha": "<head>", "jobs": [{"name": "checks", "bucket": "pass"}]},
+ "findings": {"open_p0_p1": 0, "open_blocking_p2": 0, "without_disposition": 0},
+ "decisions": {"owner_reserved": false, "rfc_or_adr": true, "guardian_report": true,
+               "owner_approved_this_change": false},
+ "base": {"merges_into_main_without_conflict": true, "ci_ran_on_that_combination": true},
+ "code": {"is_code": true, "expected_results_written_first": true,
+          "mutation_survivors_argued": true, "second_computation": false,
+          "no_second_computation_reason": "..."}}
+```
+
+| Line | Holds when |
+|---|---|
+| 1 | the agent is `vertex-reviewer`, the verdict is APPROVED or APPROVED WITH NONBLOCKING SUGGESTIONS, and it is posted |
+| 2 | the reviewer wrote none of the change and was not continued from an author's context |
+| 3 | the verdict's SHA is the head; or later commits change only `board.json` and `docs/handoffs/`, and the same reviewer confirmed the head in a posted comment (`after_review`, needed only then) |
+| 4 | `checks.sha` is the head and every job, each with its own name, is in bucket `pass`; a skipped job does not pass |
+| 5 | all three counts are the integer 0 |
+| 6 | a change under `docs/specification/`, `docs/decisions/` or `docs/architecture/` has its RFC or ADR and a guardian's report; a change the caller marks owner-reserved, or one touching `GOVERNANCE.md`, `AGENTS.md`, `CODE_REVIEW.md`, `PILLARS.md`, `LICENSE`, `CLAUDE.md`, the vertex-merge or vertex-review skill or the vertex-reviewer agent, has the owner's approval of exactly this change |
+| 7 | the branch merges into today's `main` without conflict and CI ran on that combination |
+| 8 | for code, the handoff says which expected results came first, argues its mutation survivors, and has a second computation or the reason there is none; a change counts as code if any file lies outside `docs/`, is not Markdown, and is neither `LICENSE` nor `board.json`, whatever `is_code` says |
+
+Evidence that is not an object, or that has no list of changed files, gets line 0. A head that
+is not a full SHA gets line 3. A field that a line needs blocks that line if it is missing or
+of the wrong type (`TheGate.test_each_line`, `TheGate.test_whole_sections_missing`,
+`TheGate.test_malformed_evidence_is_blocked`).
+
+## Limits
+
+- Paths are compared as written. This makes them a lexical lock and not a sandbox: a symlink
+  or a different spelling of the same file escapes it. Not covered: symlinks.
+- The program trusts its own source and the board it reads. Run it from `main`, never from an
+  unreviewed branch.
+- Head and base SHAs are not compared with the board's `base_sha`, which the board records
+  abbreviated.
+- It records no tokens, no time a task spent waiting for an agent, and nothing from GitHub.
+  `status` says so under `not_available`.
+
+## Its tests
+
+```sh
+TMPDIR=<a scratch directory> VERTEX_SECONDS=300 orchestration/capped \
+  python3 -I -B -m unittest discover -s orchestration/tests
+```
+
+`orchestration/tests/board-b8ce4aa.json` is the board at `b8ce4aa`, frozen so that the
+hand-written plans keep their meaning as the live board moves. The tests compare their
+behaviour with `check_board.py`'s by running a copy of it beside each case's board. Every
+SQLite file and temporary directory goes under `TMPDIR`.
