@@ -11,7 +11,7 @@ d4412363fdfc0df0112a9c666cb5361bb7eb2c74b9df82b15a4c4693749e06c1  trap-pipe-xfsz
 7d04c5f491b8ac2af8b149d7994af14694a754f8bb770771350746a17983187b  vertex
 ```
 
-## The stand-ins (`make-standins.py`, then `cmp -l`, offsets 1-based, values octal)
+## The stand-ins (`make-standins.py`, whose file offsets count from 0; then `cmp -l`, whose offsets count from 1 and whose values are octal)
 ```text
 signal set at file offset 547 (0x223): 0010000000000000
 trap-pipe-xfsz: set 0010000100000000; bytes changed at file offsets 550 (0x226)
@@ -38,10 +38,12 @@ cmp trap-all:
 Each cell is the status a shell would report (128 plus the signal for a process a signal ended) and the bytes of the message that reached standard error. `real` is the output of `vertex build`; `option1`, `option4` and `option3` are the stand-ins. The state each run starts in, shown by `grep` started the same way:
 
 ```text
-default: /proc/self/status:SigBlk:
-ignored: /proc/self/status:SigBlk:
-blocked: /proc/self/status:SigBlk:
+default: SigBlk 0000000000000000, SigIgn 0000000000000000, Max file size 0 (soft) unlimited (hard) bytes
+ignored: SigBlk 0000000000000000, SigIgn 0000000001000000, Max file size 0 (soft) unlimited (hard) bytes
+blocked: SigBlk 0000000001000000, SigIgn 0000000000000000, Max file size 0 (soft) unlimited (hard) bytes
 ```
+
+SIGXFSZ is signal 25, bit 24 of each mask: `0000000001000000`. The probe sets a limit of 0 bytes the way the limited cases set theirs, so its last field shows that a limit set this way is in force in the program.
 
 | standard error | limit | SIGXFSZ in the parent | real | option1 | option4 | option3 | differs |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -352,36 +354,41 @@ From `matrix.py`'s rows (the full table, with options 4 and 3, is `out/matrix.ts
 | option1 | brokensocket | 0 bytes | ignored | exited 70 | 70 | - | 0 |
 | option1 | brokensocket | 0 bytes | blocked | exited 70 | 70 | - | 0 |
 
-## R7: the texts applied to a copy of the specification (`apply-texts.py`)
+## R7: the texts applied to a copy of the specification (`apply-texts.py`), with the texts of the revision after the review of pull request #110
 ```text
 == y1
 in the record verbatim: True: 1. blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, ignoring the 
 in the record verbatim: True: It is 70 as well when a limit on the size of the files a process may w
 in the record verbatim: True: A signal the trap does not block can still end the process, and the st
+in the record verbatim: True: Such a signal can come from another process, from the terminal or from
+in the record verbatim: True: A filter on system calls can end the process too (Y1).
 1 occurrence(s) of: 1. blocks SIGPIPE with `rt_sigprocmask`, ignoring the result;
 1 occurrence(s) of: The status is 70 whether standard error is open, closed, or a pipe who
 1 occurrence(s) of: The guarantee holds once the `write` returns: the write is blocking, s
 1 occurrence(s) of: the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012.
 1 occurrence(s) of: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-0
 diff exit 1 (1 means differences)
-8
+10
 == option2
 in the record verbatim: True: The status is 70 whether standard error is open, closed, or a pipe who
 in the record verbatim: True: Under a limit on the size of the files a process may write (`RLIMIT_FS
 in the record verbatim: True: This is the rule of section 5.2 for a trap, except for what section 5.
+in the record verbatim: True: A signal the trap does not block can still end the process, and the st
+in the record verbatim: True: Such a signal can come from another process, from the terminal or from
+in the record verbatim: True: A filter on system calls can end the process too (Y1).
 1 occurrence(s) of: The status is 70 whether standard error is open, closed, or a pipe who
 1 occurrence(s) of: The guarantee holds once the `write` returns: the write is blocking, s
 1 occurrence(s) of: This is the rule of section 5.2 for a trap.
 1 occurrence(s) of: the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012.
 1 occurrence(s) of: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-0
 diff exit 1 (1 means differences)
-10
+12
 ```
 
 Y1's diff (`diff -u` of the specification at the revision above and the copy):
 ```text
 --- docs/specification/language-v0.1.md	2026-12-18 17:33:34.366606785 -0600
-+++ spec-y1.md	2026-12-18 17:52:51.459267388 -0600
++++ spec-y1.md	2026-12-18 18:14:46.923171455 -0600
 @@ -1,8 +1,8 @@
  # Vertex language v0.1 — bootstrap specification
  
@@ -393,7 +400,7 @@ Y1's diff (`diff -u` of the specification at the revision above and the copy):
  
  This document and `grammar.ebnf` are normative.
  Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
-@@ -251,13 +251,15 @@
+@@ -251,13 +251,17 @@
  
  A trap does three things and nothing else (T1):
  
@@ -406,8 +413,34 @@ Y1's diff (`diff -u` of the specification at the revision above and the copy):
  The status is 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears.
 +It is 70 as well when a limit on the size of the files a process may write (`RLIMIT_FSIZE`, which `ulimit -f` sets) stops the write to standard error short of the whole message: the part before the limit appears, and nothing when the write would start at or past the limit (Y1).
  The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would.
-+A signal the trap does not block can still end the process, and the status is then not specified: one that another process sends, or one that the write raises because a process asked the system to signal the program when what it writes to changes (as `O_ASYNC` with `F_SETOWN` does); and so can a filter on system calls (Y1).
++A signal the trap does not block can still end the process, and the status is then not specified.
++Such a signal can come from another process, from the terminal or from the kernel, for example SIGKILL from the out-of-memory killer, SIGXCPU at a limit on processor time, or a timer set before the program started; or the write can raise it because a process asked the system to signal the program when what it writes to changes, as `O_ASYNC` with `F_SETOWN` does.
++A filter on system calls can end the process too (Y1).
  
  The messages are `vertex: trap: division by zero` and `vertex: trap: integer overflow in division`, each followed by a newline (T2).
  They carry no source location in v0.1.
+```
+
+## R8: standard error the master of the program's own controlling terminal (`class.py ptmx`, by `run-review.sh`)
+
+ISIG on, INTR set to `v`, the message's first byte, 50 runs each. The case was found by the reviewer agent of pull request #110; this run is the record's own.
+```text
+real|master of its controlling terminal, ISIG, VINTR v|exited 70: 50 of 50
+option1|master of its controlling terminal, ISIG, VINTR v|exited 70: 50 of 50
+option3|master of its controlling terminal, ISIG, VINTR v|exited 70: 50 of 50
+shell-writes-v-then-sleeps|master of its controlling terminal, ISIG, VINTR v|killed by SIGINT (130 from a shell): 50 of 50
+```
+
+## R9: an interval timer set before `execve` (`class.py timer`, by `run-review.sh`)
+```text
+real|inherited interval timer|ITIMER_REAL of 0.5 s set before execve, pipe full (65536 bytes); within 2 s: killed by SIGALRM (142 from a shell)
+option1|inherited interval timer|ITIMER_REAL of 0.5 s set before execve, pipe full (65536 bytes); within 2 s: killed by SIGALRM (142 from a shell)
+option3|inherited interval timer|ITIMER_REAL of 0.5 s set before execve, pipe full (65536 bytes); within 2 s: still there, state S, in system call 1; pipe drained: exited 70
+```
+
+## R10: CPython at start-up, and its uncaught error under a limit on file size (`run-review.sh`)
+```text
+CPython at start-up: SigBlk: 0000000000000000 SigIgn: 0000000001001000
+python3 -c '1/0' 2>e, limit none: status 1 ; e is 126 bytes
+python3 -c '1/0' 2>e, limit 0: status 120 ; e is 0 bytes
 ```

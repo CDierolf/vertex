@@ -1,9 +1,9 @@
 # ADR-0014 — A trap whose write raises a signal: SIGXFSZ under a limit on file size, and the rest of the class
 Status: Proposed. One answer, Y1, put forward by the first row of `.claude/skills/vertex-rfc/SKILL.md`. It is not accepted, nothing is implemented, and no conformance fixture relies on it. Only an accepted record binds.
 
-Date: 2026-12-18 (proposed).
+Date: 2026-12-18 (proposed in pull request #110 at `549ef7a`, put forward with the board's commit as `c7a23d9`; revised the same day after the reviewer agent's report on `c7a23d9`, "Review").
 Authors: Claude (Claude Code; implementer agent; task VTX-028)
-Reviewers: none at this revision. The reviews it gets are same-vendor agent reviews, not independent ones.
+Reviewers: at `c7a23d9`, on pull request #110, a Claude reviewer agent approved merging as Proposed with nonblocking suggestions, F1 to F5, and agreed that the accepted text does not decide the case. That is a same-vendor agent review, not an independent one. No reviewer has reported on this revision, and no specification guardian has reported yet.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.
 - Y1 changes the text of section 5.2 and ADR-0005 T1: what a trap does and the status it promises. It is the first row: a specification guardian's report of exactly what changes for a user, a reviewer agent's approval of the record, and a report to the owner, who may overrule it ("Which row accepts it").
 - Which record that acceptance needs is not settled here. `GOVERNANCE.md` says a foundational change "now needs an RFC", and the skill's first row names "RFC under `docs/`". The board's entry for VTX-028 names this record, ADR-0014, as the one that proposes the answer. For ADR-0012 the owner answered that an ADR with the first row's procedure was enough, and that "another record does not inherit the answer" (ADR-0012, "Decision authority"). The coordinator decides, or asks the owner, before the acceptance; nothing in this record depends on which.
@@ -31,7 +31,7 @@ The implementer agent of VTX-025 found it while writing ADR-0011, and the coordi
   | `trap-all` | 3 | every signal, `ff ff ff ff ff ff ff ff` | eight, R+217 to R+224 |
 
 - **The host.** Linux 7.0.0-48-generic, x86-64, an ordinary user (uid 1000). dash 0.5.12-12ubuntu3, bash 5.3.9, Python 3.14.4, strace 6.19, util-linux 2.41.3, Linux man-pages 6.17. Files on btrfs, and again on tmpfs.
-- **The runs.** Every run went through `orchestration/capped`, whose processes have SIGXFSZ neither ignored nor blocked and no limit on file size. The drivers set each case up in the child before it becomes the program: Python ignores SIGPIPE and SIGXFSZ in itself, and an ignored disposition survives `execve`, so each child sets both back to the default first, and a `grep` of `/proc/self/status` started the same way shows the state each case starts in. The scripts are `docs/handoffs/evidence/VTX-028-*`, and `docs/handoffs/evidence/VTX-028-observations.md` holds their outputs condensed. The full outputs, the binaries and their SHA-256 are in `vertex-evidence/VTX-028/` beside the repository on the owner's machine, with `RESULTS.md` naming each command (R1 to R7 below) and the runs discarded and why.
+- **The runs.** Every run went through `orchestration/capped`, whose processes have SIGXFSZ neither ignored nor blocked and no limit on file size. The drivers set each case up in the child before it becomes the program: Python ignores SIGPIPE and SIGXFSZ in itself, and an ignored disposition survives `execve`, so each child sets both back to the default first, and a `grep` of `/proc/self/status` started the same way shows the state each case starts in. The scripts are `docs/handoffs/evidence/VTX-028-*`, and `docs/handoffs/evidence/VTX-028-observations.md` holds their outputs condensed. The full outputs, the binaries and their SHA-256 are in `vertex-evidence/VTX-028/` beside the repository on the owner's machine, with `RESULTS.md` naming each command (R1 to R10 below) and the runs discarded and why. R8 to R10 were added after the review of pull request #110.
 
 ### What a trap does today
 Section 5.2 and ADR-0005 T1, and the routine `compiler/codegen/x86_64/generate/runtime.rs` generates, whose bytes `golden.rs` fixes:
@@ -84,15 +84,16 @@ option 1 stand-in:
 
 **R5, core dumps.** signal(7) gives SIGXFSZ the default action "Core". With core dumps allowed (`RLIMIT_CORE` raised to its hard limit, `core_pattern` `core` on this host), the real output ended by SIGXFSZ reported a core dump and left `core.<pid>` in its working directory: 20 bytes under a 20-byte limit, an empty file under a limit of 0. The option 1 stand-in exited 70 and left no file. ADR-0005 rejected the hardware fault (its alternative A) in part because it "writes a core file where core dumps are enabled". On a host whose `core_pattern` pipes to a program, core(5) says `RLIMIT_CORE` is not enforced, so such a program would be given the dump; this was not run.
 
-### The whole class: every signal a write to descriptor 2 raises in the writing process
-Section 5.2 names SIGPIPE, and this task found SIGXFSZ. What follows lists what this host's manual pages (R6) and the runs (R1, R3, R4) establish for the trap's one `write` on Linux. "Knowledge" marks what was neither read nor run here.
+### The whole class: the signals a write to descriptor 2 raises in the writing process
+Section 5.2 names SIGPIPE, and this task found SIGXFSZ. What follows lists what this host's manual pages (R6) and the runs (R1, R3, R4, R8) establish for the trap's one `write` on Linux. "Knowledge" marks what was neither read nor run here. It is the class as far as those establish it: the reviewer agent of pull request #110 found the fifth row, which the first revision lacked, and the table claims no more than its rows.
 
 | Signal, default action | How the trap's write raises it | Where it is established | Today | Option 1 | Option 4 | Option 3 |
 | --- | --- | --- | --- | --- | --- | --- |
 | SIGPIPE (13), end | a pipe, FIFO or stream socket with no reader | write(2), pipe(7), socket(7); run with a pipe and a socket pair (R1) | blocked: `EPIPE`, 70, no message | the same | the same | the same |
 | SIGXFSZ (25), end with core | a regular file, the write starting at or past `RLIMIT_FSIZE` | getrlimit(2), write(2); run (R1, R3) | ends the process, 153, no message, a core file where allowed | `EFBIG`, 70, no message | as option 1 | as option 1 |
 | SIGTTOU (22), stop | the controlling terminal, written from a background process group with TOSTOP set, SIGTTOU neither ignored nor blocked | termios(3), credentials(7); run (R4) | stops; once in the foreground and continued, the write completes and the status is 70 | as today | no stop: the message is written and the status is 70 | as option 4 |
-| any signal, SIGKILL and SIGSTOP included | a process has made the program the recipient of a signal when what the write reaches changes: `O_ASYNC` with `F_SETOWN`, and `F_SETSIG` for a signal other than SIGIO, on the read end of a pipe (run, R4) or on a socket (socket(7)); `F_NOTIFY` on the directory of the file (F_NOTIFY(2const), not run); `O_ASYNC` on an inotify descriptor (knowledge) | F_SETOWN(2const), F_SETSIG(2const): "Any other value (including SIGIO) is the signal to send instead" | the signal's default action, after the message is written: SIGIO 157, SIGUSR1 138, SIGKILL 137; SIGSTOP stops, and the status is 70 after SIGCONT (R4); a signal whose default is to be ignored does nothing (signal(7), not run) | as today | as today | SIGIO and SIGUSR1: 70 (R4); SIGKILL still ends it and SIGSTOP still stops it, which no mask can change |
+| any signal, SIGKILL and SIGSTOP included | a process has made the program the recipient of a signal when what the write reaches changes: `O_ASYNC` with `F_SETOWN`, and `F_SETSIG` for a signal other than SIGIO, on the read end of a pipe (run, R4) or on a socket (socket(7)); `F_NOTIFY` on the directory of the file, set before the program starts (knowledge: F_NOTIFY(2const) says only that "the process" is signalled; not run); `O_ASYNC` on an inotify descriptor (knowledge) | F_SETOWN(2const), F_SETSIG(2const): "Any other value (including SIGIO) is the signal to send instead" | the signal's default action, after the message is written: SIGIO 157, SIGUSR1 138, SIGKILL 137; SIGSTOP stops, and the status is 70 after SIGCONT (R4); a signal whose default is to be ignored does nothing (signal(7), not run) | as today | as today | SIGIO and SIGUSR1: 70 (R4); SIGKILL still ends it and SIGSTOP still stops it, which no mask can change |
+| SIGINT, SIGQUIT or SIGTSTP (2, 3, 20; end, end with core, stop) | standard error is the master side of a pseudo-terminal whose other side is the program's controlling terminal, with ISIG set, and the message holds that terminal's INTR, QUIT or SUSP character: the write is input to the terminal, whose line discipline signals its foreground process group, the program's | termios(3), ISIG: "When any of the characters INTR, QUIT, SUSP, or DSUSP are received, generate the corresponding signal"; found by the reviewer agent of pull request #110: the real output and stand-ins 1 and 3 exited 70 in all of its 150 runs, and a shell script that sleeps after its write was killed by SIGINT 5 of 5 times. Run here with INTR set to `v`, the message's first byte (R8, `out/manpages-review.txt` for the page) | 70 in 50 of 50 runs (R8): the program had exited before the signal came, and `sh -c 'printf v >&2; sleep 1'`, which stays, was killed by SIGINT 50 of 50 times. That it always exits first is not established; that the line discipline acts after the write returns is knowledge | as today, 70 in 50 of 50 (R8) | as today (not run) | blocked: 70 in 50 of 50 for INTR (R8) |
 
 A write that fails without a signal gives 70 today, with nothing or part of the message written:
 - run: `EBADF` (closed), `ENOSPC` (`/dev/full`), a short write at the limit;
@@ -106,7 +107,21 @@ That SIGXFSZ comes only from `RLIMIT_FSIZE`, and not from a filesystem's own lar
 It is said once, here, and in Y1's text:
 - **A write that never returns.** On a full pipe whose reader has stalled, on a terminal stopped by flow control, or on a file system that does not answer, the trap waits. Section 5.2 already says so ("a trap waits as long as any write to standard error would").
 - **A filter on system calls.** A seccomp filter can refuse a call with an error, which the routine ignores. It can also end the process or send it SIGSYS (seccomp(2), `SECCOMP_RET_TRAP` and `SECCOMP_RET_KILL_*`; not run).
-- **A signal sent by another process**, through `kill`, a terminal's keys, a tracer, or the kernel's out-of-memory killer (knowledge, not run). Here too: a signal that the write itself raises only because a process asked the system to signal the program when what it writes to changes, the fourth row above. Whoever set it up chose the recipient and the signal, as a sender chooses them for `kill`. R4 shows that no mask can keep SIGKILL or SIGSTOP out by that route.
+- **A signal sent by another process, by the terminal or by the kernel.** For example:
+  - another process, through `kill` or as a tracer;
+  - the terminal, for its keys (an interrupt typed there), for a hangup, or for input the write itself gives it (the fifth row above);
+  - the kernel, at a limit on processor time (SIGXCPU; getrlimit(2), not run), for a timer set before the program started, which survives `execve` (alarm(2), setitimer(2), extracts in `out/manpages-review.txt`; run for an interval timer, whose SIGALRM ended a trap waiting on a full pipe, R9), or as the out-of-memory killer (knowledge, not run).
+
+  Here too: a signal that the write itself raises only because a process asked the system to signal the program when what it writes to changes, the fourth row above. Whoever set it up chose the recipient and the signal, as a sender chooses them for `kill`. R4 shows that no mask can keep SIGKILL or SIGSTOP out by that route.
+
+### What other runtimes do
+For a signal raised by writing an error report:
+- **CPython ignores SIGPIPE and SIGXFSZ when it starts** (R10: `SigIgn` `0000000001001000`, the bits of 13 and 25), so a write past the limit fails with an error and does not end the process. Its uncaught `1/0` exits 1, and under `ulimit -f 0` with standard error a regular file it exits 120 with nothing written (R10). It is not ended, but its status changes with standard error. That 120 is CPython's status for a failed flush at exit is knowledge.
+- **The Rust runtime ignores SIGPIPE and leaves SIGXFSZ at its default.** In ADR-0011's trace of the `vertex` command, the runtime's only `rt_sigaction` for SIGPIPE or SIGXFSZ sets SIGPIPE to `SIG_IGN`, and rustc 1.100.1 was itself ended by SIGXFSZ, 153 (ADR-0011, "What happens to the executable and the usage" and "What other compilers do"). That is why the `vertex` command ignores SIGXFSZ itself (ADR-0011 X4).
+- **C's start-up leaves both at their defaults** (knowledge), and gcc's cc1 was ended by SIGXFSZ (ADR-0011, "What other compilers do").
+- **Knowledge, not checked:** Go's runtime lets a broken pipe end a program only for writes to descriptors 1 and 2, and fails the write with `EPIPE` on any other. WebAssembly under WASI has no signals, so there a write fails with an error.
+
+So the runtimes looked at either let the signal end the process or ignore it at start-up and turn the failed write into an error. None was seen to keep a fixed status for its error report under the limit. Y1 would, for the trap's one write.
 
 ### What the accepted text decides and what it does not
 Section 5.2, sentence by sentence, against a trap whose write starts at or past a limit on file size with standard error a regular file and SIGXFSZ at its default:
@@ -125,7 +140,8 @@ Three more texts bear on it:
 
 **The text does not decide which sentence governs.**
 - If the third sentence governs (with the second and C13), the text contradicts itself: a routine that does "three things and nothing else" is ended under the limit, so no routine can meet the first and third sentences together. The specification must then change one of them.
-- If the fourth governs, the text is consistent and today's routine conforms. But the guarantee is then narrower than the second sentence and C13 say, and the fourth sentence carries a meaning its own reason does not give.
+- If the fourth governs, section 5.2 is consistent and today's routine conforms. But the guarantee is then narrower than the second sentence and C13 say, and the fourth sentence carries a meaning its own reason does not give.
+- **No reading keeps all of the accepted text consistent.** Under the fourth sentence, section 6.3's "This is the rule of section 5.2 for a trap." is false. C13 gives the compiler a status that "does not depend on whether standard error can be written", and ADR-0011 read that as reaching SIGXFSZ: "Any answer that lets the process be ended there withdraws a guarantee that C13 gives today" (ADR-0011, "What the accepted text says"). Section 5.2's rule would then not be C13's. Under the third sentence, section 5.2 contradicts itself, as above. Either way the accepted text says something false of this case.
 - Nothing in the accepted text ranks the two, and ADR-0005 did not consider the case.
 
 The same holds for the fourth row of the class table. There the write returns and the signal ends the process before step 3. Neither reading excludes that case, and no routine can prevent it for SIGKILL. So every answer below changes the text of section 5.2, and is of the first row.
@@ -137,7 +153,7 @@ The same holds for the fourth row of the class table. There the write returns an
 4. **Weighed by `PILLARS.md`**, in its order: security and correctness, performance, developer experience, reliability and maintainability, independence.
 
 ## Options
-Each option's claim was seen in R1 to R5, on the real output or on its stand-in, except where it says otherwise. "Bytes" are the routine's, at the offsets of `golden.rs`. Every option needs specification text, since the text does not decide (above). Each needs, as well, the sentence on what is outside that Y1 gives ("Specification text", item 3).
+Each option's claim was seen in R1 to R5 and R8 to R10, on the real output or on its stand-in, except where it says otherwise. "Bytes" are the routine's, at the offsets of `golden.rs`. Every option needs specification text, since the text does not decide (above). Each needs, as well, the sentence on what is outside that Y1 gives ("Specification text", item 3).
 
 ### Option 1: block SIGXFSZ together with SIGPIPE, in the one `rt_sigprocmask`
 **Strongest case.**
@@ -161,7 +177,7 @@ Each option's claim was seen in R1 to R5, on the real output or on its stand-in,
 - A SIGXFSZ sent by another process while the trap waits on its write is held until the process exits, and the status is 70 (what a blocked signal does; not run).
 - Nothing else changes.
 
-**What it leaves undecided.** Only what is outside: a signal another process sends or arranges, and a filter on system calls, which Y1's third text states once.
+**What it leaves undecided.** Only what is outside: a signal the trap does not block, from another process, the terminal or the kernel, or arranged by a process; and a filter on system calls. Y1's third text states them once, by example.
 
 **Text.** Y1's, below.
 
@@ -198,11 +214,11 @@ Each option's claim was seen in R1 to R5, on the real output or on its stand-in,
 
 3. T1, as amended: after "in the last two cases no message appears", add "Under a limit on file size, a write that would start at or past the limit may end the process with SIGXFSZ instead (ADR-0014)."
 
-4. Y1's third text, on what is outside.
+4. Y1's third text, on what is outside, directly after the same sentence and before the new paragraph.
 
 ### Option 3: block every signal that can be blocked
 **Strongest case.**
-- It turns into 70 every signal of the fourth row that a mask can hold, besides SIGXFSZ: R4 shows SIGIO and SIGUSR1.
+- It turns into 70 every signal that a mask can hold, besides SIGXFSZ: R4 shows SIGIO and SIGUSR1 by the fourth row, R8 SIGINT by the fifth, and R9 SIGALRM from a timer set before the program started.
 - It needs no list of signals to keep up to date.
 
 **Cost.**
@@ -246,7 +262,7 @@ Each option's claim was seen in R1 to R5, on the real output or on its stand-in,
 
 **Answer: option 1.**
 - The trap blocks SIGXFSZ in the same call that blocks SIGPIPE. Section 5.2 then says that a limit on file size cuts the message short, or leaves it unwritten, and does not change the status.
-- Section 5.2 says once what its guarantee does not cover: a signal that another process sends or arranges, and a filter on system calls.
+- Section 5.2 says once, by example, what its guarantee does not cover: a signal the trap does not block, from another process, the terminal or the kernel, or arranged by a process; and a filter on system calls.
 - SIGTTOU stays unblocked. Its stop is a wait, which section 5.2 already allows, and TOSTOP stays the user's to set.
 
 **Why.** By `PILLARS.md`'s order:
@@ -271,9 +287,11 @@ Each option's claim was seen in R1 to R5, on the real output or on its stand-in,
 
    > It is 70 as well when a limit on the size of the files a process may write (`RLIMIT_FSIZE`, which `ulimit -f` sets) stops the write to standard error short of the whole message: the part before the limit appears, and nothing when the write would start at or past the limit (Y1).
 
-3. Section 5.2. Directly after the sentence "The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would.", a new sentence:
+3. Section 5.2. Directly after the sentence "The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would.", three new sentences, each on a line of its own as the section has them:
 
-   > A signal the trap does not block can still end the process, and the status is then not specified: one that another process sends, or one that the write raises because a process asked the system to signal the program when what it writes to changes (as `O_ASYNC` with `F_SETOWN` does); and so can a filter on system calls (Y1).
+   > A signal the trap does not block can still end the process, and the status is then not specified.
+   > Such a signal can come from another process, from the terminal or from the kernel, for example SIGKILL from the out-of-memory killer, SIGXCPU at a limit on processor time, or a timer set before the program started; or the write can raise it because a process asked the system to signal the program when what it writes to changes, as `O_ASYNC` with `F_SETOWN` does.
+   > A filter on system calls can end the process too (Y1).
 
 The specification's header changes in the same commit:
 - "the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012." becomes "the Claude coordinator for ADR-0009, ADR-0010, ADR-0012 and ADR-0014.";
@@ -281,23 +299,23 @@ The specification's header changes in the same commit:
 
 VTX-034's ADR-0016 changes the same two lines of the header. The acceptances merge one at a time, and the second is written against the first.
 
-**Applied to a scratch copy** of the specification at `576d2f4` (R7, `docs/handoffs/evidence/VTX-028-apply-texts.py`):
+**Applied to a scratch copy** of the specification at `576d2f4`, with the texts of this revision (R7, `docs/handoffs/evidence/VTX-028-apply-texts.py`):
 - each old text and anchor occurs exactly once;
 - each new text is this record's quoted line, verbatim;
-- the diff is eight lines marked `-` or `+`: the two lines of the header and item 1, each replaced, and the two new sentences.
+- the diff is ten lines marked `-` or `+`: the two lines of the header and item 1, each replaced, the new status sentence, and the third text's three sentences.
 
-Option 2's texts were applied the same way, with Y1's third text, and also apply: each old text and anchor once, and ten lines marked `-` or `+`.
+Option 2's texts were applied the same way, with Y1's third text, and also apply: each old text and anchor once, and twelve lines marked `-` or `+`.
 
 **How the texts are placed.**
 - Item 1 keeps "three things and nothing else": blocking two signals in one call is still the first thing.
 - The new status sentence follows the old one and leaves it as it is. It names the limit and not "a regular file", because the operating system decides which files the limit reaches. Only regular files were seen limited (R1).
-- The third text says "the status is then not specified" and does not say what a shell reports. It names `O_ASYNC` with `F_SETOWN` as an example, not as the whole of the route, since `F_NOTIFY` and others reach the same.
+- The third text says "the status is then not specified" and does not say what a shell reports. Its sources and signals are examples, not a list ("for example", "as … does"): it names another process, the terminal and the kernel, three of the kernel's signals, and `O_ASYNC` with `F_SETOWN` as one route among others, since `F_NOTIFY` reaches the same (knowledge). It matches "What stays outside any answer".
 - SIGTTOU needs no text of its own. Its stop ends nothing (R4), so the third text does not reach it, and the fourth sentence's "waits" covers it.
-- Section 6.3 is not touched. C13's "This is the rule of section 5.2 for a trap." stays true, and more plainly.
+- Section 6.3 is not touched. With Y1, C13's "This is the rule of section 5.2 for a trap." is true again of the case this record is about: under a limit on file size neither a trap nor the command (ADR-0011 X4) is ended. It is not exact in every case. Section 5.2 would then say that a signal the trap does not block leaves the status unspecified, and section 6.3 says nothing of the kind for the compiler, which R4 shows ended the same way ("Beyond the question").
 
 **ADR-0005 T1, as Y1 amends it.** ADR-0005 is not edited. This is T1 as it reads once Y1 is accepted, with each changed or added part in square brackets:
 
-> **T1 — Mechanism.** The exit status is the guarantee; the message is best effort. A trap (1) blocks SIGPIPE [and SIGXFSZ] with [one] `rt_sigprocmask`, (2) makes one `write` of the message line to file descriptor 2 and ignores its result, including a short write, and (3) terminates the process with `exit_group(70)`. Nothing else is written. The status is therefore 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears. [It is 70 as well when a limit on file size stops the write short of the whole message; the part before the limit appears, and nothing when the write would start at or past the limit.] Without step 1 a broken pipe would kill the process with SIGPIPE[, and a write that starts at or past a limit on file size would kill it with SIGXFSZ,] before it could exit. [Three] limits apply. The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would, for example on a full pipe whose reader has stalled. v0.1 does not switch the descriptor to non-blocking, because that flag belongs to the open file description and would change behaviour for every other process sharing it. The result of `rt_sigprocmask` is also ignored; with the fixed, valid arguments the routine passes it has no documented failure, and if it did fail the program would behave as without step 1. [A signal the trap does not block can still end the process, and the status is then not specified: one that another process sends, or one that the write raises because a process asked the system to signal the program when what it writes to changes; and so can a filter on system calls.]
+> **T1 — Mechanism.** The exit status is the guarantee; the message is best effort. A trap (1) blocks SIGPIPE [and SIGXFSZ] with [one] `rt_sigprocmask`, (2) makes one `write` of the message line to file descriptor 2 and ignores its result, including a short write, and (3) terminates the process with `exit_group(70)`. Nothing else is written. The status is therefore 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears. [It is 70 as well when a limit on file size stops the write short of the whole message; the part before the limit appears, and nothing when the write would start at or past the limit.] Without step 1 a broken pipe would kill the process with SIGPIPE[, and a write that starts at or past a limit on file size would kill it with SIGXFSZ,] before it could exit. [Three] limits apply. The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would, for example on a full pipe whose reader has stalled. v0.1 does not switch the descriptor to non-blocking, because that flag belongs to the open file description and would change behaviour for every other process sharing it. The result of `rt_sigprocmask` is also ignored; with the fixed, valid arguments the routine passes it has no documented failure, and if it did fail the program would behave as without step 1. [A signal the trap does not block can still end the process, and the status is then not specified. Such a signal can come from another process, from the terminal or from the kernel, for example SIGKILL from the out-of-memory killer, SIGXCPU at a limit on processor time, or a timer set before the program started; or the write can raise it because a process asked the system to signal the program when what it writes to changes. A filter on system calls can end the process too.]
 
 **What the implementing step does, after the acceptance merges, tests first.** In the task's paths:
 - `compiler/codegen/x86_64/generate/runtime.rs`: the set's constant and the routine's documentation.
@@ -318,7 +336,7 @@ The owner is told:
 - **the observation**: 153, nothing written and a core file where allowed, today; 70 with the one byte changed (R1, R3, R5);
 - **the answer and what it costs**: one byte of every executable, no instruction, no system call;
 - **what a user sees change**: under a limit on file size with standard error a regular file, a trap gives 70 where today it gives 153;
-- **that the third text withdraws a promise the old text made only literally**: that the status is 70 whatever is arranged on standard error's other end. R4 shows that no routine can keep it against SIGKILL;
+- **that the third text withdraws a promise the old text made only literally**: that the status is 70 whatever is arranged on standard error's other end, and whatever signal the terminal or the kernel sends. R4 shows that no routine can keep it against SIGKILL, and R9 that a timer set before the program started ends a trap that waits;
 - **what stays as it is**: SIGTTOU's stop, and a user's interrupt or stop from the keyboard while a trap waits;
 - **the limitation statement** below that matches what is accepted.
 
@@ -327,11 +345,11 @@ VTX-011 carries one of these into the evidence for the release gate, according t
 
 **If Y1 is accepted and implemented:**
 
-> A program built by `vertex` v0.1 that traps exits with status 70 and writes its message to standard error as far as it can. Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`) with standard error a regular file, the message is cut off where the limit falls, and is not written at all when the write would start at or past it; the status is still 70. A trap waits as long as its write to standard error waits: on a full pipe whose reader has stalled, and, written from a background job to its terminal with `stty tostop` set, stopped until the job is brought to the foreground. The status is not guaranteed when another process sends the program a signal, or asks the system to signal it when what it writes to changes (`O_ASYNC` with `F_SETOWN`, for example on the other end of a pipe), or when a filter on system calls acts on the trap's calls.
+> A program built by `vertex` v0.1 that traps exits with status 70 and writes its message to standard error as far as it can. Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`) with standard error a regular file, the message is cut off where the limit falls, and is not written at all when the write would start at or past it; the status is still 70. A trap waits as long as its write to standard error waits: on a full pipe whose reader has stalled, and, written from a background job to its terminal with `stty tostop` set, stopped until the job is brought to the foreground. The status is not guaranteed when a signal the trap does not block ends the program: for example one that another process, the terminal or the kernel sends (an interrupt typed at the terminal, the out-of-memory killer, SIGXCPU at a limit on processor time, a timer set before the program started), or one that its write raises because a process asked the system to signal the program when what it writes to changes (`O_ASYNC` with `F_SETOWN`, for example on the other end of a pipe). Nor is it guaranteed when a filter on system calls acts on the trap's calls.
 
 **If Y1 is refused and option 2's texts are accepted:**
 
-> A program built by `vertex` v0.1 that traps exits with status 70 and writes its message to standard error as far as it can, except under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`) with standard error a regular file: when the trap's write would start at or past the limit, Linux ends the program with the signal SIGXFSZ unless the process that started it ignores or blocks that signal (in a shell, `trap '' XFSZ` before running it). The program then has no exit status, which dash and bash report as 153, writes no message, and, where core dumps are allowed, leaves a core file. A limit that falls inside the message cuts it short, and the status is 70. A trap waits as long as its write to standard error waits, as above, and the status is not guaranteed when another process sends or arranges a signal, or a filter on system calls acts, as above.
+> A program built by `vertex` v0.1 that traps exits with status 70 and writes its message to standard error as far as it can, except under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`) with standard error a regular file: when the trap's write would start at or past the limit, Linux ends the program with the signal SIGXFSZ unless the process that started it ignores or blocks that signal (in a shell, `trap '' XFSZ` before running it). The program then has no exit status, which dash and bash report as 153, writes no message, and, where core dumps are allowed, leaves a core file. A limit that falls inside the message cuts it short, and the status is 70. A trap waits as long as its write to standard error waits, as above, and the status is not guaranteed when a signal the trap does not block ends the program, or a filter on system calls acts, as above.
 
 **If neither is accepted**, the routine and the text stay as they are. The statement is option 2's, with one sentence added: "The specification does not decide whether this departs from section 5.2, whose sentences point different ways (ADR-0014)." No conformance fixture tests the case either way.
 
@@ -354,14 +372,20 @@ No VTX-011 fixture assumes either answer before the acceptance merges.
 ## Consequences and risks
 - Every executable changes by one byte under Y1. Nothing in the repository pins a whole executable's digest, and the golden listings that include `runtime()` change in the implementing step.
 - A process that sends a Vertex program SIGXFSZ while its trap waits on a write no longer ends it. The window is the trap's last system calls.
-- The third text bounds a guarantee in words that name a mechanism (`O_ASYNC` with `F_SETOWN`) as an example. A reviewer may find the bound too wide or too narrow. Y1 stands without it, with the cost given under "What would change it".
+- The third text bounds a guarantee in words that give its sources and routes by example. A reviewer may find the bound too wide or too narrow. Y1 stands without it, with the cost given under "What would change it".
 - The stand-ins are the real output with bytes of data changed, not code generated with the change. The implementing step's own tests, on generated code, are what will show the change.
 - Everything was run on one kernel, 7.0.0-48. That SIGXFSZ comes only from `RLIMIT_FSIZE`, and the WebAssembly comparison, are knowledge and were not checked.
 
 ## Validation
-- R1 to R5, on the output of `vertex build` at `576d2f4` and on the three stand-ins, through `orchestration/capped`: `docs/handoffs/evidence/VTX-028-observations.md`, with the scripts beside it, and the full outputs in `vertex-evidence/VTX-028/`.
+- R1 to R5 and R8 to R10, on the output of `vertex build` at `576d2f4` and on the three stand-ins, through `orchestration/capped`: `docs/handoffs/evidence/VTX-028-observations.md`, with the scripts beside it, and the full outputs in `vertex-evidence/VTX-028/`.
 - After Y1's acceptance, the implementing step's tests, each shown to fail without the change; its mutation check; and its second computation (Follow-up).
 - `orchestration/checks.sh` on this record's head (the handoff gives its output).
 
 ## Review
-None yet.
+**The reviewer agent's report on `c7a23d9`** (pull request #110): approved to merge as Proposed, with nonblocking suggestions. It reran R1 (on tmpfs), R3, R4, R5 and R7 and found the same results and digests. It agreed that the accepted text does not decide the case, and added that no reading keeps all the accepted text consistent. Each finding, with the coordinator's disposition, and what this revision does:
+- **That no reading keeps the text consistent** was made only under option 2's cost. It is now stated where the text's reading is ("What the accepted text decides and what it does not").
+- **F1**, confirmed: the lines of `docs/handoffs/evidence/VTX-028-observations.md` meant to show each case's starting state were cut at a tab and held no values, and its heading called the stand-in script's offsets 1-based. The lines now hold the values from `out/matrix.tsv`, and the heading says which offsets count from 0 and which from 1.
+- **F2**, confirmed: Y1's third text named only "another process", which leaves out what the terminal and the kernel send: the out-of-memory killer, SIGXCPU at `RLIMIT_CPU`, and timers that survive `execve` (alarm(2), setitimer(2), read here). The text now gives its sources as examples and names the terminal and the kernel. "What stays outside any answer", T1 as amended, the limitation statements and the placement notes say the same. R9 runs the timer case. The note on section 6.3 under "How the texts are placed" now agrees with "Beyond the question", and R7 applies the new text.
+- **F3**, confirmed: (a) the class table lacked the case of standard error the master of the writer's own controlling terminal. It now has the case as its fifth row, with the reviewer agent's observation credited and this record's own run, R8. The heading no longer claims every signal. (b) The `F_NOTIFY` route is now marked as knowledge, since F_NOTIFY(2const) says only that "the process" is signalled.
+- **F4**, confirmed, and the owner's: whether Y1's acceptance needs an RFC or this ADR with the first row's procedure is a governance question. The coordinator is asking the owner, for this record and VTX-034's ADR-0016 together. "Decision authority" is unchanged until the answer comes.
+- **F5**, confirmed: the record had nothing on what other languages chose. "What other runtimes do" now gives CPython, run (R10), the Rust runtime and C, from ADR-0011's runs, and Go and WASI as knowledge.

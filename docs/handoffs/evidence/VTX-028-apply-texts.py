@@ -23,12 +23,14 @@ WAITS = (
     "The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as "
     "any write to standard error would."
 )
-OUTSIDE = (
-    "A signal the trap does not block can still end the process, and the status is then not specified: "
-    "one that another process sends, or one that the write raises because a process asked the system to "
-    "signal the program when what it writes to changes (as `O_ASYNC` with `F_SETOWN` does); and so can a "
-    "filter on system calls (Y1)."
-)
+OUTSIDE = [
+    "A signal the trap does not block can still end the process, and the status is then not specified.",
+    "Such a signal can come from another process, from the terminal or from the kernel, for example SIGKILL "
+    "from the out-of-memory killer, SIGXCPU at a limit on processor time, or a timer set before the program "
+    "started; or the write can raise it because a process asked the system to signal the program when what "
+    "it writes to changes, as `O_ASYNC` with `F_SETOWN` does.",
+    "A filter on system calls can end the process too (Y1).",
+]
 STATUS_OPTION2 = (
     "The status is 70 whether standard error is open, closed, or a pipe whose reader has gone, except as "
     "the next paragraph says; when it is closed or the reader has gone, no message appears."
@@ -62,17 +64,17 @@ def main():
     record = open(record_path).read()
     quoted = {line.strip()[2:] for line in record.splitlines() if line.strip().startswith("> ")}
     if answer == "y1":
-        news = [ITEM1_Y1, STATUS_Y1, OUTSIDE]
+        news = [ITEM1_Y1, STATUS_Y1] + OUTSIDE
         steps = [
             (ITEM1_OLD, ITEM1_Y1),
             (STATUS_OLD, STATUS_OLD + "\n" + STATUS_Y1),
-            (WAITS, WAITS + "\n" + OUTSIDE),
+            (WAITS, WAITS + "\n" + "\n".join(OUTSIDE)),
         ]
     else:
-        news = [STATUS_OPTION2, LIMIT_OPTION2, C13_OPTION2]
+        news = [STATUS_OPTION2, LIMIT_OPTION2, C13_OPTION2] + OUTSIDE
         steps = [
             (STATUS_OLD, STATUS_OPTION2),
-            (WAITS, WAITS + "\n\n" + LIMIT_OPTION2 + "\n" + OUTSIDE),
+            (WAITS, WAITS + "\n" + "\n".join(OUTSIDE) + "\n\n" + LIMIT_OPTION2),
             (C13_OLD, C13_OPTION2),
         ]
     for new in news:

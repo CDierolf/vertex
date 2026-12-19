@@ -11,6 +11,10 @@ what a mask that holds every signal costs.
 3. stalled: standard error a pipe that is full and that nobody reads; the
    program is sent SIGINT, then SIGTERM, then SIGTSTP while its write
    waits, and the pipe is then drained.
+4. ptmx: standard error the master of the program's own controlling
+   terminal, ISIG on, VINTR the first byte of the message; 50 runs each.
+5. timer: an interval timer set before execve fires while the trap waits
+   on a full pipe.
 
 Run through orchestration/capped with /usr/bin/python3 -I. CPython ignores
 SIGPIPE and SIGXFSZ in itself, so each child resets them (and the job
@@ -219,6 +223,73 @@ def stalled(argv):
     return "; ".join(events), len(got) - filled
 
 
+def ptmx(argv, runs):
+    """Standard error the master of the program's own controlling terminal,
+    with ISIG on and VINTR the letter v, the first byte of the message: the
+    write is input to the terminal, whose line discipline sends SIGINT to
+    the foreground process group, the program's. Counts the outcomes."""
+    outcomes = {}
+    for _ in range(runs):
+        master, slave = os.openpty()
+        pid = os.fork()
+        if pid == 0:
+            try:
+                os.setsid()
+                fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+                attributes = termios.tcgetattr(slave)
+                attributes[3] |= termios.ISIG
+                attributes[6][termios.VINTR] = b"v"
+                termios.tcsetattr(slave, termios.TCSANOW, attributes)
+                reset()
+                become(argv, master)
+            finally:
+                os._exit(127)
+        status = wait(pid)
+        what = "timed out" if status is None else describe(status)
+        if status is None:
+            finish(pid)
+        outcomes[what] = outcomes.get(what, 0) + 1
+        os.close(master)
+        os.close(slave)
+    return "; ".join("%s: %d of %d" % (k, v, runs) for k, v in sorted(outcomes.items()))
+
+
+def timer(argv):
+    """An interval timer set before the program starts, which survives
+    execve (setitimer(2)), fires while the trap waits on a full pipe."""
+    r, w = os.pipe()
+    os.set_blocking(w, False)
+    filled = 0
+    try:
+        while True:
+            filled += os.write(w, b"\0")
+    except BlockingIOError:
+        pass
+    os.set_blocking(w, True)
+    pid = os.fork()
+    if pid == 0:
+        try:
+            reset()
+            signal.signal(signal.SIGALRM, signal.SIG_DFL)
+            signal.setitimer(signal.ITIMER_REAL, 0.5)
+            become(argv, w)
+        finally:
+            os._exit(127)
+    os.close(w)
+    status = wait(pid, 2.0)
+    events = ["ITIMER_REAL of 0.5 s set before execve, pipe full (%d bytes)" % filled]
+    if status is not None:
+        events.append("within 2 s: " + describe(status))
+    else:
+        events.append("within 2 s: still there, " + where(pid))
+        got = drain(r)
+        status = wait(pid)
+        events.append("pipe drained: " + ("timed out" if status is None else describe(status)))
+        if status is None:
+            finish(pid)
+    return "; ".join(events)
+
+
 def main():
     experiment = sys.argv[1]
     programs = [(label, argv.split(",")) for label, argv in (a.split("=", 1) for a in sys.argv[2:])]
@@ -237,6 +308,10 @@ def main():
         elif experiment == "stalled":
             report, extra = stalled(argv)
             print("%s\tfull pipe, nobody reading\t%s\t%d bytes after the filler" % (label, report, extra))
+        elif experiment == "ptmx":
+            print("%s\tmaster of its controlling terminal, ISIG, VINTR v\t%s" % (label, ptmx(argv, 50)))
+        elif experiment == "timer":
+            print("%s\tinherited interval timer\t%s" % (label, timer(argv)))
         sys.stdout.flush()
 
 

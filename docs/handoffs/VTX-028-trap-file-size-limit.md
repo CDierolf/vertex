@@ -2,10 +2,10 @@
 
 Task ID: VTX-028
 Primary: Claude (implementer agent)
-Reviewer: none at this revision. The reviews it gets, a reviewer agent's and a specification guardian agent's, are same-vendor agent reviews, not independent ones.
+Reviewer: at `c7a23d9`, a Claude reviewer agent approved pull request #110 to merge as Proposed, with nonblocking suggestions F1 to F5. That is a same-vendor agent review, not an independent one. No reviewer has reported on this revision, and no specification guardian has reported yet.
 Branch: `docs/VTX-028-adr-0014`
 Base SHA: `576d2f4` (`main`, after pull requests #107 and #108).
-Head SHA: the commit that adds this handoff. The commits before it on the branch are `f724212` (the evidence), `62fe511` (the record) and `1c78d55` (the texts applied to a copy). The coordinator records the head in the board's `head_sha` of VTX-028.
+Head SHA: the commit that answers the review. Before it on the branch are `f724212` (the evidence), `62fe511` (the record), `1c78d55` (the texts applied to a copy), `549ef7a` (this handoff) and `c7a23d9` (the coordinator's board commit). The coordinator records the head in the board.
 Status: first step, for review. ADR-0014 is Proposed, with one answer, Y1: the trap blocks SIGXFSZ with SIGPIPE in its one `rt_sigprocmask`, and section 5.2 says what its guarantee does not cover.
 
 ## Scope and acceptance criteria
@@ -37,16 +37,16 @@ This change is the first step only, as the coordinator's brief (`vertex-evidence
 
 ## Implementation and files changed
 - `docs/decisions/0014-trap-under-file-size-limit.md`, Proposed: the question; the observations; the class of signals a write to descriptor 2 raises; what stays outside; what section 5.2 decides; requirements; four options and two weighed and not put forward; Y1 with its three texts, the header change, T1 as amended and the implementing step; the row and what the owner is told; three limitation statements; what the text does not decide beyond the question; follow-up; consequences; validation.
-- `docs/handoffs/evidence/VTX-028-make-standins.py`, `-matrix.py`, `-compare.py`, `-shell.sh`, `-class.py`, `-run-class.sh`, `-core.py`, `-apply-texts.py`: the drivers of R1 to R5 and R7.
+- `docs/handoffs/evidence/VTX-028-make-standins.py`, `-matrix.py`, `-compare.py`, `-shell.sh`, `-class.py`, `-run-class.sh`, `-core.py`, `-apply-texts.py`, `-run-review.sh`: the drivers of R1 to R5 and R7 to R10.
 - `docs/handoffs/evidence/VTX-028-observations.md`: their outputs, condensed, with the SHA-256 of the binaries. The full outputs, the binaries and `SHA256SUMS` are in `vertex-evidence/VTX-028/` on the owner's machine, with `RESULTS.md` naming each command and the runs discarded and why.
 
 ## Decisions (accepted vs proposed)
 Nothing is accepted. Proposed:
-- **Y1** (first row): the trap blocks SIGPIPE and SIGXFSZ in its one `rt_sigprocmask` (R+220, `00` to `01`); section 5.2 gains a sentence that the status is 70 when a limit on file size cuts the message short or leaves it unwritten, and a sentence on what the guarantee does not cover (signals another process sends or arranges; filters on system calls); T1 is amended to match.
+- **Y1** (first row): the trap blocks SIGPIPE and SIGXFSZ in its one `rt_sigprocmask` (R+220, `00` to `01`); section 5.2 gains a sentence that the status is 70 when a limit on file size cuts the message short or leaves it unwritten, and three sentences on what the guarantee does not cover (a signal the trap does not block, from another process, the terminal or the kernel, or arranged by a process, each by example; a filter on system calls); T1 is amended to match.
 
 Choices of mine a reviewer should question:
 - **"The text does not decide."** I read the third sentence of section 5.2 (with the second and C13's cross-reference) and the fourth as pointing different ways, with nothing ranking them, and the first reading as making the text contradict itself. A reviewer may find that one of them governs.
-- **The third text** (what the guarantee does not cover). It withdraws, in words, a promise the old status sentence made literally and that R4 shows no routine can keep (SIGKILL by `F_SETSIG`). It names `O_ASYNC` with `F_SETOWN` as an example. It is separable from the rest of Y1.
+- **The third text** (what the guarantee does not cover). It withdraws, in words, a promise the old status sentence made literally and that R4 shows no routine can keep (SIGKILL by `F_SETSIG`). It gives its sources and routes as examples, not as a list. It is separable from the rest of Y1.
 - **Classing arranged signals with "a signal sent by another process".** The write raises them, but only because a process set the program up as the recipient and chose the signal.
 - **Leaving SIGTTOU unblocked.** I read the fourth sentence's "waits" as covering a stop that ends in 70 once the job is continued in the foreground (R4).
 - **Not timing option 1.** It adds no instruction and no system call; the record says it was not timed and why.
@@ -61,8 +61,9 @@ Every run went through `orchestration/capped` of the worktree; written `capped` 
 - R3: `capped sh shell.sh $E/work/shell $E/bin/trap $E/bin/trap-pipe-xfsz`: dash and bash print "File size limit exceeded" and 153 for the real output under `ulimit -f 0`, 70 with `trap '' XFSZ`; option 1 gives 70 in all four; strace shows `EFBIG` then `killed by SIGXFSZ`, against `EFBIG` then `exit_group(70)`.
 - R4: `capped sh run-class.sh $E`: TOSTOP stops the real output and option 1, which exit 70 when continued in the foreground, and options 4 and 3 do not stop; an `O_ASYNC` read end owned by the program raises SIGIO, SIGUSR1, SIGKILL or SIGSTOP by its write, of which option 3 turns only the first two into 70; on a full pipe option 3 survives SIGINT, SIGTERM and SIGTSTP. `vertex check bad.vtx` is ended by SIGIO, SIGUSR1 and SIGKILL in the `O_ASYNC` case and stopped by SIGTTOU under TOSTOP.
 - R5: `capped /usr/bin/python3 -I core.py $E/work/core real=… option1=…`: with core dumps allowed, the real output dumps core (`core.<pid>`, 20 bytes or 0) and option 1 exits 70 with none.
-- R7: `capped /usr/bin/python3 -I apply-texts.py <specification> <record> y1 <copy>`, and `option2`: each old text once, each new text the record's verbatim, diffs of 8 and 10 lines.
-- `orchestration/checks.sh` is run once, on the head that adds this handoff, with `/usr/bin` first on `PATH` because this host's `python3` is an asdf shim that fails ("No version is set for command python3") and `/usr/bin` holds no `cargo` or `rustc`. Its output is kept outside the repository and its lines are reported to the coordinator; a handoff cannot hold the output of a run on the commit that adds it.
+- R7: `capped /usr/bin/python3 -I apply-texts.py <specification> <record> y1 <copy>`, and `option2`, run again on this revision's texts: each old text once, each new text the record's verbatim, diffs of 10 and 12 lines (8 and 10 before the third text became three sentences).
+- R8 to R10: `capped sh run-review.sh $E`. R8: standard error the master of the program's own controlling terminal, ISIG on, INTR `v`: the real output and options 1 and 3 exit 70 in 50 of 50 runs each; `sh -c 'printf v >&2; sleep 1'` is killed by SIGINT in 50 of 50. R9: an interval timer of 0.5 s set before `execve`, with the trap waiting on a full pipe, kills the real output and option 1 with SIGALRM (142); option 3 waits, and exits 70 once the pipe is drained. R10: CPython's `SigIgn` at start-up is `0000000001001000`; `python3 -c '1/0' 2>e` exits 1, and exits 120 with `e` empty under `ulimit -f 0`.
+- `orchestration/checks.sh` is run once, on the head that answers the review, with `/usr/bin` first on `PATH` because this host's `python3` is an asdf shim that fails ("No version is set for command python3") and `/usr/bin` holds no `cargo` or `rustc`. Its output is kept outside the repository and its lines are reported to the coordinator; a handoff cannot hold the output of a run on the commit that adds it.
 
 Runs discarded, each rerun after the fix: R1's first display of the "offset 0" row (the column, not the outcome); R3's first two runs, where the inner shell, then dash's own notice, wrote into the limited file; R4's first run, where zsh passed the program list as one argument and every `exec` failed, and its second, which drained the pipe before option 3's write landed (`RESULTS.md` in `E`).
 
@@ -70,7 +71,7 @@ Expectations written before the stand-ins were run: none was a test of code, sin
 
 ## Skipped tests and why
 - **No code, so no unit, mutation or second computation**: they belong to the implementing step, after Y1's acceptance.
-- **Not run**: `F_NOTIFY` and inotify routes to the same signals; a `core_pattern` that pipes; a seccomp filter; the out-of-memory killer; a write past a filesystem's largest file size; a non-blocking standard error; an orphaned background job. The record marks each as from the manual pages or from knowledge.
+- **Not run**: `F_NOTIFY` and inotify routes to the same signals; a `core_pattern` that pipes; a seccomp filter; the out-of-memory killer; SIGXCPU at `RLIMIT_CPU`; a terminal's QUIT and SUSP characters (R8 ran INTR only); Go's runtime and WASI (F5's lines on them are knowledge); a write past a filesystem's largest file size; a non-blocking standard error; an orphaned background job. The record marks each as from the manual pages or from knowledge.
 - **Not read**: the kernel's source, which is not on this host. That SIGXFSZ comes only from `RLIMIT_FSIZE` is knowledge.
 - **One kernel only**, 7.0.0-48-generic.
 
@@ -85,7 +86,18 @@ Expectations written before the stand-ins were run: none was a test of code, sin
 - **The header lines**: Y1's acceptance and VTX-034's both change the specification's header, so they merge one at a time.
 
 ## Review findings and resolution
-None yet.
+The reviewer agent's report on `c7a23d9` (pull request #110, same-vendor): approved to merge as Proposed, with nonblocking suggestions. Each was a claim I checked before acting on it. Line numbers are of this revision.
+
+| Finding | Checked | Answered in |
+| --- | --- | --- |
+| F1: the lines meant to show each case's starting state hold no values; the heading calls the stand-in script's offsets 1-based | Confirmed. The `grep` rows were cut at a tab; `make-standins.py` prints 0-based offsets (547 = 0x223) and `cmp -l` 1-based ones. The values are from `out/matrix.tsv`, whose digest was checked | `docs/handoffs/evidence/VTX-028-observations.md` l.14 and l.40–46 |
+| F2: Y1's third text names only "another process"; the kernel and the terminal can end the process too (out-of-memory killer, SIGXCPU, timers that survive `execve`); the note that C13 "stays true, and more plainly" overstates, against "Beyond the question" | Confirmed from getrlimit(2), alarm(2) and setitimer(2) (`out/manpages-review.txt` in the evidence folder), and run for a timer (R9) | ADR-0014: third text l.292–294; "What stays outside any answer" l.106–115; the note on section 6.3 l.314; T1 as amended l.318; limitation statements l.348 and 352; R7 applies the new text (observations, R7) |
+| F3(a): the class table lacks the case of standard error the master of the writer's own controlling terminal with ISIG on | Confirmed; run here, 50 runs each (R8), the reviewer agent's observation credited | ADR-0014 class table, fifth row, l.96; heading and its paragraph l.87–88 |
+| F3(b): the `F_NOTIFY` route is given as the manual page's, which says only "the process" | Confirmed (R6's page) | ADR-0014 class table, fourth row, l.95 |
+| F4: whether Y1's acceptance needs an RFC or this record | Not mine: the coordinator has taken it to the owner. "Decision authority" is unchanged | ADR-0014 l.9 unchanged; "Review" l.384–391 |
+| F5: nothing on what other languages or runtimes chose | Confirmed. CPython run (R10); the Rust runtime and C from ADR-0011's runs; Go and WASI marked as knowledge | ADR-0014 "What other runtimes do" l.117–124 |
+| That no reading keeps all the accepted text consistent, said only under option 2's cost | Confirmed against ADR-0011's reading of C13 | ADR-0014 l.144 |
+
 
 ## Next ready tasks and blockers
 - This record merges as Proposed. Then Y1's acceptance, with its texts applied, in a pull request of its own: a specification guardian's report, a reviewer agent's approval of its exact head, and the owner told. Then the implementing step, tests first, in `compiler/codegen/x86_64/` and `compiler/codegen/elf/`.
