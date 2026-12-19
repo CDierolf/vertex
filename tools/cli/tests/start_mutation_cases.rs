@@ -138,19 +138,25 @@ setpriv --inh-caps=-all --bounding-set=-all -- /bin/sh -c 'if (exec 3</dev/null)
 printf 'namespace\twrite-only\n'
 "#;
 
-/// After [`WITHOUT_DEV_NULL`], the command's descriptor 1 while it runs:
-/// `check /dev/stdin` with standard output closed and standard input a
-/// FIFO whose writer the shell holds until it has read the flags of
-/// descriptor 1 in `/proc`, then closes, so that the command reads an empty
-/// source. Prints the flags, the status and the first line of standard
-/// error.
-const PLACEHOLDER_FLAGS: &str = r#"printf 'namespace\tno /dev/null\n'
-mkdir held && cp ok.vtx held && : > held/e && mkfifo held/f || exit 3
+/// Before [`WITHOUT_DEV_NULL`], since the shell opens `/dev/null` for a job
+/// it starts in the background: a job that waits for a line on the FIFO
+/// `go`, then runs `check /dev/stdin` with standard output closed and
+/// standard input the FIFO `f`, whose writer the shell holds.
+const HELD_START: &str = r#"mkdir held && cp ok.vtx held && : > held/e && mkfifo held/f held/go || exit 3
 exec 4<>held/f
-(cd held && exec sh -c 'exec 0<f 1>&- 2>e 4>&- 5>&- 9<&-; exec "$0" check /dev/stdin' "$vertex") &
+(cd held && exec sh -c 'read line < go; exec 0<f 1>&- 2>e 4>&- 5>&- 9<&-; exec "$0" check /dev/stdin' "$vertex") &
 pid=$!
+"#;
+
+/// After [`WITHOUT_DEV_NULL`]: lets the job of [`HELD_START`] go, waits for
+/// the command's descriptor 1 to hold an epoll descriptor, reads its flags
+/// in `/proc`, then closes the writer of `f`, so that the command reads an
+/// empty source. Prints the flags, the status and the first line of
+/// standard error.
+const HELD_RUN: &str = r#"printf 'namespace\tno /dev/null\n'
+printf 'go\n' > held/go
 i=0
-while [ "$(readlink /proc/$pid/fd/1 2>&-)" != 'anon_inode:[eventpoll]' ] && [ $i -lt 1000 ]; do
+while [ "$(readlink /proc/$pid/fd/1 2>> held/waited)" != 'anon_inode:[eventpoll]' ] && [ $i -lt 1000 ]; do
     i=$((i + 1))
     sleep 0.01
 done
@@ -406,7 +412,7 @@ fn where_dev_null_opens_only_for_writing_each_unusable_descriptor_gets_a_placeho
 #[test]
 fn the_placeholder_is_close_on_exec() {
     let scratch = scratch();
-    let script = format!("{PROLOGUE}{WITHOUT_DEV_NULL}{PLACEHOLDER_FLAGS}");
+    let script = format!("{PROLOGUE}{HELD_START}{WITHOUT_DEV_NULL}{HELD_RUN}");
 
     let (out, err, status) = in_a_namespace(&scratch, &script);
 
