@@ -1,7 +1,7 @@
 # ADR-0014 — A trap whose write raises a signal: SIGXFSZ under a limit on file size, and the rest of the class
 Status: Proposed. One answer, Y1, put forward by the first row of `.claude/skills/vertex-rfc/SKILL.md`. It is not accepted, nothing is implemented, and no conformance fixture relies on it. Only an accepted record binds.
 
-Date: 2026-12-18 (proposed in pull request #110 at `549ef7a`, put forward with the board's commit as `c7a23d9`; revised the same day after the reviewer agent's report on `c7a23d9`, "Review").
+Date: 2026-12-18 (proposed in pull request #110 at `549ef7a`, put forward with the board's commit as `c7a23d9`; revised the same day after the reviewer agent's report on `c7a23d9`, "Review"; revised again on 2026-12-18 for the owner's answer on F4, "Decision authority").
 Authors: Claude (Claude Code; implementer agent; task VTX-028)
 Reviewers: at `c7a23d9`, on pull request #110, a Claude reviewer agent approved merging as Proposed with nonblocking suggestions, F1 to F5, and agreed that the accepted text does not decide the case. That is a same-vendor agent review, not an independent one. No reviewer has reported on this revision, and no specification guardian has reported yet.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the procedure of `.claude/skills/vertex-rfc/SKILL.md`.

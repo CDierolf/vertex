@@ -81,7 +81,7 @@ Expectations written before the stand-ins were run: none was a test of code, sin
 - The evidence in the repository names the evidence folder as `<evidence>`, not by its absolute path.
 
 ## Known limitations and outstanding questions
-- **Which record Y1's acceptance needs**: `GOVERNANCE.md` and the skill's first row name an RFC, and the board's entry names this ADR. The owner's answer for ADR-0012 covered that record only. For the coordinator, or the owner.
+- **Which record Y1's acceptance needs**: answered. The owner answered on 2026-12-18, as the coordinator reports in pull request #110, that an ADR with the first row's procedure is enough for this record and ADR-0016 only: the F4 row under "Review findings and resolution" (l.97) and ADR-0014 l.9.
 - **Beyond the question** (ADR-0014): the compiler is ended by a signal its write to standard error raises through an owner set on the other end, where C13 does not say; the compiler stops under TOSTOP (C13's "wait" plausibly covers it); neither section 5.2 nor T1 says whether a trap may leave a core file.
 - **The header lines**: Y1's acceptance and VTX-034's both change the specification's header, so they merge one at a time.
 
