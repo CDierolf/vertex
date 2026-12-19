@@ -2,7 +2,7 @@
 
 board.json is the record: dependencies, allowed paths, acceptance criteria, state and review. This table is a reading copy of it; when the two differ, board.json is right. `python3 -I orchestration/check_board.py` validates it and lists what can start.
 
-The state `independent_review` keeps its name from the two-vendor arrangement. Who reviews now, and what that review is called, is in GOVERNANCE.md.
+The state `independent_review` keeps its name from the first two-vendor arrangement; issue #76 asks whether it should. Who reviews, and what each review is called, is in GOVERNANCE.md.
 
 | Task | Deliverable | Prerequisites | Primary / reviewer | State |
 |---|---|---|---|---|
