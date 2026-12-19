@@ -22,6 +22,16 @@
 //! its message: it does not pass and does not skip (W4). Where it is made,
 //! the test says so on standard error past the harness's capture, so that
 //! the log of every run shows it.
+//!
+//! A second test, added after W4's for a mutant its cases let through (the
+//! handoff's m10, a start that opens `/dev/null` only for reading), puts at
+//! `/dev/null` a file that opens for reading and not for reading and
+//! writing. The start's open, the runtime's `O_RDWR`, fails there, and W4's
+//! row F gives each descriptor closed or open only as a path a placeholder,
+//! with the statuses of the cases without `/dev/null`. A start that opened
+//! `/dev/null` only for reading would find it open and return, and the
+//! runtime's own open would end the command by SIGABRT. The same rules hold
+//! for it: the same shell, and a failure where its namespace cannot be made.
 
 mod common;
 
@@ -291,6 +301,77 @@ fn where_dev_null_cannot_be_opened_each_unusable_descriptor_gets_a_placeholder()
     let _ = writeln!(
         std::io::stderr(),
         "start_namespace: unshare -r -m made the namespace, and /dev in it holds no /dev/null"
+    );
+    assert_eq!(status, Some(0), "standard error:\n{err}");
+    let printed: Vec<Vec<&str>> = out
+        .lines()
+        .filter_map(|line| line.strip_prefix("case\t"))
+        .map(|line| line.split('\t').collect())
+        .collect();
+    assert_eq!(printed.len(), cases.len(), "{out}");
+    let differences: Vec<String> = cases
+        .iter()
+        .zip(&printed)
+        .filter_map(|(case, fields)| difference(*case, fields))
+        .collect();
+    assert!(
+        differences.is_empty(),
+        "{} of {} cases differ:\n{}",
+        differences.len(),
+        cases.len(),
+        differences.join("\n")
+    );
+}
+
+/// What puts at `/dev/null` a file that opens for reading and not for
+/// reading and writing: on an empty `tmpfs` on `/dev`, with the same links,
+/// an empty regular file, bind-mounted on itself and the bind remounted
+/// read-only. An open for writing fails there with `EROFS` for root in the
+/// namespace as for anyone, so the command keeps the namespace's
+/// capabilities and nothing runs between the shell and it. A file of mode
+/// 444 would need those capabilities dropped first, by a program in between
+/// or by the shell; and the null device itself would not do, since Linux
+/// refuses writing on a read-only mount only to regular files, directories
+/// and links, and the device bind-mounted read-only still opens for reading
+/// and writing.
+const READ_ONLY_DEV_NULL: &str = r#"mount -t tmpfs -o mode=755 none /dev || { echo 'the mount of a tmpfs on /dev was refused' >&2; exit 4; }
+ln -s /proc/self/fd /dev/fd && ln -s /proc/self/fd/0 /dev/stdin && ln -s /proc/self/fd/1 /dev/stdout && ln -s /proc/self/fd/2 /dev/stderr || exit 3
+: > /dev/null && mount --bind /dev/null /dev/null && mount -o remount,bind,ro /dev/null || { echo 'the read-only bind mount of a file on /dev/null was refused' >&2; exit 4; }
+if [ ! -f /dev/null ] || [ -s /dev/null ]; then echo '/dev/null is not an empty regular file' >&2; exit 3; fi
+(exec 3</dev/null) || { echo '/dev/null does not open for reading' >&2; exit 3; }
+if (exec 3<>/dev/null) 2>&-; then echo '/dev/null opens for reading and writing' >&2; exit 3; fi
+printf 'namespace\tread-only\n'
+"#;
+
+#[test]
+fn where_dev_null_opens_only_for_reading_each_unusable_descriptor_gets_a_placeholder() {
+    let scratch = Scratch::new();
+    scratch.directory("cases");
+    scratch.write("cases/ok.vtx", RETURNS_7);
+    scratch.write("cases/bad.vtx", INVALID_TOKEN);
+    scratch.write("cases/big.vtx", padded_valid(LIMIT + 1));
+    let cases: Vec<Case> = STATES
+        .into_iter()
+        .filter(|state| state.contains(['c', 'p']))
+        .flat_map(|state| COMMAND_LINES.map(|arguments| ("read-only", state, arguments)))
+        .collect();
+    let mut script = PROLOGUE.to_owned();
+    script.push_str(READ_ONLY_DEV_NULL);
+    for (environment, state, arguments) in &cases {
+        script.push_str(&format!("run {environment} {state} {arguments}\n"));
+    }
+
+    let (out, err, status) = in_a_namespace(&scratch, &script);
+
+    assert!(
+        out.lines().any(|line| line == "namespace\tread-only"),
+        "the namespace with /dev/null read-only was not made: unshare -r -m and the shell in it \
+         exited with {status:?}; standard error:\n{err}\nstandard output:\n{out}"
+    );
+    let _ = writeln!(
+        std::io::stderr(),
+        "start_namespace: unshare -r -m made the namespace, and /dev/null in it opens for \
+         reading and not for writing"
     );
     assert_eq!(status, Some(0), "standard error:\n{err}");
     let printed: Vec<Vec<&str>> = out
