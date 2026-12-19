@@ -423,12 +423,21 @@ Y1's diff (`diff -u` of the specification at the revision above and the copy):
 
 ## R8: standard error the master of the program's own controlling terminal (`class.py ptmx`, by `run-review.sh`)
 
-ISIG on, INTR set to `v`, the message's first byte, 50 runs each. The case was found by the reviewer agent of pull request #110; this run is the record's own.
+ISIG on, INTR set to `v`, the message's first byte. The case was found by the reviewer agent of pull request #110; these runs are the record's own. The outcome depends on timing: 70 when the program exits before the terminal's signal comes, SIGINT when the signal comes first.
+
+On an idle machine, 50 runs each (`run-review.sh`):
 ```text
 real|master of its controlling terminal, ISIG, VINTR v|exited 70: 50 of 50
 option1|master of its controlling terminal, ISIG, VINTR v|exited 70: 50 of 50
 option3|master of its controlling terminal, ISIG, VINTR v|exited 70: 50 of 50
 shell-writes-v-then-sleeps|master of its controlling terminal, ISIG, VINTR v|killed by SIGINT (130 from a shell): 50 of 50
+```
+
+Under CPU load, 300 runs each, after the second review of pull request #110 (`capped sh run-load.sh <evidence> 22 300`: 22 busy loops, one for each processor, killed when the runs end; 9 s in all):
+```text
+real|master of its controlling terminal, ISIG, VINTR v|exited 70: 189 of 300; killed by SIGINT (130 from a shell): 111 of 300
+option1|master of its controlling terminal, ISIG, VINTR v|exited 70: 197 of 300; killed by SIGINT (130 from a shell): 103 of 300
+option3|master of its controlling terminal, ISIG, VINTR v|exited 70: 300 of 300
 ```
 
 ## R9: an interval timer set before `execve` (`class.py timer`, by `run-review.sh`)

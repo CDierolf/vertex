@@ -12,7 +12,8 @@ what a mask that holds every signal costs.
    program is sent SIGINT, then SIGTERM, then SIGTSTP while its write
    waits, and the pipe is then drained.
 4. ptmx: standard error the master of the program's own controlling
-   terminal, ISIG on, VINTR the first byte of the message; 50 runs each.
+   terminal, ISIG on, VINTR the first byte of the message; 50 runs each,
+   or N with ptmx=N.
 5. timer: an interval timer set before execve fires while the trap waits
    on a full pipe.
 
@@ -291,7 +292,8 @@ def timer(argv):
 
 
 def main():
-    experiment = sys.argv[1]
+    experiment, _, count = sys.argv[1].partition("=")
+    runs = int(count) if count else 50
     programs = [(label, argv.split(",")) for label, argv in (a.split("=", 1) for a in sys.argv[2:])]
     for label, argv in programs:
         if experiment == "tostop":
@@ -309,7 +311,7 @@ def main():
             report, extra = stalled(argv)
             print("%s\tfull pipe, nobody reading\t%s\t%d bytes after the filler" % (label, report, extra))
         elif experiment == "ptmx":
-            print("%s\tmaster of its controlling terminal, ISIG, VINTR v\t%s" % (label, ptmx(argv, 50)))
+            print("%s\tmaster of its controlling terminal, ISIG, VINTR v\t%s" % (label, ptmx(argv, runs)))
         elif experiment == "timer":
             print("%s\tinherited interval timer\t%s" % (label, timer(argv)))
         sys.stdout.flush()
