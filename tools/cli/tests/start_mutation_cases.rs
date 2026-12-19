@@ -7,7 +7,9 @@
 //!   after them, with the same arguments: one `poll` of the three, no
 //!   events, timeout 0, then one open of `/dev/null` for reading and
 //!   writing, with no other flag, and a `dup` of it for each further
-//!   descriptor (W4, steps 1 and 3, and "What B2R's start adds");
+//!   descriptor, or, where a `dup` is refused, another open, whose
+//!   descriptor the next `dup` duplicates (W4, steps 1 and 3, row D, and
+//!   "What B2R's start adds");
 //! - where `/dev/null` opens and `/dev/zero` does not, the start leaves each
 //!   closed descriptor to the runtime, which puts `/dev/null` on it (W4,
 //!   rows C and D, and "Its property": what the command did before W4);
@@ -233,6 +235,7 @@ struct Case {
     error: Error,
     made: &'static str,
     injected: Option<&'static str>,
+    injections: &'static str,
 }
 
 impl Case {
@@ -248,6 +251,7 @@ impl Case {
             error,
             made: "",
             injected: None,
+            injections: "1",
         }
     }
 
@@ -286,7 +290,7 @@ impl Case {
         };
         let injection_holds = match self.injected {
             None => matches!((*injected, *call), ("-", "-") | ("0", "")),
-            Some(expected) => (*injected, *call) == ("1", expected),
+            Some(expected) => (*injected, *call) == (self.injections, expected),
         };
         let holds = (*state, *arguments) == (self.state, self.arguments)
             && *status == self.status.to_string()
@@ -535,6 +539,10 @@ fn a_placeholder_that_lands_on_another_number_ends_the_command_as_a_refused_one(
 /// the runtime both make; the command's are those after its `execve`.
 const CALLS_LOGGED: &str = "strace -qq -o st -e trace=execve,poll,openat,dup";
 
+/// [`CALLS_LOGGED`] with every `dup` failing with `EMFILE`.
+const DUPS_REFUSED: &str =
+    "strace -qq -o st -e trace=execve,poll,openat,dup -e inject=dup:error=EMFILE";
+
 /// The lines of the `strace` log `log` after its last `execve`: the
 /// command's calls, not the innermost shell's.
 fn after_execve(log: &str) -> Vec<&str> {
@@ -571,6 +579,14 @@ fn where_dev_null_opens_the_start_makes_the_runtimes_calls_with_the_runtimes_arg
         logged("ccu", "--help"),
         logged("ccc", "check ok.vtx"),
         logged("upp", "check ok.vtx"),
+        // Each `dup` refused: the runtime opens `/dev/null` again and
+        // duplicates the new descriptor next, two `dup` refused in each half.
+        Case {
+            outer: DUPS_REFUSED.to_owned(),
+            injected: Some("dup(0)"),
+            injections: "4",
+            ..logged("ccc", "check ok.vtx")
+        },
     ];
     let scratch = scratch();
     let environment = format!("{NEEDS_STRACE}printf 'namespace\\t/dev in place\\n'\n");
@@ -582,17 +598,23 @@ fn where_dev_null_opens_the_start_makes_the_runtimes_calls_with_the_runtimes_arg
             .expect("strace wrote its log");
         let calls = shared_calls(&log);
         let unusable = case.state.bytes().filter(|state| *state != b'u').count();
+        // A `poll`, an open, and for each further descriptor a `dup`, or, where
+        // each `dup` is refused, the refused `dup` and an open.
+        let half = match case.injected {
+            None => 1 + unusable,
+            Some(_) => 2 * unusable,
+        };
         let (start, runtime) = calls.split_at(calls.len() / 2);
         assert!(
-            calls.len() == 2 * (1 + unusable)
+            calls.len() == 2 * half
                 && start == runtime
                 && runtime[0].starts_with("poll(")
                 && runtime[1].starts_with("openat("),
-            "{} `{}`: the start's calls are not the runtime's, one poll, one open and {} dup, \
+            "{} `{}`, injected {:?}: the start's calls are not the runtime's, {half} calls, \
              twice: {calls:#?}",
             case.state,
             case.arguments,
-            unusable - 1
+            case.injected
         );
     }
 }
