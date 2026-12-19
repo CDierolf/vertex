@@ -3,6 +3,11 @@
 //! mutation checks of VTX-026 on 2026-12-18, and each with an outcome that
 //! section 6.3 or ADR-0012 decides:
 //!
+//! - where `/dev/null` opens, the start's calls are the runtime's that come
+//!   after them, with the same arguments: one `poll` of the three, no
+//!   events, timeout 0, then one open of `/dev/null` for reading and
+//!   writing, with no other flag, and a `dup` of it for each further
+//!   descriptor (W4, steps 1 and 3, and "What B2R's start adds");
 //! - where `/dev/null` opens and `/dev/zero` does not, the start leaves each
 //!   closed descriptor to the runtime, which puts `/dev/null` on it (W4,
 //!   rows C and D, and "Its property": what the command did before W4);
@@ -280,7 +285,7 @@ impl Case {
             }
         };
         let injection_holds = match self.injected {
-            None => (*injected, *call) == ("-", "-"),
+            None => matches!((*injected, *call), ("-", "-") | ("0", "")),
             Some(expected) => (*injected, *call) == ("1", expected),
         };
         let holds = (*state, *arguments) == (self.state, self.arguments)
@@ -338,14 +343,18 @@ fn in_a_namespace(scratch: &Scratch, script: &str) -> (String, String, Option<i3
 /// Runs `cases` after `environment`, which ends by printing `marker`, and
 /// fails the test with every case that differs.
 fn check(environment: &str, marker: &str, cases: &[Case]) {
-    let scratch = scratch();
+    check_in(&scratch(), environment, marker, cases);
+}
+
+/// [`check`] in `scratch`, where case N leaves its files in `cases/caseN`.
+fn check_in(scratch: &Scratch, environment: &str, marker: &str, cases: &[Case]) {
     let mut script = PROLOGUE.to_owned();
     script.push_str(environment);
     for case in cases {
         script.push_str(&case.script());
     }
 
-    let (out, err, status) = in_a_namespace(&scratch, &script);
+    let (out, err, status) = in_a_namespace(scratch, &script);
 
     assert!(
         out.lines().any(|line| line == marker),
@@ -498,4 +507,65 @@ fn a_placeholder_that_lands_on_another_number_ends_the_command_as_a_refused_one(
     let environment =
         format!("{NEEDS_STRACE}{WITHOUT_DEV_NULL}printf 'namespace\\tno /dev/null\\n'\n");
     check(&environment, "namespace\tno /dev/null", &cases);
+}
+
+/// `strace` logging, around the innermost shell, the calls the start and
+/// the runtime both make; the command's are those after its `execve`.
+const CALLS_LOGGED: &str = "strace -qq -o st -e trace=execve,poll,openat,dup";
+
+/// The calls in the `strace` log `log` after its last `execve` that the
+/// start makes as the runtime does: `poll`, `dup`, and `openat` of
+/// `/dev/null`.
+fn shared_calls(log: &str) -> Vec<&str> {
+    let lines: Vec<&str> = log.lines().collect();
+    let after = lines
+        .iter()
+        .rposition(|line| line.starts_with("execve("))
+        .map_or(0, |at| at + 1);
+    lines[after..]
+        .iter()
+        .copied()
+        .filter(|line| {
+            line.starts_with("poll(")
+                || line.starts_with("dup(")
+                || (line.starts_with("openat(") && line.contains("\"/dev/null\""))
+        })
+        .collect()
+}
+
+#[test]
+fn where_dev_null_opens_the_start_makes_the_runtimes_calls_with_the_runtimes_arguments() {
+    let logged = |state, arguments| Case {
+        outer: CALLS_LOGGED.to_owned(),
+        ..Case::plain(state, arguments, 0, Error::Nothing)
+    };
+    let cases = [
+        logged("cuu", "check ok.vtx"),
+        logged("ccu", "--help"),
+        logged("ccc", "check ok.vtx"),
+        logged("upp", "check ok.vtx"),
+    ];
+    let scratch = scratch();
+    let environment = format!("{NEEDS_STRACE}printf 'namespace\\t/dev in place\\n'\n");
+
+    check_in(&scratch, &environment, "namespace\t/dev in place", &cases);
+
+    for (number, case) in (1..).zip(&cases) {
+        let log = fs::read_to_string(scratch.join(format!("cases/case{number}/st")))
+            .expect("strace wrote its log");
+        let calls = shared_calls(&log);
+        let unusable = case.state.bytes().filter(|state| *state != b'u').count();
+        let (start, runtime) = calls.split_at(calls.len() / 2);
+        assert!(
+            calls.len() == 2 * (1 + unusable)
+                && start == runtime
+                && runtime[0].starts_with("poll(")
+                && runtime[1].starts_with("openat("),
+            "{} `{}`: the start's calls are not the runtime's, one poll, one open and {} dup, \
+             twice: {calls:#?}",
+            case.state,
+            case.arguments,
+            unusable - 1
+        );
+    }
 }
