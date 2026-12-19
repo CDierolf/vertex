@@ -17,8 +17,9 @@
 //! - the placeholder is close-on-exec (step 5, `EPOLL_CLOEXEC`);
 //! - where no placeholder can be made, the command reads no source, creates
 //!   no file, writes nothing to standard output and one line to standard
-//!   error if `poll` did not report it, ignores SIGPIPE and SIGXFSZ first,
-//!   and exits with status 2 (section 6.3, W2's second paragraph; row G);
+//!   error if `poll` did not report it, and makes no `write` if it did,
+//!   ignores SIGPIPE and SIGXFSZ first, and exits with status 2 (section
+//!   6.3, W2's second paragraph; W4, row G and its calls);
 //! - a placeholder that lands on another number is read as refused on that
 //!   descriptor, and ends the command the same way (W2; W4, R75c-3).
 //!
@@ -174,9 +175,8 @@ printf 'held\t%s\t%s\t%s\n' "$flags" "$status" "$(head -n 1 held/e)"
 
 /// `strace` making the first `epoll_create1` of the process fail with
 /// `EMFILE`, around the innermost shell, which makes none; `%W` is the
-/// count of the call to fail.
-const EPOLL_REFUSED: &str =
-    "strace -qq -o st -e trace=epoll_create1 -e inject=epoll_create1:error=EMFILE:when=%W";
+/// count of the call to fail. It logs `execve` and `write` too.
+const EPOLL_REFUSED: &str = "strace -qq -o st -e trace=execve,epoll_create1,write -e inject=epoll_create1:error=EMFILE:when=%W";
 
 /// `strace` making the command's first `fcntl` answer `EBADF`, between the
 /// innermost shell and the command.
@@ -488,9 +488,31 @@ fn where_no_placeholder_can_be_made_the_command_ends_with_2_and_one_line_where_i
         },
         refused("cux", 1, "check ok.vtx", Error::Nothing),
     ];
+    let scratch = scratch();
     let environment =
         format!("{NEEDS_STRACE}{WITHOUT_DEV_NULL}printf 'namespace\\tno /dev/null\\n'\n");
-    check(&environment, "namespace\tno /dev/null", &cases);
+
+    check_in(&scratch, &environment, "namespace\tno /dev/null", &cases);
+
+    // Where `poll` reported descriptor 2, the end makes no `write` at all
+    // (W4, row G's calls: "`write` if descriptor 2 was not reported").
+    for (number, case) in (1..).zip(&cases) {
+        if !matches!(case.state.as_bytes()[2], b'c' | b'p') {
+            continue;
+        }
+        let log = fs::read_to_string(scratch.join(format!("cases/case{number}/st")))
+            .expect("strace wrote its log");
+        let writes: Vec<&str> = after_execve(&log)
+            .into_iter()
+            .filter(|line| line.starts_with("write("))
+            .collect();
+        assert!(
+            writes.is_empty(),
+            "{} `{}`: the end wrote with descriptor 2 reported: {writes:#?}",
+            case.state,
+            case.arguments
+        );
+    }
 }
 
 #[test]
@@ -513,18 +535,23 @@ fn a_placeholder_that_lands_on_another_number_ends_the_command_as_a_refused_one(
 /// the runtime both make; the command's are those after its `execve`.
 const CALLS_LOGGED: &str = "strace -qq -o st -e trace=execve,poll,openat,dup";
 
-/// The calls in the `strace` log `log` after its last `execve` that the
-/// start makes as the runtime does: `poll`, `dup`, and `openat` of
-/// `/dev/null`.
-fn shared_calls(log: &str) -> Vec<&str> {
+/// The lines of the `strace` log `log` after its last `execve`: the
+/// command's calls, not the innermost shell's.
+fn after_execve(log: &str) -> Vec<&str> {
     let lines: Vec<&str> = log.lines().collect();
     let after = lines
         .iter()
         .rposition(|line| line.starts_with("execve("))
         .map_or(0, |at| at + 1);
-    lines[after..]
-        .iter()
-        .copied()
+    lines[after..].to_vec()
+}
+
+/// The calls in the `strace` log `log` after its last `execve` that the
+/// start makes as the runtime does: `poll`, `dup`, and `openat` of
+/// `/dev/null`.
+fn shared_calls(log: &str) -> Vec<&str> {
+    after_execve(log)
+        .into_iter()
         .filter(|line| {
             line.starts_with("poll(")
                 || line.starts_with("dup(")
