@@ -1,15 +1,127 @@
-# Engineering handoff — VTX-028, a trap under a limit on file size: decision record, and Y1 put forward for acceptance
+# Engineering handoff — VTX-028, a trap under a limit on file size: decision record, Y1's acceptance, and Y1 implemented
 
 Task ID: VTX-028
 Primary: Claude (implementer agent)
 Reviewer: Claude agents' reviews, same-vendor and not independent ones, and ChatGPT's at `dc8835c`.
 - First step, pull request #110, merged as `f6abea0` from the head `dc8835c`, with ADR-0014 Proposed. A Claude reviewer agent approved `c7a23d9` (nonblocking F1 to F5), `cacdc70` (nonblocking G1 to G3) and `dc8835c` (no new findings, comment 7857496592). At `dc8835c` a Claude specification guardian agent found the merge as Proposed ROUTINE and listed seven points the acceptance owes (comment 7857861867), and ChatGPT approved the merge as Proposed only, with the nonblocking R110-GPT-1 and a note on the implementing step's tests (review 6440995837).
-- Second step, this one, pull request #111. At `f955397` (`261a313` with the coordinator's board commit) a fresh Claude reviewer agent approved with nonblocking suggestions, R111-1 and R111-2 (comment 7915294463), and a Claude specification guardian agent found it of the first row, with points to fix before the merge (comment 7915302775). `0166590` answered both. This revision adds what the coordinator asked on `0166590`: a signal sent as the write returns, each case under each option, and a tracer that changes a call. No reviewer and no guardian has reported on `0166590` or on this revision yet.
+- Second step, pull request #111, merged as `54e2c4c`: Y1 accepted. At `f955397` (`261a313` with the coordinator's board commit) a fresh Claude reviewer agent approved with nonblocking suggestions, R111-1 and R111-2 (comment 7915294463), and a Claude specification guardian agent found it of the first row, with points to fix before the merge (comment 7915302775). `0166590` answered both, and a later revision the coordinator's request on `0166590`. The reports after that are on pull request #111, not in this file; R111-4 comes to this step through the coordinator's brief.
+- Third step, this one: no reviewer has reported yet.
 
-Branch: `docs/VTX-028-accept-y1` (the first step's was `docs/VTX-028-adr-0014`).
-Base SHA: `f6abea0` (`main`, after pull request #110).
-Head SHA: the commit that adds this revision of the handoff. Before it on the branch: `86ce744`, the expected results as checks over the texts, committed before any text changed; `9ec5d58` and `261a313`, the first revision; the coordinator's board commit, giving `f955397`; `7077b0a`, the checks extended for the reports on `f955397`, committed before the texts changed again; and `0166590`, the texts that answer those reports. This revision is one commit, as the coordinator asked: the checks for its request were written and run before its texts changed, and are committed with them. The coordinator records the head in the board.
-Status: second step, for review again. Y1 is put forward for acceptance by the first row, with its text applied to section 5.2 and the header, with the guardian agent's seven points on `dc8835c` and R110-GPT-1 answered, with R111-1, R111-2 and the guardian agent's points on `f955397` answered, and with the coordinator's request on `0166590` answered. It is accepted, and in force, only once this pull request merges. No code.
+Branch: `feat/VTX-028-trap-mask` (the second step's was `docs/VTX-028-accept-y1`, the first step's `docs/VTX-028-adr-0014`).
+Base SHA: `54e2c4c` (`main`, after pull request #111).
+Head SHA: the commit that adds this section of the handoff. Before it on the branch: `6fa6c0b`, the tests alone, committed before the routine changed, on which the three regressions fail; and `0c7b7d2`, the change, with the golden listing in the same commit. The coordinator records the head in the board.
+Status: third step, for review. Y1 is accepted (pull request #111) and implemented here: the trap blocks SIGPIPE and SIGXFSZ in its one `rt_sigprocmask`, as section 5.2's step 1 says. Done when the acceptance's code criteria are demonstrated, as below, and the change is reviewed and merged.
+
+## Third step: Y1 implemented
+
+### Scope and acceptance criteria
+The board's acceptance, its code part: "code generation changes, tests first, only if the accepted answer needs it: each new test is shown to fail without the change, the golden bytes of the trap routine and every test that fixes them are brought up to date in the same change, a mutation check with orchestration/mutate.py covers the changed lines, and a second computation of the routine's bytes or of its behaviour is compared with the first". ADR-0014, "What the implementing step does, after the acceptance merges, tests first", gives the tests; the coordinator's brief (`vertex-evidence/coordinator/brief-VTX-028-code.md`) adds R111-4 and the record's update.
+
+| Item | Where |
+| --- | --- |
+| Tests first, both messages, standard error a regular file, the limit set by `/bin/sh` | `compiler/codegen/elf/end_to_end/traps.rs`, committed alone as `6fa6c0b` |
+| A guard that this process neither ignores nor blocks SIGXFSZ | `require_sigxfsz_at_its_default`, as `tools/cli/tests/file_size_limit.rs` has it, called by the regressions and by the controls that need SIGXFSZ at its default |
+| Regressions apart from controls | names beginning `regression_` and `control_`; results below |
+| The change: the set's constant and the routine's documentation; the sentence in `mod.rs`; the golden set and every golden that includes it, in one commit | `0c7b7d2` |
+| Mutation check of the changed lines | `docs/handoffs/evidence/VTX-028-mutations.json`; results below |
+| Second computation | `docs/handoffs/evidence/VTX-028-code-runs.py` (`set`), `objdump`, `strace`, `cmp`; results below |
+| R111-4, the spoofed success run | R14, `VTX-028-code-runs.py` (`spoofed`); ADR-0014, "What stays outside any answer" and "Review" |
+| ADR-0014 true once this merges | its status, date and evidence lines; a note on "today" under "What a trap does today"; "Between acceptance and the implementing step"; the implementing step; Follow-up 2 and 3; Consequences; Validation; "Review" (R111-4). No text Y1 accepted changes: no quoted line differs (`git diff … \| grep -cE '^[-+] *>'`, 0), and `accept-checks.py` still passes, 75 of 75 |
+
+The interface does not change: the generated program does what section 5.2's step 1 says, with one byte of its data changed (R+220, `00` to `01`). Nothing under `docs/specification/` changes.
+
+### Implementation and files changed
+- `compiler/codegen/x86_64/generate/runtime.rs`: `SIGPIPE_SET` (`1 << 12`) becomes `BLOCKED_SIGNALS`, `(1 << (SIGPIPE - 1)) | (1 << (SIGXFSZ - 1))`, with `SIGPIPE` 13 and `SIGXFSZ` 25 as named constants; the routine's documentation says step 1 blocks both with one `rt_sigprocmask`.
+- `compiler/codegen/x86_64/mod.rs`: "the signal set that holds SIGPIPE and SIGXFSZ".
+- `compiler/codegen/x86_64/golden.rs`: the set at R+217, `00 10 00 01 00 00 00 00`, with its comment. All four listings that include the routine take it through `runtime()`; no length or offset changes.
+- `compiler/codegen/elf/end_to_end/traps.rs`: the new tests and their helpers; the program of `without_the_mask_the_same_write_is_killed_by_sigpipe` moved into `unmasked()`, which that test and two new controls use. 719 lines.
+- `compiler/codegen/elf/end_to_end/mod.rs`: `finish`, the waiting, reaping and reading of `run_limited`, taken out of it unchanged so that a run started by the shell is handled the same way.
+- `docs/decisions/0014-trap-under-file-size-limit.md`: as in the table above.
+- `docs/handoffs/evidence/`: `VTX-028-mutations.json` and `VTX-028-code-runs.py` (new); `VTX-028-observations.md`, a section "For the implementing step".
+
+### Decisions (accepted vs proposed)
+Implemented, as accepted: Y1's item 1, by the first row in pull request #111. Nothing is proposed. Choices of mine a reviewer should question:
+- **ADR-0014's status line** now says that pull request #111 merged as `54e2c4c` and that this step implements Y1, and keeps its words "put forward for acceptance … accepted, and in force, once that pull request merges". I did not rewrite it as "Accepted": how the record states its own status is the coordinator's to choose.
+- **"Today" in the record** keeps meaning the routine before this step, with one sentence saying so, instead of a rewrite of every "today" in the observations and tables.
+- **The limit inside the message** is checked as a cap only, as section 5.2 and the brief say: what is added to the file is a prefix of the message no longer than the room below the limit. Linux writes exactly that room (R1), and a run that wrote less would pass.
+- **"Blocked by the parent"** is `env --block-signal=XFSZ`, from coreutils (GNU since 8.31, and uutils here; knowledge for CI's GNU 9.4, not checked there). `control_each_parent_leaves_sigxfsz_as_its_name_says` reads `/proc/self/status` from `cat` started in the program's place, so a missing or different `env` fails there and does not pass unnoticed.
+- **The guard** checks this thread's `SigBlk` as well as `SigIgn`, as the command's guard does, although `std::process::Command` empties the child's mask. Checking `SigBlk` can only fail a run, never let one pass; what shows that SIGXFSZ reaches the program at its default is the control without the mask, ended by it.
+- **More controls than the brief lists**: the program without the mask exiting 70 under an ignoring and a blocking parent (so each control's parent is shown to reach the program), the `/proc` check of each parent, a test of the scripts' text, and a test of the guard's parsing.
+- **All three trapping programs of `trapping()`**, two of them with the same message, rather than one for each message; a regression runs all three before it fails, so its failure names each.
+- **Past the limit** is one byte past (a file of a block and a byte under a limit of one block); a limit of 0 with a non-empty file appended to is not a separate case.
+
+### Exact test commands and observed results
+`capped` is `orchestration/capped` of the worktree; `E` is `vertex-evidence/VTX-028/code/`, where each full output is kept under the number given. Condensed outputs are in `docs/handoffs/evidence/VTX-028-observations.md`, "For the implementing step".
+
+| Test | Kind | `6fa6c0b`, before the change | `0c7b7d2`, after it |
+| --- | --- | --- | --- |
+| `regression_under_a_limit_of_0_a_trap_exits_70_and_its_empty_file_stays_empty` | regression | FAILED: 3 of 3 programs ended by signal 25, `err` 0 bytes | ok |
+| `regression_a_trap_appending_to_a_file_at_the_limit_exits_70_and_leaves_it_unchanged` | regression | FAILED: 3 of 3 ended by signal 25, `err` 512 bytes as before | ok |
+| `regression_a_trap_appending_to_a_file_past_the_limit_exits_70_and_leaves_it_unchanged` | regression | FAILED: 3 of 3 ended by signal 25, `err` 513 bytes as before | ok |
+| `control_a_limit_inside_the_message_caps_what_is_written_and_the_trap_exits_70` (room 1, length - 1, length) | control | ok | ok |
+| `control_with_no_limit_a_trap_writes_its_whole_message_into_the_file_and_exits_70` | control | ok | ok |
+| `control_with_sigxfsz_ignored_by_the_parent_a_trap_at_or_past_the_limit_exits_70` | control | ok | ok |
+| `control_with_sigxfsz_blocked_by_the_parent_a_trap_at_or_past_the_limit_exits_70` | control | ok | ok |
+| `control_without_the_mask_the_same_write_at_or_past_the_limit_is_killed_by_sigxfsz` (the conditions are real) | control | ok | ok |
+| `control_without_the_mask_the_same_write_exits_70_when_the_parent_ignores_or_blocks_sigxfsz` | control | ok | ok |
+| `control_each_parent_leaves_sigxfsz_as_its_name_says` | control | ok | ok |
+| `each_script_is_the_one_its_setup_and_parent_give`, `the_guard_passes_only_when_sigxfsz_is_neither_ignored_nor_blocked` | the harness's own | ok | ok |
+| the six tests of `traps.rs` before this step | as before | ok | ok |
+| the four golden listings with the set typed as Y1's (`codegen::x86_64::golden`) | golden | FAILED, 4 of 4 (the set typed, `runtime.rs` not yet changed) | ok |
+
+- `capped cargo test -p vertex-compiler --lib --locked codegen::elf::end_to_end::traps` at `6fa6c0b`: 15 passed, 3 failed (`E/01-tests-before-change.log`). Each regression failed for the right reason, with every program: `Run { status: None, signal: Some(25), … }`, `err` as it was.
+- The golden set typed before `runtime.rs` changed: `capped cargo test … codegen::x86_64::golden`, 4 failed (`E/02-golden-before-change.log`).
+- At `0c7b7d2`: `capped cargo test -p vertex-compiler --lib --locked codegen::`: 89 passed, 1 ignored, the measurement `measure_generation` (`E/03-codegen-tests-after-change.log`). `codegen::elf::end_to_end` five times more: 48 passed each time, about 4.4 s.
+- `capped cargo clippy -p vertex-compiler --all-targets --locked -- -D warnings`: no warning.
+- **Mutation check** (`E/04-mutation-expected.txt`, written before the runs; `E/05-mutation-run-a.log`, `E/05-mutation-run-b.log`), in a scratch worktree detached at `0c7b7d2`: `capped /usr/bin/python3 -I orchestration/mutate.py --list VTX-028-mutations.json`, the compiler's unit tests: **11 caught, 0 survived** of 11. The same with `--filter codegen::elf::end_to_end::traps`, the generated program's tests alone: **9 caught, 2 survived**, as expected. The survivors, argued:
+  - *the set is every signal, option 3*, and *SIGTTOU added to the set, option 4*. Both sets hold SIGPIPE and SIGXFSZ, so in every case the end-to-end tests run they give what Y1's set gives: 70, and the same bytes in the file. They differ from Y1 only where a signal other than these two arrives, from a terminal, another process or the kernel (ADR-0014, R4, R8, R13), which these tests do not run. What forbids them is item 1's "blocks SIGPIPE and SIGXFSZ" and "three things and nothing else", and the golden listing, which pins the eight bytes, catches both (run A). A test that runs such a signal into the generated program would need a terminal or a tracer, as R4 and R13 did outside the tests; it was not written.
+  - Not run, as equivalent: `|` replaced by `^` or `+`, which give the same value since the two bits differ.
+- **Second computation** (`E/06-second-computation-expected.txt`, written before the runs; `E/07` to `E/10`): the command of `0c7b7d2` built (`capped cargo build --locked -p vertex-cli`), and `trap` and `overflow` built with it; the same two built with `vertex-evidence/VTX-028/bin/vertex`, the command of `576d2f4`, whose compiler is the one of `54e2c4c`.
+  - `cmp trap vertex-evidence/VTX-028/bin/trap-pipe-xfsz`: identical, SHA-256 `ad43c21b…`. The option 1 stand-in, made on 2026-12-18 by `VTX-028-make-standins.py` from the old output by changing one byte, is byte for byte what the compiler now generates. `cmp -l` with the old output: one byte, `551 0 1`.
+  - `capped /usr/bin/python3 -I VTX-028-code-runs.py set --old …`: the set from CPython's `signal.SIGPIPE` (13) and `signal.SIGXFSZ` (25), bit n - 1, is `00 10 00 01 00 00 00 00`, equal to R+217 to R+224 of both programs; each differs from its old output in one byte, R+220, `00` to `01` (file offsets 550 and 625).
+  - `objdump -D -b binary -m i386:x86-64 -M intel --start-address=374 --stop-address=473 trap`: R+44 to R+143 are `rt_sigprocmask(0, R+217, 0, 8)`, `write(2, r8, r9)` and `exit_group(70)`, section 5.2's steps in order, `lea rsi` pointing at 0x223, R+217.
+  - `capped strace -f -qq -e trace=execve,rt_sigprocmask,write,exit_group prlimit --fsize=0 ./trap 2>e-trap`: `rt_sigprocmask(SIG_BLOCK, [PIPE XFSZ], NULL, 8) = 0`, `write(…, 31) = -1 EFBIG`, `exit_group(70)`; the old output: `[PIPE]`, `EFBIG`, `+++ killed by SIGXFSZ +++`. The same for `overflow`. From `/bin/sh` with `(ulimit -f 0; exec ./trap 2>e-trap)`: `$?` 70 for both new programs, 153 for both old ones, every file empty.
+  - Every result as written before the run.
+- **R14, for R111-4** (`E/11-spoofed.txt`, `E/12-spoofed-strace.txt`; expected in the script's description before the run): `capped /usr/bin/python3 -I VTX-028-code-runs.py spoofed <folder> by-zero=trap overflow=overflow`. `rt_sigprocmask` answered by a filter with `SECCOMP_RET_ERRNO` and data 0, success without execution: killed by SIGPIPE (141) with the reader gone, and by SIGXFSZ (153) with standard error a file under a limit of 0, nothing written; the trace shows `rt_sigprocmask(SIG_BLOCK, [PIPE XFSZ], NULL, 8) = 0` before the kill. Answered EPERM: the same outcomes. No filter: 70 both ways. Both programs alike; no program left running.
+- **`orchestration/checks.sh`** is run once on this step's head, with `PATH=/usr/bin:$PATH`. Its log is kept outside the repository and its lines are reported to the coordinator, since a handoff cannot hold the output of a run on the commit that adds it. Every `target/` made here is removed afterwards by its absolute path.
+
+Expectations written before the code or the run they test:
+- every expected value of the new tests (status 70 and `err` as it was in the regressions; the cap, the whole message, 70 under an ignoring or blocking parent, signal 25 without the mask, and each parent's masks, in the controls), committed in `6fa6c0b` before `runtime.rs` changed;
+- the golden set `00 10 00 01 00 00 00 00`, typed before `runtime.rs` changed and seen failing;
+- the outcome of each mutation in both runs (`E/04`);
+- the second computation's and R14's results (`E/06`, and `VTX-028-code-runs.py`'s description).
+
+### Skipped tests and why
+- **Size and time at three sizes**: nothing in the change depends on the input; the change is one constant, and the generated code is the same length. Not measured beyond the test times above.
+- **Not run**: the new tests on CI, whose `/bin/sh` is dash and whose `env` is GNU coreutils (knowledge); `/bin/sh` as bash, where the probe allows a block of 512 or 1,024 bytes; a supervisor's spoofed success through seccomp_unotify(2) (R14 used `SECCOMP_RET_ERRNO` with data 0); a core file, since no test or run here allowed one.
+- **Not written**: a test that sends the generated program a signal other than SIGPIPE or SIGXFSZ, the only kind that would catch options 3 and 4 without the golden listing (above).
+- One kernel, 7.0.0-48-generic, as in the earlier steps.
+
+### Correctness/security review notes
+- No `unsafe`, no new dependency. The tests start `/bin/sh`, `env` and `cat`, each through the harness's `forking`, with a `Permit`, a time limit and the child reaped (`finish`). Each run has its own directory, mode 0700, removed afterwards; the executable is written while no thread can fork, as before.
+- The regressions and the conditions-real control call the guard first: a test process that ignores SIGXFSZ would otherwise let a regression pass on the old routine.
+- The evidence names the evidence folder as `<evidence>` or `vertex-evidence/…`, not by its absolute path. `code-runs.py` installs its filter only in a forked child, after `PR_SET_NO_NEW_PRIVS`, just before `execve`.
+
+### Known limitations and outstanding questions
+- The limitation for a user of v0.1 is ADR-0014's "If Y1 is accepted and implemented", which VTX-011 carries.
+- ADR-0005 T1 still names SIGPIPE alone; the pointer to ADR-0014 is Follow-up 5, outside this task's paths, the coordinator's to schedule.
+- What a signal other than SIGPIPE and SIGXFSZ does to a trap is unchanged and stated as outside by section 5.2 (Y1's third text).
+- The specification decided every case these tests run; I found no gap.
+
+### Review findings and resolution
+None yet on this step. R111-4 (from the brief): run as R14; ADR-0014, "What stays outside any answer", "Validation" and "Review".
+
+### Next ready tasks and blockers
+- **This step**: a reviewer agent's approval of its exact head, and the merge. Once merged, ADR-0014's "Between acceptance and the implementing step" is in the past tense it now uses.
+- **A pointer at ADR-0005 T1** to ADR-0014 (ADR-0014, Follow-up 5), outside these paths.
+- VTX-011 waits for this task.
+
+### Owner approval if applicable
+Not needed for this step: it implements what was accepted by the first row in pull request #111, of which the owner was told.
+
+## Second step: Y1 put forward for acceptance (pull request #111, merged as `54e2c4c`)
+
+The sections below are the second step's, as they stood when it merged. Its header said: branch `docs/VTX-028-accept-y1`, base `f6abea0`, head the commit that added its last revision, after `86ce744`, `9ec5d58`, `261a313`, the coordinator's board commit (`f955397`), `7077b0a` and `0166590`.
 
 ## Scope and acceptance criteria
 The board's acceptance of VTX-028 (quoted in part):
