@@ -1,6 +1,6 @@
 # Targets: what is shared, what belongs to a CPU, an ABI, a format and an operating system
 
-Status: Proposed, with `docs/rfcs/target-independence.md` (VTX-031). Nothing here binds until that RFC is accepted. The owner's answers of 2026-12-17 and 2026-12-18 to its Owner decisions 1 to 13, as the coordinator reports them, accept no text. Linux x86-64 stays the one supported target, and nothing here changes v0.1.
+Status: Proposed, with `docs/rfcs/target-independence.md` (VTX-031). Nothing here binds until that RFC is accepted. The owner's answers to its Owner decisions 1 to 13, as the coordinator reports them in the RFC, accept no text. Linux x86-64 stays the one supported target, and nothing here changes v0.1.
 
 ## Recommendation
 

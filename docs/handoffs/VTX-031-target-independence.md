@@ -5,8 +5,21 @@ Primary: Claude (implementer agent)
 Reviewer: none of this revision. The reviews of earlier heads are listed in the RFC's header and answered in the tables at the end; none is independent.
 Branch: `docs/VTX-031-target-independence`
 Base SHA: `4b95dda`, the board's base for the task. The documents were first written on `5f8702b`.
-Head SHA: the commit that holds this revision, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it). Before it: `00c37f7` and `742d70a` (the first draft and the record of its checks); `d0068ae`, `8983a36`, `88938cc`, `fa9923b`, `a2a8ff0`, `56b4d45` and `6eedd3c` (the first seven revisions); and the coordinator's commits `073079b`, `fb54c5c`, `9be84ff`, `ac62cf3`, `9759c21`, `7b7e92e`, `70c1867`, `0b6a5fa` and `34818d1` (merges of `main`, the last at `576d2f4`, and board changes).
-Status: Proposed. A design draft, started in parallel with the remaining v0.1 work by the owner's decision in the coordinator's session of 2026-12-11. This eighth revision, in one commit on `34818d1`, answers R92-70, R92-72 and R92-73 of a Claude reviewer agent's same-vendor agent review of `34818d1` (pull request #92, comment 7858084710). It also records the owner's answer of 2026-12-18, as the coordinator reports it in the dispositions of that comment: four clauses of decisions 7, 8 and 11, which the questions of 2026-12-17 had left out, stand ("Yes, all four"). R92-71, on the pull request's description, is the coordinator's. The answers accept no text, and this revision accepts nothing: the RFC and `targets.md` stay Proposed, and acceptance is the coordinator's step by the first row of the RFC skill after review. `targets.md` does not change, nor does the shared table, and VTX-012's branch is not touched.
+Head SHA: the commit that holds this revision, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it). Before it:
+- `00c37f7` and `742d70a`: the first draft and the record of its checks;
+- `d0068ae`, `8983a36`, `88938cc`, `fa9923b`, `a2a8ff0`, `56b4d45` and `6eedd3c`: the first seven revisions;
+- `aedccda`: this revision's first commit, not pushed before this one;
+- the coordinator's commits `073079b`, `fb54c5c`, `9be84ff`, `ac62cf3`, `9759c21`, `7b7e92e`, `70c1867`, `0b6a5fa` and `34818d1`: merges of `main`, the last at `576d2f4`, and board changes.
+
+Status: Proposed. A design draft, started in parallel with the remaining v0.1 work by the owner's decision in the coordinator's session of 2026-12-11. This eighth revision is two commits on `34818d1`.
+- **`aedccda`** answers R92-70, R92-72 and R92-73 of a Claude reviewer agent's same-vendor agent review of `34818d1` (pull request #92, comment 7858084710). It records the owner's answer of 2026-12-18, as the coordinator reports it in the dispositions of that comment: four clauses of decisions 7, 8 and 11, left out of the questions of 2026-12-17, stand ("Yes, all four").
+- **The commit that holds this text** answers the coordinator's report of 2026-12-21 (comment 7913374112; on #93, comment 7913373460). It records:
+  - the owner's own answer on decision 13, "Rule on main at acceptance", in place of the coordinator's reading that `aedccda` had put in for R92-70;
+  - two clauses of decisions 6 and 7(b), not shown on 2026-12-17, with the coordinator's reading of them;
+  - l.17 and l.33 brought into line with 7(a);
+  - the guardian's point on the status when a required signing tool is missing.
+
+R92-71, on the pull request's description, is the coordinator's. The answers accept no text, and this revision accepts nothing: the RFC and `targets.md` stay Proposed, and acceptance is the coordinator's step by the first row of the RFC skill after review. The shared table does not change, and VTX-012's branch is not touched.
 
 ## Scope and acceptance criteria
 A design task. No backend, executable writer or runtime for another target is built. The acceptance text of VTX-031 in `orchestration/tasks/board.json` is the definition of done. Each clause is answered in:
@@ -17,78 +30,112 @@ A design task. No backend, executable writer or runtime for another target is bu
 - **Which choices bind VTX-012 and VTX-013**: RFC, "Implementation dependencies", and the table "What this leaves to other tasks", byte-identical to VTX-012's RFC-0003.
 - **Weigh the issue's order of work**: RFC, the last row of the issue #84 table (Owner decision 3, answered).
 - **The evidence the issue asks for**, with emulation and skips reported: RFC, the tiers, the evidence record and "Conformance tests".
-- **Owner-reserved matters** (tiers that promise support, roadmap, SDK licences, signing, distribution, cost): RFC, "Owner decision", thirteen items, all answered, as the coordinator reports the sessions: 1 to 12 as recommended, 2, 4, 7, 8 and 11 in two parts (2026-12-17 and 2026-12-18); 13 in one word that the coordinator reads as GOVERNANCE.md's rule as it stands.
+- **Owner-reserved matters** (tiers that promise support, roadmap, SDK licences, signing, distribution, cost): RFC, "Owner decision", thirteen items, all answered, as the coordinator reports the sessions:
+  - 1 to 12 as recommended, with 2, 4, 7, 8 and 11 answered in two parts (2026-12-17 and 2026-12-18);
+  - two clauses of 6 and 7(b) not asked again, which the report to the owner at acceptance names;
+  - 13 by the owner's choice of "Rule on main at acceptance".
 - **Issue #86's three boundary points**: RFC, "Issue #86: what belongs to the boundaries".
 - **The first refactoring steps**: RFC, R0–R4, with the gate that compares output.
 
 ## Specification and ADR references
-As in the previous revision, which re-read them at `0b6a5fa`; this revision re-reads none of them, since it changes only the RFC's record of the owner's answers and what rests on them. The specification: sections 4.4, 5.2–5.4 (l.276), 6.1–6.3 (l.327; l.399; W2's paragraphs at l.401–407; Z4 at l.411–412), O7 and O8. ADR-0001 (Proposed), ADR-0004 (S7), ADR-0005 (l.34, l.35, l.77, T1, T4, T5), 0006 (l.74), 0008, 0009 (l.52, l.122, l.123, l.133), 0010, 0011 (l.731, l.738) and 0012 (l.3–5, l.175, l.879, l.886). `.github/workflows/ci.yml` l.37 and l.82. `docs/architecture/compiler.md` (l.3, l.11, l.19, l.21, l.22), `AGENTS.md`, `PROJECT.md` (l.8), `ROADMAP.md`, `PILLARS.md` and `GOVERNANCE.md`.
+As in the previous revision, which re-read them at `0b6a5fa`: the specification's sections 4.4, 5.2–5.4, 6.1–6.3, O7 and O8; ADR-0001, 0004 to 0006 and 0008 to 0012 at the lines the documents cite; `ci.yml`; `compiler.md`; `AGENTS.md`, `PROJECT.md`, `ROADMAP.md`, `PILLARS.md` and `GOVERNANCE.md`.
 
-Read for this revision, with `gh api`, read-only: pull request #92's comments 7858084710 (the review of `34818d1`, with the coordinator's dispositions and the owner's answer on the clauses of 7, 8 and 11), 7856168873 (decision 13), 7856669498 (the correction and the answer on decisions 2 and 4) and 7808329230 (the answers of 2026-12-17). With `git show`, unchanged: VTX-012's RFC-0003 at `14399e2`, the head of `origin/docs/VTX-012-memory-type-rfcs`, for decision 12's wording (l.2, l.107, l.123) and the shared table, and at `124df8d` for the shared table. Issues #84, #86 and #48 were read from the coordinator's copies in earlier revisions, not again; they are design input.
+Read again for the second commit, at `aedccda`. Since `0b6a5fa` only the task's three files and its board object (`34818d1`) have changed:
+- `PROJECT.md` l.8, for 7(a);
+- spec §6.1 l.301 (O2) and l.309;
+- spec §6.3's table, l.392–397, and l.413 (C12 and the sentence after it);
+- ADR-0006 O6 and O7 (l.58–59);
+- ADR-0010 l.40–41, where its answers amend O6 and O7.
+
+Read with `gh api`, read-only: pull request #92's comments 7913374112 (the coordinator's report of 2026-12-21), 7858084710 (the review of `34818d1`, with the dispositions), 7856168873, 7856669498 and 7808329230; and #93's comment 7913373460, which quotes the question on "Governance" and its answer whole. Read with `git show`, unchanged:
+- VTX-012's RFC-0003 at `14399e2` and `124df8d`, for the shared table only. It is not quoted for decision 12, which #93 is changing the same way.
+
+Issues #84, #86 and #48 were read from the coordinator's copies in earlier revisions, not again; they are design input. The guardian's report on `34818d1` and #93's `14399e2` is not posted yet, and I have not read it; its point for #92 is taken from the coordinator's summary in comment 7913374112.
 
 ## Implementation and files changed
-Sizes in bytes, before this revision (`34818d1`) and after it:
+Sizes in bytes, before this revision (`34818d1`), after its first commit (`aedccda`), and after the commit that holds this text:
 
-| File | Before | After |
-| --- | --- | --- |
-| `docs/architecture/targets.md` | 38,124 | 38,124 |
-| `docs/rfcs/target-independence.md` | 44,178 | 46,582 |
+| File | `34818d1` | `aedccda` | Now |
+| --- | --- | --- | --- |
+| `docs/architecture/targets.md` | 38,124 | 38,124 | 38,106 |
+| `docs/rfcs/target-independence.md` | 44,178 | 46,582 | 49,996 |
 
-- The RFC. Every change is inside a line, so the RFC keeps its 199 lines and every line reference to it holds:
-  - The header (l.5) lists the review of `34818d1`.
-  - l.7 names the four clauses of decisions 7, 8 and 11 answered on 2026-12-18. It gives decision 13's reading as "GOVERNANCE.md's rule as it stands" (R92-70, R92-72).
-  - The owner list's preamble (l.181) says the summaries of 2026-12-17 left out four more clauses, from 7(a), 7(b), 8 and 11. It says the coordinator asked on 2026-12-18 whether they stand, and the owner answered "Yes, all four" (comment 7858084710) (R92-72).
-  - "What rests on the answers" (l.183) names the places resting on 4 and 5, 8, 9, 10 and 11 that it lacked, and B4's sentence on Android under 7(b). It names more under 12, and says nothing outside the list rests on 6 or 13 (R92-73).
-  - Items 7, 8 and 11 (l.193, l.194, l.197) record both days. Item 13 (l.199) gives the reading in the words of comment 7856168873 (R92-70).
-- `targets.md`: unchanged.
-- This handoff, rewritten for this revision.
+The RFC still has 199 lines and `targets.md` 225, since every change is inside a line, so every line reference to either holds.
+
+**`aedccda`.** In the RFC:
+- the header (l.5) lists the review of `34818d1`;
+- l.7 names the four clauses of 7, 8 and 11 answered on 2026-12-18 (R92-72);
+- the preamble (l.181) says what was left out and quotes "Yes, all four" (R92-72);
+- l.183 names the places resting on 4 and 5, 8, 9, 10 and 11, B4's sentence on Android under 7(b), and more under 12, and says nothing outside the list rests on 6 or 13 (R92-73);
+- items 7, 8 and 11 (l.193, l.194, l.197) record both days (R92-72);
+- l.7 and l.199 also gave decision 13's reading in the words of comment 7856168873 (R92-70). The second commit replaces that.
+
+**The commit that holds this text.** In the RFC:
+- l.7 gives decision 13 as the owner's choice of "Rule on main at acceptance", the review GOVERNANCE.md requires on `main` when the RFC is accepted. It also says two clauses of 6 and 7(b) were not asked again.
+- l.199 records both questions on decision 13 and the three answers offered. It quotes the owner's choice whole and says it is the owner's choice between offered answers, not a reading of one word.
+- The preamble (l.181) says the same of 13 and names the two clauses of 6 and 7(b), with the coordinator's reading marked as the coordinator's.
+- Items 6 and 7 (l.192, l.193) name those clauses. Item 7 is "answered as stated here, except that clause, which rests on the coordinator's reading until that report".
+- l.17 and l.33 now allow an external linker only where a platform or foreign objects require one, as 7(a) has it; l.183's entry for point 3 follows.
+- "Specification text needed later" (l.66) lists spec §6.3's table and §6.1 l.309 (O6, O7), and l.301 (O2) if the status is a new one, for the status of a `build` whose required signing tool is missing.
+- l.85 points to that list, and l.183 names the amendment under 12.
+
+`targets.md`'s status (l.3) no longer dates the owner's answers, since decision 13's reached the coordinator on 2026-12-21.
+
+This handoff is rewritten for both commits.
 
 This revision changes no board file, and no source, specification or decision; it merges nothing from `main`.
 
 ## Decisions (accepted vs proposed)
 All are proposed. The ones a reviewer should question first:
-1. **R92-70: the reading changed, the recommendation kept.** As #93's RFC-0003 does at `14399e2` (l.123), item 13 keeps its recommendation's own words, "as GOVERNANCE.md states it when the RFC comes to be accepted". It gives the coordinator's reading in the comment's, "GOVERNANCE.md's rule as it stands". The item therefore shows that the two differ; they differ in effect only if GOVERNANCE.md changes before acceptance, as pull request #90 would change it. l.7 said "the recommended answer" and now uses the comment's words, as RFC-0003's l.2 does. So do this handoff's scope and owner sections, which said the same. Decision 13 is now recorded as VTX-012's decision 12 is: the date, the owner's word, the coordinator's reading in the words of the coordinator's comment, and that the reading is the coordinator's, who undertakes to say so if it is wrong. The four answers offered are not named.
-2. **R92-72 recorded from the coordinator's report alone, and no wider.** Each item names the clauses in the words of the coordinator's dispositions. "Yes, all four" and the question are quoted only in the preamble. The 2026-12-18 answer is written "yes, asked whether … stand(s)", since the question asked whether the clauses stand, not whether the owner accepts them. Item 8 records both parts of its clause, the cost and licence deferral and the precondition on the tests and `orchestration/capped`, because the dispositions list both under "from 8"; they count it as one of the four.
-3. **R92-73 by adding, not by narrowing "each".** The places the reviewer names are added: binding 6 and the shared table's atomics row (4 and 5), `targets.md` §6's two sentences (8), §1a's opening paragraph (9), the 32-bit row (11), and B4's sentence on Android and bionic (7(b)). A search of both documents for "Owner decision" and for each decision's subject words (signing; licence, SDK, store, distribution; macOS host; ADR-0001; hypervisor, emulator; 32-bit; ARM64; the order) found three more, added too:
-   - issue #86's second point, which cites decision 10 (l.45);
-   - the issue #84 table's sentence that platform signing tools are used (l.33), under 12;
-   - "Safety and failure behavior"'s sentence that `build` fails when the tool is missing (l.85), under 12.
+1. **Decision 13 is the owner's choice, and the coordinator's earlier reading is gone from both documents and this handoff.** Item 13 keeps its recommendation's own words and gives the history: the one word of 2026-12-18 (comment 7856168873), and the question put the same day. It quotes the answer offered and chosen whole, names the two others offered, and says what the choice means for this RFC. It does not quote #93, which is being changed the same way; its RFC-0003 should end up saying the same, which I have not checked. The answer reached the coordinator on 2026-12-21; I write that date as the coordinator gives it, not as the date of the owner's answer, which the report does not give.
+2. **The clauses of 6 and 7(b)** are recorded in items 6 and 7, the preamble and l.7, each with the coordinator's reading marked "the coordinator's reading, not the owner's", and with the report at acceptance that names them. Item 7 no longer says it is answered as stated without exception. Item 6 never said so.
+3. **l.33 changed, not 7(a).** 7(a) is answered as stated, so the sentences that rest on it follow it:
+   - l.33: a program that uses only the system library needs no external linker "unless its platform requires one", and an external linker is "allowed only where a platform or foreign objects require one … and is mandatory nowhere else";
+   - l.17 ("Why") said "no external backend or linker is made mandatory". A grep for "mandatory" found it, and it now carries the same exception.
 
-   A closing sentence says nothing outside the list rests on 6, which defers, or on 13, so that "each" holds for every number. Not added, because each would read the same whatever the answer had been:
-   - l.177, which lists 9, 8 and 12 as answered;
-   - `targets.md` §2's diagram, "a platform signing tool": decision 8 puts Apple's tool there whatever 12 said;
-   - S11, S16 and Alternative 1 on ADR-0001;
-   - "Tiers"'s list of the SDK and signing a tier entry names;
-   - the order row's "plus signing".
+   Alternative 3 (l.72) and `targets.md` §5 (l.210) already agreed with 7(a). Neither document claims that any candidate platform requires a linker.
+4. **The guardian's point, and an ambiguity left open.** The status is decided by spec §6.3's table (O6) and by §6.1 l.309 (O7), which give `build` 2 or 3 for what fails after checking, and §6.1 l.301 (O2) lists statuses 1, 2 and 3 for removing the temporary file. None names a missing signing tool. O7 rules out 1, and the table gives 0 only for an output written.
 
-   "That table's point 3" became "the issue #84 table's point 3", since the shared table is now named before it.
-4. **The header names the review of `34818d1`**, which the brief did not ask for, so that the list of reviews stays true.
-5. Kept from earlier revisions: calls between functions as relocations, now every branch or call that leaves its function, with the inversion of a conditional branch where its range is shorter; veneers at the end of the function the relocation leaves; no load-address relocations on Linux; the floor; the stack rule.
+   Spec §6.3 l.413 might already cover the case, in two ways. C12 excludes 0 and 1 when the compiler cannot have the processes it starts. The sentence after it gives 2 for "any other failure … to write the output that the operating system reports". The RFC says that whether either covers the case is for the change to say. It does not choose a status.
+5. **`targets.md` l.3** drops the dates rather than adding 2026-12-21, so that it stays true whatever the RFC records.
+6. From `aedccda`:
+   - R92-73 was answered by adding places, not by narrowing "each": the reviewer's places, and three found by searching for "Owner decision" and each decision's subject words (l.45 under 10; l.33 and l.85 under 12).
+   - Not added, because each would read the same whatever the answer had been: l.177; `targets.md` §2's diagram; S11, S16 and Alternative 1 on ADR-0001; "Tiers"'s list of the SDK and signing; the order row's "plus signing".
+   - The header names the review of `34818d1`.
+7. Kept from earlier revisions: every branch or call that leaves its function is a relocation; veneers at the end of the function; no load-address relocations on Linux; the floor; the stack rule.
 
 ## Exact test commands and observed results
-Written before the text was changed: a script of 39 checks of the text, `/usr/bin/python3 -I expect.py <worktree>`, kept in the session's scratchpad (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect.py`) and not committed. It checks:
-- that the shared table and `targets.md` do not change, and that the RFC keeps its line count;
-- that l.7 and l.199 use "GOVERNANCE.md's rule as it stands", and that neither the RFC nor this handoff gives the reading as the RFC's recommendation or as the recommended answer any longer;
-- that items 7, 8 and 11 cite both comments, name their clauses in their answers and end "So it is answered as stated here";
-- that the preamble cites comment 7858084710 and "Yes, all four", and that the header names `34818d1`;
-- that l.183 names each place the reviewer listed;
-- that this handoff has a findings row for each of R92-70 to R92-73 and states the sizes.
+Checks of the text, written before the text was changed, kept in the session's scratchpad and not committed. Each is run with `/usr/bin/python3 -I <script> <worktree>`.
+
+**`expect.py`, for `aedccda`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect.py`): 39 checks.
+- On `34818d1`'s text, 32 failed. Three checks were themselves wrong and were corrected:
+  - the line count, before any text changed;
+  - item 7 matched Alternative 7;
+  - one check was case-sensitive.
+- One sentence of the handoff quoted the phrases a check refuses, and was reworded.
+- On `aedccda`, all 39 pass.
+- Run again on the commit that holds this text, it fails four checks, as the second commit means it to: the three on decision 13's reading, and the one that `targets.md` is unchanged.
+
+**`expect2.py`, for the commit that holds this text** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect2.py`): 37 checks.
+- **Invariants:** the shared table's bytes and hash; the RFC's 199 lines and `targets.md`'s 225.
+- **Decision 13:** the coordinator's earlier reading in none of the three files; the choice at l.7 and l.199, with both comments and "not a reading of one word"; the preamble citing 2026-12-21; `targets.md` l.3 with no dates.
+- **6 and 7(b):** each clause in its item's answer, marked as the coordinator's reading, with the report at acceptance; both named in the preamble.
+- **The linker:** "never mandatory" gone from l.33 and l.183, and 7(a)'s exception at l.17 and l.33.
+- **The status:** spec §6.3, O6 and O7 at l.66, and l.85 pointing to it.
+- **This handoff:** a row for each finding, and the sizes.
 
 Results:
-- On `34818d1`'s text: 32 of 39 failed. Of the seven that passed, four were the invariants and two the old sizes. One, "no bare 'that table' after the shared table", passed vacuously.
-- One check was itself wrong: it expected 200 lines where the RFC has 199. It was corrected before any text changed.
-- After the RFC was edited, two more checks proved wrong and were corrected:
-  - the check of item 7 matched Alternative 7 (l.76), which also begins "7. ";
-  - the check of "nothing outside this list" was case-sensitive.
-- After this handoff was written, one check failed. A sentence of the handoff that describes the checks quoted the two phrases they refuse, and it was reworded. Then all 39 pass.
+- On `aedccda`'s text, 28 failed. The nine that passed were the four invariants, the absence of the old reading from `targets.md`, l.199 being item 13, the existing R92-70 row and the two old sizes.
+- One check was wrong. It looked for "signing tool" at l.66, which says "the tool that makes a required signature is missing", as l.85 does. It was corrected after the text was written.
+- After this handoff was written: all 37 pass.
 
 Other checks:
-- The shared table, from its heading to the next heading, extracted with `/usr/bin/python3 -I` from this revision's RFC, from `git show 14399e2:docs/rfcs/0003-v0.2-roadmap.md` and from `git show 124df8d:…`: 5,522 bytes and 20 lines each, sha256 `4dc28ed66ccd64adb4a08772b7c21d64c284068c64af50fac1a51e3dc314dcb8`. This revision does not change it.
-- `git diff --word-diff` of the RFC: every change is in l.5, l.7, l.181, l.183, l.193, l.194, l.197 and l.199, outside the shared table (l.133–151).
-- `orchestration/checks.sh` is run once on the commit that holds this revision, after it is made, with `PATH=/usr/bin:$PATH` and its log in `/tmp/claude-1000/s/865087455363/scratchpad/checks-031/`. Its result is reported to the coordinator with the commit's SHA, not quoted here, since quoting it would take a further commit.
+- The shared table, from its heading to the next heading, extracted with `/usr/bin/python3 -I`: 5,522 bytes and 20 lines, sha256 `4dc28ed66ccd64adb4a08772b7c21d64c284068c64af50fac1a51e3dc314dcb8`. This is the same as at `14399e2` and `124df8d`, and unchanged by either commit. Every change lies in l.5, l.7, l.17, l.33, l.66, l.85, l.181, l.183, l.192–194, l.197 and l.199, outside the table (l.133–151).
+- `grep` for the coordinator's earlier reading of decision 13 in the RFC, `targets.md` and this handoff finds nothing.
+- `orchestration/checks.sh` is run once on the commit that holds this revision, after it is made, with `PATH=/usr/bin:$PATH` and its log in `/tmp/claude-1000/s/865087455363/scratchpad/checks-031/`. Its result is reported to the coordinator with the commit's SHA, not quoted here. On `aedccda` it passed all nine checks.
 
 ## Skipped tests and why
-None was skipped by choice. The task builds nothing, so it has no tests of its own. "Expectations written before the implementation" applies only as the script of checks described in the section above.
+None was skipped by choice. The task builds nothing, so it has no tests of its own. "Expectations written before the implementation" applies only as the scripts of checks described in the section above.
 
 ## Correctness/security review notes
 - Every statement about a platform, a format or an ABI that comes from the author's knowledge is marked † and was not checked in this repository. This revision adds none.
@@ -97,54 +144,59 @@ None was skipped by choice. The task builds nothing, so it has no tests of its o
 ## Known limitations and outstanding questions
 - The RFC's five open questions; the library trap, `Bool` at a C boundary and the RFC's number are in the shared table.
 - Whether an AArch64 function with its veneers can exceed 128 MiB is left to the AArch64 task (`targets.md` B5).
+- Whether spec §6.3 l.413 already gives a status to a `build` whose signing tool is missing is left to the change that l.66 lists (decision 4 above).
 - No measurement of compile time or memory was needed or made.
-- I compared the words of comment 7808329230 with the RFC's items myself. Two gaps the dispositions do not list are not recorded, the record staying no wider than the coordinator's report:
-  - for 6, the comment says "licences, signing and store terms", where the item says "SDK licence, signing …, store and distribution terms"; the dispositions find 6 matching;
-  - for 7(b), the words shown do not include "by the first row, with the first target on another OS"; the comment states that clause only after the answers, as what they do not do.
-
-  Whether either needs asking is the coordinator's.
-- Left as it stands, outside the findings' fixes: R92-72 notes that 7(a)'s "an external linker allowed where a platform or foreign objects require one" sits uneasily with point 3's "allowed, never mandatory" (l.33). Point 3 rests on 7(a), which the owner has answered as stated, so this revision does not reword it.
 - Not checked in this revision:
   - the issues' texts and the † claims;
-  - what the owner meant by "Governance", and what the owner was shown on either day beyond the coordinator's reports;
+  - what the owner saw or meant beyond the coordinator's reports, including when the owner gave the answer on decision 13;
+  - the guardian's report itself;
+  - whether #93's RFC-0003 ends up saying the same of its decision 12;
   - ADR-0012 beyond the lines cited;
-  - whether `main` has moved since `576d2f4`;
-  - #93 beyond its decision 12 and the shared table.
+  - whether `main` has moved since `576d2f4`.
 
 ## Review findings and resolution
-The findings of the review of `34818d1` (comment 7858084710), each verified against the text before it was changed:
+Each finding was verified against the text before it was changed.
 
 | Finding | Verified | Where it is answered |
 | --- | --- | --- |
-| R92-70, decision 13's reading wider than comment 7856168873 | True. The comment reads "Governance" as "GOVERNANCE.md's rule as it stands". l.199 read it as "this recommendation" ("when the RFC comes to be accepted") and l.7 as "the recommended answer". #93 at `14399e2` says "as it stands" (l.2, l.107, l.123). This handoff's previous claim that decision 13 is recorded as VTX-012's decision 12 was therefore untrue | RFC l.7 and l.199; this handoff's scope and owner sections; decision 1 above |
-| R92-71, the pull request's description untrue of the head | Not this revision's: the description is the coordinator's, who confirmed the finding and rewrites it | the coordinator |
-| R92-72, the words shown on 2026-12-17 for 7, 8 and 11 narrower than the items | True. Comment 7808329230's words for 7(a), 7(b), 8 and 11 lack the clauses the dispositions list. The dispositions report the owner's "Yes, all four" on 2026-12-18 | RFC l.7, the preamble (l.181), items 7, 8 and 11 (l.193, l.194, l.197); decision 2 above |
-| R92-73, "what rests on each" naming nothing for 4, 5, 8, 9 and 11, nor B4's Android sentence | True for each place. l.121 and l.145 cite decisions 4 and 5, `targets.md` l.225 cites 8, l.21 cites 9, and l.148 cites 11. `targets.md` l.167's Android sentence rests on 7(b). Three more places were found by search | RFC l.183; decision 3 above |
+| R92-70, decision 13's reading wider than comment 7856168873 | True at `34818d1`: l.199 read "Governance" as the recommendation's words, and l.7 read it as "the recommended answer". `aedccda` put in the comment's own reading. The owner's answer of comment 7913374112 has since replaced that reading | RFC l.7 and l.199, as the next row says |
+| Owner decision 13, the owner's choice (comment 7913374112; #93, comment 7913373460) | True: the question as put and the answer, "Rule on main at acceptance", are quoted whole in #93's comment; #92's replaces the coordinator's reading with it | RFC l.7, l.181 and l.199; `targets.md` l.3; this handoff throughout; decision 1 above |
+| R92-71, the pull request's description untrue of the head | Not this revision's: the description is the coordinator's | the coordinator |
+| R92-72, the words shown on 2026-12-17 for 7, 8 and 11 narrower than the items | True: comment 7808329230's words lack the clauses the dispositions list; the dispositions report "Yes, all four" | RFC l.7, l.181, items 7, 8 and 11 (`aedccda`) |
+| 6 and 7(b), two more clauses not shown on 2026-12-17 (found in `aedccda`, comment 7913374112) | True: comment 7808329230 says "licences, signing and store terms", with no "distribution". Its words for 7(b) lack "by the first row, with the first target on another OS", whose second half the comment gives only under "What these answers do not do" | RFC l.7, l.181, items 6 and 7 (l.192, l.193); decision 2 above |
+| l.33 against 7(a) as answered (R92-72's note) | True: l.33 said an external linker is "allowed, never mandatory", where 7(a) allows one "where a platform or foreign objects require one", which is mandatory there. l.17 said the same, found by grep | RFC l.17, l.33 and l.183; decision 3 above |
+| R92-73, "what rests on each" naming nothing for 4, 5, 8, 9 and 11, nor B4's Android sentence | True for each place; three more found by search | RFC l.183 (`aedccda`) |
+| Guardian, on `34818d1` with #93's `14399e2`, as the coordinator summarises it: the list of amendments lacks the status when a required signing tool is missing | True: l.66 listed no change of spec §6.3, and no accepted text names the case (decision 4 above) | RFC l.66, l.85 and l.183 |
 
 The owner's answers, as the coordinator reports them, and where each is recorded (each item of the RFC's "Owner decision" carries its own):
 
 | Owner decision | Recorded in |
 | --- | --- |
-| 7, 8 and 11, four clauses answered on 2026-12-18 (comment 7858084710) | RFC, l.7, the preamble (l.181) and items 7, 8 and 11, each with both dates |
-| 2 and 4, three clauses answered on 2026-12-18 (comment 7856669498) | RFC, l.7, the preamble and items 2 and 4, each with both dates; the correction of comment 7808329230 in the preamble |
-| 13, answered on 2026-12-18 (comment 7856168873) | RFC, l.7, the preamble and item 13, the reading in the comment's words; `targets.md`'s status |
-| 1, 3, 5, 6, 9, 10 and 12, answered on 2026-12-17 (comment 7808329230) | As in the previous revision; unchanged |
+| 13, "Governance" on 2026-12-18 (comment 7856168873), then the choice of "Rule on main at acceptance", which reached the coordinator on 2026-12-21 (comment 7913374112) | RFC l.7, the preamble (l.181) and item 13; `targets.md`'s status |
+| 6 and 7(b), a clause each not shown on 2026-12-17 and not asked again; the coordinator's reading of them (comment 7913374112) | RFC l.7, the preamble and items 6 and 7 |
+| 7, 8 and 11, four clauses answered on 2026-12-18 (comment 7858084710) | RFC l.7, the preamble and items 7, 8 and 11, each with both dates |
+| 2 and 4, three clauses answered on 2026-12-18 (comment 7856669498) | RFC l.7, the preamble and items 2 and 4, each with both dates; the correction of comment 7808329230 in the preamble |
+| 1, 3, 5, 9, 10 and 12, answered on 2026-12-17 (comment 7808329230) | As in earlier revisions; unchanged |
 
 Earlier findings:
 - R92-60 to R92-62 were answered in `6eedd3c`, and the reviewer of `34818d1` found them answered.
 - R92-1 to R92-43, R92-50, R92-51, R92-GPT-1 to R92-GPT-5, G9293c-1 to G9293c-7, G9293d-1, G9293d-2 and G9293d-3's part on R4's row, and the reports on `742d70a` and `9be84ff`, were answered in `d0068ae`, `8983a36`, `88938cc`, `fa9923b`, `a2a8ff0` and `56b4d45`.
 
 ## Next ready tasks and blockers
-Merging as Proposed needs no owner answer, and no Owner decision of VTX-031 waits. Nothing is acted on before acceptance. As the review of `34818d1` lists them, acceptance still needs:
-- a specification guardian's report on an exact head, with #93's; there has been none since `7b7e92e`, and the coordinator reports one under way that I have not seen;
-- a reviewer agent's approval of the change that accepts it, and the report to the owner;
-- pull request #90 decided first, if the owner meant its answer 3 by "Governance".
+Merging as Proposed needs no owner answer, and no Owner decision of VTX-031 waits. Nothing is acted on before acceptance.
+
+Acceptance still needs:
+- a reviewer agent's approval of the change that accepts it, by the review GOVERNANCE.md requires on `main` at that time (decision 13);
+- the report to the owner, which names the clauses of 6 and 7(b).
+
+The coordinator reports a specification guardian's report on `34818d1` and #93's `14399e2`; whether another is needed on a later head is the coordinator's.
 
 Owed, each by a reviewed change of its own:
 - ADR-0001's status (9);
 - `PROJECT.md` l.8 (7(a));
 - `ROADMAP.md` (3, 4);
-- ADR-0005 l.35, later, with the first target on another OS (7(b)).
+- ADR-0005 l.35, later, with the first target on another OS (7(b));
+- spec §6.3's status for a missing signing tool, with the first target whose platform requires a signature.
 
 Decision 5's figure comes back to the owner before anything is bought.
 
@@ -159,6 +211,7 @@ R1 needs `compiler/codegen/mod.rs`, which `compiler/lib.rs` l.30–32 reserves t
 Thirteen questions under the RFC's "Owner decision", all answered, as the coordinator reports the sessions:
 - 1 to 12 on 2026-12-17, each as recommended;
 - on 2026-12-18, three clauses of 2 and 4 and four of 7, 8 and 11, which the questions of 2026-12-17 had left out;
-- 13 on 2026-12-18, in the word "Governance", which the coordinator reads as GOVERNANCE.md's rule as it stands.
+- two more clauses, of 6 and 7(b), not asked again: the coordinator reads them as adding no commitment, and the report to the owner at acceptance names them;
+- 13 by the owner's choice of "Rule on main at acceptance", which reached the coordinator on 2026-12-21.
 
 The answers accept no text.
