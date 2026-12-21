@@ -698,7 +698,7 @@
       "status": "in_progress",
       "base_sha": "f6abea0",
       "branch": "docs/VTX-034-adr-0016",
-      "head_sha": "59ed7eb",
+      "head_sha": "7f32da8",
       "review": null,
       "blocker": null
     }
