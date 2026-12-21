@@ -13,11 +13,20 @@ use super::repository::Repository;
 use std::collections::BTreeMap;
 
 /// The identifiers that occur nowhere (item 2).
-const LISTED: [&str; 5] = ["asm", "global_asm", "naked_asm", "include", "macro_export"];
+const LISTED: [&str; 7] = [
+    "asm",
+    "global_asm",
+    "naked_asm",
+    "include",
+    "macro_export",
+    "no_mangle",
+    "export_name",
+];
 
-/// How often the exception holds the keyword `unsafe` and the identifier
-/// `unsafe_code` (item 2).
-const IN_THE_EXCEPTION: [(&str, usize); 2] = [("unsafe", 2), ("unsafe_code", 1)];
+/// How often the exception holds the keyword `unsafe` and the identifiers
+/// `unsafe_code` and `link_section` (item 2).
+const IN_THE_EXCEPTION: [(&str, usize); 3] =
+    [("unsafe", 9), ("unsafe_code", 1), ("link_section", 1)];
 
 /// The identifiers that occur in no attribute (items 2 and 4).
 const NOT_IN_ATTRIBUTES: [&str; 2] = ["path", "doc"];
@@ -87,8 +96,8 @@ pub fn read_as_rustc_reads_it(repository: &Repository) -> Vec<Finding> {
     findings
 }
 
-/// Item 2: `unsafe` and `unsafe_code` occur only in the exception, and
-/// there only as often as in the pinned text.
+/// Item 2: `unsafe`, `unsafe_code` and `link_section` occur only in the
+/// exception, and there only as often as in the pinned text.
 pub fn unsafe_only_in_the_exception(repository: &Repository) -> Vec<Finding> {
     let mut findings = Vec::new();
     each_source(repository, |path, tokens| {
@@ -112,8 +121,8 @@ pub fn unsafe_only_in_the_exception(repository: &Repository) -> Vec<Finding> {
     findings
 }
 
-/// Item 2: `asm`, `global_asm`, `naked_asm`, `include` and `macro_export`
-/// occur nowhere, in any position.
+/// Item 2: `asm`, `global_asm`, `naked_asm`, `include`, `macro_export`,
+/// `no_mangle` and `export_name` occur nowhere, in any position.
 pub fn no_listed_identifier(repository: &Repository) -> Vec<Finding> {
     let mut findings = Vec::new();
     each_source(repository, |path, tokens| {
