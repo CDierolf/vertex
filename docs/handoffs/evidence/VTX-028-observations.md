@@ -453,3 +453,103 @@ CPython at start-up: SigBlk: 0000000000000000 SigIgn: 0000000001001000
 python3 -c '1/0' 2>e, limit none: status 1 ; e is 126 bytes
 python3 -c '1/0' 2>e, limit 0: status 120 ; e is 0 bytes
 ```
+
+## For the acceptance (VTX-028's second step): R11, R12, R7 again, and the checks
+
+The programs: `trap`, from `fn main() -> i64 { return 1 / 0 }`, and `overflow`, from `fn main() -> i64 { return (-9223372036854775807 - 1) / -1 }`, each made by `capped <evidence>/bin/vertex build`, the command of `576d2f4` (nothing under `compiler/` or `tools/` differs at `f6abea0`). `trap` is the same file as `<evidence>/bin/trap` (`cmp`); `overflow` is 630 bytes. Their last 225 bytes, the routine and its data, are the same (`cmp`). Linux 7.0.0-48-generic; `RLIMIT_CORE` 0 in the shell, and left so.
+
+```text
+5ec136d80c97fd7bf7bde8fb8cd535736335f8731f0d3a53918e071c0ca3686f  trap
+5a5c8392a36b0647132dd90d8e2a4f7565012b8c07d51bf0075030d13733aa66  overflow
+```
+
+### The bytes after `exit_group`'s call
+
+`objdump -D -b binary -m i386:x86-64 --start-address=451 --stop-address=481 trap` (GNU objdump 2.46). Offsets are the file's, in hex; R is 0x14a, so 0x1c3 is R+121 and 0x1d9 is R+143. The LOAD segment is the whole file, 0x22b bytes at 0x400000, `R E` (`readelf -l`).
+
+```text
+ 1c3:	48 b8 e7 00 00 00 00 	movabs $0xe7,%rax
+ 1ca:	00 00 00 
+ 1cd:	48 bf 46 00 00 00 00 	movabs $0x46,%rdi
+ 1d4:	00 00 00 
+ 1d7:	0f 05                	syscall
+ 1d9:	76 65                	jbe    0x240
+ 1db:	72 74                	jb     0x251
+```
+
+0x240 is R+246, 21 bytes past the end of the file.
+
+### R11: a filter on system calls (`accept-runs.py seccomp`, then `fault`)
+
+`capped /usr/bin/python3 -I accept-runs.py seccomp real-by-zero=trap real-overflow=overflow`; standard error a pipe the driver reads, or one whose reader has gone:
+
+```text
+real-by-zero	no filter	exited 70	31 b'vertex: trap: division by zero\n'
+real-by-zero	exit_group answered EPERM	killed by SIGSEGV (139 from a shell)	31 b'vertex: trap: division by zero\n'
+real-by-zero	write answered EPERM	exited 70	0 b''
+real-by-zero	rt_sigprocmask answered EPERM, reader gone	killed by SIGPIPE (141 from a shell)	0 b''
+real-by-zero	write answered KILL_PROCESS	killed by SIGSYS (159 from a shell)	0 b''
+real-by-zero	write answered TRAP	killed by SIGSYS (159 from a shell)	0 b''
+real-overflow	no filter	exited 70	43 b'vertex: trap: integer overflow in division\n'
+real-overflow	exit_group answered EPERM	killed by SIGSEGV (139 from a shell)	43 b'vertex: trap: integer overflow in division\n'
+real-overflow	write answered EPERM	exited 70	0 b''
+real-overflow	rt_sigprocmask answered EPERM, reader gone	killed by SIGPIPE (141 from a shell)	0 b''
+real-overflow	write answered KILL_PROCESS	killed by SIGSYS (159 from a shell)	0 b''
+real-overflow	write answered TRAP	killed by SIGSYS (159 from a shell)	0 b''
+```
+
+`capped strace -f -qq -e trace=execve,rt_sigprocmask,write,exit_group,prctl python3 -I accept-runs.py seccomp real-by-zero=trap`, the program's lines in the case of `exit_group` answered with EPERM:
+
+```text
+execve(".../trap", [...], ...) = 0
+rt_sigprocmask(SIG_BLOCK, [PIPE], NULL, 8) = 0
+write(2, "vertex: trap: division by zero\n", 31) = 31
+exit_group(70)                  = -1 EPERM (Operation not permitted)
+--- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0xffffffffffffffff} ---
++++ killed by SIGSEGV +++
+```
+
+`capped /usr/bin/python3 -I accept-runs.py fault real-by-zero=trap real-overflow=overflow`, the same case traced (PTRACE_TRACEME), the registers at the SIGSEGV stop:
+
+```text
+real-by-zero	stopped by SIGSEGV	RIP 0x400240 = R+246 (file offset 576 of 555)	RAX 0xffffffffffffffff	ZF 1 CF 0	31 bytes written
+real-overflow	stopped by SIGSEGV	RIP 0x40028b = R+246 (file offset 651 of 630)	RAX 0xffffffffffffffff	ZF 1 CF 0	43 bytes written
+```
+
+Each outcome is the one the script's description gives as expected, written before the runs. `fault` was added after the first run, whose fault address alone did not show where the processor was.
+
+### R12: a new terminal's characters (`accept-runs.py ttychars`)
+
+```text
+VINTR	3 (0x03)	in a message: no
+VQUIT	28 (0x1c)	in a message: no
+VSUSP	26 (0x1a)	in a message: no
+```
+
+### R7 again, on the texts put forward for acceptance
+
+`apply-texts.py <specification at f6abea0> <record> y1|option3|option2 <copy>`: for each, every new text is a quoted line of the record and every old text and anchor occurs once; the diffs are 13, 13 and 12 lines marked `-` or `+`. The copy for `y1` and the specification as the revision changes it are the same, byte for byte (`cmp`). The `y1` diff, from the specification at `f6abea0`:
+
+```text
+@@ -1,8 +1,8 @@
+-Decision authority: […] the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012. Each record names its own.
+-Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-0012 in `docs/decisions/`.
++Decision authority: […] the Claude coordinator for ADR-0009, ADR-0010, ADR-0012 and ADR-0014. Each record names its own.
++Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012 and ADR-0014 in `docs/decisions/`.
+@@ -249,15 +249,20 @@
+-A trap does three things and nothing else (T1):
++A trap does three things and nothing else (T1, Y1):
+-1. blocks SIGPIPE with `rt_sigprocmask`, ignoring the result;
++1. blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, ignoring the result;
++It is 70 as well under a limit on the size of the files a process may write (`RLIMIT_FSIZE`, which `ulimit -f` sets).
++Where the limit applies to standard error, it caps how much of the message can be written: at most the part before the limit, and nothing when the write would start at or past it (Y1).
++A signal that is not blocked when it arrives can still end the process, SIGPIPE and SIGXFSZ among them when they arrive before step 1, and the status is then not specified.
++Such a signal can come from another process, from the terminal or from the kernel, for example SIGKILL from the out-of-memory killer, SIGXCPU at a limit on processor time, or a timer set before the program started; or the write can raise it because a process asked the system to signal the program when what it writes to changes, as `O_ASYNC` with `F_SETOWN` does.
++The status is not specified either when a filter on system calls acts on the trap's calls (Y1).
+```
+
+(Context lines left out, and the header's unchanged words shown as `[…]`.)
+
+### The checks written before the texts changed (`accept-checks.py`)
+
+`python3 -I accept-checks.py <specification at f6abea0> <specification> <record> <handoff>`. Committed first, as `86ce744`, and run then on the texts of `f6abea0`: 41 checks, 32 failed, each one a point's answer not yet written; the 9 that passed are checks that hold before and after: that something stays as it is, or that a phrase is absent from the specification, as the three phrases of Y1's earlier text were, never having been applied. On the revision that puts Y1 forward every check passes; the handoff gives the run. One check was corrected after its first run on the changed texts, as the script says where: it compared the title's section whole, and the header lies in it, so the header's intended change failed "nothing changes outside the header and section 5.2". The title's section is now compared without lines 4 and 5, and a check that only those two lines change there was added.

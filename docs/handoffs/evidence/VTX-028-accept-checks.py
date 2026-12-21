@@ -86,8 +86,15 @@ def spec_checks(base, spec, record):
     check("the specification has the same headings", list(old) == list(new))
     for title in UNCHANGED_SECTIONS:
         check("points 1 and 7: %s is unchanged" % title, old.get(title) == new.get(title))
-    others = [k for k in old if k not in ("", "### 5.2 Traps")]
+    # Corrected after the first run on the changed texts: the header lies in
+    # the title's section, which was not left out here and so was compared
+    # whole. The title's section is now compared without lines 4 and 5.
+    title = next(k for k in old if k.startswith("# "))
+    others = [k for k in old if k not in ("", title, "### 5.2 Traps")]
     check("nothing changes outside the header and section 5.2", all(old[k] == new.get(k) for k in others))
+    kept_old, kept_new = old[title].split("\n"), new.get(title, "").split("\n")
+    check("in the title's section, only lines 4 and 5 change",
+          len(kept_old) == len(kept_new) and [i for i, (a, b) in enumerate(zip(kept_old, kept_new)) if a != b] == [3, 4])
     for phrase in GONE_FROM_SPEC:
         check("gone from the specification: %s" % phrase, phrase not in spec)
     for phrase in IN_SECTION_5_2:
