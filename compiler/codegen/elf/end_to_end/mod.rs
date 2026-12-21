@@ -20,6 +20,7 @@ mod differential;
 mod layout;
 mod random;
 mod shapes;
+mod trap_file_size;
 mod traps;
 
 use super::executable;
