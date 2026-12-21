@@ -2,10 +2,10 @@
 
 Task ID: VTX-034
 Primary: Claude (implementer agent)
-Reviewer: second step: none yet on its commits. First step: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. At `3c34905`, a Claude specification guardian agent found the merge as Proposed routine and put `ENFILE` to the owner (comment 7920606167), and a Claude reviewer agent approved with nonblocking suggestions, G1 to G4 (comment 7920721845). At `e5a716b`, a Claude specification guardian agent found the merge as Proposed and the acceptance routine (comment 7921022073), and a Claude reviewer agent approved with nonblocking suggestions, H1 and H2 (comment 7921212999). At `b72d6b9`, a Claude reviewer agent approved with nonblocking suggestions, J1 and J2 (comment 7921971957), and a Claude specification guardian agent found the merge as Proposed and the acceptance routine (comment 7922020555). At `8190b3e`, a Claude reviewer agent approved with nonblocking suggestions, K1 and K2 (comment 7922356627). At `c30e624`, a Claude specification guardian agent found the merge as Proposed and the acceptance routine, with three points carried to the acceptance (comment 7922475490), and a Claude reviewer agent approved with no findings (comment 7922517169). At `558f1e2`, a Claude reviewer agent approved with no findings (comment 7926096212). Those are same-vendor agent reviews, not independent ones.
+Reviewer: second step, pull request #116: at `1d29a65` (`2f24629` with the coordinator's board commit), a Claude specification guardian agent found an ADR NEEDED, one reading to record, with the smallest decision named (comment 7926971943); no reviewer agent yet. First step: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. At `3c34905`, a Claude specification guardian agent found the merge as Proposed routine and put `ENFILE` to the owner (comment 7920606167), and a Claude reviewer agent approved with nonblocking suggestions, G1 to G4 (comment 7920721845). At `e5a716b`, a Claude specification guardian agent found the merge as Proposed and the acceptance routine (comment 7921022073), and a Claude reviewer agent approved with nonblocking suggestions, H1 and H2 (comment 7921212999). At `b72d6b9`, a Claude reviewer agent approved with nonblocking suggestions, J1 and J2 (comment 7921971957), and a Claude specification guardian agent found the merge as Proposed and the acceptance routine (comment 7922020555). At `8190b3e`, a Claude reviewer agent approved with nonblocking suggestions, K1 and K2 (comment 7922356627). At `c30e624`, a Claude specification guardian agent found the merge as Proposed and the acceptance routine, with three points carried to the acceptance (comment 7922475490), and a Claude reviewer agent approved with no findings (comment 7922517169). At `558f1e2`, a Claude reviewer agent approved with no findings (comment 7926096212). Those are same-vendor agent reviews, not independent ones.
 Branch: second step, `docs/VTX-034-accept-v1`, made from `558f1e2`; first step, `docs/VTX-034-adr-0016` (pull request #112).
 Base SHA: second step, `558f1e2`, #112's head: `c30e624` with `main` at `54e2c4c` (#111) merged in. First step, `f6abea0` (`main`, after pull requests #108 and #110); `main` at `b828fbe` (after #105) is merged into the branch at `59ed7eb`.
-Head SHA: second step, the commit that adds its section to this handoff; before it, `4a0fb41`, `e5f8960`, `4f6763e` and `c886245` ("Second step", below). First step: the commit that answers the reviewer agent's K1 and K2 on `8190b3e` and stores the row E probe. Before it on the branch are `1ca289e` (the answer to the reports on `b72d6b9`, with the `ENFILE` probe), `8190b3e` (the coordinator's board commit), `7f32da8` (the answer to the reports on `e5a716b` and the owner's answer that widens C13's clause), `b72d6b9` (the coordinator's board commit), and before them `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff), `2bf657f` (the coordinator's board commit), `4de717a` (the answer to the reports on `2bf657f`), `80027be` (the owner's answer on C2 and the correction on #98), `3c34905` (the coordinator's board commit), `cc587b2` (the answer to the reports on `3c34905` and the owner's answer on `ENFILE`), `59ed7eb` (the merge of `main`) and `e5a716b` (the coordinator's board commit).
+Head SHA: second step, the commit that answers the guardian agent's report on `1d29a65`; before it, `4a0fb41`, `e5f8960`, `4f6763e`, `c886245`, `2f24629` and the coordinator's board commit `1d29a65` ("Second step", below). First step: the commit that answers the reviewer agent's K1 and K2 on `8190b3e` and stores the row E probe. Before it on the branch are `1ca289e` (the answer to the reports on `b72d6b9`, with the `ENFILE` probe), `8190b3e` (the coordinator's board commit), `7f32da8` (the answer to the reports on `e5a716b` and the owner's answer that widens C13's clause), `b72d6b9` (the coordinator's board commit), and before them `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff), `2bf657f` (the coordinator's board commit), `4de717a` (the answer to the reports on `2bf657f`), `80027be` (the owner's answer on C2 and the correction on #98), `3c34905` (the coordinator's board commit), `cc587b2` (the answer to the reports on `3c34905` and the owner's answer on `ENFILE`), `59ed7eb` (the merge of `main`) and `e5a716b` (the coordinator's board commit).
 Status: second step, for review. ADR-0016 reads Accepted: V1, in wording A, with the owner's four answers of 2026-12-21. Its texts and the second pair of header texts are applied to the specification by `VTX-034-apply-texts.py`. V1 is in force once this step's pull request merges, after #112; no code changes. The first step's status, as it was: ADR-0016 is Proposed, with one answer, V1, in the wording the owner chose on 2026-12-21 (wording A): C12 names how many files the compiler has open; `--help` and `-h` that cannot write the usage for want of them are under C12, by the owner's answer on C2 of the same day; a full system-wide file table (`ENFILE`) is under C12 too, by the owner's answer on it; and C13 gains a clause for running out of open files, at the process's limit or at the system's table, by the owner's answer on H1. Nothing is accepted, and the specification is not edited.
 
 ## Second step: V1's acceptance (2026-12-21)
@@ -31,7 +31,9 @@ The coordinator's brief (`vertex-evidence/coordinator/brief-VTX-034-accept.md`) 
 - `e5f8960` test: that run's output.
 - `4f6763e` docs: V1's texts and the header applied to the specification by the script's `--write`, with the run's output and the script's change.
 - `c886245` docs: ADR-0016 Accepted, (a) to (c) answered.
-- The commit that adds this section.
+- `2f24629` docs: this section.
+- `1d29a65`, the coordinator's board commit, put forward as pull request #116.
+- The commit that answers the guardian agent's report on `1d29a65`: the reading of C2's "0 or 2" in ADR-0016, and this handoff.
 
 ### Decisions a reviewer should question
 1. **"Status: Accepted on 2026-12-21"**, as the brief asks, with "in force once that step's pull request merges, and not before". ADR-0014 used "put forward for acceptance" in its accepting pull request; ADR-0011 used "Accepted on <date> in pull request #57". The pull request's number is not known on this branch, so the record names the branch. If the merge falls after 2026-12-21, the date needs the coordinator's correction.
@@ -41,6 +43,7 @@ The coordinator's brief (`vertex-evidence/coordinator/brief-VTX-034-accept.md`) 
 5. **The probe's filter changed for all three modes.** `poll` is traced and printed, and the cut is 140 columns. So the stored `table` and `table+fcntl` lines gain their `poll` lines; without them they are the earlier output's, as checked below.
 6. **"Follow-up" item 4, point 4 now names `VTX-034-enfile-rowe.*`** beside `VTX-034-enfile.*`, as the guardian agent's restated list on `c30e624` does.
 7. **ADR-0014's two rows in "Accepted decisions"** now give both line sets, `f6abea0`'s and `main`'s since #111. They were the record's citations "on `main`", which #111's merge made stale.
+8. **The reading of C2's "0 or 2"** (the guardian agent on `1d29a65`) is recorded where the coordinator asked: in "Does C12 outrank …" and as point 5 of "Follow-up" item 4. I also added it, marked as a reading, to the table's line on C2 under "Everything the change touches" and to "Amendments", ADR-0010 C2. Without that, those two would still say that only C2's 2 gives way.
 
 ### Expected results written before the runs
 - **Row B's probe.** The header's expectations for all three modes were committed in `4a0fb41` before the first run, and the output in `e5f8960`, so the history shows the order this time.
@@ -96,7 +99,7 @@ These are for the pull request that owns ADR-0012, under VTX-026, after this acc
 - **l.514**, "Which rows depart from accepted text": "One question is open, issue #102: … does C13 give their status, or section 6.3's last sentence".
 - **l.1021**: "leaves issue #102 open".
 - **l.1031**, in the limitation statement's list: "at a limit on open files, the rows whose status changes with standard error's state … whether C13 or section 6.3's last sentence gives it is open, issue #102 …; none is carried".
-- **l.1058**, "Follow-up" 6: "No fixture assumes either answer to issue #102."
+- **l.1058**, "Follow-up" 6: "No fixture assumes either answer to issue #102." It reads like a rule. Once this acceptance merges, it is governed by ADR-0016, which answers issue #102. If VTX-011 starts before VTX-026's pull request updates ADR-0012, VTX-011's brief must say so; the brief is the coordinator's, who has said it will (the guardian agent on `1d29a65`, comment 7926971943, and the coordinator's disposition there).
 - **l.1117**, "Validation": "except issue #102's rows".
 - Under V1 the question is decided: the limit gives the status, and C13 does not compare the two runs where running out of open files stops one or both.
 
@@ -137,7 +140,7 @@ ADR-0012's lines 7, 63, 326, 946, 1053, 1189 and 1227 are history and stay as th
 
 ### Known limitations and outstanding questions
 - **Telling the owner** the four points of "Follow-up" item 4 is the coordinator's. Point 3 now names row B beside the race and row E.
-- **Whether a guardian report on this step's head is needed**, beyond the guardian agent's report on `c30e624`, is the coordinator's call.
+- **The guardian agent reported on `1d29a65`**, ADR NEEDED. This revision records the reading it named. It needs that guardian's report and a reviewer agent's approval on the new head.
 - **The status's date.** See decision 1 above.
 - **#112 has not merged** at this step's head. The brief has the coordinator merge `main` into this branch once it does.
 - **Everything the first step left open stays open:** issue #94, row 12 in `absent`, ADR-0011's question, and C2 against C12 for memory, time, threads and processes.
@@ -145,6 +148,20 @@ ADR-0012's lines 7, 63, 326, 946, 1053, 1189 and 1227 are history and stay as th
 ### Review findings and resolution
 - The guardian agent's three points on `c30e624` are (a) to (c) above. ADR-0016's "Review", "The reports on `c30e624` and `558f1e2`, and the acceptance", gives each.
 - The reviewer agent had no findings on `c30e624` or on `558f1e2`.
+- **The guardian agent on `1d29a65`** (pull request #116, comment 7926971943): ADR NEEDED. The coordinator took the smallest decision it named, and this revision records it.
+  - **C2's "0 or 2".** C2 gives `--help` and `-h` "0 or 2" with standard output closed, and V1's sentence names only "C2's status 2". ADR-0016's "Does C12 outrank …" now records the reading that V1's sentence governs in place of "0 or 2" too, where the usage cannot be written for want of the files the command may have open. That is within the owner's "every unfinished command, --help included".
+  - The rows it names are checked against E66's stored rows ("The rows of C2's '0 or 2'", below).
+  - The table's line on C2 and "Amendments" say the same, and "Follow-up" item 4 has it as point 5, which the owner is told.
+  - **ADR-0012 l.1058:** noted in the list above.
+  - No specification line changed. A rerun of `VTX-034-apply-texts.py` is owed if `main`'s specification has moved when `main` is merged in. This revision runs it on the record as changed (below).
+
+### The rows of C2's "0 or 2"
+These were read from E66's stored rows before the record was changed. Each archive member was extracted from `vertex-evidence/VTX-026/try-092/mx-out.tar.gz` into `/tmp/claude-1000/s/865087455363/scratchpad/ctx-034acc/e66/` and read with `awk`: fields 2, 3, 4 and 5 are the configuration (`n1` and `n2` are limits 1 and 2), the state, the command line and the status.
+- **`dev`, debug** (`mx/out/dev-base.txt` and `dev-b2r.txt`, today's command and B2R). `--help` and `-h` with descriptor 1 closed give 134 by SIGABRT at limit 1 in `ccc`, `ccp` and `ccu`, and at limit 2 in `ccc`, `pcc` and `ucc`: 12 rows a build, the same in both.
+  - In the other states with descriptor 1 closed at these limits, they give 2 (12 rows a build) or the loader's 127 (12 rows a build).
+  - Those six states are the guardian agent's: row 11's three at limit 2, and row 12's three at limit 1.
+- **`dev`, release** (`mx/out-release/`). Release ran limit 1 only (configurations `n1`, `n3` and `n4`). It gives 134 in the same three states, 6 rows a build.
+- **`absent`, debug** (`mx/out/absent-*.txt`). 12 states with descriptor 1 closed give 134 in each build: `ccc`, `ccp` and `ccu` at limit 1, and all nine at limit 2. They are row 12 in `absent`, which V1 does not decide, and the record says so.
 
 ### Next ready tasks and blockers
 **For the coordinator:**
