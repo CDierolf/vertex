@@ -9,13 +9,19 @@
 # rows or configurations that is not the run's ends it with status 1 and a
 # message, before anything is printed for that directory. The case directory
 # that rv-case.sh writes into two command lines in place of @D is read as @D.
+# A third change, for the implementing step (2026-12-18): VARIANTS=head
+# counts the rows of VTX-026-mx-case.sh, thirteen fields, E66's nine and both
+# streams whole, the digests of the files left and /dev/null; a row is then
+# compared in all thirteen, as written, every binary having run under the
+# same path. With VARIANTS=head every row must have thirteen fields; with
+# any other VARIANTS nine, as before; any other count is a malformed row.
 import sys, glob, os, collections, itertools, re
 VARIANTS=tuple(os.environ.get('VARIANTS','b2s b2p b2q').split())
 CONFIGS={'free','fcntlerr','getflerr','fcntlnosys','getflnosys','pollinval','pollnomem','pollerr','pollnosys','epollerr','sockerr','cloexecerr',
          'fcntlkill','getflkill','pollkill','epollkill','sockkill','cloexeckill','n1','n2','n3','n4','n5','excl'}
 # Rows per binary and configurations, debug and release: E66 (B2R) as the
 # reviewer agent of 8b72d9b counted them; E62 (B2S, B2P, B2Q) as E64 did.
-EXPECT={('b2r',):((104760,24),(18360,17)), ('b2s','b2p','b2q'):((93960,22),(16200,15))}
+EXPECT={('b2r',):((104760,24),(18360,17)), ('head',):((104760,24),(18360,17)), ('b2s','b2p','b2q'):((93960,22),(16200,15))}
 # The matrix: debug runs (run-mx.sh) and release runs (run-mx-release.sh).
 F16='free epollerr epollkill fcntlerr fcntlkill getflerr getflkill fcntlnosys getflnosys pollinval pollerr pollkill pollnomem pollnosys sockerr sockkill'.split()
 R15='free fcntlkill getflkill fcntlerr getflerr fcntlnosys getflnosys pollinval pollerr pollkill epollerr epollkill n1 n3 n4'.split()
@@ -24,6 +30,7 @@ def debug_envs(f):
     e={'dev':f+LIMITS+['excl'],'absent':f+LIMITS,'fifo':f+['excl'],'prog':f+['excl'],'regular':f+['excl']}
     e.update({n:f for n in ('dir','dangling','nodevmount','mode000','ro')}); return e
 MATRIX={('b2r',):(debug_envs(F16+CLOEXEC),{'dev':R15+CLOEXEC,'absent':R15+CLOEXEC}),
+        ('head',):(debug_envs(F16+CLOEXEC),{'dev':R15+CLOEXEC,'absent':R15+CLOEXEC}),
         ('b2s','b2p','b2q'):(debug_envs(F16),{'dev':R15,'absent':R15})}
 STATES=[''.join(t) for t in itertools.product('ucp',repeat=3)]
 CMDS=['check ok.vtx','check bad.vtx','check missing.vtx','build ok.vtx -o out','--help','-h','frob','','check /dev/stdin','check /dev/stdout',
@@ -35,12 +42,13 @@ def check_keys(path, keys, want):
     if keys!=want:
         extra=sorted(keys-want); lost=sorted(want-keys)
         fail(f'{path}: {len(extra)} rows not in the matrix{" (first "+str(extra[0])+")" if extra else ""}, {len(lost)} of the matrix missing{" (first "+str(lost[0])+")" if lost else ""}')
+FIELDS=13 if VARIANTS==('head',) else 9
 def load(path, env):
     rows={}
     for n,line in enumerate(open(path, errors='replace'),1):
         if line.startswith('#'): continue
         parts=line.rstrip('\n').split(' | ')
-        if len(parts)!=9 or parts[0]!=env or not parts[4]: fail(f'malformed row {path}:{n}')
+        if len(parts)!=FIELDS or parts[0]!=env or not parts[4]: fail(f'malformed row {path}:{n}')
         if parts[1] not in CONFIGS: fail(f'unexpected configuration {parts[1]!r} {path}:{n}')
         key=(parts[0],parts[1],parts[2],re.sub(r'(/proc/self/fd/[0-9])/\S+/priv/c[0-9]+/',r'\1@D/',parts[3]))
         if key in rows: fail(f'duplicate key {key} {path}:{n}')
