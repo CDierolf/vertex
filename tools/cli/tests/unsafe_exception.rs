@@ -6,10 +6,10 @@
 //!   texts, byte for byte.
 //! - Item 2: every source is read as rustc reads it, with no byte-order mark
 //!   and no first line that rustc takes as a shebang; with comments and
-//!   literals set aside, the keyword `unsafe` and
-//!   the identifier `unsafe_code` occur only there; `asm`, `global_asm`,
-//!   `naked_asm`, `include` and `macro_export` occur nowhere; `path` occurs
-//!   in no attribute.
+//!   literals set aside, the keyword `unsafe` and the identifiers
+//!   `unsafe_code` and `link_section` occur only there; `asm`,
+//!   `global_asm`, `naked_asm`, `include`, `macro_export`, `no_mangle` and
+//!   `export_name` occur nowhere; `path` occurs in no attribute.
 //! - Item 3: every manifest but the exception's takes the workspace's
 //!   lints, the exception's table is the workspace's with
 //!   `unsafe_code = "deny"`, and the root keeps `forbid`; no build script,
