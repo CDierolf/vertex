@@ -29,6 +29,33 @@
    RIP at R+246, where R is the routine's first byte (the file's size less
    225, plus 0x400000), RAX 0xffffffffffffffff (-EPERM), ZF set and CF clear.
 
+4. standins (for R13, added for the coordinator's request on `0166590`):
+   from each program, three copies that differ from it only in the signal
+   set, the file's last eight bytes (R+217 to R+224; the routine is the
+   file's last 225 bytes): `-y1`, SIGXFSZ added (R+220, `00` to `01`);
+   `-middle`, every signal but SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGCONT,
+   SIGTSTP, SIGTTIN and SIGTTOU (`f8 bf c5 ff ff ff ff ff`); `-all`, every
+   signal (option 3, `ff` eight times). It writes nothing unless the last
+   eight bytes are today's set, SIGPIPE alone (`00 10 00 00 00 00 00 00`).
+5. window (R13): the program traced (PTRACE_TRACEME, PTRACE_SYSCALL) until
+   its write to standard error has returned, at the write's
+   syscall-exit-stop; a signal sent to it then by this process with kill(2);
+   and the program let go (PTRACE_DETACH), so that the signal is pending as
+   the write returns, as one sent in the two instructions from R+121 to
+   `exit_group`'s call at R+141 would be. Expected before the run, from what
+   a blocked signal does (signal(7)):
+   - no signal sent: exited 70, for every set;
+   - SIGKILL: killed by it, for every set;
+   - today's set and Y1's: killed by each signal sent;
+   - every signal (option 3): exited 70 for every signal but SIGKILL;
+   - the middle mask: killed by SIGHUP, SIGINT, SIGQUIT and SIGTERM; exited
+     70 for SIGXCPU, SIGALRM, SIGVTALRM, SIGPROF, SIGIO, SIGUSR1 and SIGUSR2;
+   - the whole message written in every case.
+   And `seccomp` (1) run on the copies: for every set, the outcomes it gives
+   for the program, since the kernel unblocks a SIGSEGV it raises for a fault
+   and a SIGSYS it raises for a filter's TRAP before delivering it
+   (knowledge, which the run checks).
+
 Run through orchestration/capped with /usr/bin/python3 -I. CPython ignores
 SIGPIPE and SIGXFSZ in itself, so each child sets them back to SIG_DFL
 before it becomes the program. RLIMIT_CORE is left as it is.
@@ -36,9 +63,12 @@ before it becomes the program. RLIMIT_CORE is left as it is.
 usage: python3 -I accept-runs.py seccomp <label>=<path>...
        python3 -I accept-runs.py fault <label>=<path>...
        python3 -I accept-runs.py ttychars
+       python3 -I accept-runs.py standins <folder> <label>=<path>...
+       python3 -I accept-runs.py window <label>=<path>...
 """
 
 import ctypes
+import hashlib
 import os
 import signal
 import struct
@@ -197,6 +227,85 @@ def fault(programs):
         sys.stdout.flush()
 
 
+TODAY_SET = bytes.fromhex("0010000000000000")
+SETS = {"y1": bytes.fromhex("0010000100000000"), "middle": bytes.fromhex("f8bfc5ffffffffff"), "all": b"\xff" * 8}
+
+
+def standins(folder, programs):
+    for label, path in programs:
+        with open(path, "rb") as f:
+            data = f.read()
+        if data[-8:] != TODAY_SET:
+            sys.exit("%s: the last eight bytes are not today's set" % path)
+        for name, value in SETS.items():
+            out = os.path.join(folder, "%s-%s" % (label, name))
+            with open(out, "wb") as f:
+                f.write(data[:-8] + value)
+            os.chmod(out, 0o755)
+            print("%s-%s\t%s\tset %s\tsha256 %s" % (label, name, out, value.hex(" "), hashlib.sha256(data[:-8] + value).hexdigest()))
+
+
+PTRACE_DETACH, PTRACE_SYSCALL, PTRACE_SETOPTIONS = 17, 24, 0x4200
+PTRACE_O_TRACESYSGOOD = 1
+WINDOW_SIGNALS = (None, "SIGTERM", "SIGINT", "SIGQUIT", "SIGHUP", "SIGXCPU", "SIGALRM", "SIGVTALRM", "SIGPROF",
+                  "SIGIO", "SIGUSR1", "SIGUSR2", "SIGKILL")
+
+
+def window_run(libc, path, name):
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        try:
+            for number in (signal.SIGPIPE, signal.SIGXFSZ):
+                signal.signal(number, signal.SIG_DFL)
+            signal.pthread_sigmask(signal.SIG_SETMASK, set())
+            null = os.open("/dev/null", os.O_RDWR)
+            os.dup2(null, 0)
+            os.dup2(null, 1)
+            os.dup2(w, 2)
+            os.closerange(3, 1024)
+            libc.ptrace(PTRACE_TRACEME, 0, None, None)
+            os.execv(path, [path])
+        finally:
+            os._exit(127)
+    os.close(w)
+    os.waitpid(pid, 0)  # the stop at execve
+    libc.ptrace(PTRACE_SETOPTIONS, pid, None, PTRACE_O_TRACESYSGOOD)
+    entering = True
+    while True:
+        libc.ptrace(PTRACE_SYSCALL, pid, None, None)
+        _, status = os.waitpid(pid, 0)
+        if not os.WIFSTOPPED(status):
+            return "ended before the write returned: " + describe(status), drain(r)
+        if os.WSTOPSIG(status) != signal.SIGTRAP | 0x80:
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+            return "stopped by %s before the write returned" % signal.Signals(os.WSTOPSIG(status)).name, drain(r)
+        regs = (ctypes.c_ulong * len(REGISTERS))()
+        libc.ptrace(PTRACE_GETREGS, pid, None, ctypes.byref(regs))
+        if not entering and dict(zip(REGISTERS, regs))["orig_rax"] == CALLS["write"]:
+            break
+        entering = not entering
+    if name is not None:
+        os.kill(pid, getattr(signal, name))
+    libc.ptrace(PTRACE_DETACH, pid, None, None)
+    _, status = os.waitpid(pid, 0)
+    return describe(status), drain(r)
+
+
+def window(programs):
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.ptrace.restype = ctypes.c_long
+    libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p]
+    for label, path in programs:
+        for name in WINDOW_SIGNALS:
+            outcome, got = window_run(libc, path, name)
+            whole = got in MESSAGES
+            print("%s\t%s\t%s\t%d bytes, %s" % (label, name or "no signal", outcome, len(got),
+                                                 "the whole message" if whole else "not the whole message"))
+            sys.stdout.flush()
+
+
 def ttychars():
     master, slave = os.openpty()
     chars = termios.tcgetattr(slave)[6]
@@ -216,6 +325,10 @@ def main():
         fault([a.split("=", 1) for a in sys.argv[2:]])
     elif sys.argv[1] == "ttychars":
         ttychars()
+    elif sys.argv[1] == "standins":
+        standins(sys.argv[2], [a.split("=", 1) for a in sys.argv[3:]])
+    elif sys.argv[1] == "window":
+        window([a.split("=", 1) for a in sys.argv[2:]])
     else:
         sys.exit("unknown experiment")
 

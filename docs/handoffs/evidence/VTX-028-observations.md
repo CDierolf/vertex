@@ -591,3 +591,59 @@ seccomp(2): `SECCOMP_RET_ALLOW` "results in the system call being executed", and
 ### The middle mask's set (computed, not run)
 
 Every signal from 1 to 64 except SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGCONT, SIGTSTP, SIGTTIN and SIGTTOU (1, 2, 3, 15, 18, 20, 21, 22), as the eight bytes at R+217: `f8 bf c5 ff ff ff ff ff` (bit `n - 1` for signal `n`, computed with Python's `signal` numbers on this host).
+
+## For the coordinator's request on `0166590`: R13, a signal sent as the write returns, and R11 on stand-ins
+
+### The stand-ins (`accept-runs.py standins`)
+
+Each differs from the real output only in the signal set, the file's last eight bytes (R+217 to R+224), and the script writes nothing unless those bytes are today's set, `00 10 00 00 00 00 00 00`:
+
+```text
+real-by-zero-y1  set 00 10 00 01 00 00 00 00  SHA-256 ad43c21b5097d914844d8010903fc864f286f0d99cc4781d54bdf57a9f1c9879
+real-by-zero-middle  set f8 bf c5 ff ff ff ff ff  SHA-256 c9569d8a7af7cc6570cd0696f4ff7adc54fd8136c6876981bd40f12d7d158d7a
+real-by-zero-all  set ff ff ff ff ff ff ff ff  SHA-256 520d131967166057c21d347926f050e3d364fcce22c3c30c1b566cd446ab3970
+real-overflow-y1  set 00 10 00 01 00 00 00 00  SHA-256 85ca27e6a0a59cf7dffc8c439be891d3de713cf890e546d13d8f073702fe326d
+real-overflow-middle  set f8 bf c5 ff ff ff ff ff  SHA-256 202a13009cfab86a03e33990ec74560b1affbcb277d652a93f4da9bb684c95e6
+real-overflow-all  set ff ff ff ff ff ff ff ff  SHA-256 86be80cb2fc9747ffa102925891122658892d461236fa4b4996229336b696dfa
+```
+
+(`real-by-zero` is the trap of `1 / 0`, 555 bytes; `real-overflow` the trap of the overflowing division, 630 bytes; the folder is the scratch folder's `r13/`.)
+
+### R13: each signal sent at the write's return (`accept-runs.py window`)
+
+`capped /usr/bin/python3 -I accept-runs.py window real-by-zero=$E/trap by-zero-y1=… by-zero-middle=… by-zero-all=… real-overflow=$E/overflow overflow-y1=… overflow-middle=… overflow-all=…`, exit 0, 104 lines. The program is traced until its write's syscall-exit-stop, the signal is sent with `kill`, and the program is let go. Both traps gave the same outcome in every case, and wrote the whole message in every case (31 and 43 bytes). The outcomes, for both traps:
+
+| Signal sent | Today's output | Y1's set | The middle mask | Every signal (option 3) |
+| --- | --- | --- | --- | --- |
+| no signal | exited 70 | exited 70 | exited 70 | exited 70 |
+| SIGTERM | killed, 143 | killed, 143 | killed, 143 | exited 70 |
+| SIGINT | killed, 130 | killed, 130 | killed, 130 | exited 70 |
+| SIGQUIT | killed, 131 | killed, 131 | killed, 131 | exited 70 |
+| SIGHUP | killed, 129 | killed, 129 | killed, 129 | exited 70 |
+| SIGXCPU | killed, 152 | killed, 152 | exited 70 | exited 70 |
+| SIGALRM | killed, 142 | killed, 142 | exited 70 | exited 70 |
+| SIGVTALRM | killed, 154 | killed, 154 | exited 70 | exited 70 |
+| SIGPROF | killed, 155 | killed, 155 | exited 70 | exited 70 |
+| SIGIO | killed, 157 | killed, 157 | exited 70 | exited 70 |
+| SIGUSR1 | killed, 138 | killed, 138 | exited 70 | exited 70 |
+| SIGUSR2 | killed, 140 | killed, 140 | exited 70 | exited 70 |
+| SIGKILL | killed, 137 | killed, 137 | killed, 137 | killed, 137 |
+
+As written in the script's description before the run: today's set and Y1's ended by every signal; option 3 70 for all but SIGKILL; the middle mask ended by SIGHUP, SIGINT, SIGQUIT, SIGTERM and SIGKILL, 70 for the rest. `pgrep` afterwards: no program left running.
+
+### R11 on the stand-ins (`accept-runs.py seccomp`)
+
+`capped /usr/bin/python3 -I accept-runs.py seccomp` on the six stand-ins, exit 0: for each set and both traps, the outcomes R11 gave for the real output, so a filter's outcome does not depend on the set:
+
+```text
+no filter                                     exited 70
+exit_group answered EPERM                     killed by SIGSEGV (139 from a shell)
+write answered EPERM                          exited 70
+rt_sigprocmask answered EPERM, reader gone    killed by SIGPIPE (141 from a shell)
+write answered KILL_PROCESS                   killed by SIGSYS (159 from a shell)
+write answered TRAP                           killed by SIGSYS (159 from a shell)
+```
+
+### The checks for the request (`accept-checks.py`, "#0166590")
+
+Written and run on the texts of `0166590` before they changed: 75 checks, 14 failed, each a fix owed, and 61 passed, among them the check that the middle mask's bytes in the record are the ones the script computes from the signal numbers, and that the specification does not name a tracer. Committed with the texts, in one commit, as the coordinator asked.

@@ -12,6 +12,16 @@ section 6 (comment 7915302775). Those checks are marked "#111". One earlier
 expectation changes with them: section 5.2's filter sentence no longer says
 "acts on the trap's calls", which reaches seccomp's ALLOW and LOG.
 
+Extended again, before the texts changed, for the coordinator's request on
+`0166590`: the choice section's list did not have a signal that another
+process, the terminal or the kernel sends as the trap's write returns
+(SIGTERM, SIGXCPU, a timer), which option 3 keeps and Y1 does not, nor each
+option's outcome for every signal of the guardian agent's section 1 on
+`f955397`; and a tracer that changes a call's arguments was not named among
+what stays outside. Those checks are marked "#0166590". They were run, and
+failed, before the texts changed; at the coordinator's request they are
+committed with the texts, in one commit.
+
 usage: python3 -I accept-checks.py <specification on main> <specification> <record> <handoff>
 
 Prints one line for each check, "pass" or "FAIL", and exits 1 if any failed.
@@ -39,6 +49,8 @@ OLD_IN_RECORD_ONLY_UNDER_REVIEW = [
     "at the ends of its first and third sentences",
 ]
 GONE_FROM_SPEC = [
+    # #0166590: a tracer is named in the record, and l.265 is not widened for it
+    "tracer",
     "a signal the trap does not block",
     "the part before the limit appears",
     "A filter on system calls can end the process too",
@@ -144,6 +156,7 @@ def record_checks(record):
     check("point 4: the record cites R11, the run of a refused exit_group", "R11" in head)
     check("point 4: the record gives the bytes after exit_group (76 65, jbe)", "76 65" in head)
     record_checks_111(record, head)
+    record_checks_window(record, head)
     check("R110-GPT-1 and the guardian's points are answered under 'Review'",
           all(k in review for k in ("R110-GPT-1", "Point 1", "Point 7")))
 
@@ -175,6 +188,40 @@ def record_checks_111(record, head):
           "Between acceptance and the implementing step" in head and "departs from section 5.2" in head)
 
 
+def middle_mask():
+    """The eight bytes of the middle mask: every signal from 1 to 64 but those
+    of termination and job control, bit n - 1 for signal n."""
+    import signal
+    exempt = ("SIGHUP", "SIGINT", "SIGQUIT", "SIGTERM", "SIGCONT", "SIGTSTP", "SIGTTIN", "SIGTTOU")
+    mask = (1 << 64) - 1
+    for name in exempt:
+        mask &= ~(1 << (int(getattr(signal, name)) - 1))
+    return " ".join("%02x" % b for b in mask.to_bytes(8, "little"))
+
+
+def record_checks_window(record, head):
+    parts = sections(record)
+    choice = parts.get("### Withdrawing 70 where option 3 keeps it: a choice", "")
+    listed = choice.split("**What each costs")[0]
+    check("#0166590: the choice's list has a signal sent as the write returns, SIGTERM, SIGXCPU and a timer, run as R13",
+          all(w in listed for w in ("SIGTERM", "SIGXCPU", "timer", "R13")))
+    table = [line for line in choice.split("\n") if line.startswith("|")]
+    check("#0166590: the choice section has a table with a column each for Y1, option 3 and the middle mask",
+          len(table) > 2 and all(w in table[0] for w in ("Y1", "Option 3", "middle mask")))
+    for case in ("SIGKILL", "fourth row", "fifth row", "SIGTERM", "SIGXCPU", "timer", "before step 1",
+                 "waits on its write", "filter"):
+        check("#0166590: the table has a row for: %s" % case, any(case in line for line in table[2:]))
+    check("#0166590: the middle mask's bytes in the record are the ones computed here (%s)" % middle_mask(),
+          middle_mask() in choice)
+    told = parts.get("## Which row accepts it, and what the owner is told", "")
+    owner = paragraph(told, "- **that withdrawing 70 for")
+    check("#0166590: the owner is told of SIGTERM, SIGXCPU and a timer as the write returns",
+          all(w in owner for w in ("SIGTERM", "SIGXCPU", "timer")))
+    outside = parts.get("### What stays outside any answer", "")
+    check("#0166590: what stays outside names a tracer that changes a call's arguments",
+          "tracer" in outside and "arguments" in outside)
+
+
 def handoff_checks(handoff):
     check("the handoff gives what the third step owes: at, below and past the limit",
           "at, below and past the limit" in handoff)
@@ -186,6 +233,8 @@ def handoff_checks(handoff):
           "e612d55" in handoff and "pointer" in handoff and "ADR-0005" in handoff)
     check("#111 R111-1: the handoff no longer gives the SIGKILL reason for all three",
           "which it cannot make unconditional (SIGKILL through the same route)" not in handoff)
+    check("#0166590: the handoff gives R13 and the signals sent as the write returns",
+          "R13" in handoff and "SIGTERM" in handoff and "SIGXCPU" in handoff)
 
 
 def main():
