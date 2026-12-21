@@ -2,11 +2,11 @@
 
 Task ID: VTX-034
 Primary: Claude (implementer agent)
-Reviewer: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on this revision.
+Reviewer: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on `4de717a` or later.
 Branch: `docs/VTX-034-adr-0016`
 Base SHA: `f6abea0` (`main`, after pull requests #108 and #110).
-Head SHA: the commit that answers the reports on `2bf657f`. Before it on the branch are `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff) and `2bf657f` (the coordinator's board commit).
-Status: first step, for review. ADR-0016 is Proposed, with one answer, V1, in the wording the owner chose on 2026-12-21 (wording A): C12 names how many files the compiler has open, and C13 gains a clause scoped to a limit on open files. Nothing is accepted, and the specification is not edited.
+Head SHA: the commit that records the owner's answer on C2 and the coordinator's correction on #98. Before it on the branch are `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff), `2bf657f` (the coordinator's board commit) and `4de717a` (the answer to the reports on `2bf657f`).
+Status: first step, for review. ADR-0016 is Proposed, with one answer, V1, in the wording the owner chose on 2026-12-21 (wording A): C12 names how many files the compiler has open; `--help` and `-h` at that limit are under C12, by the owner's answer on C2 of the same day; and C13 gains a clause scoped to a limit on open files. Nothing is accepted, and the specification is not edited.
 
 ## Scope and acceptance criteria
 The coordinator's brief for this step (`vertex-evidence/coordinator/brief-VTX-034-adr-0016.md`) asks for the record as Proposed, through `.claude/skills/vertex-rfc/SKILL.md`. The coordinator's message of 2026-12-21 adds the findings on `2bf657f` and the owner's answer. Each item, and where the record has it:
@@ -64,8 +64,11 @@ No code, test, specification, board or other record is changed.
 **The owner's:**
 - the ruling of 2026-12-17;
 - wording A, chosen on 2026-12-21. That answer also accepts that 90 of #98's departures and "the abort at limits 1-2" become conforming, and that this bears on W3.
+- "C12 governs", answered on 2026-12-21 (pull request #112, comment 7918713580). At a limit on open files, `--help` and `-h` that cannot write the usage are under C12, in place of C2's status 2. Its option's "every unfinished command" also names the loosening at the source and the output.
 
-Both are reported by the coordinator, not written by the owner.
+All three are reported by the coordinator, not written by the owner.
+
+**The coordinator's:** the correction on issue #98 (comment 7918712668). The row of the second case with descriptors 0 and 2 closed is not a departure from C13; the record states that count.
 
 **Proposed, mine, for a reviewer to question:**
 1. **C13's clause is scoped to a limit on open files**, and C13's own line is kept. The owner chose this wording over "Your words, literally".
@@ -73,15 +76,14 @@ Both are reported by the coordinator, not written by the owner.
    - the general sentence yields to C12, by its "Any other";
    - W2's 2 stands, by its "in place of any other", and is within C12's bound;
    - the table's row 2 is read as ADR-0010 read row 3.
-   These are readings of the text. **C2 against C12 is not decided by the text**, so I give two sentences and recommend (a), C12 governs. The choice is the owner's.
-3. **The row of #98 with descriptors 0 and 2 closed.** I did not write it down simply as a departure:
-   - R105-5 and #98's comment 7914470078 count it as one, comparing it with 0, the status with every descriptor open.
-   - Its pair by the record's method (`cuu`), measured for this revision, gives 134 as well, so by that pairing C13 does not set it apart.
-   - The record states both, and leaves the count to the coordinator.
-4. **The owner's answer is read no wider than its words.** It is not taken as covering:
+   These are readings of the text. C2 against C12 is not decided by the text; the owner decided it, and its sentence is now in V1's text.
+3. **Where the sentence on `--help` lives.** It goes on line 413, after C12's sentence, and not in C2's line of section 6.1:
+   - section 6.3 already says which status gives way to which (W2);
+   - the acceptance then changes nothing outside the header and section 6.3.
+   It names the open-file limit only, as the question did. Choice (a) at `4de717a` said "for want of them", which would also have reached memory, time, threads and processes.
+4. **The owner's answers are read no wider than their words.** They are not taken as covering:
    - row 12 in `absent`;
-   - the source's and the output's `EMFILE` by name;
-   - C2;
+   - C2 against C12 when memory, time, threads or processes run out, although the option says "one rule for all limits";
    - today's command's aborts at limits 3 to 5.
 
 ## Exact test commands and observed results
@@ -98,7 +100,7 @@ Every run went through `orchestration/capped` of the worktree.
   - row B's debug 134s at limits 1 and 2 (680).
 - **History of the runs:**
   - The first run, before the first commit, ended with status 1 on "row B … found {}": E66 writes an end by a signal as "134(sig6)".
-  - On this revision, the same command was run with one row of today's command removed from E70's file, `base | uup | err:3 | 4 | --help`. It ended with "rows: FAIL: no row of today's command for ('debug', 'b2r', 'err:3', '4', 'uup', '--help')", exit 1. Before this revision it ended with a `KeyError` (F5).
+  - At `4de717a`, the same command was run with one row of today's command removed from E70's file, `base | uup | err:3 | 4 | --help`. It ended with "rows: FAIL: no row of today's command for ('debug', 'b2r', 'err:3', '4', 'uup', '--help')", exit 1. Before this revision it ended with a `KeyError` (F5).
 - **The states of row 12 that give 2 in `dev`** were read with `awk` from `S/e66/mx/out/dev-b2r.txt`, B2R's debug rows at limits 1 and 2:
   - limit 1: `cpp`, `cpu`, `cup`, `cuu` give 2, and `ccc`, `ccp`, `ccu`, `cpc`, `cuc` give 134;
   - limit 2: ten states give 2, and `ccc`, `cpc`, `cuc`, `pcc`, `ucc` give 134;
@@ -147,23 +149,21 @@ Every run went through `orchestration/capped` of the worktree.
 - the number of lines marked by the texts, which the first revision first said was seven and the run showed is eight.
 
 **The fail paths.** A missing pair, a missing row of today's command, a wrong count, or the two binaries' row sets differing each end the recount with "rows: FAIL", exit 1.
-- The missing row of today's command was shown on this revision.
+- The missing row of today's command was shown at `4de717a`.
 - A wrong count was shown on the first run.
 - The reviewer agent injected five faults into the scripts, and each ended with exit 1 (comment 7918301731).
 
 **What the scripts touch.** `VTX-034-rows.py` and `VTX-034-apply-texts.py` run nothing and write nothing but their output. `VTX-034-second-case.sh` runs the two named binaries under `strace` in a scratch directory it is given.
 
 ## Known limitations and outstanding questions
-**For the coordinator, before acceptance:**
-- **C2 against C12** for `--help` at a limit: the owner's, (a) or (b).
-- **`EMFILE` on the source or the output.** It goes from 2 to "never 0 or 1". Comment 7808143789 described it as 2, and the owner's option said "unspecified" without naming it.
-- **The count for #98's row with descriptors 0 and 2 closed**, which differs between #98's comment and the record's pairing.
+**For the coordinator, before acceptance:** nothing the record leaves open blocks it. The owner answered C2 against C12, and the loosening at the source and the output, on 2026-12-21. The coordinator corrected #98's count the same day.
 
 **Open after V1:**
 - issue #94;
 - row 12 in `absent`;
 - `ENFILE`;
-- ADR-0011's question.
+- ADR-0011's question;
+- C2 against C12 when memory, time, threads or processes run out.
 
 **Not mine to decide:** the acceptance, and each of the above.
 
@@ -177,16 +177,20 @@ Every run went through `orchestration/capped` of the worktree.
 
 **The guardian agent on `2bf657f`:**
 - **#111's effect on ADR-0014**, confirmed: both merge orders are given.
-- **The row with descriptors 0 and 2 closed:** the record's error ("as R105-5 left it") is corrected. Its classification is stated both ways, as above.
+- **The row with descriptors 0 and 2 closed:** the record's error ("as R105-5 left it") is corrected. Since the coordinator's correction on #98, the row is stated as in the second case and not a departure from C13.
 - **The unlisted stale sentences:** listed, each with its state under V1.
-- **The precedence of C12:** answered, with C2 put to the owner.
+- **The precedence of C12:** answered, with C2 put to the owner at `4de717a`.
 
-The record's "Review" gives each finding with what this revision does.
+**After `4de717a`:**
+- The owner answered "C12 governs" (comment 7918713580). Choice (a)'s sentence is now in V1's text, worded for an open-file limit only, and choice (b) is among the options not taken.
+- The coordinator corrected #98 (comment 7918712668), and the record states that count.
+- `VTX-034-apply-texts.py` applies the new sentence and checks it. A copy of the record without the sentence ends it with "apply: FAIL: the record quotes this text 0 times", exit 1.
+
+The record's "Review" gives each finding with what each revision does.
 
 ## Next ready tasks and blockers
 **For the coordinator:**
-- put the three points of "Known limitations" to the owner, or settle the third;
-- then a reviewer agent's verdict on this head, and the merge as Proposed.
+- a reviewer agent's verdict on this head, and the merge as Proposed.
 
 **The acceptance** is a later pull request of its own. It merges one at a time with VTX-028's #111 and with any VTX-026 step that changes the specification. If #111 merges first, the acceptance uses the header texts the record gives for it.
 
@@ -195,6 +199,8 @@ The record's "Review" gives each finding with what this revision does.
 
 **The record's form** follows the owner's answer on F4 (pull request #110, comment 7857197181).
 
+**C12 against C2** is the owner's answer of 2026-12-21, "C12 governs" (pull request #112, comment 7918713580), also the coordinator's report. Its option's words name the loosening at the source and the output.
+
 **Not put to the owner:**
-- C2 against C12;
-- the source's and output's `EMFILE` by name.
+- row 12 in `absent`;
+- today's command's aborts at limits 3 to 5 in `dev`.

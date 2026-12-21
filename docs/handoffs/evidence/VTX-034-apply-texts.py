@@ -70,6 +70,10 @@ C12_A = (
     "or exceeds a limit set on them, except that, if it cannot finish its work for want of "
     "them, it does not exit with status 0 or 1 (C12, V1)."
 )
+C2_A = (
+    "When `vertex --help` or `vertex -h` cannot write the usage for want of the files it may "
+    "have open, what it does is as C12 says, in place of C2's status 2 (V1)."
+)
 GENERAL = (
     "Any other failure to read the source or to write the output that the operating system "
     "reports to the compiler, such as a full disk or a quota, is status 2."
@@ -112,10 +116,10 @@ def apply(spec, wording, header):
     if lines[at] != C12_OLD + " " + GENERAL:
         fail("C12's line is not C12's sentence and the general sentence")
     if wording == "A":
-        lines[at], last = C12_A + " " + GENERAL, C12_A
+        lines[at], last = C12_A + " " + C2_A + " " + GENERAL, [C12_A, C2_A]
     else:
-        lines[at], last = C12_OLD + " " + GENERAL_B, GENERAL_B
-    news = [n for _, n in HEADERS[header]] + [C13_FIRST, C13_SECOND[wording], last]
+        lines[at], last = C12_OLD + " " + GENERAL_B, [GENERAL_B]
+    news = [n for _, n in HEADERS[header]] + [C13_FIRST, C13_SECOND[wording]] + last
     return "\n".join(lines), news
 
 
