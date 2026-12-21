@@ -410,7 +410,7 @@
       "status": "in_progress",
       "base_sha": "54e2c4c",
       "branch": "feat/VTX-028-trap-mask",
-      "head_sha": "12aab52",
+      "head_sha": "b28a7a5",
       "review": null,
       "blocker": null
     },
