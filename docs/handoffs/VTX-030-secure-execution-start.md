@@ -21,7 +21,7 @@ Where each item is in ADR-0015:
 - VTX-026's runs again: V4 (E66 debug and release, E1, E25, E67, the end cases, the nine scripts, the count probe, the repository's tests);
 - size and start time: V6; run time: V5;
 - `unsafe` and X3: V7; `checks.sh`, CI and what vouches for a built command: V8; another C library: V9;
-- options A to C and variants D1 to D6: "Alternatives"; the recommendation: "Decision"; the owner's questions: "For the owner".
+- options A to C and variants D1 to D8: "Alternatives"; the recommendation: "Decision"; the owner's questions: "For the owner".
 
 What this change writes: `docs/decisions/0015-secure-execution-start.md`, this handoff, and `docs/handoffs/evidence/VTX-030-entry.patch`, `-secure.sh`, `-secure-end.sh`, `-cmp-secure.py`, `-classify.py`, `-guard-demo.sh`, and, for the review of pull request #114, `-secure2.sh`, `-variants-run.sh`, `-variants-rerun.sh`, `-fifo-rerun.sh`, `-cmp-variants.py`, `-entry-rw.patch`, `-entry-nb.patch`. Nothing under `compiler/` or `tools/`, no build flag, no specification text. On the board, the coordinator's commit `e977a05` changes VTX-030's own object; this change touches nothing else there. The board's `allowed_paths` names the record; the skill allows the handoff and the task's own board object; the evidence files are outside both, as VTX-026's and VTX-028's were, under the brief (the reviewer agent's F3 on #114, noted by the coordinator).
 
@@ -43,7 +43,7 @@ Nothing accepted. Proposed: option A for v0.1, on five conditions (ADR-0015, "De
 - **The C library's modes with `O_NONBLOCK`, cleared once the file is on its descriptor (nb), recommended over both the prototype's and read-write (rw)** (ADR-0015, V2a; condition 4). The review asked for rw, and for it to be taken only if it removed the wait and changed nothing else. It does not qualify: it changes 57 rows of V2 (27 statuses) and waits in 4 rows where today's command gives a status. I built nb as well, unasked. It removes the wait and equals the prototype in every row of V2's first five environments and of V3. Recommending it is my choice; the alternative is the prototype with its wait recorded as a cost of A, which the record also states. nb's `F_SETFL` result is not read: argued not to fail on a descriptor just opened, not shown.
 - **No check of what `/dev/null` opened**: W2 allows the file the name leads to, whatever it is.
 - **Flags outside the repository** for v0.1, recommended over amending X3 item 3.
-- **Not making a set-group-ID copy** for `sudo` or `docker` in the owner's home, which would have given a set-group-ID start without root; left as the owner's question 5.
+- **Not making a set-group-ID copy** for `sudo` or `docker` in the owner's home, which would have given a set-group-ID start without root; left as the owner's question 8.
 - **Recommending A over B**, weighing an end by SIGSEGV (whose standing under W2 the text leaves open) above a C library frozen into the command. The owner may weigh them the other way; ADR-0015 says what would change the recommendation.
 
 ## Exact test commands and observed results
@@ -101,6 +101,18 @@ Pull request #114 at `e977a05`: the specification guardian agent's report (comme
 - **F3, the board and the paths.** Corrected in "Scope": `e977a05` changes VTX-030's board object, and the evidence files lie outside `allowed_paths` under the brief.
 - **F4.** ADR-0015 has a `## Requirements` heading, as the template does.
 - **The reviewer's "Not verified".** See "Expectations written before the runs": what git dates and what rests on my report.
+
+Pull request #114 at `9ede549`: the reviewer agent's approval with nonblocking suggestions (comment 7930240354) and the specification guardian agent's report (comment 7927220817), both same-vendor agent reviews, with the coordinator's dispositions. No measurement, row or evidence file changes in this revision; only ADR-0015's text and this handoff.
+- **N1 (P3), question 1 incomplete**, in three parts:
+  - The licence. Question 5's obligation is now a cost in question 1's list for A, and A's costs in "Alternatives" gain a bullet "Licence". Both say only that the question exists, that it is A's alone and that it is the owner's; neither says which terms apply or what they require.
+  - The wait with a FIFO at `/dev/null`, also the guardian's **gap 1**. Question 1's preamble now says that today's command waits in its start there, in 120 of `fifo`'s 216 rows, that B and C keep that wait and that A removes it. "Whether that departs" became "Whether either departs", since the record leaves both open ("Where the specification does not decide").
+  - "never ended by a signal and never waits in its start" is now "in every start ADR-0015 measured in that mode", naming V2's seven environments and V3's limits. It is said of the form recommended (nb), since the prototype waited.
+- **The guardian's gap 2, nb's narrower evidence.** Question 1's A and condition 4 now say that nb was built in release only and run in V2's seven environments and in V3; that V4 and the debug builds were run on the prototype alone; and that nb's `fcntl(F_SETFL)` not failing is argued, not run under a filter that refuses it. No run was added.
+- **N3 (P4), V7's count.** The safety argument names nine system calls in nb's form, eight in the prototype's.
+- **N2 (P3), the pull request's description.** The coordinator's, outside these files.
+- Not changed, as the coordinator's brief for this revision asks: the order of the questions (the guardian proposes question 6 first). The guardian's note on nb's added `fcntl` per descriptor is already in V5; carrying it into the amendment's report, and recording today's command's wait on issue #78, are the coordinator's.
+- Two stale references in this handoff are corrected in passing: the variants run to D8, not D6, and the set-group-ID copy is the owner's question 8, not 5.
+- Written before the edits: a script outside the repository that looks for each change above, and checks that no other line of the record and none of questions 2 to 8 changed. It failed on all 13 of its change items and passed its 3 guards before the edits; after them, all 16 pass.
 
 ## Next ready tasks and blockers
 - The record's review: a specification guardian agent's report and a reviewer agent's approval, as the acceptance asks.
