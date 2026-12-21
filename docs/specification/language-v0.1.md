@@ -1,8 +1,8 @@
 # Vertex language v0.1 — bootstrap specification
 
 Status: Accepted for the v0.1 bootstrap compiler.
-Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009, ADR-0010 and ADR-0012. Each record names its own.
-Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-0012 in `docs/decisions/`.
+Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009, ADR-0010, ADR-0012 and ADR-0014. Each record names its own.
+Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012 and ADR-0014 in `docs/decisions/`.
 
 This document and `grammar.ebnf` are normative.
 Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
@@ -249,15 +249,20 @@ The compiler never evaluates operands at compile time (T3).
 | `i64 minimum / -1` | trap, integer overflow in division |
 | `i64 minimum % -1` | `0`, no trap |
 
-A trap does three things and nothing else (T1):
+A trap does three things and nothing else (T1, Y1):
 
-1. blocks SIGPIPE with `rt_sigprocmask`, ignoring the result;
+1. blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, ignoring the result;
 2. makes one `write` of the message line to file descriptor 2, ignoring the result, including a short write;
 3. terminates the process with `exit_group(70)`.
 
 The exit status is the guarantee and the message is best effort.
 The status is 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears.
+It is 70 as well under a limit on the size of the files a process may write (`RLIMIT_FSIZE`, which `ulimit -f` sets).
+Where the limit applies to standard error, it caps how much of the message can be written: at most the part before the limit, and nothing when the write would start at or past it (Y1).
 The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would.
+A signal that is not blocked when it arrives can still end the process, SIGPIPE and SIGXFSZ among them when they arrive before step 1, and the status is then not specified.
+Such a signal can come from another process, from the terminal or from the kernel, for example SIGKILL from the out-of-memory killer, SIGXCPU at a limit on processor time, or a timer set before the program started; or the write can raise it because a process asked the system to signal the program when what it writes to changes, as `O_ASYNC` with `F_SETOWN` does.
+The status is not specified either when a filter on system calls keeps one of the trap's calls from being executed, or ends or signals the process at one of them (Y1).
 
 The messages are `vertex: trap: division by zero` and `vertex: trap: integer overflow in division`, each followed by a newline (T2).
 They carry no source location in v0.1.
