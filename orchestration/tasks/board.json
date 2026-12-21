@@ -516,7 +516,7 @@
       "status": "in_progress",
       "base_sha": "4b95dda",
       "branch": "docs/VTX-012-memory-type-rfcs",
-      "head_sha": "b3c8487",
+      "head_sha": "fa14e7b",
       "review": null,
       "blocker": null
     },
