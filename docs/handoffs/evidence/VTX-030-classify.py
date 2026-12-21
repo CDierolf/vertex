@@ -16,14 +16,22 @@
 #             under free, whole (but for the number of the case directory,
 #             which a command line naming it carries into standard error;
 #             set aside after the first run, 2026-12-21, found 36 such rows
-#             in dev and nothing else); the run checks that it does and counts
-#             the keys where it does not as "preload, not free's";
+#             in dev and nothing else; and, corrected after the run on prog,
+#             2026-12-21, found 36 more, the same number inside the N: field,
+#             where it is base64 and was not set aside: that field is now
+#             decoded before the number is set aside); the run checks that it
+#             does and counts the keys where it does not as "preload, not
+#             free's", and prints for each how NEW's row there differs from
+#             NEW's row under free (before that second correction it printed
+#             how NEW's row differs from HEAD's, which says nothing of the
+#             class);
 #   loader    the configuration is n1, n2 or n3, where HEAD's loader cannot
 #             open its libraries (127): NEW has no loader;
 #   other     any other difference: none is expected.
 # For each class it prints the count, the pairs of statuses HEAD to NEW,
 # and for "other" and "preload, not free's" every row. Status 1 if "other"
 # or "preload, not free's" holds a row, else 0.
+import base64
 import collections
 import os
 import re
@@ -48,10 +56,13 @@ def same_as_free(a, b):
     """As `same`, with the case directory's number set aside: a command line
     that names the case directory names a different one under each
     configuration (VTX-026-mx-matrix.sh numbers them in order)."""
+    def null(field):
+        return field if field == '-' else CASE_NUMBER.sub(b'/priv/c@/', base64.b64decode(field, validate=True))
+
     def norm(row):
         return (row['status'], CASE_NUMBER.sub(b'/priv/c@/', row['out'] or b''),
                 CASE_NUMBER.sub(b'/priv/c@/', row['err'] or b''),
-                tuple(CASE_NUMBER.sub(b'/priv/c@/', f.encode()) for f in row['e66'][3:]), row['files'], row['null'])
+                tuple(CASE_NUMBER.sub(b'/priv/c@/', f.encode()) for f in row['e66'][3:]), row['files'], null(row['null']))
     return norm(a) == norm(b)
 
 
@@ -75,7 +86,7 @@ def main(argv):
             if config in PRELOAD:
                 free = (key[0], 'free', key[2], key[3])
                 if not same_as_free(rn[key], rn[free]):
-                    classes["preload, not free's"].append((key, rh[key], rn[key]))
+                    classes["preload, not free's"].append((key, rn[free], rn[key]))
             if same(rh[key], rn[key]):
                 equal += 1
                 continue
@@ -86,9 +97,12 @@ def main(argv):
         items = classes.get(cls, [])
         pairs = collections.Counter((h['status'], n['status']) for _, h, n in items)
         by_config = collections.Counter(k[1] for k, _, _ in items)
-        print(f'  {cls}: {len(items)} rows; statuses {head} -> {new}: '
+        names = f'{new} under free -> {new}' if cls == "preload, not free's" else f'{head} -> {new}'
+        print(f'  {cls}: {len(items)} rows; statuses {names}: '
               + ', '.join(f'{a}->{b} x{c}' for (a, b), c in sorted(pairs.items()))
               + f'; by configuration: {dict(sorted(by_config.items()))}')
+        if cls == "preload, not free's":
+            print(f'    (each: {new} under free against {new} under the configuration)')
         if cls in ('other', "preload, not free's"):
             report = []
             for key, h, n in items:
