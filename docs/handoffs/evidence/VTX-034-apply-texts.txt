@@ -3,7 +3,7 @@ wording A on language-v0.1.md (main's header): 8 lines marked; C13's line, 6.2 a
   - 5: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010 and ADR-001
   + 4: Decision authority: the delegation in GOVERNANCE.md as it stood when eac
   + 5: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012 a
-  + 400: At a limit on the files the compiler may have open (`RLIMIT_NOFILE`, whi
+  + 400: Where the compiler runs out of open files, at its limit on them (`RLIMIT
   + 401: Where the compiler is run twice the same way, except that standard error
   - 413: The memory and the time a compiler needs, and the threads and processes 
   + 415: The memory and the time a compiler needs, the threads and processes it s
@@ -21,7 +21,7 @@ wording A on spec-pr111.md (#111's header): 8 lines marked; C13's line, 6.2 and 
   - 5: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012 a
   + 4: Decision authority: the delegation in GOVERNANCE.md as it stood when eac
   + 5: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012, 
-  + 405: At a limit on the files the compiler may have open (`RLIMIT_NOFILE`, whi
+  + 405: Where the compiler runs out of open files, at its limit on them (`RLIMIT
   + 406: Where the compiler is run twice the same way, except that standard error
   - 418: The memory and the time a compiler needs, and the threads and processes 
   + 420: The memory and the time a compiler needs, the threads and processes it s

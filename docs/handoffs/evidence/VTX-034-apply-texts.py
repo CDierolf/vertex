@@ -14,13 +14,18 @@ wording and each copy it checks that:
     unchanged;
   - section 6.2 and every line that begins with "| `" are unchanged;
   - every changed line is in the header (lines 4 and 5) or in section 6.3;
-  - for wording A, C12's line holds C12's new sentence, then the general
-    sentence, unchanged, so that its "Any other" still refers back to C12,
-    then the sentence on --help and -h (the reviewer agent's G3 on 3c34905);
+  - for wording A, line 413 is the one the record quotes in full (a line
+    "> " that holds C12's new sentence and is not that sentence alone), and
+    it is C12's new sentence, then the general sentence, unchanged, so that
+    its "Any other" still refers back to C12, then the sentence on --help
+    and -h (the reviewer agent's G3 on 3c34905, and H2 on e5a716b: the order
+    applied is the record's, not this script's). The record's prose that
+    describes the order is not read;
 and prints the lines marked "-" or "+". Any failure ends it with status 1
 and a line "apply: FAIL: ...".
 """
 import difflib
+import itertools
 import sys
 
 HEADERS = {
@@ -43,23 +48,36 @@ C13_LINE = (
     "have exited with, and what it could not write is lost; a write that blocks makes the "
     "compiler wait, as any write would (C13). This is the rule of section 5.2 for a trap."
 )
-C13_FIRST = (
-    "At a limit on the files the compiler may have open (`RLIMIT_NOFILE`, which `ulimit -n` "
-    "sets), the status can depend on whether standard error can be written, because a "
-    "descriptor that is closed, or open only to name a file, when the compiler starts leaves "
-    "another number of descriptors free."
-)
+# V1's clause covers running out of open files either way, the process's limit
+# or the system's table (the owner's answer on H1, 2026-12-21). Wording B, not
+# taken, keeps the text it had then, which names RLIMIT_NOFILE only.
+C13_FIRST = {
+    "A": (
+        "Where the compiler runs out of open files, at its limit on them (`RLIMIT_NOFILE`, "
+        "which `ulimit -n` sets) or because the system's table of open files is full "
+        "(`ENFILE`), the status can depend on whether standard error can be written, because "
+        "a descriptor that is closed, or open only to name a file, when the compiler starts "
+        "leaves room for another number of open files."
+    ),
+    "B": (
+        "At a limit on the files the compiler may have open (`RLIMIT_NOFILE`, which `ulimit -n` "
+        "sets), the status can depend on whether standard error can be written, because a "
+        "descriptor that is closed, or open only to name a file, when the compiler starts "
+        "leaves another number of descriptors free."
+    ),
+}
 RUN_TWICE = (
     "Where the compiler is run twice the same way, except that standard error can be written "
-    "in one run and not in the other, and that limit keeps it from finishing its work in "
-    "one of the two runs, or in both, "
+    "in one run and not in the other, and "
 )
+IN_ONE_OR_BOTH = "keeps it from finishing its work in one of the two runs, or in both, "
 C13_SECOND = {
-    "A": RUN_TWICE + "what it does in each run is what sections 6.1 to 6.3 allow, C12 among "
-         "them, and the two need not agree (V1).",
-    "B": RUN_TWICE + "the status of each run is the one sections 6.1 to 6.3 give it, and the "
-         "two need not agree; but the run in which standard error cannot be written is not "
-         "ended by a signal where the other exits with a status (V1).",
+    "A": RUN_TWICE + "running out of open files " + IN_ONE_OR_BOTH + "what it does in each run "
+         "is what sections 6.1 to 6.3 allow, C12 among them, and the two need not agree (V1).",
+    "B": RUN_TWICE + "that limit " + IN_ONE_OR_BOTH + "the status of each run is the one "
+         "sections 6.1 to 6.3 give it, and the two need not agree; but the run in which "
+         "standard error cannot be written is not ended by a signal where the other exits "
+         "with a status (V1).",
 }
 C12_OLD = (
     "The memory and the time a compiler needs, and the threads and processes it starts, are not "
@@ -86,6 +104,8 @@ GENERAL_B = (
     "reports to the compiler, such as a full disk, a quota or a limit on the files it may have "
     "open, is status 2 (V1)."
 )
+# The order G3 asks for on line 413. The order applied is read from the record.
+ORDER_413 = (C12_A, GENERAL, C2_A)
 
 
 def fail(message):
@@ -106,7 +126,22 @@ def only_line(lines, predicate, what):
     return found[0]
 
 
-def apply(spec, wording, header):
+def line_413(quoted):
+    """Wording A's line 413 as the record quotes it in full, checked for its order."""
+    full = [q for q in quoted if C12_A in q and q != C12_A]
+    if len(full) != 1:
+        fail(f"the record gives line 413 in full {len(full)} times")
+    orders = [p for p in itertools.permutations(ORDER_413) if " ".join(p) == full[0]]
+    if not orders:
+        fail("line 413 as the record gives it is not C12's sentence, the general sentence "
+             "and the sentence on --help, each once")
+    if orders[0] != ORDER_413:
+        fail("line 413 as the record gives it does not put the general sentence directly "
+             "after C12's, and the sentence on --help after both (G3)")
+    return full[0]
+
+
+def apply(spec, wording, header, quoted):
     """Returns the changed text and the new texts it holds."""
     text = spec
     for old, new in HEADERS[header]:
@@ -114,17 +149,16 @@ def apply(spec, wording, header):
         text = text.replace(old, new)
     lines = text.split("\n")
     at = only_line(lines, lambda l: l == C13_LINE, "C13's line")
-    lines[at + 1:at + 1] = [C13_FIRST, C13_SECOND[wording]]
+    lines[at + 1:at + 1] = [C13_FIRST[wording], C13_SECOND[wording]]
     at = only_line(lines, lambda l: l.startswith(C12_OLD), "C12's line")
     if lines[at] != C12_OLD + " " + GENERAL:
         fail("C12's line is not C12's sentence and the general sentence")
     if wording == "A":
-        lines[at], last = C12_A + " " + GENERAL + " " + C2_A, [C12_A, C2_A]
+        lines[at] = line_413(quoted)
+        last = [C12_A, C2_A, lines[at]]
     else:
         lines[at], last = C12_OLD + " " + GENERAL_B, [GENERAL_B]
-    if wording == "A" and not lines[at].startswith(C12_A + " " + GENERAL + " "):
-        fail("the general sentence does not follow C12's directly (G3)")
-    news = [n for _, n in HEADERS[header]] + [C13_FIRST, C13_SECOND[wording]] + last
+    news = [n for _, n in HEADERS[header]] + [C13_FIRST[wording], C13_SECOND[wording]] + last
     return "\n".join(lines), news
 
 
@@ -154,11 +188,11 @@ def marked_lines(spec, new):
     return marked
 
 
-def check(spec_path, wording):
+def check(spec_path, wording, quoted):
     with open(spec_path, encoding="utf-8") as handle:
         spec = handle.read()
     header = "#111" if "ADR-0012 and ADR-0014." in spec else "main"
-    new, news = apply(spec, wording, header)
+    new, news = apply(spec, wording, header, quoted)
     for text in news:
         once(text, new, f"{wording} {header} new text")
     once(C13_LINE, new, "C13's line after the change")
@@ -180,7 +214,7 @@ def main():
         quoted = [line[2:] for line in handle.read().split("\n") if line.startswith("> ")]
     for spec_path in sys.argv[2:]:
         for wording in ("A", "B"):
-            for text in check(spec_path, wording):
+            for text in check(spec_path, wording, quoted):
                 if quoted.count(text) != 1:
                     fail(f"the record quotes this text {quoted.count(text)} times: {text[:70]}")
     print("apply: all as expected")

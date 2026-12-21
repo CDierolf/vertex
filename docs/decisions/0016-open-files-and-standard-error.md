@@ -1,10 +1,10 @@
 # ADR-0016 — A limit on open files and standard error's state: which sentence of section 6.3 gives the status
 Status: Proposed. One answer, V1, put forward by the first row of `.claude/skills/vertex-rfc/SKILL.md`, in the wording the owner chose on 2026-12-21 (wording A). It is not accepted, nothing is implemented, and no conformance fixture or release statement relies on it. Only an accepted record binds.
 
-Date: 2026-12-21 (proposed in pull request #112 at `eaf0094`, put forward with the board's commit as `2bf657f`; revised the same day after the reviewer agent's and the specification guardian agent's reports on `2bf657f`, and for the owner's answer on the wording, "Review"; revised again the same day at `4de717a` for the owner's answer on C2 against C12 and the coordinator's correction on issue #98; and again after the reports on `3c34905` and the owner's answer on `ENFILE`).
+Date: 2026-12-21 (proposed in pull request #112 at `eaf0094`, put forward with the board's commit as `2bf657f`; revised the same day after the reviewer agent's and the specification guardian agent's reports on `2bf657f`, and for the owner's answer on the wording, "Review"; revised again the same day at `4de717a` for the owner's answer on C2 against C12 and the coordinator's correction on issue #98; again after the reports on `3c34905` and the owner's answer on `ENFILE`; and again after the reports on `e5a716b` and the owner's answer that widens C13's clause to the system's table).
 Authors: Claude (Claude Code; implementer agent; task VTX-034)
-Reviewers: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. At `3c34905`, a Claude specification guardian agent found the merge as Proposed routine and put `ENFILE` to the owner (comment 7920606167), and a Claude reviewer agent approved with nonblocking suggestions, G1 to G4 (comment 7920721845). Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on a later head.
-Decision authority (owner or delegated agents): the owner ruled on the question on 2026-12-17, and on 2026-12-21 chose the wording, answered whether C12 or C2 governs `--help` at a limit, and answered that a full system-wide file table (`ENFILE`) is under C12, each in the coordinator's session, as the coordinator reports on issue #102 and on pull request #112 ("The ruling"). This record writes the ruling down with the text it needs. The coordinator accepts it, under GOVERNANCE.md ("Delegated engineering authority"), by the first row: a specification guardian's report of exactly what changes for a user, a reviewer agent's approval of the accepting pull request's exact head, and a report to the owner, who may overrule it.
+Reviewers: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. At `3c34905`, a Claude specification guardian agent found the merge as Proposed routine and put `ENFILE` to the owner (comment 7920606167), and a Claude reviewer agent approved with nonblocking suggestions, G1 to G4 (comment 7920721845). At `e5a716b`, a Claude specification guardian agent found the merge as Proposed and the acceptance routine (comment 7921022073), and a Claude reviewer agent approved with nonblocking suggestions, H1 and H2 (comment 7921212999). Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on a later head.
+Decision authority (owner or delegated agents): the owner ruled on the question on 2026-12-17, and on 2026-12-21 chose the wording, answered whether C12 or C2 governs `--help` at a limit, answered that a full system-wide file table (`ENFILE`) is under C12, and widened V1's C13 clause to that table, each in the coordinator's session, as the coordinator reports on issue #102 and on pull request #112 ("The ruling"). This record writes the ruling down with the text it needs. The coordinator accepts it, under GOVERNANCE.md ("Delegated engineering authority"), by the first row: a specification guardian's report of exactly what changes for a user, a reviewer agent's approval of the accepting pull request's exact head, and a report to the owner, who may overrule it.
 - Which record that acceptance needs: this ADR, by the first row's procedure. The owner answered on 2026-12-18, as the coordinator reports in pull request #110 (comment 7857197181, "the owner's answer on F4"), that an ADR with the first row's procedure is enough for ADR-0014 and this record. The answer covers these two records only, and another record does not inherit it; `GOVERNANCE.md` and the RFC skill are unchanged.
 
 Decision evidence (PR and reviewed SHA): this record, proposed in pull request #112, merges as Proposed at the head a reviewer agent approves. V1's acceptance, with its specification text applied, is a later pull request of its own. No code changes under VTX-034.
@@ -58,6 +58,8 @@ Every count below was taken from stored rows, but for one pair of rows of #98's 
   - on the build of `215b79d` by the implementer agent (`try-094`, `logs/count-probe.txt`);
   - at `4de717a`, on that build (`badb106f…`) and on today's command (`52b4471a…`): `docs/handoffs/evidence/VTX-034-second-case.sh` and its output `VTX-034-second-case.txt`.
 
+Since #105 merged, "today's command" in this record still means the command built at `63a9aa2` (above), which is no longer what `main` builds: `main` builds #105's command, whose release binary is B2R's (below).
+
 **Each row is paired** with the same binary's row in which descriptor 2 is usable and everything else is the same: environment, configuration or filter, limit, command line and build. The five command lines that name descriptor 2 are left out, as issue #102 leaves them out. Counts are per binary and over both builds unless they say otherwise.
 
 | # | Rows | Count | `--help` and `-h` among them | Under today's text |
@@ -87,7 +89,7 @@ No count for rows 11 and 12's release builds, or for row 11 at all, was written 
 3. Do not decide in passing what other records leave open:
    - issue #94, and W2's question of whether an end before the compiler's own code is the compiler's;
    - ADR-0011's question of whether the status sentences reach a compiler ended by a signal.
-4. Keep what C13 promises where no limit on open files is reached: the defect of issue #69 with standard error alone closed, W2's two references to C13, #98's rows 9 and 10, and ADR-0014's case of a write that succeeds and raises a signal.
+4. Keep what C13 promises where the compiler does not run out of open files: the defect of issue #69 with standard error alone closed, W2's two references to C13, #98's rows 9 and 10, and ADR-0014's case of a write that succeeds and raises a signal.
 5. Leave C13's line as it is: W2 and ADR-0014 cite it.
 6. No code changes.
 
@@ -116,7 +118,11 @@ No count for rows 11 and 12's release builds, or for row 11 at all, was written 
 #### Wording B, not taken
 C12 stays as it is. The general sentence names the limit, so the limit gives status 2. The C13 clause also keeps an end by a signal from replacing a status.
 
-Its texts, checked by `VTX-034-apply-texts.py` with V1's: V1's first sentence of the clause, then:
+Its texts, as they stood when the owner chose wording A, checked by `VTX-034-apply-texts.py` with V1's. The first sentence of the clause, which V1's also was until the owner widened V1's clause to the system's table ("The ruling"):
+
+> At a limit on the files the compiler may have open (`RLIMIT_NOFILE`, which `ulimit -n` sets), the status can depend on whether standard error can be written, because a descriptor that is closed, or open only to name a file, when the compiler starts leaves another number of descriptors free.
+
+then:
 
 > Where the compiler is run twice the same way, except that standard error can be written in one run and not in the other, and that limit keeps it from finishing its work in one of the two runs, or in both, the status of each run is the one sections 6.1 to 6.3 give it, and the two need not agree; but the run in which standard error cannot be written is not ended by a signal where the other exits with a status (V1).
 
@@ -224,7 +230,24 @@ This is the coordinator's report of the session, pull request #112, comment 7920
 This record reads the answer no wider than these words:
 - `ENFILE` when the source or the output is opened is under C12: never 0 or 1, no longer status 2. C12's text stays as V1 words it.
 - The option's words, "running out of open files, whether the process's own limit or the system's table, is under C12", also cover `--help` and `-h` that cannot write the usage because the system's table is full. V1's sentence on `--help`, "for want of the files it may have open", reaches that case, and its words stay (the reviewer agent's G1 and the guardian agent's point 2 on `3c34905`, as the coordinator disposed of them).
-- The answer is about C12. It is not read as widening C13's clause, which names `RLIMIT_NOFILE` only ("Why the texts are placed as they are").
+- The answer is about C12. It was not read as widening C13's clause, which then named `RLIMIT_NOFILE` only. The owner widened the clause by the next answer.
+
+### The owner's answer on C13 at a full system file table, 2026-12-21
+This is the coordinator's report of the session, pull request #112, comment 7921642668, and not the owner's writing. It answers the reviewer agent's H1 on `e5a716b` (comment 7921212999).
+
+**The question as put:** "ADR-0016, after your 'Accept for ENFILE': the reviewer traced that when the system-wide file table is full, the compiler can give 0 with standard error usable but 2 with it closed. The /dev/null the runtime opens for a closed stderr takes one more slot, the same mechanism as #102. C13 says those must match. V1's C13 clause excuses this only at the process's own limit (RLIMIT_NOFILE), not at a full system table. It's argued from traces; a full table can't safely be measured on this machine. Which should ADR-0016 say?"
+
+**The options offered:**
+- **"Widen the clause"** (recommended): "V1's C13 clause covers running out of open files either way: the process's limit or the system's table. That is your 'one rule' carried to C13, and the pair conforms."
+- **"Carry as departure":** "V1's C13 clause stays at RLIMIT_NOFILE only. At a full system table the pair is a departure from C13 that v0.1 carries, recorded beside #98's rows."
+
+**The owner's answer: "Widen the clause".**
+
+This record reads the answer no wider than these words:
+- V1's C13 clause covers running out of open files either way, the process's limit (`RLIMIT_NOFILE`) or the system's table (`ENFILE`). Its two sentences say so ("The texts").
+- The pair the reviewer agent traced conforms: on #105's command (`badb106f…`), `check ok.vtx` with standard error usable (`uuu`) holds no file it opened itself when it opens the source, and with it closed (`uuc`) it still holds the runtime's `/dev/null` then; an `ENFILE` injected at the source's open gives 2 in both states. So a table with room for exactly what the `uuu` run needs gives `uuu` 0 and `uuc` 2. This is argued from the reviewer agent's traces and injection (`/tmp/claude-1000/s/865087455363/scratchpad/review-112/probe/enfile/`, `opens.sh` and `opens.txt`), and not measured: no system table was filled.
+- Nothing else is widened. C13 compares as before wherever the compiler does not run out of open files: #69's case of a `/dev/null` that cannot be opened, #98's rows 9 and 10, W2's references and ADR-0014's case (requirement 4).
+- The guardian agent proposed, on `e5a716b`, to tell the owner at acceptance that C13 still compares the two runs at a full table (comment 7921022073). This answer supersedes that item: under V1, C13 no longer compares them there.
 
 The coordinator puts what still needs the owner before acceptance ("Follow-up").
 
@@ -237,19 +260,21 @@ The coordinator puts what still needs the owner before acceptance ("Follow-up").
 **Answer.**
 - **C12 names how many files the compiler has open.** Where a limit on them keeps the compiler from finishing its work, what it does is not specified, except that it does not exit with status 0 or 1.
 - **`--help` and `-h` at that limit are under C12**, in place of C2's status 2, by the owner's answer.
-- **A full system-wide file table (`ENFILE`) is under C12 too**, at the source, the output and the usage, by the owner's answer on `ENFILE`. C13's clause does not reach it.
-- **C13 gains a clause.** Where that limit stops one of two runs that differ only in standard error's state, or both, C13 does not compare them.
+- **A full system-wide file table (`ENFILE`) is under C12 too**, at the source, the output and the usage, by the owner's answer on `ENFILE`.
+- **C13 gains a clause.** Where running out of open files, at the process's limit or at a full system table, stops one of two runs that differ only in standard error's state, or both, C13 does not compare them. The system's table is in the clause by the owner's answer on H1.
 
 #### The texts
 The C13 clause goes directly after C13's line, as two new lines of the same paragraph. C13's line stays byte for byte as it is.
 
 The first new line:
 
-> At a limit on the files the compiler may have open (`RLIMIT_NOFILE`, which `ulimit -n` sets), the status can depend on whether standard error can be written, because a descriptor that is closed, or open only to name a file, when the compiler starts leaves another number of descriptors free.
+> Where the compiler runs out of open files, at its limit on them (`RLIMIT_NOFILE`, which `ulimit -n` sets) or because the system's table of open files is full (`ENFILE`), the status can depend on whether standard error can be written, because a descriptor that is closed, or open only to name a file, when the compiler starts leaves room for another number of open files.
 
 The second new line:
 
-> Where the compiler is run twice the same way, except that standard error can be written in one run and not in the other, and that limit keeps it from finishing its work in one of the two runs, or in both, what it does in each run is what sections 6.1 to 6.3 allow, C12 among them, and the two need not agree (V1).
+> Where the compiler is run twice the same way, except that standard error can be written in one run and not in the other, and running out of open files keeps it from finishing its work in one of the two runs, or in both, what it does in each run is what sections 6.1 to 6.3 allow, C12 among them, and the two need not agree (V1).
+
+Against the clause at `e5a716b`, which named `RLIMIT_NOFILE` only (its first sentence is the one quoted under wording B): the first sentence names both ways of running out of open files, and "leaves another number of descriptors free" becomes "leaves room for another number of open files", which holds for both; in the second, "that limit" becomes "running out of open files". This is the owner's answer on H1 ("The ruling").
 
 C12's sentence, line 413, becomes the following. The general sentence after it is unchanged, and still follows it directly.
 
@@ -268,6 +293,10 @@ It lives in section 6.3, beside C12, and not in C2's line of section 6.1, for tw
 - the acceptance then changes nothing outside the header and section 6.3.
 
 It comes after the general sentence and not between C12's and the general sentence, so that the general sentence still follows C12's directly and its "Any other" plainly refers back to C12 (G3). The first revision with this sentence, `80027be`, put it between the two.
+
+Line 413 then reads, in full:
+
+> The memory and the time a compiler needs, the threads and processes it starts, and how many files it has open are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that, if it cannot finish its work for want of them, it does not exit with status 0 or 1 (C12, V1). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2. When `vertex --help` or `vertex -h` cannot write the usage for want of the files it may have open, what it does is as C12 says, in place of C2's status 2 (V1).
 
 C2's line stays as it is, and the table's row 2 keeps saying what a 2 means.
 
@@ -288,19 +317,21 @@ If pull request #111 (VTX-028's acceptance of ADR-0014) merges first, its header
 - each new text is this record's quoted line, verbatim, and occurs once after the change;
 - C13's line, section 6.2 and every line that begins with "| `" are unchanged;
 - the only lines marked `-` or `+` are the two lines of the header, line 413 (418 at #111), and the two new lines after C13. That is eight lines marked in each case: four for the two header lines, two for line 413, and the two new lines (`docs/handoffs/evidence/VTX-034-apply-texts.txt`).
-- For V1, line 413 becomes C12's new sentence, the general sentence, unchanged, and the sentence on `--help` and `-h`, in that order; the script fails if the general sentence does not follow C12's directly.
+- For V1, line 413 is taken from this record, as quoted in full above, and not assembled by the script. The script fails unless that line is C12's new sentence, the general sentence, unchanged, and the sentence on `--help` and `-h`, each once and in that order (G3; H2). It does not read the prose that describes the order.
+- Wording B keeps the clause as it stood when the owner chose wording A.
 
 #### Why the texts are placed as they are
 - **C13's line is left as it is**, and the clause follows it.
   - W2 cites C13 at lines 404 and 407.
   - ADR-0014 relies on "This is the rule of section 5.2 for a trap.".
   - Changing the line would reopen what both say.
-- **The clause applies only where a limit on open files keeps the compiler from finishing in one of the two runs, or in both.** C13 keeps comparing in every other case (requirement 4).
+- **The clause applies only where running out of open files keeps the compiler from finishing in one of the two runs, or in both.** C13 keeps comparing in every other case (requirement 4).
 - **"In one of the two runs, or in both" says what the clause needs.** "In either run", which the first revision said, can be read as "in neither run", as in "kept from landing at either airport". Under that reading the clause would reach only rows in which both runs are stopped, and rows 1, 2, 4, 5 and 7 would stay departures (F1).
 - **"Run twice the same way" names the comparison that C13's "otherwise" makes.** That way the clause covers both directions (rows 1 and 2). It also covers the case where only the run with standard error writable meets the limit: row 2's 0 against 2, and `--help` with `pup` at limit 4, 0 against 2.
-- **The clause names `RLIMIT_NOFILE`, as ADR-0014 names `RLIMIT_FSIZE`.** A system-wide file table that is full (`ENFILE`) is not a limit on the compiler, and the clause does not reach it.
-  - So at a full table C13 still compares the two runs, as it does today. What the compiler does there is C12's, by the owner's answer on `ENFILE`, which spoke of C12 and not of C13.
-  - It was not measured. ADR-0012 line 495 lists `ENFILE` among what is argued and not run.
+- **The clause names both ways of running out of open files**: the process's limit, `RLIMIT_NOFILE`, as ADR-0014 names `RLIMIT_FSIZE`, and a full system-wide table, `ENFILE`.
+  - The system's table is in the clause by the owner's answer on H1 ("The ruling"). At `e5a716b` the clause named `RLIMIT_NOFILE` only, so at a full table C13 still compared the two runs, and the pair the reviewer agent traced, `uuu` 0 against `uuc` 2, would have departed from C13.
+  - "Leaves room for another number of open files" holds for both. At the limit, a descriptor that is only a path pushes the runtime's `/dev/null` to a higher number; at a full table, the runtime's `/dev/null` for a closed standard error takes one more entry.
+  - Neither a full table nor the pair was measured: the owner's answer rests on the reviewer agent's traces and injection, and ADR-0012 line 495 lists `ENFILE` among what is argued and not run.
 
 #### How V1 reads every row
 For each row, the condition was read again as written now, "in one of the two runs, or in both":
@@ -328,6 +359,8 @@ The columns for wording B and wording L are for comparison only.
 - `pup` at limit 4 gives 0 against `puu`'s 2 (row 5, B2R). It conforms because the run with standard error writable met the limit.
 - `--help` at a limit of 3, with standard input closed and standard output only a path, gives 2: "cannot write the usage: Invalid argument (os error 22)" (`tools/cli/tests/start_limit.rs`, line 87 on `main` at `b828fbe`, from #105). Standard error is usable and nothing is compared. V1 allows the 2. The test's own words, "the command's choice among what W2 allows", stay true.
 - The 30 `--help` rows of row 8 conform under V1, with the rest of row 8.
+
+**At a full system table**, outside #102's rows: the pair the reviewer agent traced on #105's command, `check ok.vtx` giving 0 in `uuu` and 2 in `uuc`, conforms under V1, since running out of open files kept the `uuc` run from finishing. Argued from traces and an injected `ENFILE`, not measured ("The ruling").
 
 #### Does C12 outrank the other sentences that give status 2?
 Under V1, C12 reaches a failure for want of a descriptor, and four other sentences give such a failure status 2. Whether the accepted text decides which governs differs from one to the next:
@@ -358,7 +391,7 @@ By `PILLARS.md`'s order:
 - **The ruling's own words.** Wording A is the owner's ruling for C12.
 - **It decides nothing else in passing** (requirement 3). It needs no answer to ADR-0011's question, since C12 allows an end by a signal at a limit, as ADR-0010 found it allowed an abort under `ulimit -v`.
 
-**What it costs.** The owner accepted all but the last of these on 2026-12-21, in the words of the three options chosen:
+**What it costs.** The owner accepted all but the last of these on 2026-12-21, in the words of the four options chosen:
 - **The 90 rows of #98 at a limit (row 8) stop being departures from C13.**
   - #98's count of departures from C13 falls from 128 to 38, plus the second case.
   - B2R still differs from today's command under those filters, so #98 stays open as a known limitation.
@@ -371,6 +404,7 @@ By `PILLARS.md`'s order:
   - The owner's second answer of 2026-12-21 names it: "every unfinished command, --help included, is only promised 'not 0 or 1'".
   - The third extends it to a full system-wide file table: "running out of open files, whether the process's own limit or the system's table, is under C12".
 - **`--help` and `-h` at that limit lose C2's definite 2.** By the owner's answer, they are under C12 too.
+- **C13 promises less at a full system table too.** Two runs that differ in standard error's state need not agree where the table's being full stops one of them, or both. The owner's fourth answer names it: "V1's C13 clause covers running out of open files either way: the process's limit or the system's table".
 - **Today's command's aborts at limits 3 to 5 in `dev` meet C12.** B2R already replaces them with statuses. Not put to the owner as a question: the guardian agent finds them within "every unfinished command", and the owner is told at acceptance ("Follow-up").
 
 **What would change it:** the owner overruling at acceptance, for wording B or for another option. N108-1 applies to option 2.
@@ -380,7 +414,7 @@ The words shown on 2026-12-17 were: "C12 names open files among the resources wh
 
 **C12.** V1 follows the words. It says "how many files it has open" (F4), the words of the option the owner chose on 2026-12-21.
 
-**C13.** V1 does not rewrite C13 to be about a failed write. It keeps C13's sentence and adds a clause that applies only where a limit on open files stops one of the two runs compared, or both. That is the second half of the clause the coordinator recommended ("it does not promise the same status to two starts that differ in which descriptors are open where a limit on open files is reached"), without its first half.
+**C13.** V1 does not rewrite C13 to be about a failed write. It keeps C13's sentence and adds a clause that applies only where running out of open files stops one of the two runs compared, or both. That is the second half of the clause the coordinator recommended ("it does not promise the same status to two starts that differ in which descriptors are open where a limit on open files is reached"), without its first half, and widened to a full system table by the owner's answer on H1.
 
 **Why.** Read literally, "about a failed write only" would take out of C13 every case in which no write fails, beyond the question put to the owner:
 - **Rows 9 and 10.** #98's 38 rows where a filter kills `close(2)`, and its second case, stop being departures from C13. The owner decided on 2026-12-11 and 2026-12-21 that they are departures, and the coordinator's comment 7809085085 says that the 38 "are not touched by either wording".
@@ -432,7 +466,7 @@ Two corrections stand behind this:
 - **Wording B, not taken:** all 128, and the second case.
 - **Wording L, not taken:** none.
 
-**Does a limit on open files bear on the second case?** No. No limit was set in R105-5's runs, in `count-probe.txt` or in the runs at `4de717a`, and the refusal is an injected `EBUSY`, not `EMFILE`, so V1's clause does not reach it. Whether a filter that counts opens could also meet a limit was not measured.
+**Does a limit on open files bear on the second case?** No. No limit was set in R105-5's runs, in `count-probe.txt` or in the runs at `4de717a`, and the refusal is an injected `EBUSY`, not `EMFILE` or `ENFILE`, so V1's clause does not reach it. Whether a filter that counts opens could also meet a limit was not measured.
 
 ## What V1 does not decide
 - **Issue #94 (rows 3 and 6).** Whether the loader's 127 at limits 1 to 3 is the compiler's status, which is W2's open question about an end before the compiler's own code. Under V1, C13 does not compare those rows, so neither answer makes them a departure from C13.
@@ -453,7 +487,7 @@ Pull request #111 (head `d5b4a69`, VTX-028's acceptance of ADR-0014):
 - The specification's lines cited here from line 289 move by 5: C2 294, section 6.3 396, the table's row 2 401, C13 404, W2 406 to 412, O6 414, Z4 416 and 417, C12 418.
 - V1's header texts are the second pair above.
 - ADR-0014's lines cited here are #111's: 193 becomes 210, 272 becomes 294, 300 becomes 328, 314 becomes 343, 358 becomes 452 and 365 becomes 460.
-- Line 343 is rewritten. It says that "Section 6.3 is not touched, and Y1 narrows nothing that C13 promises", and that "C13 speaks of whether standard error can be written, not of signals sent to the compiler". Both stay true under V1, whose clause is about a limit on open files and names no signal; wording B's would have named one.
+- Line 343 is rewritten. It says that "Section 6.3 is not touched, and Y1 narrows nothing that C13 promises", and that "C13 speaks of whether standard error can be written, not of signals sent to the compiler". Both stay true under V1, whose clause is about running out of open files and names no signal; wording B's would have named one.
 
 **V1's acceptance first, then #111.**
 - V1's header texts are the first pair.
@@ -492,7 +526,7 @@ Records are not edited: a sentence that describes the text as it stood when it w
 | ADR-0011, line 154 | "C13's sentence has no exception, and C12 … names memory, time, threads and processes" | true of its date. Its point, the size of a file, is untouched | nothing |
 | ADR-0011, X3, X4, X5 and their lines on C13 | C13 kept under a limit on file size | untouched: V1 is about open files only | nothing |
 | ADR-0012, lines 297, 361, 459, 514, 1021, 1031, 1058, 1117 | issue #102's rows open, not carried, assumed by no fixture | stale once V1 is accepted | VTX-026's pull request |
-| ADR-0012, line 1025, the limitation statement | "With standard error closed, the status of a command line is what it would otherwise be (C13), except …" | stale: at a limit on open files, it can differ | the same |
+| ADR-0012, line 1025, the limitation statement | "With standard error closed, the status of a command line is what it would otherwise be (C13), except …" | stale: where the compiler runs out of open files, at its limit or at a full system table, it can differ | the same |
 | ADR-0012, lines 514, 952, 1030, 1039, 1079 | 128 rows depart from C13; "108 of #98's rows" | stale: 38 and 30 | the same |
 | ADR-0012, lines 49 and 461 | the owner's decisions of 2026-12-11, approving the departure from C13 and "the 128 rows" | history; but 90 of those 128 no longer depart, which the owner accepted on 2026-12-21 | the same, if it records the change |
 | ADR-0012, lines 319 and 320 | "C12 names memory, time, threads and processes and not descriptors"; "ADR-0010 put a limit on open files under its general sentence" | stale as statements of the specification; line 320 stays true of ADR-0010 | the same |
@@ -519,18 +553,18 @@ ADR-0005, ADR-0006 and ADR-0009 do not cite C12 or C13.
 ### What a user of v0.1 sees change in what any command does: nothing
 - No code changes under VTX-034.
 - The specification is not an input of the `vertex` command. In a build of the workspace at `f6abea0` (`orchestration/capped cargo build --locked --workspace --all-targets`), one of the 29 dependency files names `docs/specification/language-v0.1.md`: the test build of `vertex-compiler`. Its `compiler/diagnostics/tests.rs` reads only section 6.2 and its table of escapes, which V1 leaves byte for byte as they are. The dependency files of the `vertex` binary and of the three libraries do not name it.
-- What changes is what the specification promises at a limit on open files, which the guardian reports.
+- What changes is what the specification promises where the compiler runs out of open files, which the guardian reports.
 
 ## The limitation for a user of v0.1
 VTX-011 carries this statement if V1 is accepted:
 
-> At a limit on open files (`ulimit -n`, `RLIMIT_NOFILE`), the status of `vertex` can depend on whether standard error was usable when it started, since a descriptor that is closed, or open only as a path, leaves another number of descriptors free. Where the limit keeps it from finishing its work, `--help` and `-h` included, the specification leaves its status open, except that it is never 0 or 1; so it does where the system's table of open files is full (`ENFILE`). This command gives 2 with a message where it can write one, and is ended by SIGABRT where the limit leaves its runtime no descriptor: in some starts at limits of 1 and 2 with two or three standard descriptors closed, and under a filter that refuses a `close` (issue #98).
+> Where `vertex` runs out of open files, at its limit on them (`ulimit -n`, `RLIMIT_NOFILE`) or because the system's table of open files is full (`ENFILE`), its status can depend on whether standard error was usable when it started, since a descriptor that is closed, or open only as a path, leaves room for another number of open files. Where running out of open files keeps it from finishing its work, `--help` and `-h` included, the specification leaves its status open, except that it is never 0 or 1. This command gives 2 with a message where it can write one, and is ended by SIGABRT where the limit leaves its runtime no descriptor: in some starts at limits of 1 and 2 with two or three standard descriptors closed, and under a filter that refuses a `close` (issue #98). What it does at a full system table was not measured.
 
 **If V1 is overruled for option 2**, the statement names the rows of issue #102 as departures from C13. **If it is left open**, it names them as undecided by the specification.
 
 ## Amendments
 Once V1 is accepted:
-- **ADR-0010 C13.** C13 gains the clause: at a limit on open files, it does not compare two runs that differ only in standard error's state when the limit keeps the compiler from finishing in one of them, or in both.
+- **ADR-0010 C13.** C13 gains the clause: where the compiler runs out of open files, at its limit on them or at a full system-wide table, C13 does not compare two runs that differ only in standard error's state when running out keeps the compiler from finishing in one of them, or in both.
 - **ADR-0010 C12.**
   - Its list names how many files the compiler has open.
   - Its answer's "for want of memory, time, threads or processes" extends to open files, and so does its amendment of ADR-0009 Z4 and of ADR-0006's consequence "Status 3 after a clean `check` is a compiler defect by definition".
@@ -540,13 +574,14 @@ Once V1 is accepted:
 ## Follow-up
 Under the board's entry for VTX-034:
 1. This record merges as Proposed, in pull request #112.
-2. **The owner's answers** on the wording, on C2 against C12 and on `ENFILE` were given on 2026-12-21 ("The ruling"). The coordinator corrected #98's count of the second case the same day (comment 7918712668).
+2. **The owner's answers** on the wording, on C2 against C12, on `ENFILE` and on C13 at a full system table were given on 2026-12-21 ("The ruling"). The coordinator corrected #98's count of the second case the same day (comment 7918712668).
 3. **What the owner's answers do not cover** stays as "What V1 does not decide" lists it. Nothing there blocks the acceptance.
 4. **V1's acceptance** applies the texts, the sentence on `--help` and `-h` among them, and the header, on `main` or after #111, in a pull request of its own.
    - It needs a specification guardian's report, a reviewer agent's approval of its exact head, and the owner told.
    - **What the owner is told, with no decision needed** (the guardian agent's point 4 on `3c34905`):
      - today's command's aborts at limits 3 to 5 in `dev` (#79; ADR-0012 lines 312 and 1019) meet C12 under V1. They fall within "every unfinished command", and the fixed command (B2R) replaces them;
      - W2's 2 survives where W2 applies, although the gloss of the option chosen for C2 against C12 promised only "not 0 or 1" for every unfinished command.
+   - **Superseded:** the guardian agent proposed on `e5a716b` a third item to tell, that C13 still compares the two runs at a full system table (comment 7921022073). The owner's answer on H1 widened V1's clause to that table instead, so C13 no longer compares them there and nothing is left to tell. That the full-table pair conforms rests on the reviewer agent's traces, not on a measurement, as the question put to the owner said.
    - It merges one at a time with VTX-028's acceptance and with any step of VTX-026 that changes the specification, as the board's entry says.
 5. **After it merges:**
    - the sentences of ADR-0012 listed above are brought up to date by the pull request that owns ADR-0012;
@@ -556,14 +591,16 @@ Under the board's entry for VTX-034:
 No fixture or release statement assumes the answer before the acceptance merges.
 
 ## Consequences and risks
-- **Every reader.** C13 promises less at a limit on open files than its first sentence says on its own; V1's clause, directly after it, says how much less.
-- **V1 loosens what a v0.1 compiler must do at that limit**, and makes rows 8, 11 and 12 in `dev` conform. The owner accepted the departures' and W3's part, and the loosening at the source, the output and `--help`, at a limit on open files and at a full system-wide table (`ENFILE`), on 2026-12-21.
+- **Every reader.** C13 promises less, where the compiler runs out of open files, than its first sentence says on its own; V1's clause, directly after it, says how much less.
+- **V1 loosens what a v0.1 compiler must do at that limit**, and makes rows 8, 11 and 12 in `dev` conform. The owner accepted the departures' and W3's part, and the loosening at the source, the output and `--help`, at a limit on open files and at a full system-wide table (`ENFILE`), and C13's clause at a full table, on 2026-12-21.
 - **Inherited rows.** The rows are E66's and E70's, on one kernel, 7.0.0-43, and E66's again on 7.0.0-48 (`try-094`); the second-case runs at `4de717a` are on 7.0.0-48. No other kernel, C library or architecture was run.
 - **What was measured for this record.** Only #98's second case, in four states with two command lines on two commands (`VTX-034-second-case.txt`).
 
 ## Validation
 - **`docs/handoffs/evidence/VTX-034-rows.py`**, through `orchestration/capped`, on E66's rows (`try-092/mx-out.tar.gz`) and E70's (`try-093/rows-e69-e70.tar.gz`), extracted from `vertex-evidence/VTX-026/`. Its output is `VTX-034-rows.txt`, "rows: all as expected".
 - **`docs/handoffs/evidence/VTX-034-apply-texts.py`**, through `orchestration/capped`, on this record and the specification at `f6abea0` (the same at `b828fbe`) and at `d5b4a69`. Its output is `VTX-034-apply-texts.txt`.
+  - It takes V1's line 413 from this record's full quote of it. On copies of the record it ended with exit 1 where line 413 is not given in full (the reviewer agent's copy `review-112/probe/g3b/adr-order-between.md`, made from `e5a716b`), where the full line puts the sentence on `--help` between C12's and the general sentence, and where one character of V1's widened clause is changed.
+  - A copy that changes only the prose describing the order, and not the quoted line, ends with exit 0: the script does not read prose.
 - **`docs/handoffs/evidence/VTX-034-second-case.sh`**, through `orchestration/capped`, on `vertex-evidence/VTX-026/try-094/bin/vertex-base` (`52b4471a…`) and `vertex-head` (`badb106f…`). Its output is `VTX-034-second-case.txt`.
   - The script's header gives the expected statuses. The implementer agent reports writing them before the first run, but the script and its output arrived in one commit, `4de717a`, so that order rests on the implementer agent's report and is not shown by the history (the reviewer agent's "Not verified" on `3c34905`).
   - The reviewer agent reran it on the stored binaries, and all 16 statuses matched the stored output.
@@ -615,6 +652,18 @@ A Claude specification guardian agent's report on pull request #112, comment 791
 **The reviewer agent** (comment 7920721845): approved with nonblocking suggestions.
 - **G1**, the sentence on `--help` and `ENFILE`: as the guardian agent's point 2.
 - **G2**, rows 3 and 6: as the guardian agent's point 3.
-- **G3**, the order on line 413: the sentence on `--help` now follows the general sentence, and `VTX-034-apply-texts.py` fails if the general sentence does not follow C12's directly. Run on the order of `80027be`, the check ended with "apply: FAIL: the general sentence does not follow C12's directly (G3)", exit 1.
+- **G3**, the order on line 413: the sentence on `--help` now follows the general sentence, and `VTX-034-apply-texts.py` fails if the general sentence does not follow C12's directly. Run on the order of `80027be`, the check ended with "apply: FAIL: the general sentence does not follow C12's directly (G3)", exit 1. That check tested only the line the script assembled itself, as the reviewer agent's H2 found on `e5a716b` (below).
 - **G4**, `main` since #105 merged: "The rows" gives #105 as merged as `b828fbe`; `report.rs` is cited at line 106 on `main`; `start_limit.rs` and `xfsz/src/lib.rs` are cited on `main`; and `main` (`b828fbe`) is merged into the branch by a merge commit after this revision's.
 - **"Not verified":** the order of the second case's expectations and its run rests on the implementer agent's report ("Validation").
+
+### The reports on `e5a716b`, and the owner's answer on C13 at a full system table
+**The specification guardian agent** (comment 7921022073): the merge as Proposed and the acceptance are routine. What this revision does with each point:
+- **The item it proposed for "Follow-up" item 4**, that C13 still compares the two runs at a full system table, is superseded by the owner's answer on H1, which widened the clause; item 4 says so.
+- **Its wording point:** "The rows" now says that "today's command" still means the command built at `63a9aa2`, which `main` no longer builds since #105 merged.
+
+**The reviewer agent** (comment 7921212999): approved with nonblocking suggestions.
+- **H1**, the pair at a full system table (`uuu` 0, `uuc` 2), traced and argued, not run. Put to the owner, who answered "Widen the clause" (comment 7921642668).
+  - V1's two new sentences now cover running out of open files at the process's limit or at the system's table ("The texts"), and the answer is recorded in "The ruling".
+  - "Why the texts are placed as they are", "How V1 reads every row", "What it costs", the limitation statement, "Amendments" and "Follow-up" item 4 say so.
+  - Wording B keeps the clause it had.
+- **H2**, the order check read nothing from the record. `VTX-034-apply-texts.py` now takes line 413 from this record's full quote of it, and the reviewer agent's copy ends it with exit 1 ("Validation"). The prose that describes the order is not read, and the record says so.
