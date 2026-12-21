@@ -91,9 +91,10 @@ pub fn usage(problem: &str) {
 /// standard output open only for reading, that would give status 0 for a
 /// usage that was not written, where C2 of ADR-0010 requires status 2. Its
 /// "0 or 2" is only for a standard output closed when the command starts,
-/// and there the runtime has put `/dev/null`, open for reading and writing,
-/// in its place. Nothing else writes to standard output, so nothing waits in
-/// the buffer of `Stdout` to come before or after the usage.
+/// and there the runtime has put `/dev/null`, or the start a placeholder
+/// that refuses writes, in its place. Nothing else writes to standard
+/// output, so nothing waits in the buffer of `Stdout` to come before or
+/// after the usage.
 ///
 /// # Errors
 ///
