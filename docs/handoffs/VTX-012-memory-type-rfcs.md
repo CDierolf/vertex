@@ -1,0 +1,250 @@
+# Engineering handoff
+
+Task ID: VTX-012
+Primary: Claude (implementer agent)
+Reviewer: none of this revision. The reviews of earlier heads are listed in RFC-0001's header and answered in the tables at the end; none is independent.
+Branch: `docs/VTX-012-memory-type-rfcs`
+Base SHA: `4b95dda`, the board's base for the task.
+Head SHA: the commit that holds this revision, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it). Before it: `55116ac` (the first draft); `8309ade`, `9eb3a32`, `a65e5e1`, `026fa81`, `b9c6736`, `1915808` with `d38f1a2`, and `124df8d` (the first seven revisions); and the coordinator's commits `b17ed5a`, `e2f47a0`, `d49e9a8`, `2e2d070`, `76a99da`, `31ca1c5`, `2f74305`, `60a160a`, `7acf2c9`, `6bb415c`, `c24bd2d`, `14399e2` and `b0c0194` (merges of `main`, the last at `576d2f4`, and board changes).
+Status: Proposed. A design draft. This eighth revision, in five commits (`06d2050` and `862e17f` on `6bb415c`, `a1858ca` on the coordinator's `c24bd2d`, `b3c8487` on the coordinator's `14399e2`, then, on the coordinator's `b0c0194`, the one that holds this text), answers R93-60, R93-61 and R93-62 of a Claude reviewer agent's same-vendor agent review of `6bb415c` (pull request #93, comment 7857454853, approved with nonblocking suggestions), each confirmed by the coordinator there; R93-63, the pull request's description, is the coordinator's. The second commit answers the coordinator's question after `06d2050`: whether a place reference must reach a later block or the next pass of a loop. One must, and RT1 now says how. The third answers R93-70 and R93-71 of the same reviewer agent's same-vendor agent review of `c24bd2d` (comment 7857872032, approved with nonblocking suggestions), each confirmed by the coordinator there; R93-72, the pull request's description, is the coordinator's. The fourth answers a Claude specification guardian agent's same-vendor report on `14399e2` and #92's `34818d1` together (comment 7913393354), whose points the coordinator confirmed as claims to verify, and records the owner's answers that the coordinator reports in comment 7913373460: that the clauses of decisions 4 and 11 the questions of 2026-12-17 left out stand, and decision 12's answer, the owner's choice of "Rule on main at acceptance". `main` is still at `576d2f4`, against which each point was checked. The fifth answers R93-90 and R93-91 of the same reviewer agent's same-vendor agent review of `b0c0194` (comment 7913665287, approved with nonblocking suggestions), each confirmed by the coordinator there; R93-92, the pull request's description, is the coordinator's. The revision changes what RT1 allows, and declares each change of meaning below. No Owner decision of VTX-012 waits, and this revision accepts nothing: the three RFCs stay Proposed, and acceptance is the coordinator's step by the first row of the RFC skill after review. VTX-031's draft (pull request #92) is not touched, and the shared table does not change.
+
+## Scope and acceptance criteria
+A design task: three RFCs, no code. The acceptance text of VTX-012 in `orchestration/tasks/board.json`, clause by clause:
+
+| Clause | Where it is answered |
+| --- | --- |
+| Evaluate ownership, GC and reference counting | RFC-0001, "Five options against PILLARS.md" (A, A′, B to E) |
+| Evaluate errors, generics and aggregates | RFC-0002, "Summary" and "Alternatives" |
+| An approved roadmap for v0.2 | RFC-0003: the order of steps, put to the owner as a change to `ROADMAP.md` (Owner decision 9, answered yes on 2026-12-17 as the coordinator reports it); the change itself is owed, after acceptance |
+| It waited for VTX-027 | No longer: the owner's decision of 2026-12-11; `depends_on` is empty on `main`. RFC-0003 proposes that the implementation steps wait for VTX-011 and VTX-027 |
+| Each of issue #83's mechanisms: accepted, changed, deferred or rejected, with reason and evidence | RFC-0001, "The mechanisms of issue #83" (nine rows), marked "from my knowledge" where it relies on other languages; nothing was measured |
+| The compiler–runtime contract after the issue's table | RFC-0001, "The compiler–runtime contract of issue #83" (seven rows) |
+| Compare ownership alone, counting, tracing, actor-local collection and hybrids against PILLARS.md | RFC-0001, "Five options against PILLARS.md" |
+| Observable semantics before any mechanism and any performance claim | RFC-0001, M1 to M12 and "The move rule", before "The baseline mechanism"; no performance claim |
+| Each safety and concurrency invariant: taken, changed, declined or deferred | RFC-0001, "The invariants of issue #83" (seven rows) |
+| Choose the baseline, record what is deferred | RFC-0001, "Summary" and the mechanisms table; Owner decisions 3 and 4, on which they rest, answered yes on 2026-12-17 (RFC-0001's header) |
+| Reproducible measurements and verification | RFC-0001, V1 to V7 and P1 to P8; step 4's RT1 to RT5 in RFC-0003 |
+| "Independent-of-author" review | RFC-0003, Owner decision 12: the owner's choice between offered answers, "Rule on main at acceptance", the review GOVERNANCE.md requires on `main` when the RFCs are accepted (today a reviewer agent that did not write the change, never called independent, unless #90 has merged by then), as the coordinator reports it (comment 7913373460) |
+| Coordinated with issue #48 in VTX-013 | RFC-0001's #48 table; RFC-0003, "What this leaves to other tasks" |
+| Changes neither v0.1's scope nor any dependency | RFC-0001, "Problem and motivation"; RFC-0002, "Amendments" (every change is v0.2's, by a step) |
+| Issue #84: what depends on the target, and whether the semantics stay portable | RFC-0001 and RFC-0002, "Target dependence" |
+| Issue #86: native handles, pinning, callback roots, ARC and JNI | RFC-0001, "What the model allows of issue #86" |
+
+## Specification and ADR references
+`docs/specification/language-v0.1.md` sections 1 to 7 (l.44 L5, the reserved words, with no `break` or `continue`; l.49 L4; l.104; l.145 S1; l.177 S4; l.205–216 S5 and S6; l.288 C1; l.378 O5; none moved by `main`'s W2 text, which comes after l.398); `grammar.ebnf` l.9 and l.11 (the six statements); ADR-0002 (D1, D2, D4), ADR-0004 (S1 to S8 and "Requirements"), ADR-0005 (T1 to T5, l.34, l.35, l.77), ADR-0006 (O5, O8), ADR-0008, ADR-0009 (Z1 to Z5); `docs/architecture/compiler.md` (l.6 and l.20); `compiler/ir/mod.rs` l.13–17 and l.29–39 (a value is used only later in its own block; a slot is a function's only storage that outlives a block; the arguments are in the first slots; the check of a load before every store) and `compiler/ir/verify.rs` l.8–14 ("earlier in the same block" is the whole rule for values), read on `6bb415c` for R93-60; `compiler/ir/lower/expressions.rs` l.97–144 (an operand's value is stored in a slot at the end of its block when a later operand leaves that block) and l.146–178 (`&&` and `||` lower to a branch), read for the place-reference question; RFC-0001's M6, M7 and M12 and RFC-0002's A2, A3 and G5 *Data*, on which the answer rests; `PROJECT.md`; `ROADMAP.md` l.7; `PILLARS.md`; `GOVERNANCE.md` l.11; `.claude/skills/vertex-rfc/SKILL.md`, the first row. Issues #83, #48, #84 and #86, read from the coordinator's copies in earlier revisions, not again; they are design input. Pull request #93's comments 7857454853 (the review of `6bb415c`, with the coordinator's dispositions) and 7856168415 (the owner's answer to decision 12), read with `gh api`; the reviewer agent's probe file was not read, its program being quoted in the review. VTX-031's draft at `6eedd3c`, for the shared table. For the fourth commit: comments 7913373460 (the owner's answers, as the coordinator reports them), 7913393354 (the guardian's report) and 7857966406 (the review of `14399e2`), read with `gh api`; section 2.2 of the specification (l.29–37, comments); `grammar.ebnf` l.29–30; ADR-0008 l.43–47; `compiler.md` l.6, l.8, l.19 and l.20; `compiler/ir/mod.rs` l.13–17 and l.27; and #92's record of its decisions 2 and 4 at `34818d1`, as the model for 4 and 11. For the fifth: comments 7913665287 (the review of `b0c0194`, with the coordinator's dispositions) and 7808288048 (the questions of 2026-12-17), read with `gh api`.
+
+## Implementation and files changed
+Sizes in bytes, before this revision (`6bb415c`, where the merge of `main` left the three RFCs as they were at `124df8d`) and after it:
+
+| File | Before | After |
+| --- | --- | --- |
+| `docs/rfcs/0001-memory-model.md` | 42,414 | 43,662 |
+| `docs/rfcs/0002-types-aggregates-errors-generics.md` | 41,969 | 44,041 |
+| `docs/rfcs/0003-v0.2-roadmap.md` | 34,899 | 44,880 |
+
+- **RFC-0003**: RT1 (l.39) adds to the place references the storage a frame has at entry for a value larger than a slot holds, and keeps them only in a slot of their function's frame; the new sub-item *Place references across blocks* (l.40) says how one reaches a later block or the next pass of a loop, which one must, and why every other may be made again (the coordinator's question); that no parameter slot holding a place reference is stored to, the hidden result address's among them, and that a returned place reference is the one loaded from that slot (R93-70); and that its sentence on what leaves the frame holds for program functions, pointing to open question 2 (R93-71). RT1's *Descriptors* (l.41) gains use (e), a slot of the function's own frame of the descriptor-reference type, by which a reference reaches a later block or the next pass of a loop on the IR as it stands, and (a) gains the numbers by which a walk names the descriptors it meets; no place reference is made to such a slot or to the slot a descriptor is built in, which keeps other program functions out, runtime ones being open question 2 (R93-71); the lifetime sentence covers slots. *What the rule forbids, and why* (l.42) says why a store in one's own slot is allowed, and that a walk carries its descriptor in one and resolves numbers by a loop of its own (R93-60). RT3 (l.44) says its list does not yet cover a place reference a runtime function receives, and points to the new open question 2 (l.102), which names that gap, storing and offsetting such a reference alike, and the step that decides it (R93-61, R93-71). RT5 (l.46) gains the probe, the walk, place references kept or made again across blocks, and R93-70's `mk` with two variants as negatives, as tests, and its negative "stored in a slot" becomes "a place reference made to a slot that holds one". Owner decision 15 (l.126) says it leaves open the ABI of shared code's `T` (R93-61). The status (l.2), the owner list's bullets (l.106, l.107) and items 4, 11 and 12 (l.115, l.122, l.123) record the questions of 2026-12-17 as summaries, the clauses of 4 and 11 they left out and the owner's "Yes, both", and decision 12's answer as the owner's choice of "Rule on main at acceptance" (the guardian's report; R93-62's wording, which the second commit put in l.2 and l.123, is gone). Step 1's row (l.24) names RT1's rules for the place references it brings, steps 2 and 5 (l.25, l.28) those for tags, payloads and elements, step 4 (l.27) "the rest of RT1", RT1 (l.39) storage had at entry among step 1's references, and l.98 which steps meet RT1's place-reference rules (the guardian's report). Item 4 (l.115), the first owner bullet (l.106), the status (l.2) and the "Reported" bullet (l.108) record only what the two questions about 4 showed, that neither showed its reference to P8, the coordinator's reading of P8 marked as the coordinator's, and that the report at acceptance names it (R93-90). The paragraph proposed for `ROADMAP.md` (l.51) gives the modules RFC at any time and strings after step 5, and l.53 says which answer each sentence follows (R93-91).
+- **RFC-0002**: "Tokens" (l.78) and the lists of valid programs that become invalid (l.194) and invalid sources whose first error changes (l.196) say "outside a comment"; l.196 adds labelled arguments, `f(x: 1)`; the amendments list adds ADR-0008 N3 (l.173), RT1's references, kinds of function and rules to `compiler.md` l.6 and l.8 (l.188), slots of up to K words to l.19 (l.189), and a row for `compiler/ir/mod.rs` l.14–15 and l.27 (l.190); the header (l.6) records decision 4's later answer in the words put (the guardian's report; R93-90). "ABI" (l.88) says what it states and points to the new open question 8 (l.219), the ABI of a `T` parameter or result of shared code, named under Owner decision 15 and decided by step 6's record, not answered (R93-61).
+- **RFC-0001**: the header (l.5) lists the reviews of `6bb415c`, `c24bd2d` and `14399e2` and the guardian's report on `14399e2`, and (l.6) records decision 4's later answer in the words put, that P8 was not shown, with the coordinator's reading marked as such (R93-90), and decision 12's answer; "Bounded stack" (l.96) says how the walk carries its descriptor from pass to pass and finds one by number: two loops in one function, with no recursion and no allocation, and a fixed frame (R93-60).
+- This handoff, rewritten for this revision.
+
+This revision changes no board file, and no source, specification or decision; it merges nothing from `main`.
+
+## Decisions (accepted vs proposed)
+All are proposed.
+
+**Changes of meaning in this revision**, each against the text at `124df8d`:
+1. **Widened: a descriptor reference may be stored in a slot of its own function's frame whose type is the descriptor reference, and loaded there** (RT1's (e)). At `124df8d` no operation but the build stored one, "in a slot" included, and RT5 tested that refusal. Without (e) a descriptor reference cannot leave the block that defines it on today's IR (`compiler/ir/mod.rs` l.29–34), so the probe's exits and every loop of a walk had no way to reach one. I chose a slot rather than a change of the IR's rule for values to dominance (`compiler.md` l.20): dominance would carry a reference to a later block but not round a loop whose descriptor changes from pass to pass, which needs a slot or a phi node; and a slot leaves the IR's rule as it is, so the step's record adds only the slot's type, by the first row, as it adds its others. The lifetime argument still holds: a slot ends with its frame, and what a reference names outlives that frame.
+2. **Narrowed: no place reference is made to a slot that holds a descriptor reference, or to a slot a descriptor is built in.** Otherwise a callee given one could store, through it, a reference to a descriptor of its own frame into its caller's slot, or overwrite a descriptor's words. At `124df8d` nothing said this, place references reaching "a slot" of any type.
+3. **Widened: (a) reads, beside the descriptors a descriptor holds, the numbers by which a walk from it names them.** A walk needs the number of the type it descends into, for the back-link it leaves; comparing descriptor references is not an operation, so the number cannot be found by search.
+4. **Narrowed, for the implementing step: a walk finds a descriptor by its number by a loop in the walking function, not by recursion and not by a call that returns one** (RFC-0001, "Bounded stack"). At `124df8d` the method was the step's entirely. The reviewer agent argued that only recursion was left; with (e) a loop suffices, and a loop keeps the stack fixed.
+5. **Widened: a place reference may be kept in a slot of its own function's frame whose type is that place reference, other than a parameter slot, and loaded there** (RT1, l.39 and *Place references across blocks*). At `06d2050` RT1 said "never stored in memory", which left open whether a slot is memory; the handoff read it as allowing only the parameter slot an argument arrives in. The second commit found one place reference that must cross blocks, the address of storage had at entry, and chose the slot for the same reasons as change 1.
+6. **Widened: a place reference may be the address of the storage a frame has at entry for a value larger than a slot holds** (RFC-0002, G5, *Data*). RT1's list at `06d2050` named slots, parts and elements only, so it gave no type to the address through which G5 reaches such a value.
+7. **Narrowed: no place reference is made to a slot that holds a place reference.** For the reason of change 2.
+8. **Narrowed: no parameter slot that holds a place reference is stored to, the hidden result address's included, the verifier refusing the store; and a place reference a function returns is the value it loads from the hidden result address's slot in the block of the return** (R93-70). `862e17f` let change 5 reach parameter slots, so `fn mk() -> S { let t = S(a: 1, b: 2); return t }` could store the address of `t`'s slot into the hidden result slot and return it, giving the caller a dead slot; and nothing said how the verifier knows that a returned reference is the one received, so the same address kept in another slot and returned also passed. At `124df8d` "never stored in memory" refused the first; the second rests now on a check the text states. I checked the other parameter slots the widening reached: an `inout` or aggregate parameter's slot passes nothing out of the frame, since a place reference leaves only as an argument of a call the frame outlives or as the returned hidden result address, but it is closed the same way, because no lowering stores to it (a write to such a parameter goes through its reference, RFC-0001, M6); a descriptor reference's parameter slot passes nothing out either, since no function returns one, and (e) is left as it is.
+9. Not a change of meaning: R93-61 names two gaps, each as an open question with the step that decides it, and qualifies the two sentences that read as complete over them; R93-62 corrects a quotation; R93-71 adds offsetting to open question 2 and says that two sentences hold for program functions.
+10. Not a change of meaning: the fourth commit makes three claims true (no valid v0.1 program holds the new tokens outside a comment; the list of invalid sources whose first error changes, with labelled arguments; the amendments list, with N3, `compiler.md` l.6, l.8 and l.19 and `compiler/ir/mod.rs`), makes the steps table say what RT1 l.39 already said, that each step brings the place references it needs and RT1's rules for them, and records the owner's answers.
+11. Not a change of meaning: R93-90 narrows the records of item 4 to what the questions showed, and R93-91 makes the paragraph proposed for `ROADMAP.md` say what the owner answered to item 11. Item 4's text, with its reference to P8, is unchanged, and stays Proposed with the rest.
+
+**Changes of meaning of the seventh revision** (`124df8d`, R93-50 to R93-52), still in the text: the descriptor reference as a type of its own; reading by typed operations allowed in program functions; the build's sources including earlier-built descriptors; place references to an enum's tag and payload parts, and moves between place references; the code a descriptor names reached only by RT2's *call*; the rule kept for static descriptors with its reason stated; a work-list entry or back-link naming a type by a number.
+
+**Other choices a reviewer should question:**
+- **Why not rebuild a descriptor in each block instead of (e).** A built descriptor could be built again wherever needed, and an argument loaded from its parameter slot, with no new store. It covers the probe but not a walk, whose descriptor changes from pass to pass and is read from another descriptor, not built; so (e) is needed anyway, and one way is simpler than two.
+- **Numbers.** "Bounded stack" asks that the step give numbers that a loop finds in a number of passes the source bounds. One way that meets it, a sketch and not a choice: each static descriptor holds a flat table of the descriptors a walk from it meets, with the numbers of their parts' types; a built descriptor's numbers are its own, 0, then those of each descriptor it was built from, in order. `Find` below then makes one pass per level of built descriptors, a depth the type expression bounds, and one at a static descriptor. The flat tables cost static data up to quadratic in the number of types, which the step weighs against ADR-0009's bound; a table per group of types (RFC-0002, A7) is linear but needs a number to say its group as well.
+- **Why a slot for the address of storage had at entry, and not storage named as a slot is.** The IR could name that storage, so that any block makes its address again and the backend keeps it where it likes; but that storage is a slot of more than K words, of run-time size in shared code, which G5 *Data* ("a slot of a frame holds at most K words") excludes. Changing G5 is the larger change, and the slot is what G5's "reached through an address" already describes.
+- **Made again or kept.** RT1 leaves every other place reference to the lowering. Making one again repeats index checks that cannot fail and reads its descriptors again; keeping it costs a slot and depends, for what it reaches, on M6 as within a block. I did not choose between them.
+- **The gaps of R93-61 are named, not designed.** Open question 2 of RFC-0003 is a rule for runtime functions on the shape of note 3; open question 8 of RFC-0002 is the ABI.
+
+## Exact test commands and observed results
+Decided by hand before the text was changed, as checks of the text: the reviewer agent's probe with `o` on the stack, R93-70's probe `mk` and its variant (refused), one iteration of V7's walk, a `match` whose arm uses a payload part in a loop, and the case that comes closest to needing a place reference kept, lower with only operations RT1 names, every value used in the block that defines it, as `compiler/ir/mod.rs` l.29–34 asks; RT5's tests say what RT1 now says; RFC-0003 l.2, l.107 and l.123, RFC-0001 l.6 and the criteria table give decision 12's answer as the owner's choice of "Rule on main at acceptance", and none gives the coordinator's earlier reading; the shared table keeps its 5,522 bytes and sha256 `4dc28ed6…dcb8`. No v0.2 compiler exists, so nothing was compiled and no model was run.
+
+The probe, `fn h[T](owned x: T, c: Bool) -> i64 { let o = Some(x); if c { return 1 } return 0 }`, as shared code at an owning `T`. with `o` kept on the stack. `Option[T]`'s size is known only at run time, so `o` is reached through an address, its storage had at entry (RFC-0002, G5, *Data*). Slots: `p0`, `p1`, `p2`, the parameters; `sO`, where `Option[T]`'s descriptor is built; `sd`, a descriptor reference (e); `so`, a place reference at `Option[T]` (RT1, *Place references across blocks*).
+
+```text
+fn h·shared(dT: descriptor reference, x: place reference at T, c: Bool) -> i64    program function
+b0  dT = load p0                        the argument, in its parameter slot
+    dO = build Option[·] from dT in sO  (b): dT is its source
+    store sd <- dO                      (e)
+    o  = stack storage for Option[T]    (a): size and alignment from dO; had at entry, probed
+    store so <- o                       kept: nothing later names that storage again
+    pr = reference to o's Some payload  (a): its offset, from dO
+    xr = load p1                        x, from its parameter slot
+    move xr to pr, at T                 (a): the size, from dT; x is moved-from (V3)
+    mark o as Some                      (a): how dO says the variant
+    cv = load p2
+    branch cv, b1, b2
+b1  dO = load sd                        (e): the entry block's descriptor reaches b1
+    o  = load so                        the place reference made in b0
+    destroy(o, dO)                      (c); M5: o goes before the return
+    return 1
+b2  dO = load sd                        (e)
+    o  = load so
+    destroy(o, dO)                      (c)
+    return 0
+```
+
+`x` is passed as an address, as "ABI" passes an owning value; whether shared code's `T` is passed so is RFC-0002's open question 8, and the lowering assumes it. Each value is used only in the block that defines it. The check of a load before every store sees `sd` and `so` stored in `b0` before each load in `b1` and `b2`. `o` is the case that must: made by one operation at entry, it has no root a later block could make it from. `dT` is stored only by the build, into `dO`'s words; `dO` only into `sd`, by (e); neither is returned. As RFC-0003's open question 2 says, `destroy` is given `o`, a place reference into `h`'s frame, which no rule of RT1 or RT3 yet covers for a runtime function.
+
+One iteration of V7's walk: destroying a value of a group of two types, `struct A { bs: Array[B] }` and `struct B { xs: Array[A] }`, given the value and its descriptor `dR`. Slots: `p0`, `p1`, the parameters; `cur` and `up`, pointers; `at`, `n` and `left`, integers; `dcur` and `look`, descriptor references (e). Where pointer reversal keeps its links and back-links is the step's method (RFC-0001, "Bounded stack", from my knowledge); only what crosses a block is shown in full.
+
+```text
+L     d  = load dcur                    (e): the descriptor of what the walk is at, from the last pass
+      c  = load cur ; i = load at
+      m  = how many owning parts d gives the value at c    (a)
+      branch i < m, Down, Up
+Down  d  = load dcur ; c = load cur ; i = load at ; k = load n ; u = load up
+      q  = c + the offset of part i, as d gives it         (a); inside c's block (RT3)
+      dq = the descriptor d holds for part i               (a)
+      r0 = load p1                      dR, from its parameter slot
+      kq = the number a walk from dR names part i's type by, given k    (a), a read of dR
+      b  = load q                       RT2 load: the block part i owns
+      keep in b the link u, the number k and i + 1          a pointer and integers, no descriptor's address
+      store cur <- b ; store up <- q ; store at <- 0 ; store n <- kq
+      store dcur <- dq                  (e)
+      jump L
+Up    when every part of the value at c is done: read from c's block the parent's number kp,
+      its next part j and the link above it; free c's block; store cur, up, at <- j, n <- kp
+      r0 = load p1
+      store look <- r0 ; store left <- kp                   (e)
+      jump Find
+Find  dl = load look ; r = load left
+      branch r == 0, Found, Next
+Next  dl = load look ; r = load left
+      (dk, rk) = the descriptor dl holds that r leads to, and r's number there    (a)
+      store look <- dk ; store left <- rk                   (e)
+      jump Find
+Found dl = load look
+      store dcur <- dl                  (e)
+      jump L
+```
+
+Every descriptor reference that crosses a block goes through `dcur` or `look`, slots of the walk's own frame; none is stored in a block or returned; the back-link holds integers and a pointer. Both loops keep a fixed frame and allocate nothing; `Find`'s passes are bounded as the numbers allow (above), so "Bounded stack" holds.
+
+Every other place reference may be made again in each block that uses it. Two lowerings show the cases that come closest to needing one kept, both made again with only RT1's operations. First, a `match` whose arm uses a payload part on each pass of a loop: `fn g(inout a: Array[Option[Array[i64]]], i: i64) -> i64 { let mut k = 0; match a[i] { Some(p) { while k < len(p) { k = k + 1 } } None { } } return k }`. Slots: `p0`, `p1`, the parameters (`p0` a place reference, by "ABI"); `si`, the index as evaluated; `sk`, `k`.
+
+```text
+b0  k0 = 0 ; store sk <- k0
+    iv = load p1 ; store si <- iv        the index, evaluated once (M12)
+    ar = load p0
+    e  = reference to element iv of ar   checked against len(ar); the match borrows a[i] (M7)
+    t  = the tag of e
+    branch t is Some, bW, bX
+bW  ar = load p0 ; iv = load si          the next pass comes back here
+    e  = reference to element iv of ar   made again: the check passes, since nothing writes a (M6)
+    pp = reference to e's Some payload   the arm knows the variant
+    n  = len(pp) ; k = load sk
+    branch k < n, bB, bX
+bB  k = load sk ; k1 = k + 1 ; store sk <- k1
+    jump bW
+bX  k = load sk
+    return k
+```
+
+Second, an `inout` argument before an argument whose `&&` branches: `f(inout a[i], b && c)`, where today's lowering stores an earlier operand at the end of its block when a later one leaves it (`compiler/ir/lower/expressions.rs` l.97–144). M12 locates `a[i]`, and checks `i`, before `b` is evaluated, and the `inout` borrow covers `b && c`. The lowering checks in the first block and makes the reference again in the block of the call, from `p0` and the index kept in `si`; the check passes again because M6 lets nothing in `b && c` write `a`. Keeping it in a slot instead (`store se <- e`, `e = load se`) is what RT1 also allows, and what today's `operands` would do unchanged.
+
+Neither must keep a place reference: each has a root in a slot or a parameter slot, its index in an integer slot, and a borrow that keeps its path unchanged. Nor does a loop over an array's elements in program code, `while j < len(a) { bump(inout a[j]); j = j + 1 }`, whose body makes `a[j]`'s reference from `a`'s slot and `j`'s in the block that passes it. `o` in `h` has none of these, as RT1 says.
+
+R93-70's probe, checked by hand against the third commit's text, before it was written, as refused: `fn mk() -> S { let t = S(a: 1, b: 2); return t }`, with `p0` the hidden result address's slot and `st` `t`'s.
+
+```text
+b0  store 1, 2 into st's fields
+    r  = reference to slot st
+    store p0 <- r                       refused: p0 is a parameter slot that holds a place reference
+    h  = load p0
+    return h
+```
+
+Its variant keeps `r` in a slot `sk` of its own instead (`store sk <- r`, allowed) and returns `load sk`: refused at the return, which takes only a value loaded from `p0`. The lowering the ABI asks for writes `t` through `load p0`, then returns `load p0`, and passes.
+
+- The shared table, from its heading to the next heading, extracted with `/usr/bin/python3 -I` from this revision's RFC-0003 and from `git show 6eedd3c:docs/rfcs/target-independence.md`: 5,522 bytes each, sha256 `4dc28ed66ccd64adb4a08772b7c21d64c284068c64af50fac1a51e3dc314dcb8`, unchanged by this revision.
+- `orchestration/checks.sh`, with `PATH=/usr/bin:$PATH`, is run once on the commit that holds this revision, after it is made, with its log in `/tmp/claude-1000/s/865087455363/scratchpad/checks-012/`, and reported to the coordinator with the commit's SHA, not quoted here, since that would take a further commit.
+
+## Skipped tests and why
+No code was written, so the task has no tests of its own. The lowerings above are checks of the text by hand, not tests. "Expectations written before the implementation" applies only as the checks named at the head of the section above.
+
+## Correctness/security review notes
+- Every statement about another language, runtime, platform or ABI is marked "from my knowledge, not checked here". This revision adds none.
+- The memory-safety claim rests on M3 to M7, M12, the move rule and its two premises (S5; no `break` or `continue`), A7, G5's instantiation rule, the ABI's two address rules, a correct compiler and runtime, step 3's probes and step 4's RT1 to RT5, now with RT1's rules for descriptor references in every function and for place references across blocks, each kept only in its function's own slots. It is argued and to be tested (V1 to V7, RT5), not proved. RFC-0003's open question 2 is a hole in that argument until a record closes it.
+
+## Known limitations and outstanding questions
+- Nothing was measured: K, the code-size budget, P's workloads, RT4's bound.
+- A7 and G5's instantiation rule refuse some well-typed programs; a later RFC may widen them.
+- Open questions remain in each RFC: how an explicit discard is spelled, what a call with nothing to return gives, whether a form moves a whole variable into a `match`, the ABI of shared code's `T` (RFC-0002, 1, 6, 7 and 8), a place reference a runtime function receives (RFC-0003, 2), whether `match` becomes an expression, equality by declaration, L9.
+- The place-reference question left open at `06d2050` is answered in RT1, *Place references across blocks*. Not checked: whether a lowering of every v0.2 construct, rather than the four checked here, needs no other place reference kept; and whether the index checks a reference made again repeats are removed by any later pass.
+- Not checked: whether step 1's specification text will make a label a matter of syntax, for instance by the capitalisation question L9; if it does, `f(x: 1)` stays a `syntax` error and RFC-0002 l.196's example changes with it.
+- Not checked: the issues' texts; whether a descriptor needs code for comparison as well as for destroying and copying; whether a numbering exists that a loop finds within ADR-0009's bound on size (a sketch is above, not proved); pointer reversal's bookkeeping for arrays of inline values, which the walk above leaves to the step; the reviewer agent's probe file; whether `main` has moved since `576d2f4`.
+
+## Review findings and resolution
+The findings of the review of `6bb415c`, each verified against the text and `compiler/ir/` before it was changed:
+
+| Finding | Verified | Where it is answered |
+| --- | --- | --- |
+| R93-60, a descriptor reference cannot reach a later block or the next pass of a loop on today's IR, and "Nothing needs more" was not true | True: `compiler/ir/mod.rs` l.29–34 and `verify.rs` l.8–14 allow a value only later in its own block, a slot being the only way between blocks, and RT1 at `124df8d` refused every store of one in a slot | RFC-0003, RT1's *Descriptors* (l.41, (e)) and *What the rule forbids, and why* (l.42); RT5 (l.46); RFC-0001, "Bounded stack" (l.96); the lowerings of `h` and of the walk above; changes of meaning 1 to 4 |
+| R93-61, the gaps of the previous handoff written only there | True: RT3's list and RFC-0002's "VTX-012 states it" read as complete over them | RFC-0003, open question 2 (l.102) and RT3 (l.44); RFC-0002, open question 8 (l.219) and "ABI" (l.88); RFC-0003, Owner decision 15 (l.126) |
+| R93-62, l.121 and l.105 dating the coordinator's reading of decision 12 differently | True | Answered in `06d2050` with comment 7856168415's wording; that wording was replaced in the fourth commit by the owner's choice (comment 7913373460), in l.2, l.107 and l.123 alike |
+| R93-63, the pull request's description | The coordinator's | Not in these paths |
+| The coordinator's question after `06d2050`: must a place reference reach a later block or the next pass of a loop? | Yes, one: the address of storage had at entry for a value larger than a slot holds, which `h` with `o` on the stack needs at each exit; every other checked case (RT5's examples, a `match` whose arm uses a payload part in a loop, an `inout` argument before `&&`, a loop over an array's elements in program code, which makes each element's reference in the pass that uses it) can be made again | RFC-0003, RT1 (l.39) and *Place references across blocks* (l.40); RT5 (l.46); the lowerings of `h`, `g` and `f(inout a[i], b && c)` above; changes of meaning 5 to 7 |
+
+The findings of the review of `c24bd2d` (comment 7857872032), each verified against the text and the reviewer agent's probe file before it was changed:
+
+| Finding | Verified | Where it is answered |
+| --- | --- | --- |
+| R93-70, the slot of the hidden result address could be stored to, so `mk` returned the address of its own dead slot | True: at `c24bd2d` l.40 let a place reference be kept in any slot of its own frame, "as its parameter slots hold the place references it is given", and no sentence said how a returned reference is known to be the one received | RFC-0003, *Place references across blocks* (l.40); RT5 (l.46), the probe and two variants as negatives; change of meaning 8 |
+| R93-71, l.40's and l.41's sentences that nothing leaves or reaches a frame's slots hold only for program functions, and open question 2 named storing, not offsetting | True: RT1's "never … offset" binds program functions only | RFC-0003, l.40 and l.41 say so and point to open question 2 (l.102), which names offsetting |
+| R93-72, the pull request's description | The coordinator's | Not in these paths |
+| The observation that a descriptor reference does not say which type it describes | Recorded by the coordinator as V2's to catch; no text changes | Not in this revision |
+
+The points of the specification guardian agent's report on `14399e2` (comment 7913393354) and the owner's answers the coordinator reports (comment 7913373460), each verified against the text and `main` at `576d2f4` before it was changed:
+
+| Point | Verified | Where it is answered |
+| --- | --- | --- |
+| Decisions 4 and 11: the words shown on 2026-12-17 were summaries that left out a clause of each, and RFC-0003 l.106 said each question carried "this list's recommendation" | True, by comment 7913373460, which quotes both clauses and corrects comment 7808288048 | RFC-0003, l.2, l.106, item 4 (l.115) and item 11 (l.122), with the owner's "Yes, both"; RFC-0001 l.6 and RFC-0002 l.6 for 4; item 4's records narrowed by R93-90 below |
+| Decision 12: the coordinator's reading of "Governance" and the recommendation's "when the RFCs come to be accepted" differ if #90 merges first | True, by comments 7856168415 and 7913373460; the owner has since chosen "Rule on main at acceptance" | RFC-0003, l.2, l.107 and item 12 (l.123); RFC-0001 l.6; this handoff's criteria table and "Owner approval"; no file in these paths holds the earlier reading now |
+| "No valid v0.1 program holds `.`, `[`, `]` or `?`" holds only outside comments | True: section 2.2 lets any code point appear in a comment, and a comment is not a token | RFC-0002, l.78, l.194 and l.196 |
+| Invalid sources whose first error changes leave out labelled arguments | True: `grammar.ebnf` l.30 makes each argument an expression, so `f(x: 1)` is a `syntax` error in v0.1; A1's constructors take labelled arguments, and v0.1 resolves names in the checking phase | RFC-0002, l.196 |
+| Amendments: ADR-0008 N3, `compiler.md` l.6, l.8 and l.19, `compiler/ir/mod.rs` l.27 | True: N3 (ADR-0008 l.45) limits "a block or an expression" only; `compiler.md` l.6 has values of `i64` and `Bool` only and l.19 eight-byte slots; `ir/mod.rs` l.27 says "A value is 64 bits wide". I also found `ir/mod.rs` l.14–15, slots as a function's "only storage that outlives a block", which storage had at entry changes | RFC-0002, l.173, l.188, l.189 and the new row l.190 |
+| Step 1 brings hidden result addresses, but only step 4's verifier "gains RT1" | True: RT1 l.39 already gave step 1 references to slots and fields, and the table did not | RFC-0003, step rows l.24, l.25, l.27 and l.28; RT1 l.39; l.98 |
+| #92's signing-tool exit status | #92's implementer agent's | Not in these paths |
+
+The findings of the review of `b0c0194` (comment 7913665287), each verified against the text and comments 7808288048 and 7913373460 before it was changed:
+
+| Finding | Verified | Where it is answered |
+| --- | --- | --- |
+| R93-90, item 4 recorded wider than the reports: its reference to P8 was in neither question | True: comment 7808288048 quotes the question of 2026-12-17, "until a design (UI, data, actors) shows the need with evidence", and comment 7913373460 the question of 2026-12-18, "it comes later through an RFC that adds it as a new kind of type by amendment"; neither names P8. RFC-0002 l.6, "the clause it left out stands", was as wide, the clause as comment 7913373460 quotes it holding P8 | RFC-0003, l.2, l.106, item 4 (l.115) and the "Reported" bullet (l.108); RFC-0001 l.6; RFC-0002 l.6; this handoff's owner tables |
+| R93-91, the paragraph proposed for `ROADMAP.md` put modules after step 5, the alternative the owner turned down | True: l.51 read "then user generics, strings and modules, each after its own RFC" | RFC-0003, l.51 and l.53 |
+| R93-92, the pull request's description | The coordinator's | Not in these paths |
+
+Earlier findings (R93-1 to R93-32, R93-40, R93-41, R93-50 to R93-52, R93-GPT-3 to R93-GPT-5, G9293c-1 to G9293c-7, G9293d-1, G9293d-2 and G9293d-3's part on RT1, R92-41's part on #93, the coordinator's three notes of 2026-12-17, and the reports on `55116ac` and `d49e9a8`) were answered in `8309ade`, `9eb3a32`, `a65e5e1`, `026fa81`, `b9c6736`, `1915808`, `d38f1a2` and `124df8d`; the reviewer of `6bb415c` found R93-50 to R93-52 answered, the reviewer of `c24bd2d` R93-60 to R93-62, the reviewer of `14399e2` (comment 7857966406) R93-70 and R93-71, with one finding, R93-80, on the pull request's description, which is the coordinator's, and the reviewer of `b0c0194` the guardian's points and the owner's answers as recorded in `b3c8487`, but for R93-90 and R93-91.
+
+The owner's answers, as the coordinator reports them, and where each is recorded:
+
+| Owner decision | Recorded in |
+| --- | --- |
+| 3 and 4 | RFC-0003's owner list (first bullet, l.106, and items 3, 4, l.114, l.115, 4 with its later answer as put, its reference to P8 not shown, l.108); RFC-0001's header (l.6); RFC-0002's header (l.6, 4) |
+| 9, 10 and 11 | RFC-0003's status, Summary, "Proposed change to `ROADMAP.md`", step 8, "Conformance tests", the modules paragraph, the owner list (l.106, items 9 to 11, 11 with its clause answered later, l.122) and "Owed" |
+| 12 | RFC-0003's status (l.2), the owner list's second bullet (l.107) and item 12 (l.123); RFC-0001's header (l.6) |
+
+## Next ready tasks and blockers
+Merging as Proposed needs no owner answer, and no Owner decision of VTX-012 waits. Nothing is acted on before acceptance: no `ROADMAP.md` change, no step or FFI task, no edit to VTX-013's row. Owed, each by a reviewed change of its own (RFC-0003, "Owed outside VTX-012's paths"): after acceptance, `ROADMAP.md`'s paragraph (answers 9 to 11) and the board tasks of steps 1 to 5; the modules RFC's board task at any time and the strings RFC's after step 5 (answer 11). Then step 1, once its task exists (proposed after VTX-011 and VTX-027) and VTX-031's R0 and R1 are done.
+
+## Owner approval if applicable
+Sixteen matters, in one list: RFC-0003, "Owner decision". The owner answered 3, 4, 9, 10 and 11 on 2026-12-17, yes to each as recommended, to questions that carried summaries, and later "Yes, both" to the clauses of 4 and 11 the summaries left out, as the coordinator put them, which for 4 did not show its reference to RFC-0001's P8, so the report at acceptance names it; and 12 by choosing "Rule on main at acceptance", the review GOVERNANCE.md requires on `main` when the RFCs are accepted, after a one-word answer of 2026-12-18; the later answers reached the coordinator on 2026-12-21. Each is as the coordinator reports the sessions (comments 7808288048, 7856168415 and 7913373460). The answers accept no text. 1, 2, 5 to 8 and 13 to 16 are reported with acceptance and may be overruled; 15 now says it leaves the ABI of shared code's `T` open. VTX-031's Owner decision 11 (no 32-bit native target in v0.x until demand is shown), which these RFCs cite, was answered as recommended on 2026-12-17.
