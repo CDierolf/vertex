@@ -10,6 +10,10 @@
 #     is secure (the loader ignores LD_DEBUG there), by default the first
 #     label's, so that a run of statically linked binaries alone still shows
 #     that the copies are started in secure-execution mode.
+# Corrected once, 2026-12-21, after its first run: the case for nodev was
+# missing, so that environment fell to `exit 92` and the runs of all seven
+# environments stopped after dev (rows/secure2/stopped-exit92/); the
+# expectations, in VTX-030-variants-run.sh, are unchanged.
 # The rows are V2's, and VTX-030-cmp-secure.py reads them. The expectations
 # of the runs made with it are in VTX-030-variants-run.sh, which runs it.
 #
@@ -69,6 +73,7 @@ for dev in ${ENVS:-dev nodev nullonly fullonly nullfile fifo fifonofull}; do
             nullfile) : > /dev/null; : > /dev/full; chmod 666 /dev/null /dev/full ;;
             fifo) mkfifo -m 666 /dev/null; : > /dev/full; mount --bind "$R/full" /dev/full || exit 88 ;;
             fifonofull) mkfifo -m 666 /dev/null ;;
+            nodev) ;;
             *) exit 92 ;;
         esac
     fi
