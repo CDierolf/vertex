@@ -5,11 +5,11 @@ Primary: Claude (implementer agent)
 Reviewer: Claude agents' reviews, same-vendor and not independent ones, and ChatGPT's at `dc8835c`.
 - First step, pull request #110, merged as `f6abea0` from the head `dc8835c`, with ADR-0014 Proposed. A Claude reviewer agent approved `c7a23d9` (nonblocking F1 to F5), `cacdc70` (nonblocking G1 to G3) and `dc8835c` (no new findings, comment 7857496592). At `dc8835c` a Claude specification guardian agent found the merge as Proposed ROUTINE and listed seven points the acceptance owes (comment 7857861867), and ChatGPT approved the merge as Proposed only, with the nonblocking R110-GPT-1 and a note on the implementing step's tests (review 6440995837).
 - Second step, pull request #111, merged as `54e2c4c`: Y1 accepted. At `f955397` (`261a313` with the coordinator's board commit) a fresh Claude reviewer agent approved with nonblocking suggestions, R111-1 and R111-2 (comment 7915294463), and a Claude specification guardian agent found it of the first row, with points to fix before the merge (comment 7915302775). `0166590` answered both, and a later revision the coordinator's request on `0166590`. The reports after that are on pull request #111, not in this file; R111-4 comes to this step through the coordinator's brief.
-- Third step, this one: no reviewer has reported yet.
+- Third step, this one, pull request #115: a Claude mutation agent checked `833aea6` (comment 7927175948, a same-vendor agent check), and `6b7efff` adds the tests it found missing ("Mutation check of `833aea6`", below). No reviewer agent's verdict yet.
 
 Branch: `feat/VTX-028-trap-mask` (the second step's was `docs/VTX-028-accept-y1`, the first step's `docs/VTX-028-adr-0014`).
 Base SHA: `54e2c4c` (`main`, after pull request #111).
-Head SHA: the commit that adds this section of the handoff. Before it on the branch: `6fa6c0b`, the tests alone, committed before the routine changed, on which the three regressions fail; and `0c7b7d2`, the change, with the golden listing in the same commit. The coordinator records the head in the board.
+Head SHA: the commit that adds "Mutation check of `833aea6`" to this section. Before it on the branch: `6fa6c0b`, the tests alone, committed before the routine changed, on which the three regressions fail; `0c7b7d2`, the change, with the golden listing in the same commit; `86679b1`, `9340708` and `eeeb2ec`, this section, ADR-0014 and their corrections; `833aea6`, the coordinator's board commit; and `6b7efff`, tests only, for the mutation check. The coordinator records the head in the board.
 Status: third step, for review. Y1 is accepted (pull request #111) and implemented here: the trap blocks SIGPIPE and SIGXFSZ in its one `rt_sigprocmask`, as section 5.2's step 1 says. Done when the acceptance's code criteria are demonstrated, as below, and the change is reviewed and merged.
 
 ## Third step: Y1 implemented
@@ -34,7 +34,7 @@ The interface does not change: the generated program does what section 5.2's ste
 - `compiler/codegen/x86_64/generate/runtime.rs`: `SIGPIPE_SET` (`1 << 12`) becomes `BLOCKED_SIGNALS`, `(1 << (SIGPIPE - 1)) | (1 << (SIGXFSZ - 1))`, with `SIGPIPE` 13 and `SIGXFSZ` 25 as named constants; the routine's documentation says step 1 blocks both with one `rt_sigprocmask`.
 - `compiler/codegen/x86_64/mod.rs`: "the signal set that holds SIGPIPE and SIGXFSZ".
 - `compiler/codegen/x86_64/golden.rs`: the set at R+217, `00 10 00 01 00 00 00 00`, with its comment. All four listings that include the routine take it through `runtime()`; no length or offset changes.
-- `compiler/codegen/elf/end_to_end/traps.rs`: the new tests and their helpers; the program of `without_the_mask_the_same_write_is_killed_by_sigpipe` moved into `unmasked()`, which that test and two new controls use. 719 lines.
+- `compiler/codegen/elf/end_to_end/traps.rs`: the new tests and their helpers; the program of `without_the_mask_the_same_write_is_killed_by_sigpipe` moved into `unmasked()`, which that test and two new controls use. 719 lines at `0c7b7d2`, 935 after `6b7efff`.
 - `compiler/codegen/elf/end_to_end/mod.rs`: `finish`, the waiting, reaping and reading of `run_limited`, taken out of it unchanged so that a run started by the shell is handled the same way.
 - `docs/decisions/0014-trap-under-file-size-limit.md`: as in the table above.
 - `docs/handoffs/evidence/`: `VTX-028-mutations.json` and `VTX-028-code-runs.py` (new); `VTX-028-observations.md`, a section "For the implementing step".
@@ -91,9 +91,53 @@ Expectations written before the code or the run they test:
 - the outcome of each mutation in both runs (`E/04`);
 - the second computation's and R14's results (`E/06`, and `VTX-028-code-runs.py`'s description).
 
+### Mutation check of `833aea6` (pull request #115), and the tests added for it
+**The mutation agent's check** (comment 7927175948, a same-vendor agent check, read with `gh api`), at `833aea6`, of 122 mutations through `capped`, each against the filtered tests:
+- `main.json`, production, `golden.rs` and the new tests, with `--filter codegen::elf::end_to_end::traps`: 66 caught, 49 survived, 0 broken, of 115. `prod.json`, R1 to R11 and G1 to G3 again, with `codegen::`: 14 caught, 0 survived. `finish.json`, with `end_to_end`: 5 caught, 2 survived, of 7.
+- **Every production mutant caught**: the constant, both signal numbers, the bit positions, `|` to `&`, the byte order, a zero set, the golden bytes. G1 to G3 survived the traps filter only, the golden test being outside it, and `codegen::` caught them.
+- **Caught only by its old-routine check** (the routine put back to SIGPIPE alone, a mutant caught if a regression that fails there passes): T66, T71, T72.
+- **Survivors it sorted as a missing test**: T2 (`mask_of` without the colon); T23 (the probe at `ulimit -f 2`, which the old `512 || 1024` accepted); T43, T44 (the past setup at the limit or two bytes past); T46, T47 (a setup twice in the controls' list); T48 (`block() + room`), with T75 to T81, the same hole; T84, T85 (the ignoring and blocking controls run under `Leaves`); T87, T89 (implied by the signal check); T90, T91 (one parent twice); T12, T68 to T70, T88, T94 (guard calls removed; its hostile-parent run fails the suite anyway).
+- **Survivors it sorted as making no difference**: T36, T51, T60 (failure messages); T52, T53 (implied by the status); T54, T55 (output the trap never writes); T56, T58, T87 (covered by the unmasked control); T59 (unreachable); T15; T17; T13; T26 (dash only); T18, T19, F7 (concurrency only); F1 (time only).
+- Its run lists T67, T74 and T100 as survived as well, which the report does not sort. T74 is argued below. T67 (one program instead of three) leaves the regressions failing on the old routine (its `old-run.txt`, 3 of 3), and T100 (`cat` reading `/proc/thread-self/status`) reads, by my reading, the same masks from a `cat` of one thread; neither is addressed by this step's commits.
+- **The coordinator's dispositions**: production, all caught; the missing tests T43, T44, T46, T47, T48, T75 to T81, T2, T23, T84, T85, T90 and T91 added in one test-only commit by the implementer agent, and the survivors rerun by the mutation agent on the new head; the guard removals argued by the hostile-parent run; the rest, no difference to any answer, recorded as argued; the `filler` comment corrected.
+
+**`6b7efff`, tests only** (`traps.rs`; production code unchanged):
+- Every run first requires the write to start where its setup says: each setup states `Start::At`, `Past(1)`, `Below(room)` or `Unlimited`, and `run_into_err` compares it with what the limit, the file and the redirection give before it starts the shell.
+- The controls' lists of setups hold no case twice (`assert_distinct`, in `at_or_past_the_limit()` and on the rooms of the control inside the message), and the rooms lie in 1 to the message's length.
+- The cap stays a cap, as section 5.2 says ("at most the part before the limit"): `within_the_cap`, a prefix of the message no longer than the room, now a predicate with a test of its own; how many bytes Linux writes is not required.
+- Each control requires of its parents what its name says, read by `cat` started in the program's place (`sigxfsz_left_by`): the ignoring control `IGNORED`, the blocking one `BLOCKED`, the unmasked control's list `[IGNORED, BLOCKED]`, and `control_each_parent_leaves_sigxfsz_as_its_name_says` all three. Each of these controls names its parents once.
+- The `filler` comment says `x` begins neither message; both contain it, in "vertex", and `shown` needs only that neither begins with it.
+- Three new pure tests: `mask_of_reads_the_line_of_its_field_and_no_other` (a `SigIgnore:` decoy before `SigIgn:`), `a_setup_starts_where_its_limit_and_file_put_the_write` (eight setups, `Start` by hand), `the_cap_admits_only_a_start_of_the_message_no_longer_than_the_room` (five admitted, five refused).
+
+**T23, the block**: the probe now requires 512 bytes to a block, whatever `/bin/sh` is, and names the shell when it fails: POSIX counts `ulimit -f` in 512-byte blocks. Measured by hand on this host: dash 512, bash run as `sh` (`exec -a sh bash`) 512, bash run as `bash` 1,024. Another `/bin/sh` is unchecked. A reviewer may prefer a value per shell.
+
+**The hostile parent** (by reading the code; not run): since the controls require their parents' effect, the blocking control and the unmasked control's list now fail where this test process itself ignores SIGXFSZ (`Blocks` then leaves it ignored and blocked), where before they passed; the ignoring control still passes there. The regressions fail there through the guard, as before.
+
+**The 18 named mutants**, each applied by `mutate.py` in a scratch worktree detached at `833aea6` with `traps.rs` as `6b7efff` has it (SHA-256 `4d1d7d95…`), committed there as a scratch commit and removed afterwards, with `--filter codegen::elf::end_to_end::traps` through `capped`: 18 caught (`E/mut-115/run.txt`). Then each again by hand, through `capped`, to keep each log and the tests that failed (`E/mut-115/by-hand.py`, `by-hand.txt`, `logs/T*.log`). T2 to T48 are applied as the agent listed them; the others are adapted, the same change on the new text, since the text they named is gone (T84, for one, changes `let parent = Parent::Ignores;`).
+
+| Mutant | Applied | What fails |
+| --- | --- | --- |
+| T2 | as listed | `mask_of_reads_the_line_of_its_field_and_no_other` (`None`, not SIGXFSZ's bit) |
+| T23 | as listed | the probe, in 9 tests: "ulimit -f 1 in /bin/sh (/usr/bin/dash) allowed 1024 bytes" |
+| T43, T44 | as listed | the check before the run, in the past regression and 4 controls: `At`, `Past(2)`, not `Past(1)` |
+| T48 | as listed | the check before the run: `Past(1)`, not `Below(1)` |
+| T46, T47 | as listed | "the regressions' conditions: condition … repeats an earlier one", in 4 controls |
+| T75, T76 | adapted | the control inside the message: the write starts `Below(0)`, `Below(32)`, not inside 31 bytes |
+| T77 | adapted | "the limits inside the message: condition 2 … repeats an earlier one" |
+| T78, T79 | adapted | the control inside the message, and the cap's test |
+| T80, T81 | adapted | the cap's test (`"e"`, a byte not at the start; `"ve"`, longer than the room) |
+| T84, T85 | adapted | the parent check of each control: `Leaves` gives neither ignored nor blocked |
+| T90, T91 | adapted | the parent check of the unmasked control: `[IGNORED, IGNORED]`, `[BLOCKED, BLOCKED]` |
+
+**T74, argued** (the past-the-limit regression run on the at-the-limit setup; survived again, run for information): as the mutation agent argued T43 and T44, the kernel treats a write that starts at the limit and one past it alike (`pos >= limit`: EFBIG, and SIGXFSZ), so no routine can pass one and fail the other. The distinction is untested, not a hole in the routine. The past setup is still run, by the four controls over `at_or_past_the_limit()`, which now require it one byte past.
+
+**Counts**: `capped cargo test -p vertex-compiler --lib --locked codegen::elf::end_to_end::traps`, 21 passed (`E/16-traps-after-tests.log`; 18 before `6b7efff`). `checks.sh` on `833aea6` with `traps.rs` as `6b7efff` commits it: every step passed, the compiler's tests 411 passed and 1 ignored (`E/17-checks-tests-115.log`). Clippy with `-D warnings`: no warning.
+
+The new assertions were written before any mutant was run against them; no file of expected outcomes was written for this run beyond the list, every entry of which was to be caught, as the coordinator asked.
+
 ### Skipped tests and why
 - **Size and time at three sizes**: nothing in the change depends on the input; the change is one constant, and the generated code is the same length. Not measured beyond the test times above.
-- **Not run**: the new tests on CI, whose `/bin/sh` is dash and whose `env` is GNU coreutils (knowledge); `/bin/sh` as bash, where the probe allows a block of 512 or 1,024 bytes; a supervisor's spoofed success through seccomp_unotify(2) (R14 used `SECCOMP_RET_ERRNO` with data 0); a core file, since no test or run here allowed one.
+- **Not run**: the new tests on CI, whose `/bin/sh` is dash and whose `env` is GNU coreutils (knowledge); the tests with `/bin/sh` as bash (by hand, bash run as `sh` counts 512 bytes to a block, which the probe now requires, below); a supervisor's spoofed success through seccomp_unotify(2) (R14 used `SECCOMP_RET_ERRNO` with data 0); a core file, since no test or run here allowed one.
 - **Not written**: a test that sends the generated program a signal other than SIGPIPE or SIGXFSZ, the only kind that would catch options 3 and 4 without the golden listing (above).
 - One kernel, 7.0.0-48-generic, as in the earlier steps.
 
@@ -109,10 +153,12 @@ Expectations written before the code or the run they test:
 - The specification decided every case these tests run; I found no gap.
 
 ### Review findings and resolution
-None yet on this step. R111-4 (from the brief): run as R14; ADR-0014, "What stays outside any answer", "Validation" and "Review".
+- R111-4 (from the brief): run as R14; ADR-0014, "What stays outside any answer", "Validation" and "Review".
+- The mutation agent's check of `833aea6` (pull request #115, comment 7927175948): every production mutant caught; the survivors that are a missing test answered by `6b7efff`, the rest argued, as the coordinator disposed; T74 argued here. "Mutation check of `833aea6`", above.
+- No reviewer agent's verdict on this step yet.
 
 ### Next ready tasks and blockers
-- **This step**: a reviewer agent's approval of its exact head, and the merge. Once merged, ADR-0014's "Between acceptance and the implementing step" is in the past tense it now uses.
+- **This step**: the mutation agent's rerun of its survivors on the new head, as the coordinator disposed; a reviewer agent's approval of its exact head, and the merge. Once merged, ADR-0014's "Between acceptance and the implementing step" is in the past tense it now uses.
 - **A pointer at ADR-0005 T1** to ADR-0014 (ADR-0014, Follow-up 5), outside these paths.
 - VTX-011 waits for this task.
 
