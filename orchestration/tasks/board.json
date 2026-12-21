@@ -534,7 +534,7 @@
       "status": "in_progress",
       "base_sha": "4b95dda",
       "branch": "docs/VTX-031-target-independence",
-      "head_sha": "78c5586",
+      "head_sha": "d671c49",
       "review": null,
       "blocker": null
     },
