@@ -9,11 +9,14 @@ Head SHA: the commit that holds this revision, whose SHA the implementer reports
 - `00c37f7` and `742d70a`: the first draft and the record of its checks;
 - `d0068ae`, `8983a36`, `88938cc`, `fa9923b`, `a2a8ff0`, `56b4d45` and `6eedd3c`: the first seven revisions;
 - `aedccda` and `beef858`: the eighth revision;
-- the coordinator's commits `073079b`, `fb54c5c`, `9be84ff`, `ac62cf3`, `9759c21`, `7b7e92e`, `70c1867`, `0b6a5fa`, `34818d1` and `a0c6ee2`: merges of `main`, the last at `576d2f4`, and board changes.
+- `78c5586`: the ninth revision;
+- the coordinator's commits `073079b`, `fb54c5c`, `9be84ff`, `ac62cf3`, `9759c21`, `7b7e92e`, `70c1867`, `0b6a5fa`, `34818d1`, `a0c6ee2` and `17f9532`: merges of `main`, the last at `576d2f4`, and board changes.
 
 Status: Proposed. A design draft, started in parallel with the remaining v0.1 work by the owner's decision in the coordinator's session of 2026-12-11.
 
-This ninth revision, in one commit on `a0c6ee2`, answers R92-80 and R92-82 of a Claude reviewer agent's same-vendor agent review of `a0c6ee2` (pull request #92, comment 7913743021):
+This tenth revision, in one commit on `17f9532`, answers R92-90 of the same reviewer agent's same-vendor agent review of `17f9532` (pull request #92, comment 7914057892). The RFC's l.5 now lists the reviews of `a0c6ee2` and `17f9532`, and the guardian's report on `34818d1` with #93's `14399e2`. Nothing else in the RFC or `targets.md` changes.
+
+The ninth revision, `78c5586`, one commit on `a0c6ee2`, answered R92-80 and R92-82 of a Claude reviewer agent's same-vendor agent review of `a0c6ee2` (pull request #92, comment 7913743021):
 - l.33 drops the "only" that narrowed Owner decision 7(a), keeps its earlier permission for foreign objects and static libraries, and says why that permission and 7(a) agree (R92-80);
 - item 5 records a clause not shown on 2026-12-17, with the coordinator's reading of it (R92-82).
 
@@ -55,18 +58,18 @@ Read again for `beef858`, at `aedccda`. Since `0b6a5fa` only the task's three fi
 - ADR-0006 O6 and O7 (l.58–59);
 - ADR-0010 l.40–41, where its answers amend O6 and O7.
 
-Read with `gh api`, read-only: pull request #92's comments 7913743021 (the review of `a0c6ee2`, with the dispositions), 7913374112 (the coordinator's report of 2026-12-21), 7858084710 (the review of `34818d1`, with the dispositions), 7856168873, 7856669498 and 7808329230; and #93's comment 7913373460, which quotes the question on "Governance" and its answer whole. Read with `git show`, unchanged:
+Read with `gh api`, read-only: pull request #92's description, for its table of reviews; its comments 7914057892 (the review of `17f9532`, with the dispositions), 7913743021 (the review of `a0c6ee2`, with the dispositions), 7913374112 (the coordinator's report of 2026-12-21), 7858084710 (the review of `34818d1`, with the dispositions), 7856168873, 7856669498 and 7808329230; and #93's comment 7913373460, which quotes the question on "Governance" and its answer whole. Read with `git show`, unchanged:
 - VTX-012's RFC-0003 at `14399e2` and `124df8d`, for the shared table only. It is not quoted for decision 12, which #93 is changing the same way.
 
 Issues #84, #86 and #48 were read from the coordinator's copies in earlier revisions, not again; they are design input. The guardian's report on `34818d1` and #93's `14399e2` was posted after `beef858` was written (#93, comment 7913393354, announced on #92 in comment 7913396206). I read it for this commit. Its one point for #92's amendments, "the exit status when a required signing tool is missing", is the one `beef858` took from the coordinator's summary.
 
 ## Implementation and files changed
-Sizes in bytes, before the eighth revision (`34818d1`), after its commits (`aedccda`, then `beef858`, whose files `a0c6ee2` keeps), and after the commit that holds this text:
+Sizes in bytes, before the eighth revision (`34818d1`), after its commits (`aedccda`, then `beef858`, whose files `a0c6ee2` keeps), after the ninth (`78c5586`, whose files `17f9532` keeps), and after the commit that holds this text:
 
-| File | `34818d1` | `aedccda` | `beef858` | Now |
-| --- | --- | --- | --- | --- |
-| `docs/architecture/targets.md` | 38,124 | 38,124 | 38,106 | 38,106 |
-| `docs/rfcs/target-independence.md` | 44,178 | 46,582 | 49,996 | 50,527 |
+| File | `34818d1` | `aedccda` | `beef858` | `78c5586` | Now |
+| --- | --- | --- | --- | --- | --- |
+| `docs/architecture/targets.md` | 38,124 | 38,124 | 38,106 | 38,106 | 38,106 |
+| `docs/rfcs/target-independence.md` | 44,178 | 46,582 | 49,996 | 50,527 | 50,796 |
 
 The RFC still has 199 lines and `targets.md` 225, since every change is inside a line, so every line reference to either holds.
 
@@ -89,13 +92,15 @@ The RFC still has 199 lines and `targets.md` 225, since every change is inside a
 
 `targets.md`'s status (l.3) no longer dates the owner's answers, since decision 13's reached the coordinator on 2026-12-21.
 
-**The commit that holds this text.** In the RFC:
+**`78c5586`.** In the RFC:
 - l.33 drops "only" and keeps the permission it had at `34818d1`: "An external linker is allowed, never mandatory, for foreign objects and static libraries (the FFI RFC)". It adds 7(a)'s clause, "where a platform or foreign objects require one", and says why the two agree: "the compiler never makes one mandatory of itself, but a platform or the objects a program brings may" (R92-80). Its first sentence, that a program using only the system library needs no external linker "unless its platform requires one", is as `beef858` left it.
 - l.183's entry for point 3 under 7(a) names "when an external linker is allowed and that the compiler never makes one mandatory of itself" (R92-80).
 - Item 5 (l.191) records that the words shown on 2026-12-17 lacked "and nothing else now". The coordinator's reading, that it restricts spending and adds no commitment, is marked as the coordinator's, and the report to the owner at acceptance names it (R92-82).
 - The preamble (l.181) and l.7 name three clauses not asked again, of 5, 6 and 7(b) (R92-82).
 
 `targets.md` is unchanged. l.17, l.72 (Alternative 3) and l.193 (item 7) are unchanged, as the coordinator asked for l.17.
+
+**The commit that holds this text.** In the RFC, l.5 only. It adds the reviews of `a0c6ee2` and `17f9532` to the reviewer agents' approvals with suggestions. It adds the guardian's report on `34818d1` with VTX-012's `14399e2` to the guardian's reports, with where it is posted (pull request #93, comment 7913393354) and its verdict in the words of the description's table (R92-90). l.5 was read against that table (below). In this handoff: this status, the sizes, the checks, and a row for R92-90.
 
 This handoff is updated for each commit.
 
@@ -146,7 +151,7 @@ Results:
 - On `beef858`, all 37 pass.
 - Run again on the commit that holds this text, it fails one check, "l.33 no longer says 'never mandatory'", which R92-80 reverses on purpose.
 
-**`expect3.py`, for the commit that holds this text** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect3.py`): 25 checks, run with a third argument, the RFC at `a0c6ee2` (`git show a0c6ee2:docs/rfcs/target-independence.md`).
+**`expect3.py`, for `78c5586`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect3.py`): 25 checks, run with a third argument, the RFC at `a0c6ee2` (`git show a0c6ee2:docs/rfcs/target-independence.md`).
 - **Invariants:** the shared table's bytes and hash; the RFC's 199 lines; `targets.md` unchanged at 38,106 bytes; l.17, l.72 and l.193 unchanged from `a0c6ee2`.
 - **R92-80:**
   - "allowed only where" nowhere in the RFC;
@@ -158,12 +163,24 @@ Results:
 Results:
 - On `a0c6ee2`'s text, 15 failed. The ten that passed were the seven invariants, l.33 already naming 7(a)'s clause, l.183 naming point 3, and the handoff's old size.
 - After the RFC was edited, only this handoff's six checks failed.
-- After this handoff was written: all 25 pass.
+- On `78c5586`, all 25 pass, and again on the commit that holds this text.
+
+**`expect4.py`, for the commit that holds this text** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect4.py`): 23 checks. It takes two more arguments, the RFC at `17f9532` and pull request #92's description (`gh api repos/CDierolf/vertex/pulls/92 --jq .body`). It checks:
+- the shared table, the RFC's 199 lines, and `targets.md` unchanged at 38,106 bytes;
+- that every RFC line but l.5 is as at `17f9532`;
+- that l.5 lists `a0c6ee2` and `17f9532` among the approvals, and the guardian's report on `34818d1` with `14399e2` and its comment;
+- for each of the description's 15 rows of reviews, that its head appears in the matching part of l.5 (reviewer agents, guardian, or ChatGPT);
+- a row for R92-90 here, and the RFC's size.
+
+Results:
+- On `17f9532`'s text, 5 failed: the two missing entries, the two description rows they correspond to, and the R92-90 row.
+- After the edit: all 23 pass.
+- The description's table does not yet list the review of `17f9532`, which is newer than it. It does not list ChatGPT's re-review of `ac62cf3` either, which l.5 lists, so l.5 is the longer of the two.
 
 Other checks:
-- The shared table, from its heading to the next heading, extracted with `/usr/bin/python3 -I`: 5,522 bytes and 20 lines, sha256 `4dc28ed66ccd64adb4a08772b7c21d64c284068c64af50fac1a51e3dc314dcb8`. This is the same as at `14399e2` and `124df8d`, and unchanged by any commit since `34818d1`. Since `34818d1`, every change lies in l.5, l.7, l.17, l.33, l.66, l.85, l.181, l.183, l.191–194, l.197 and l.199, outside the table (l.133–151); this commit's lie in l.7, l.33, l.181, l.183 and l.191.
+- The shared table, from its heading to the next heading, extracted with `/usr/bin/python3 -I`: 5,522 bytes and 20 lines, sha256 `4dc28ed66ccd64adb4a08772b7c21d64c284068c64af50fac1a51e3dc314dcb8`. This is the same as at `14399e2` and `124df8d`, and unchanged by any commit since `34818d1`. Since `34818d1`, every change lies in l.5, l.7, l.17, l.33, l.66, l.85, l.181, l.183, l.191–194, l.197 and l.199, outside the table (l.133–151); `78c5586`'s lie in l.7, l.33, l.181, l.183 and l.191, and this commit's in l.5 alone.
 - `grep` for the coordinator's earlier reading of decision 13 in the RFC, `targets.md` and this handoff finds nothing.
-- `orchestration/checks.sh` is run once on the commit that holds this revision, after it is made, with `PATH=/usr/bin:$PATH` and its log in `/tmp/claude-1000/s/865087455363/scratchpad/checks-031/`. Its result is reported to the coordinator with the commit's SHA, not quoted here. On `aedccda` and on `beef858` it passed all nine checks.
+- `orchestration/checks.sh` is run once on the commit that holds this revision, after it is made, with `PATH=/usr/bin:$PATH` and its log in `/tmp/claude-1000/s/865087455363/scratchpad/checks-031/`. Its result is reported to the coordinator with the commit's SHA, not quoted here. On `aedccda`, `beef858` and `78c5586` it passed all nine checks.
 
 ## Skipped tests and why
 None was skipped by choice. The task builds nothing, so it has no tests of its own. "Expectations written before the implementation" applies only as the scripts of checks described in the section above.
@@ -197,6 +214,7 @@ Each finding was verified against the text before it was changed.
 | l.33 against 7(a) as answered (R92-72's note) | True: l.33 said an external linker is "allowed, never mandatory", where 7(a) allows one "where a platform or foreign objects require one", which is mandatory there. l.17 said the same, found by grep | RFC l.17 and l.33 (`beef858`), l.33 corrected for R92-80 (next row); decision 3 above |
 | R92-80, l.33's "only" narrower than 7(a) | True: `beef858`'s l.33 allowed an external linker "only where a platform or foreign objects require one". 7(a) (l.193) and Alternative 3 (l.72) have no "only". It dropped the permission for foreign objects and static libraries and narrowed what the shared table's FFI row leaves to the FFI RFC | RFC l.33 and l.183; decision 3 above |
 | R92-81, the description, and the squash message that would take `aedccda`'s replaced reading | The coordinator's: the description is fixed, and the squash title and message are passed at merge, written from the head that merges (comment 7913743021) | the coordinator |
+| R92-90, l.5 listing reviews only up to `34818d1` and the guardian's reports only up to `7b7e92e` | True: l.5 at `17f9532` lacked the review of `a0c6ee2` and the guardian's report on `34818d1` with #93's `14399e2`, both in the description's table of reviews. The review of `17f9532` itself is added too | RFC l.5 |
 | R92-82, item 5's "and nothing else now" not in the words shown | True: comment 7808329230 has "paid for when that backend starts, with no purchase before the owner approves a figure", and no "and nothing else now" | RFC l.7, l.181 and item 5 (l.191); decision 2 above |
 | R92-73, "what rests on each" naming nothing for 4, 5, 8, 9 and 11, nor B4's Android sentence | True for each place; three more found by search | RFC l.183 (`aedccda`) |
 | Guardian, on `34818d1` with #93's `14399e2` (#93, comment 7913393354, l.20): the list of amendments lacks the status when a required signing tool is missing | True: l.66 listed no change of spec §6.3, and no accepted text names the case (decision 4 above) | RFC l.66, l.85 and l.183 |
@@ -212,6 +230,7 @@ The owner's answers, as the coordinator reports them, and where each is recorded
 | 1, 3, 9, 10 and 12, answered on 2026-12-17 (comment 7808329230) | As in earlier revisions; unchanged |
 
 Earlier findings:
+- R92-80 and R92-82 were answered in `78c5586`, and the reviewer of `17f9532` found them closed, with R92-81.
 - R92-70, R92-72 and R92-73 were answered in `aedccda` and `beef858`, and the reviewer of `a0c6ee2` found them closed. The reviewer also found the signing-tool amendment true against the specification.
 - R92-60 to R92-62 were answered in `6eedd3c`, and the reviewer of `34818d1` found them answered.
 - R92-1 to R92-43, R92-50, R92-51, R92-GPT-1 to R92-GPT-5, G9293c-1 to G9293c-7, G9293d-1, G9293d-2 and G9293d-3's part on R4's row, and the reports on `742d70a` and `9be84ff`, were answered in `d0068ae`, `8983a36`, `88938cc`, `fa9923b`, `a2a8ff0` and `56b4d45`.
