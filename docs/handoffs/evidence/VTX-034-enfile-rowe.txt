@@ -1,0 +1,13 @@
+== table: status 2
+   openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENFILE (Too many open files in system) (INJECTED)
+   fcntl(2, F_GETFL)                = -1 EBADF (Bad file descriptor)
+   epoll_create1(EPOLL_CLOEXEC)     = -1 ENFILE (Too many open files in system) (INJECTED)
+   exit_group(2)                    = ?
+Aborted
+== table+fcntl: status 134
+   openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENFILE (Too many open files in system) (INJECTED)
+   fcntl(2, F_GETFL)                = -1 EPERM (Operation not permitted) (INJECTED)
+   openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENFILE (Too many open files in system) (INJECTED)
+   tgkill(245317, 245317, SIGABRT)  = 0
+   --- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=245317, si_uid=1000} ---
+   +++ killed by SIGABRT +++
