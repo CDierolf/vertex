@@ -429,7 +429,7 @@
       "status": "in_progress",
       "base_sha": "f6abea0",
       "branch": "docs/VTX-030-adr-0015",
-      "head_sha": "3577ec0",
+      "head_sha": "8a0180d",
       "review": null,
       "blocker": null
     },
