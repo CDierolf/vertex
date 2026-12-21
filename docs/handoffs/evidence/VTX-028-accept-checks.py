@@ -5,6 +5,13 @@ the guardian's seven points on `dc8835c` (pull request #110, comment
 over the texts. A check of a phrase shows only that the words are there or
 gone; the record's sections say why.
 
+Extended, before the texts changed again, for the reports on `f955397`
+(pull request #111): R111-1 and R111-2 (the reviewer agent, comment
+7915294463) and the guardian agent's points on l.265, l.339, point 2 and
+section 6 (comment 7915302775). Those checks are marked "#111". One earlier
+expectation changes with them: section 5.2's filter sentence no longer says
+"acts on the trap's calls", which reaches seccomp's ALLOW and LOG.
+
 usage: python3 -I accept-checks.py <specification on main> <specification> <record> <handoff>
 
 Prints one line for each check, "pass" or "FAIL", and exits 1 if any failed.
@@ -22,19 +29,29 @@ OLD_IN_RECORD_ONLY_UNDER_REVIEW = [
     # R110-GPT-1: a promise of the message's length
     "the part before the limit appears",
     "the message is cut off where the limit falls",
+    # #111, the guardian on l.265: reaches ALLOW and LOG
+    "acts on the trap's calls",
+    # #111, the guardian on l.339: section 5.3 does state a status
+    "Section 5.3 states no such guarantee",
+    # #111, R111-1: the SIGKILL reason given for SIGINT too
+    "Withdraw 70 for SIGIO, SIGUSR1 and SIGINT, because each comes only because some process chose",
+    # #111, R111-2: option 2's fourth text
+    "at the ends of its first and third sentences",
 ]
 GONE_FROM_SPEC = [
     "a signal the trap does not block",
     "the part before the limit appears",
     "A filter on system calls can end the process too",
     "nothing else (T1):",
+    # #111
+    "acts on the trap's calls",
 ]
 IN_SECTION_5_2 = [
     # point 3
     "not blocked when it arrives",
     "before step 1",
-    # point 4
-    "acts on the trap's calls",
+    # point 4, narrowed by #111 (the guardian on l.265)
+    "keeps one of the trap's calls from being executed, or ends or signals the process at one of them",
     # point 5
     "A trap does three things and nothing else (T1, Y1):",
     "1. blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, ignoring the result;",
@@ -126,8 +143,36 @@ def record_checks(record):
           "SIGIO, SIGUSR1 and SIGINT" in told and "choice" in told)
     check("point 4: the record cites R11, the run of a refused exit_group", "R11" in head)
     check("point 4: the record gives the bytes after exit_group (76 65, jbe)", "76 65" in head)
+    record_checks_111(record, head)
     check("R110-GPT-1 and the guardian's points are answered under 'Review'",
           all(k in review for k in ("R110-GPT-1", "Point 1", "Point 7")))
+
+
+def paragraph(text, start):
+    """The line that begins with `start`, or ''."""
+    return next((line for line in text.split("\n") if line.startswith(start)), "")
+
+
+def record_checks_111(record, head):
+    parts = sections(record)
+    choice = parts.get("### Withdrawing 70 where option 3 keeps it: a choice", "")
+    advice = paragraph(choice, "**Recommendation: Y1's treatment.**")
+    check("#111 R111-1: the recommendation gives SIGINT its own reason, R12's condition",
+          "SIGINT" in advice and "R12" in advice)
+    check("#111 R111-1: the recommendation says option 3 closes the fifth row (R8, 300 of 300)",
+          "300 of 300" in advice and "fifth row" in advice)
+    check("#111 R111-1: the SIGKILL reason is the fourth row's", "fourth row" in advice and "SIGKILL" in advice)
+    option2 = parts.get("### Option 2: leave the routine as it is, and say so in section 5.2", "")
+    quotes2 = [line.strip()[2:] for line in option2.split("\n") if line.strip().startswith("> ")]
+    check("#111 R111-2: option 2 quotes a third text that names SIGPIPE alone before step 1",
+          any("SIGPIPE among them when it arrives before step 1" in q for q in quotes2))
+    check("#111 R111-2: option 2's texts do not name SIGXFSZ as blocked", not any("SIGXFSZ among them" in q for q in quotes2))
+    fifth3 = paragraph(head, "- **Section 5.3 is not touched either.**")
+    check("#111 l.339: the reason for section 5.3 names its status, the result modulo 256", "modulo 256" in fifth3)
+    check("#111 point 2: the signals during the wait are not counted as withdrawn", "not a withdrawal" in choice)
+    check("#111 point 2: the middle mask is weighed", "middle mask" in choice and "SIGHUP" in choice and "SIGTTIN" in choice)
+    check("#111 section 6: the record says the output departs from section 5.2 until the third step",
+          "Between acceptance and the implementing step" in head and "departs from section 5.2" in head)
 
 
 def handoff_checks(handoff):
@@ -135,6 +180,12 @@ def handoff_checks(handoff):
           "at, below and past the limit" in handoff)
     check("the handoff gives what the third step owes: both trap messages", "both trap messages" in handoff)
     check("the handoff gives regressions apart from controls", "control" in handoff and "regression" in handoff)
+    check("#111 section 6: the handoff no longer says ADR-0011 and ADR-0012 left the records they amended unedited",
+          "as ADR-0011 and ADR-0012 left the records they amended" not in handoff)
+    check("#111 section 6: the handoff names #104's pointer and a pointer at ADR-0005 T1 as a follow-up",
+          "e612d55" in handoff and "pointer" in handoff and "ADR-0005" in handoff)
+    check("#111 R111-1: the handoff no longer gives the SIGKILL reason for all three",
+          "which it cannot make unconditional (SIGKILL through the same route)" not in handoff)
 
 
 def main():
