@@ -1,111 +1,131 @@
-# Engineering handoff — VTX-028, a trap under a limit on file size: decision record
+# Engineering handoff — VTX-028, a trap under a limit on file size: decision record, and Y1 put forward for acceptance
 
 Task ID: VTX-028
 Primary: Claude (implementer agent)
-Reviewer: at `c7a23d9`, a Claude reviewer agent approved pull request #110 to merge as Proposed, with nonblocking suggestions F1 to F5; at `cacdc70` the same agent approved again, with nonblocking suggestions G1 to G3. Those are same-vendor agent reviews, not independent ones. No reviewer has reported on this revision, and no specification guardian has reported yet.
-Branch: `docs/VTX-028-adr-0014`
-Base SHA: `576d2f4` (`main`, after pull requests #107 and #108).
-Head SHA: the commit that answers the second review (G1 to G3). Before it on the branch are `f724212` (the evidence), `62fe511` (the record), `1c78d55` (the texts applied to a copy), `549ef7a` (this handoff), `c7a23d9` (the coordinator's board commit), `93c7795` (the answer to the review of `c7a23d9`, F1 to F5), `47ebe67` and `d74ea86` (the owner's answer on F4), and `cacdc70` (the coordinator's board commit). The coordinator records the head in the board.
-Status: first step, for review. ADR-0014 is Proposed, with one answer, Y1: the trap blocks SIGXFSZ with SIGPIPE in its one `rt_sigprocmask`, and section 5.2 says what its guarantee does not cover.
+Reviewer: Claude agents' reviews, same-vendor and not independent ones, and ChatGPT's at `dc8835c`.
+- First step, pull request #110, merged as `f6abea0` from the head `dc8835c`, with ADR-0014 Proposed. A Claude reviewer agent approved `c7a23d9` (nonblocking F1 to F5), `cacdc70` (nonblocking G1 to G3) and `dc8835c` (no new findings, comment 7857496592). At `dc8835c` a Claude specification guardian agent found the merge as Proposed ROUTINE and listed seven points the acceptance owes (comment 7857861867), and ChatGPT approved the merge as Proposed only, with the nonblocking R110-GPT-1 and a note on the implementing step's tests (review 6440995837).
+- Second step, this one: no reviewer and no guardian has reported on it yet.
+
+Branch: `docs/VTX-028-accept-y1` (the first step's was `docs/VTX-028-adr-0014`).
+Base SHA: `f6abea0` (`main`, after pull request #110).
+Head SHA: the commit that adds this revision of the handoff. Before it on the branch: `86ce744`, the expected results as checks over the texts, committed before any text changed. The coordinator records the head in the board.
+Status: second step, for review. Y1 is put forward for acceptance by the first row, with its text applied to section 5.2 and the header, and with the guardian agent's seven points on `dc8835c` and R110-GPT-1 answered. It is accepted, and in force, only once this pull request merges. No code.
 
 ## Scope and acceptance criteria
 The board's acceptance of VTX-028 (quoted in part):
 
-> A record of its own, ADR-0014, says what the accepted text decides and what it does not, proposes an answer with the options and what each costs (among them blocking SIGXFSZ in the trap's one rt_sigprocmask together with SIGPIPE, and leaving the routine as it is and saying so in section 5.2), through .claude/skills/vertex-rfc/SKILL.md, and merges as Proposed in its own pull request. Whatever the record proposes to rely on in the kernel is observed first with real compiler output or, where that is not yet possible, with a stand-in process that the record names as one, as ADR-0005 did; … The acceptance, with any specification text, merges in its own pull request before any code is written; an answer that changes section 5.2's text or T1 is of the first row of that skill's table, so the owner is told and may overrule it.
+> The acceptance, with any specification text, merges in its own pull request before any code is written; an answer that changes section 5.2's text or T1 is of the first row of that skill's table, so the owner is told and may overrule it. Then code generation changes, tests first, only if the accepted answer needs it […]
 
-This change is the first step only, as the coordinator's brief (`vertex-evidence/coordinator/brief-VTX-028-adr-0014.md`) asks: the record, as Proposed, its evidence, and this handoff.
-- **What it writes.** `docs/decisions/0014-trap-under-file-size-limit.md`, this handoff, and `docs/handoffs/evidence/VTX-028-*` (eight scripts and one file of outputs).
-- **What it does not write.** No code, no file under `compiler/`, no specification text, and nothing on the board.
-- **What the brief's items are, and where each is.**
-  1. The observation, with real compiler output and named stand-ins, all through `orchestration/capped`: ADR-0014, "Context", R1 to R5.
-  2. Section 5.2 sentence by sentence: "What the accepted text decides and what it does not".
-  3. The whole class: "The whole class" and "What stays outside any answer".
-  4. The options with their cases, costs, texts, bytes, changes and what each leaves: "Options"; the recommendation: "Y1".
-  5. The row: "Which row accepts it, and what the owner is told".
-  6. The limitation statements: "The limitation for a user of v0.1".
-  7. This handoff.
+This change is the second step, as the coordinator's brief (`vertex-evidence/coordinator/brief-VTX-028-accept.md`) asks: Y1 put forward for acceptance, its text applied to the specification as accepted text requires, each of the guardian agent's seven points and R110-GPT-1 answered in the record or the text with its evidence, and what the third step owes.
+- **What it writes.** `docs/decisions/0014-trap-under-file-size-limit.md`; `docs/specification/language-v0.1.md` (the header's two lines and section 5.2); this handoff; `docs/handoffs/evidence/VTX-028-accept-checks.py` and `VTX-028-accept-runs.py` (new), `VTX-028-apply-texts.py` (brought up to the final texts) and `VTX-028-observations.md` (R11, R12, R7 again and the checks, appended).
+- **What it does not write.** No code, no file under `compiler/`, nothing on the board, and not ADR-0005, whose T1 Y1 amends by this record ("ADR-0005 T1, as Y1 amends it").
+- **The brief's items, and where each is answered** (record lines of this revision):
+
+| Item | Answered in |
+| --- | --- |
+| Point 1, Y1 narrows nothing C13 promises, and why | ADR-0014 l.338; "Review" l.461 |
+| Point 2, SIGIO, SIGUSR1 and SIGINT: the choice, its cost, a recommendation | ADR-0014 l.357–384 (the choice, l.374 the recommendation, l.376–384 option 3's texts), l.283 (the answer), l.397 (the owner told); "Review" l.462 |
+| Point 3, "not blocked when it arrives" | specification l.263; ADR-0014 l.125, l.196, l.281, l.315, l.343, l.407, l.411; "Review" l.463 |
+| Point 4, a refused `exit_group`, shown with the bytes | ADR-0014 l.109–124 (the bytes at l.114–119, R11); specification l.265; "Review" l.464; observations, "R11" |
+| Point 5, "(T1, Y1)" | specification l.252; ADR-0014 l.13, l.302, l.333; "Review" l.465 |
+| Point 6, core files beyond SIGXFSZ | ADR-0014 l.420; "Review" l.466 |
+| Point 7, section 5.3 and "Beyond the question" | ADR-0014 l.339 (the decision), l.418; "Review" l.467 |
+| R110-GPT-1, the message capped, not promised | specification l.260–261; ADR-0014 l.310–311, l.335, l.343, l.192, l.407; "Review" l.468 |
+| The text applied, every applied sentence quoted, R7 run | specification l.4–5, 252, 254, 260–261, 263–265; ADR-0014 l.298–323 and "Applying the texts" l.325–330 |
+| The third step's tests | ADR-0014 l.345–355; below, "Next ready tasks" |
 
 ## Specification and ADR references
-- `docs/specification/language-v0.1.md`: section 5.2 (every sentence); section 6.3, C13 ("This is the rule of section 5.2 for a trap."); the header.
-- ADR-0005: T1, alternative A (core files), requirements, Validation.
-- ADR-0010: C13 and its option (c); requirement 1; "Open question: a limit on file size".
-- ADR-0011: "A related case, now VTX-028", X4, the observations of the mechanism.
-- ADR-0012: the form of a record of this kind; "Decision authority" (the owner's answer on ADR versus RFC, for that record only).
+- `docs/specification/language-v0.1.md`: section 5.2 (every sentence), section 5.3, section 6.1 (O2's "if a signal ends the process"), section 6.3 (C13), the header.
+- ADR-0005 T1, T4 and Validation; ADR-0010 C13; ADR-0011 "What the accepted text says" (C13's reading) and X4; ADR-0012 "Applying the texts" (the form followed for applying text).
+- `compiler/codegen/x86_64/generate/runtime.rs` l.54–103 (the routine; the guardian agent cites l.82–101), `generate/function.rs` l.139–180 (the entries' `je`), `generate/mod.rs` l.81–96 (the alignment check is `#[cfg(test)]` only), `golden.rs` l.24–60. Read, not changed.
+- Manual pages of this host (man-pages 6.17): seccomp(2), mmap(2), signal(7), F_SETOWN(2const).
+- Pull request #110: comment 7857861867 (the guardian agent's seven points, with the coordinator's dispositions), review 6440995837 (ChatGPT's, R110-GPT-1 and the note), comment 7857197181 (the owner's answer on F4), comment 7857496592 (the reviewer agent on `dc8835c`), read with `gh api`.
 - `PILLARS.md`; `GOVERNANCE.md` ("Delegated engineering authority"); `.claude/skills/vertex-rfc/SKILL.md`; `.claude/skills/vertex-task/SKILL.md`.
-- Code read, not changed: `compiler/codegen/x86_64/generate/runtime.rs`, `compiler/codegen/x86_64/golden.rs`, `compiler/codegen/x86_64/mod.rs`, `compiler/codegen/elf/end_to_end/traps.rs` and `mod.rs`.
-- Manual pages of this host (man-pages 6.17): write(2), getrlimit(2), signal(7), termios(3), credentials(7), pipe(7), socket(7), unix(7), F_SETOWN(2const), F_SETSIG(2const), F_NOTIFY(2const), seccomp(2), core(5).
 
 ## Implementation and files changed
-- `docs/decisions/0014-trap-under-file-size-limit.md`, Proposed: the question; the observations; the class of signals a write to descriptor 2 raises; what stays outside; what section 5.2 decides; requirements; four options and two weighed and not put forward; Y1 with its three texts, the header change, T1 as amended and the implementing step; the row and what the owner is told; three limitation statements; what the text does not decide beyond the question; follow-up; consequences; validation.
-- `docs/handoffs/evidence/VTX-028-make-standins.py`, `-matrix.py`, `-compare.py`, `-shell.sh`, `-class.py`, `-run-class.sh`, `-core.py`, `-apply-texts.py`, `-run-review.sh`, `-run-load.sh`: the drivers of R1 to R5 and R7 to R10.
-- `docs/handoffs/evidence/VTX-028-observations.md`: their outputs, condensed, with the SHA-256 of the binaries. The full outputs, the binaries and `SHA256SUMS` are in `vertex-evidence/VTX-028/` on the owner's machine, with `RESULTS.md` naming each command and the runs discarded and why.
+Second step:
+- `docs/decisions/0014-trap-under-file-size-limit.md`: the status, date, reviewers, evidence and supersedes lines; "What stays outside any answer" (a filter, by call and action, with the bytes and R11; a signal not blocked when it arrives; the terminal's characters, R12; a process group as owner); option 1's change and undecided cases; option 2's fourth text; option 3's text; Y1's status, answer, reasons, what would change it, its three texts as amended, "Applying the texts", "How the texts are placed" (points 1, 3, 4, 5, 7 and R110-GPT-1), T1 as amended, the implementing step's tests; a new section, "Withdrawing 70 where option 3 keeps it: a choice"; what the owner is told; both limitation statements; "Beyond the question"; Follow-up; Consequences; Validation; "Review".
+- `docs/specification/language-v0.1.md`: the header's two lines, the citation before section 5.2's list, item 1, two status sentences and three sentences on what is outside. Nothing else (`accept-checks.py`, and `cmp` against R7's copy).
+- `docs/handoffs/evidence/VTX-028-accept-checks.py` (new, committed first as `86ce744`), `VTX-028-accept-runs.py` (new: R11 and R12), `VTX-028-apply-texts.py` (the final texts, option 3's texts, and option 2's citation), `VTX-028-observations.md` (appended).
+
+First step (pull request #110): the record as Proposed, the drivers of R1 to R5 and R7 to R10, and their outputs condensed; this file's earlier revision describes them, and `git show f6abea0` has it.
 
 ## Decisions (accepted vs proposed)
-Nothing is accepted. Proposed:
-- **Y1** (first row): the trap blocks SIGPIPE and SIGXFSZ in its one `rt_sigprocmask` (R+220, `00` to `01`); section 5.2 gains a sentence that the status is 70 when a limit on file size cuts the message short or leaves it unwritten, and three sentences on what the guarantee does not cover (a signal the trap does not block, from another process, the terminal or the kernel, or arranged by a process, each by example; a filter on system calls); T1 is amended to match.
+Nothing is accepted by this change. Put forward for acceptance, by the first row:
+- **Y1**: the trap blocks SIGPIPE and SIGXFSZ in its one `rt_sigprocmask` (R+220, `00` to `01`); section 5.2 cites "(T1, Y1)", says the status is 70 under a limit on file size and that the limit caps how much of the message can be written, and says what the guarantee does not cover: a signal not blocked when it arrives, SIGPIPE and SIGXFSZ before step 1 among them, and a filter on system calls acting on the trap's calls. T1 is amended to match, by this record.
 
 Choices of mine a reviewer should question:
-- **"The text does not decide."** I read the third sentence of section 5.2 (with the second and C13's cross-reference) and the fourth as pointing different ways, with nothing ranking them, and the first reading as making the text contradict itself. A reviewer may find that one of them governs.
-- **The third text** (what the guarantee does not cover). It withdraws, in words, a promise the old status sentence made literally and that R4 shows no routine can keep (SIGKILL by `F_SETSIG`). It gives its sources and routes as examples, not as a list. It is separable from the rest of Y1.
-- **Classing arranged signals with "a signal sent by another process".** The write raises them, but only because a process set the program up as the recipient and chose the signal.
-- **Leaving SIGTTOU unblocked.** I read the fourth sentence's "waits" as covering a stop that ends in 70 once the job is continued in the foreground (R4).
-- **Not timing option 1.** It adds no instruction and no system call; the record says it was not timed and why.
-- **The answer letter Y**, chosen because no record or the specification uses it.
+- **Point 2, the recommendation to keep Y1's treatment** of the signals a process arranges (SIGIO, SIGUSR1, SIGINT), against option 3's. I weigh option 3's 70 in arranged cases, which it cannot make unconditional (SIGKILL through the same route), below a user's interrupt, stop and SIGTERM over a stalled trap. A reviewer could hold that the first pillar wins outright, since option 3's status is strictly more often 70 and certain in the fifth row. The choice is not mine: the coordinator tells the owner which was made and that it is one. The record quotes option 3's texts for that case, and R7 applies them.
+- **Blocking SIGIO alone, weighed and not put forward.** It costs no user control and keeps 70 for the fourth row's default signal; I left it out because it does not change the third text and draws the set's line through arranged signals.
+- **Point 7, section 5.3 left without a sentence on signals.** My reason is that section 5.3 states no guarantee a signal could be read against. A reviewer may prefer the sentence for uniformity; it would be text outside section 5.2, beyond what Y1 was proposed to change.
+- **Point 1 answered in the record, not the specification.** C13's cross-reference could be clarified in section 6.3, but section 6.3 is VTX-034's to change now, and Y1 was put forward as touching only section 5.2.
+- **The status sentence as two sentences.** R110-GPT-1 asked to keep the status, cap the prefix and keep best effort. One sentence could not do that and say where the limit applies without becoming hard to read.
+- **"Acts on the trap's calls" over-covers**: a filter that refuses only `write` still gives 70 (R11). The words leave that case unspecified, as the limitation statement already did, rather than list filter actions by call.
+- **"Not blocked when it arrives"** rather than the guardian agent's "has not blocked": it says when, and covers a signal the parent left blocked.
 
 ## Exact test commands and observed results
-Every run went through `orchestration/capped` of the worktree; written `capped` below; `E` is `vertex-evidence/VTX-028`. Each driver is in `docs/handoffs/evidence/` under its `VTX-028-` name.
-- Build: `capped cargo build --locked -p vertex-cli` (debug) at `576d2f4`, then `capped $E/bin/vertex build trap.vtx -o $E/bin/trap`, exit 0, 555 bytes, SHA-256 `5ec136d8…`.
-- Stand-ins: `capped /usr/bin/python3 -I make-standins.py $E/bin/trap $E/bin`, and `cmp -l` of each against `trap`: one byte for option 1, two for option 4, eight for option 3, all in the signal set.
-- R1: `capped /usr/bin/python3 -I matrix.py $E/work/matrix real=… option1=… option4=… option3=…`, then `compare.py`: 69 cases, three where the programs differ, each a regular file whose write starts at or past the limit with SIGXFSZ at its default: the real output 153 with nothing written, each stand-in 70.
-- R2: the same with the work directory on tmpfs, real and option 1: the rows equal R1's.
-- R3: `capped sh shell.sh $E/work/shell $E/bin/trap $E/bin/trap-pipe-xfsz`: dash and bash print "File size limit exceeded" and 153 for the real output under `ulimit -f 0`, 70 with `trap '' XFSZ`; option 1 gives 70 in all four; strace shows `EFBIG` then `killed by SIGXFSZ`, against `EFBIG` then `exit_group(70)`.
-- R4: `capped sh run-class.sh $E`: TOSTOP stops the real output and option 1, which exit 70 when continued in the foreground, and options 4 and 3 do not stop; an `O_ASYNC` read end owned by the program raises SIGIO, SIGUSR1, SIGKILL or SIGSTOP by its write, of which option 3 turns only the first two into 70; on a full pipe option 3 survives SIGINT, SIGTERM and SIGTSTP. `vertex check bad.vtx` is ended by SIGIO, SIGUSR1 and SIGKILL in the `O_ASYNC` case and stopped by SIGTTOU under TOSTOP.
-- R5: `capped /usr/bin/python3 -I core.py $E/work/core real=… option1=…`: with core dumps allowed, the real output dumps core (`core.<pid>`, 20 bytes or 0) and option 1 exits 70 with none.
-- R7: `capped /usr/bin/python3 -I apply-texts.py <specification> <record> y1 <copy>`, and `option2`, run again on this revision's texts: each old text once, each new text the record's verbatim, diffs of 10 and 12 lines (8 and 10 before the third text became three sentences).
-- R8 to R10: `capped sh run-review.sh $E`. R8: standard error the master of the program's own controlling terminal, ISIG on, INTR `v`: on an idle machine the real output and options 1 and 3 exit 70 in 50 of 50 runs each, and `sh -c 'printf v >&2; sleep 1'` is killed by SIGINT in 50 of 50. Under load, `capped sh run-load.sh $E 22 300` (22 busy loops, 300 runs each, 9 s): the real output is killed by SIGINT in 111 of 300 and option 1 in 103 of 300, and option 3 exits 70 in 300 of 300. The outcome depends on timing. R9: an interval timer of 0.5 s set before `execve`, with the trap waiting on a full pipe, kills the real output and option 1 with SIGALRM (142); option 3 waits, and exits 70 once the pipe is drained. R10: CPython's `SigIgn` at start-up is `0000000001001000`; `python3 -c '1/0' 2>e` exits 1, and exits 120 with `e` empty under `ulimit -f 0`.
-- `orchestration/checks.sh` is run once, on the head that answers the review, with `/usr/bin` first on `PATH` because this host's `python3` is an asdf shim that fails ("No version is set for command python3") and `/usr/bin` holds no `cargo` or `rustc`. Its output is kept outside the repository and its lines are reported to the coordinator; a handoff cannot hold the output of a run on the commit that adds it.
+Every run of a program went through `orchestration/capped` of the worktree, written `capped`; `E` is a scratch folder; `B` is `vertex-evidence/VTX-028/bin`. Each driver is in `docs/handoffs/evidence/` under its `VTX-028-` name.
+- **The expected results, before any text changed**: `accept-checks.py` written and run on `f6abea0`'s texts (`python3 -I accept-checks.py <spec at f6abea0> <spec> <record> <handoff>`): 41 checks, 32 failed, 9 passed (checks that hold before and after). Committed as `86ce744` before any text changed.
+- **The programs**: `capped $B/vertex build trap.vtx -o $E/trap` and `… overflow.vtx -o $E/overflow`, exit 0. `trap` equals `$B/trap` (`cmp`; SHA-256 `5ec136d8…`), `overflow` is 630 bytes (`5a5c8392…`), and their last 225 bytes are the same. The compiler is the same at `576d2f4` and `f6abea0` (`git diff --stat 576d2f4 f6abea0 -- compiler/ tools/`, empty).
+- **The bytes**: `objdump -D -b binary -m i386:x86-64 --start-address=451 --stop-address=481 $E/trap`: `0f 05` syscall at R+141, then `76 65` `jbe 0x240` (R+246), past the 555-byte file.
+- **R11**: `capped /usr/bin/python3 -I accept-runs.py seccomp real-by-zero=$E/trap real-overflow=$E/overflow`: no filter, 70 and the message; `exit_group` answered EPERM, killed by SIGSEGV (139) after the whole message; `write` answered EPERM, 70 and nothing; `rt_sigprocmask` answered EPERM with the reader gone, killed by SIGPIPE (141); `write` answered KILL_PROCESS or TRAP, killed by SIGSYS (159). The same for both traps. `capped strace -f -qq -e trace=execve,rt_sigprocmask,write,exit_group,prctl python3 -I accept-runs.py seccomp real-by-zero=$E/trap`: `exit_group(70) = -1 EPERM`, then `SIGSEGV {si_code=SEGV_MAPERR, si_addr=0xffffffffffffffff}`. `capped /usr/bin/python3 -I accept-runs.py fault …`: RIP at R+246 (file offsets 576 of 555 and 651 of 630), RAX `0xffffffffffffffff`, ZF 1, CF 0, for both. `ps` afterwards: no program left running.
+- **R12**: `capped /usr/bin/python3 -I accept-runs.py ttychars`: INTR 3, QUIT 28, SUSP 26; none in either message.
+- **R7 again**: `python3 -I apply-texts.py <spec at f6abea0> <record> y1|option3|option2 <copy>`: each new text the record's quoted line, each old text and anchor once; diffs of 13, 13 and 12 lines. `cmp <y1 copy> docs/specification/language-v0.1.md`: identical.
+- **The checks after the texts changed**: `accept-checks.py` on this revision: 42 checks, 0 failed. One check was corrected after its first run on the changed texts, and one added: it compared the specification's title section whole, which holds the header, so the header's intended change failed "nothing changes outside the header and section 5.2". The correction and its reason are in the script.
+- **`orchestration/checks.sh`** is run once, on this revision's head, with `PATH=/usr/bin:$PATH` because this host's `python3` is an asdf shim that fails. Its log is kept outside the repository, and its lines are reported to the coordinator; a handoff cannot hold the output of a run on the commit that adds it. Its `target/` is removed afterwards by its absolute path.
 
-Runs discarded, each rerun after the fix: R1's first display of the "offset 0" row (the column, not the outcome); R3's first two runs, where the inner shell, then dash's own notice, wrote into the limited file; R4's first run, where zsh passed the program list as one argument and every `exec` failed, and its second, which drained the pipe before option 3's write landed (`RESULTS.md` in `E`).
-
-Expectations written before the stand-ins were run: none was a test of code, since this step writes none. What I expected before R1 and R4, and what I found: the 153 and 70 of the board's entry, and option 1's 70, as expected; the SIGTTOU stop, and SIGKILL raised by a write through `F_SETSIG`, as expected from the manual pages and knowledge, now seen; the core file of R5 I did not expect until I read signal(7)'s "Core" for SIGXFSZ.
+Expectations written before the code or the run they test:
+- every check of `accept-checks.py`, before any text changed (`86ce744`);
+- R11's outcomes for each filter and call, and R12's characters, in `accept-runs.py`'s description, before either ran: all as expected, SIGSEGV included, from the bytes and the entries' `je`;
+- the `fault` experiment's RIP, RAX and flags, written after the first R11 run showed SIGSEGV at address -1 and before `fault` ran: as expected.
 
 ## Skipped tests and why
-- **No code, so no unit, mutation or second computation**: they belong to the implementing step, after Y1's acceptance.
-- **Not run**: `F_NOTIFY` and inotify routes to the same signals; a `core_pattern` that pipes; a seccomp filter; the out-of-memory killer; SIGXCPU at `RLIMIT_CPU`; a terminal's QUIT and SUSP characters (R8 ran INTR only); Go's runtime and WASI (F5's lines on them are knowledge); a write past a filesystem's largest file size; a non-blocking standard error; an orphaned background job. The record marks each as from the manual pages or from knowledge.
-- **Not read**: the kernel's source, which is not on this host. That SIGXFSZ comes only from `RLIMIT_FSIZE` is knowledge.
-- **One kernel only**, 7.0.0-48-generic.
+- **No code**, so no unit, mutation or second computation of code: they belong to the third step, after Y1's acceptance.
+- **Not run for R11**: the filter actions `SECCOMP_RET_KILL_THREAD`, `SECCOMP_RET_TRACE`, `SECCOMP_RET_USER_NOTIF` and `SECCOMP_RET_LOG`; a refused `exit_group` in a program built with the alignment check, which is `#[cfg(test)]` only and puts the alignment entry after the call; any core file, since `RLIMIT_CORE` was 0 and none was looked for.
+- **Not run**: a reader that names its own process group as owner (F_SETOWN(2const), knowledge); a SIGPIPE or SIGXFSZ sent in the instructions before step 1, a window of a few instructions; signals of the "Core" action other than SIGSEGV, SIGSYS and SIGXFSZ ending a trap.
+- **Not done**: the third step's tests, which ChatGPT's note asks for; they are written as what that step owes.
+- Everything else as in the first step: one kernel, 7.0.0-48-generic; the kernel's source not read.
 
 ## Correctness/security review notes
-- The stand-ins are the real output with data bytes changed, not code generated with the change. The implementing step's tests on generated code are what will show Y1.
-- Every driver resets SIGPIPE and SIGXFSZ to their defaults in the child, because CPython ignores both and an ignored disposition survives `execve`. Each case's starting state is shown by a `grep` of `/proc/self/status` started the same way (R1's probe rows).
-- The evidence in the repository names the evidence folder as `<evidence>`, not by its absolute path.
+- R11's filter is installed in the forked child after `PR_SET_NO_NEW_PRIVS`, just before `execve`, and affects only that child and the program it becomes. It kills on any architecture but x86-64 and allows every call but the one named.
+- `fault` traces its own child (PTRACE_TRACEME) and kills it after reading the registers.
+- The evidence in the repository names the evidence folder as `<evidence>`, not by its absolute path; the scripts take every path as an argument.
 
 ## Known limitations and outstanding questions
-- **Which record Y1's acceptance needs**: answered. The owner answered on 2026-12-18, as the coordinator reports in pull request #110, that an ADR with the first row's procedure is enough for this record and ADR-0016 only: the F4 row under "Review findings and resolution" (l.97) and ADR-0014 l.9.
-- **Beyond the question** (ADR-0014): the compiler is ended by a signal its write to standard error raises through an owner set on the other end, where C13 does not say; the compiler stops under TOSTOP (C13's "wait" plausibly covers it); neither section 5.2 nor T1 says whether a trap may leave a core file.
+- **Point 2 is a choice**, recommended and not made: the coordinator tells the owner which was made and that it is one.
+- **Findings outside this task's paths, reported and not changed**:
+  - ADR-0005's T1 still names SIGPIPE alone. By design: Y1 amends T1 by this record, and ADR-0005 is not edited, as ADR-0011 and ADR-0012 left the records they amended.
+  - `compiler/codegen/x86_64/generate/runtime.rs` (its documentation l.47, "blocks SIGPIPE") and `compiler/codegen/x86_64/mod.rs` say SIGPIPE alone. They change in the third step, which has them in its paths.
+- **The pull request's number** is not known to me; the record names it as the pull request of VTX-028's second step, branch `docs/VTX-028-accept-y1`. The coordinator may add the number.
 - **The header lines**: Y1's acceptance and VTX-034's both change the specification's header, so they merge one at a time.
+- **Beyond the question** (ADR-0014): the compiler ended by a signal raised through an owner on the other end; a signal and the status of a program that does not trap, and of the compiler; the compiler stopped under TOSTOP; core files.
 
 ## Review findings and resolution
-The reviewer agent's report on `c7a23d9` (pull request #110, same-vendor): approved to merge as Proposed, with nonblocking suggestions. Each was a claim I checked before acting on it. Line numbers are of this revision.
+Each finding was a claim I checked before acting on it. ADR-0014's lines are of this revision.
 
 | Finding | Checked | Answered in |
 | --- | --- | --- |
-| F1: the lines meant to show each case's starting state hold no values; the heading calls the stand-in script's offsets 1-based | Confirmed. The `grep` rows were cut at a tab; `make-standins.py` prints 0-based offsets (547 = 0x223) and `cmp -l` 1-based ones. The values are from `out/matrix.tsv`, whose digest was checked | `docs/handoffs/evidence/VTX-028-observations.md` l.14 and l.40–46 |
-| F2: Y1's third text names only "another process"; the kernel and the terminal can end the process too (out-of-memory killer, SIGXCPU, timers that survive `execve`); the note that C13 "stays true, and more plainly" overstates, against "Beyond the question" | Confirmed from getrlimit(2), alarm(2) and setitimer(2) (`out/manpages-review.txt` in the evidence folder), and run for a timer (R9) | ADR-0014: third text l.292–294; "What stays outside any answer" l.106–115; the note on section 6.3 l.314; T1 as amended l.318; limitation statements l.348 and 352; R7 applies the new text (observations, R7) |
-| F3(a): the class table lacks the case of standard error the master of the writer's own controlling terminal with ISIG on | Confirmed; run here, 50 runs each (R8), the reviewer agent's observation credited | ADR-0014 class table, fifth row, l.96; heading and its paragraph l.87–88 |
-| F3(b): the `F_NOTIFY` route is given as the manual page's, which says only "the process" | Confirmed (R6's page) | ADR-0014 class table, fourth row, l.95 |
-| F4: whether Y1's acceptance needs an RFC or this record | Not mine: the coordinator took it to the owner, who answered on 2026-12-18, as the coordinator reports in pull request #110, that an ADR with the first row's procedure is enough for this record and ADR-0016, and for these two only; `GOVERNANCE.md` and the RFC skill are unchanged | ADR-0014 l.9 ("Decision authority") and l.389 ("Review") |
-| F5: nothing on what other languages or runtimes chose | Confirmed. CPython run (R10); the Rust runtime and C from ADR-0011's runs; Go and WASI marked as knowledge | ADR-0014 "What other runtimes do" l.117–124 |
-| That no reading keeps all the accepted text consistent, said only under option 2's cost | Confirmed against ADR-0011's reading of C13 | ADR-0014 l.144 |
-| G1 (review of `cacdc70`): the fifth row's "Today" and "Option 1" cells give "70 in 50 of 50" as the outcome, which depends on timing | Confirmed: R8 under load, my own run, killed today's output in 111 of 300 runs and option 1 in 103 of 300, option 3 in none; the reviewer agent's counts (400 of 400 idle; 182 and 233 of 300 under load; option 3 none) credited | ADR-0014 l.96 (the fifth row), l.221 (option 3's case), l.392–395 ("Review"); observations, R8 |
-| G2: l.332 and l.361 still treat which record carries the acceptance as unsettled, against l.9; this handoff's l.8 names no commit after `c7a23d9` | Confirmed. l.361 removed rather than reworded: the runs did not find it, and "Beyond the question" now counts three things | ADR-0014 l.332 and l.357; this handoff, l.8; `grep -i "open question"` on the record finds nothing |
-| G3: l.339 cites R9 for the promise the third text withdraws, but R9's timer fires while the write waits, which the fourth sentence already left out | Confirmed | ADR-0014 l.339: R4's SIGKILL for the promise, R9 for the class only |
+| Point 1 (guardian agent, `dc8835c`): say that Y1 narrows nothing C13 promises | Confirmed: the record only implied it | ADR-0014 l.338; l.417; "Review" l.461; `accept-checks.py` (section 6.3 unchanged) |
+| Point 2: "only literally" holds for SIGKILL and SIGSTOP; for SIGIO, SIGUSR1 and SIGINT option 3 keeps 70, and withdrawing it is a choice the owner is told | Confirmed against R4 and R8; R12 run | ADR-0014 l.357–384; l.283; l.396–397; Follow-up l.425; "Review" l.462 |
+| Point 3: "a signal the trap does not block" promises 70 against a signal before step 1 | Confirmed | specification l.263; ADR-0014 l.125, l.196, l.281, l.315, l.343, l.407, l.411; "Review" l.463 |
+| Point 4: "which the routine ignores" is false of a refused `exit_group`; the specification sentence should say "acts on the trap's calls" | Confirmed with the generated bytes and R11 (SIGSEGV at R+246) | ADR-0014 l.109–124; specification l.265; ADR-0014 l.317, l.398, l.434; "Review" l.464 |
+| Point 5: the list still cites "(T1)" alone | Confirmed; the only citation of T1 in the specification (`grep`) | specification l.252; ADR-0014 l.302, l.333; "Review" l.465 |
+| Point 6: "With Y1 the case no longer arises" holds for SIGXFSZ only | Confirmed against signal(7) and seccomp(2) | ADR-0014 l.420; "Review" l.466 |
+| Point 7: section 5.2 alone says a signal leaves the status unspecified; "Beyond the question" names only section 6.3 | Confirmed | ADR-0014 l.339 (section 5.3 needs no sentence), l.418; "Review" l.467 |
+| R110-GPT-1 (ChatGPT, `dc8835c`): "the part before the limit appears" promises the message's length | Confirmed | specification l.260–261; ADR-0014 l.310–311, l.335, l.343, l.192, l.396, l.407; "Review" l.468 |
+| ChatGPT's note: the third step's tests at, below and past the limit, both messages, regressions apart from controls | Taken as the third step's | ADR-0014 l.345–355; "Next ready tasks" below |
 
+The first step's findings, F1 to F5 and G1 to G3, and their resolutions, are in ADR-0014's "Review" and in this file at `f6abea0`.
 
 ## Next ready tasks and blockers
-- This record merges as Proposed. Then Y1's acceptance, with its texts applied, in a pull request of its own: a specification guardian's report, a reviewer agent's approval of its exact head, and the owner told. Then the implementing step, tests first, in `compiler/codegen/x86_64/` and `compiler/codegen/elf/`.
-- Blocker for the code: Y1's acceptance. The smallest decision that unblocks it: accept Y1 by the first row, or refuse it with the reason, so that option 2's texts or the third limitation statement go forward.
+- **This pull request**: a specification guardian's report of exactly what changes for a user, a reviewer agent's approval of its exact head, and the owner told, who may overrule it, with point 2's choice named as a choice. It does not merge in the same window as VTX-034's acceptance.
+- **What the third step owes**, after the acceptance merges, tests first (ADR-0014, "What the implementing step does"): tests of the generated program, for both trap messages, with standard error a regular file at, below and past the limit, and a guard that the test process does not ignore or block SIGXFSZ. Regressions, which fail on today's routine and pass on Y1's, kept apart from controls, which pass on both:
+  - regressions, SIGXFSZ at its default: the write starting at the limit (a limit of 0 on an empty file, and appending at the limit) and past it (appending to a file longer than the limit): status 70, the file unchanged;
+  - controls: the limit inside the message, status 70 and the file a prefix of the message no longer than the limit; no limit, the whole message; each regression's conditions with SIGXFSZ ignored or blocked by the parent, status 70; and the program without the mask, at the limit, ended by SIGXFSZ, which shows the conditions are real.
+
+  Each regression shown to fail without the change, each control to pass with and without it; the golden bytes and every test that fixes them changed in the same commit; a mutation check with `orchestration/mutate.py`; a second computation of the routine's bytes or behaviour.
+- **Blocker for the code**: Y1's acceptance. The smallest decision that unblocks it: accept Y1 by the first row, with Y1's or option 3's treatment of the arranged signals, or refuse it with the reason.
 - VTX-011 waits for this task.
 
 ## Owner approval if applicable
-Not yet. Y1 is of the first row: the owner is told when it is put forward for acceptance, and may overrule it. Nothing in this step needs the owner's approval.
+Not given and not needed for this change to be reviewed. Y1 is of the first row: the owner is told when it is accepted, and may overrule it. The owner is told, too, that withdrawing 70 for SIGIO, SIGUSR1 and SIGINT is a choice, Y1's, and which treatment was chosen.
