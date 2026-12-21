@@ -26,7 +26,7 @@ The board's acceptance, its code part: "code generation changes, tests first, on
 | Mutation check of the changed lines | `docs/handoffs/evidence/VTX-028-mutations.json`; results below |
 | Second computation | `docs/handoffs/evidence/VTX-028-code-runs.py` (`set`), `objdump`, `strace`, `cmp`; results below |
 | R111-4, the spoofed success run | R14, `VTX-028-code-runs.py` (`spoofed`); ADR-0014, "What stays outside any answer" and "Review" |
-| ADR-0014 true once this merges | its status, date and evidence lines; a note on "today" under "What a trap does today"; "Between acceptance and the implementing step"; the implementing step; Follow-up 2 and 3; Consequences; Validation; "Review" (R111-4). No text Y1 accepted changes: no quoted line differs (`git diff … \| grep -cE '^[-+] *>'`, 0), and `accept-checks.py` still passes, 75 of 75 |
+| ADR-0014 true once this merges | its status, date and evidence lines; a note on "today" under "What a trap does today"; "Between acceptance and the implementing step"; the implementing step; Follow-up 2 and 3; Consequences; Validation; "Review" (R111-4). No text Y1 accepted changes: no quoted line differs (`git diff … \| grep -cE '^[-+] *>'`, 0), and `accept-checks.py` passes 74 of 75. The one failure is "status: put forward for acceptance, not 'Status: Proposed.'", which pins the second step's status wording; it fails by design now that the status says Y1 is accepted |
 
 The interface does not change: the generated program does what section 5.2's step 1 says, with one byte of its data changed (R+220, `00` to `01`). Nothing under `docs/specification/` changes.
 
@@ -41,7 +41,7 @@ The interface does not change: the generated program does what section 5.2's ste
 
 ### Decisions (accepted vs proposed)
 Implemented, as accepted: Y1's item 1, by the first row in pull request #111. Nothing is proposed. Choices of mine a reviewer should question:
-- **ADR-0014's status line** now says that pull request #111 merged as `54e2c4c` and that this step implements Y1, and keeps its words "put forward for acceptance … accepted, and in force, once that pull request merges". I did not rewrite it as "Accepted": how the record states its own status is the coordinator's to choose.
+- **ADR-0014's status line** now states Y1 accepted, at the coordinator's request: by the first row, in pull request #111, merged as `54e2c4c` on 2026-12-21, with the guardian agent's report (comment 7916116483), the reviewer agent's approval of `37ce8ee` (comment 7920534921) and the owner told (comment 7916129068), each read with `gh api`; and implemented by this step. The rest of the line's history, the merge as Proposed in pull request #110 among it, is kept, and the Date line's entry for this step says the status changed.
 - **"Today" in the record** keeps meaning the routine before this step, with one sentence saying so, instead of a rewrite of every "today" in the observations and tables.
 - **The limit inside the message** is checked as a cap only, as section 5.2 and the brief say: what is added to the file is a prefix of the message no longer than the room below the limit. Linux writes exactly that room (R1), and a run that wrote less would pass.
 - **"Blocked by the parent"** is `env --block-signal=XFSZ`, from coreutils (GNU since 8.31, and uutils here; knowledge for CI's GNU 9.4, not checked there). `control_each_parent_leaves_sigxfsz_as_its_name_says` reads `/proc/self/status` from `cat` started in the program's place, so a missing or different `env` fails there and does not pass unnoticed.
