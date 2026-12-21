@@ -99,7 +99,6 @@ fn unsafe_and_unsafe_code_outside_the_exception_are_refused() {
         "#[allow(unsafe_code)]\npub fn g() {}",
         "#![allow(unsafe_code)]",
         "#[cfg_attr(all(), allow(unsafe_code))]\npub fn g() {}",
-        "#[unsafe(no_mangle)]\npub extern \"C\" fn g() {}",
         "#[allow(r#unsafe_code)]\npub fn g() {}",
         // A redundant `forbid` is refused too (C3).
         "#![forbid(unsafe_code)]",
@@ -110,6 +109,12 @@ fn unsafe_and_unsafe_code_outside_the_exception_are_refused() {
             "{code}"
         );
     }
+    // `no_mangle` is listed too (ADR-0012 W4's amendment of X3).
+    let mangle = in_lib("#[unsafe(no_mangle)]\npub extern \"C\" fn g() {}");
+    assert_eq!(
+        refusing(&repository(&[("compiler/lib.rs", Some(&mangle))])),
+        ["item 2, unsafe", "item 2, identifiers"]
+    );
     let test = "//! A test.\n#![forbid(unsafe_code)]\n";
     assert_eq!(
         refusing(&repository(&[("tools/cli/tests/x.rs", Some(test))])),
