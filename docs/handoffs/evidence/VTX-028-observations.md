@@ -553,3 +553,41 @@ VSUSP	26 (0x1a)	in a message: no
 ### The checks written before the texts changed (`accept-checks.py`)
 
 `python3 -I accept-checks.py <specification at f6abea0> <specification> <record> <handoff>`. Committed first, as `86ce744`, and run then on the texts of `f6abea0`: 41 checks, 32 failed, each one a point's answer not yet written; the 9 that passed are checks that hold before and after: that something stays as it is, or that a phrase is absent from the specification, as the three phrases of Y1's earlier text were, never having been applied. On the revision that puts Y1 forward every check passes; the handoff gives the run. One check was corrected after its first run on the changed texts, as the script says where: it compared the title's section whole, and the header lies in it, so the header's intended change failed "nothing changes outside the header and section 5.2". The title's section is now compared without lines 4 and 5, and a check that only those two lines change there was added.
+
+## For the reports on `f955397` (pull request #111): the checks extended, R111-2 reproduced, R7 again
+
+### The checks, extended before the texts changed again
+
+`accept-checks.py` was extended for R111-1, R111-2 and the guardian agent's points on `f955397`, and committed as `7077b0a` before any text changed. One earlier expectation changed with it: section 5.2's filter sentence is now expected to say "keeps one of the trap's calls from being executed, or ends or signals the process at one of them", and "acts on the trap's calls" to be gone from the specification and from the record outside "Review". Run on the texts of `f955397`: 59 checks, 17 failed, each a fix owed, and 42 passed. On the revision that answers the reports: 59 checks, 0 failed. No check was changed after `7077b0a`; one sentence of the record was worded so that the check written for it reads it ("which is not a withdrawal").
+
+### R111-2, reproduced
+
+`f955397`'s `apply-texts.py`, run with `f955397`'s record on the specification at `f6abea0` (`option2`): the copy's section 5.2 holds both lines below, so option 2's text said SIGXFSZ is blocked from step 1 on, where its item 1 blocks SIGPIPE alone.
+
+```text
+1. blocks SIGPIPE with `rt_sigprocmask`, ignoring the result;
+A signal that is not blocked when it arrives can still end the process, SIGPIPE and SIGXFSZ among them when they arrive before step 1, and the status is then not specified.
+```
+
+### R7 again, on the revision that answers the reports
+
+`apply-texts.py <specification at f6abea0> <record> y1|option3|option2 <copy>`: exit 0 for each; the diffs are 13, 13 and 12 lines marked `-` or `+`, as before. The copy for `y1` and the specification as this revision changes it are the same, byte for byte (`cmp`). The `y1` diff differs from the one above in its last line only:
+
+```text
++The status is not specified either when a filter on system calls keeps one of the trap's calls from being executed, or ends or signals the process at one of them (Y1).
+```
+
+Option 2's copy now carries its own third text, with SIGPIPE alone and "(ADR-0014)":
+
+```text
++A signal that is not blocked when it arrives can still end the process, SIGPIPE among them when it arrives before step 1, and the status is then not specified.
++The status is not specified either when a filter on system calls keeps one of the trap's calls from being executed, or ends or signals the process at one of them (ADR-0014).
+```
+
+### The manual pages read for the filter sentence (not run)
+
+seccomp(2): `SECCOMP_RET_ALLOW` "results in the system call being executed", and `SECCOMP_RET_LOG` "results in the system call being executed after the filter return action is logged". seccomp_unotify(2): with a spoofed return, "the kernel does not execute the target's system call, instead causing the system call to return a spoofed value", which may be a success; `SECCOMP_USER_NOTIF_FLAG_CONTINUE` lets the call be executed. man-pages 6.17, this host.
+
+### The middle mask's set (computed, not run)
+
+Every signal from 1 to 64 except SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGCONT, SIGTSTP, SIGTTIN and SIGTTOU (1, 2, 3, 15, 18, 20, 21, 22), as the eight bytes at R+217: `f8 bf c5 ff ff ff ff ff` (bit `n - 1` for signal `n`, computed with Python's `signal` numbers on this host).

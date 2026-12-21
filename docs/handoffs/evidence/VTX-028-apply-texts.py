@@ -38,7 +38,10 @@ SUCH_A_SIGNAL = (
     "started; or the write can raise it because a process asked the system to signal the program when what "
     "it writes to changes, as `O_ASYNC` with `F_SETOWN` does."
 )
-FILTER = "The status is not specified either when a filter on system calls acts on the trap's calls (Y1)."
+FILTER = (
+    "The status is not specified either when a filter on system calls keeps one of the trap's calls from being "
+    "executed, or ends or signals the process at one of them (Y1)."
+)
 OUTSIDE = [
     "A signal that is not blocked when it arrives can still end the process, SIGPIPE and SIGXFSZ among them "
     "when they arrive before step 1, and the status is then not specified.",
@@ -52,6 +55,14 @@ OUTSIDE_OPTION3 = [
     "a trap in a background job writes its message to its terminal even when the terminal's TOSTOP setting "
     "would stop the job.",
     FILTER,
+]
+# Option 2 blocks SIGPIPE alone and would cite the record, Y1 being refused
+# (R111-2, pull request #111).
+OUTSIDE_OPTION2 = [
+    "A signal that is not blocked when it arrives can still end the process, SIGPIPE among them when it "
+    "arrives before step 1, and the status is then not specified.",
+    SUCH_A_SIGNAL,
+    FILTER.replace("(Y1)", "(ADR-0014)"),
 ]
 STATUS_OPTION2 = (
     "The status is 70 whether standard error is open, closed, or a pipe whose reader has gone, except as "
@@ -93,11 +104,10 @@ def plan(answer):
         ]
         return news, steps
     if answer == "option2":
-        outside = [line.replace("(Y1)", "(ADR-0014)") for line in OUTSIDE]
-        news = [STATUS_OPTION2, LIMIT_OPTION2, C13_OPTION2] + OUTSIDE
+        news = [STATUS_OPTION2, LIMIT_OPTION2, C13_OPTION2] + OUTSIDE_OPTION2
         steps = [
             (STATUS_OLD, STATUS_OPTION2),
-            (WAITS, WAITS + "\n" + "\n".join(outside) + "\n\n" + LIMIT_OPTION2),
+            (WAITS, WAITS + "\n" + "\n".join(OUTSIDE_OPTION2) + "\n\n" + LIMIT_OPTION2),
             (C13_OLD, C13_OPTION2),
         ]
         return news, steps

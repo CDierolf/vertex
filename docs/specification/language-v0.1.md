@@ -262,7 +262,7 @@ Where the limit applies to standard error, it caps how much of the message can b
 The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would.
 A signal that is not blocked when it arrives can still end the process, SIGPIPE and SIGXFSZ among them when they arrive before step 1, and the status is then not specified.
 Such a signal can come from another process, from the terminal or from the kernel, for example SIGKILL from the out-of-memory killer, SIGXCPU at a limit on processor time, or a timer set before the program started; or the write can raise it because a process asked the system to signal the program when what it writes to changes, as `O_ASYNC` with `F_SETOWN` does.
-The status is not specified either when a filter on system calls acts on the trap's calls (Y1).
+The status is not specified either when a filter on system calls keeps one of the trap's calls from being executed, or ends or signals the process at one of them (Y1).
 
 The messages are `vertex: trap: division by zero` and `vertex: trap: integer overflow in division`, each followed by a newline (T2).
 They carry no source location in v0.1.
