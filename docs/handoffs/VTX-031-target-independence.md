@@ -10,11 +10,23 @@ Head SHA: the commit that holds this revision, whose SHA the implementer reports
 - `d0068ae`, `8983a36`, `88938cc`, `fa9923b`, `a2a8ff0`, `56b4d45` and `6eedd3c`: the first seven revisions;
 - `aedccda` and `beef858`: the eighth revision;
 - `78c5586`: the ninth revision;
-- the coordinator's commits `073079b`, `fb54c5c`, `9be84ff`, `ac62cf3`, `9759c21`, `7b7e92e`, `70c1867`, `0b6a5fa`, `34818d1`, `a0c6ee2` and `17f9532`: merges of `main`, the last at `576d2f4`, and board changes.
+- the coordinator's commits `073079b`, `fb54c5c`, `9be84ff`, `ac62cf3`, `9759c21`, `7b7e92e`, `70c1867`, `0b6a5fa`, `34818d1`, `a0c6ee2` and `17f9532`: merges of `main`, the last at `576d2f4`, and board changes;
+- `d671c49`: the tenth revision;
+- `55b2086` and `107d49d`: a board change and a merge of `main` at `f6abea0`;
+- `1d27b09`: this revision's merge of `main` at `1061dad`.
 
 Status: Proposed. A design draft, started in parallel with the remaining v0.1 work by the owner's decision in the coordinator's session of 2026-12-11.
 
-This tenth revision, in one commit on `17f9532`, answers R92-90 of the same reviewer agent's same-vendor agent review of `17f9532` (pull request #92, comment 7914057892). The RFC's l.5 now lists the reviews of `a0c6ee2` and `17f9532`, and the guardian's report on `34818d1` with #93's `14399e2`. Nothing else in the RFC or `targets.md` changes.
+This eleventh revision, two commits on `107d49d`, numbers the RFC after #93's merge, as the coordinator asked on 2026-12-21:
+- **`1d27b09`** merges `main` at `1061dad` (#93) as a merge commit. Its one conflict, in `orchestration/tasks/README.md`, was between two status cells, each side having changed only its own task's row. It keeps VTX-012's row as #93 wrote it (`in_progress`) and VTX-031's as this branch wrote it (`in_progress`). The board merged without a conflict and differs from `main`'s only in VTX-031's object.
+- **The commit that holds this text** renames the RFC with `git mv` from `docs/rfcs/target-independence.md` to `docs/rfcs/0004-target-independence.md`. Its title is RFC-0004. l.7's first sentence, which left the number to the coordinator at merge, now says the coordinator assigned RFC-0004 on 2026-12-21, after RFC-0001 to RFC-0003 merged in pull request #93. `targets.md` l.3 names the new path. Nothing else in either document changes, and the shared table is unchanged ("Other checks").
+
+Left as they are, for the change that accepts the RFCs:
+- #93's files, which this revision does not edit. `docs/rfcs/0001-memory-model.md` l.7, `docs/rfcs/0002-types-aggregates-errors-generics.md` l.7 and `docs/rfcs/0003-v0.2-roadmap.md` l.6 say "VTX-031's RFC is unnumbered". `docs/handoffs/VTX-012-memory-type-rfcs.md` l.178 names the old path, in a `git show` of `6eedd3c`, as history.
+- The shared table's row "RFC numbers" (this RFC's l.150, RFC-0003's l.94) still says "VTX-031's is unnumbered", and its opening (l.134, RFC-0003's l.78) calls this RFC "VTX-031's target-independence RFC". Changing either here would break the table's byte-identity with RFC-0003.
+- RFC l.177, and "Known limitations" below, still say the RFC's number is given to other tasks in the shared table.
+
+The tenth revision, `d671c49`, one commit on `17f9532`, answered R92-90 of the same reviewer agent's same-vendor agent review of `17f9532` (pull request #92, comment 7914057892). The RFC's l.5 now lists the reviews of `a0c6ee2` and `17f9532`, and the guardian's report on `34818d1` with #93's `14399e2`. Nothing else in the RFC or `targets.md` changed.
 
 The ninth revision, `78c5586`, one commit on `a0c6ee2`, answered R92-80 and R92-82 of a Claude reviewer agent's same-vendor agent review of `a0c6ee2` (pull request #92, comment 7913743021):
 - l.33 drops the "only" that narrowed Owner decision 7(a), keeps its earlier permission for foreign objects and static libraries, and says why that permission and 7(a) agree (R92-80);
@@ -64,12 +76,14 @@ Read with `gh api`, read-only: pull request #92's description, for its table of 
 Issues #84, #86 and #48 were read from the coordinator's copies in earlier revisions, not again; they are design input. The guardian's report on `34818d1` and #93's `14399e2` was posted after `beef858` was written (#93, comment 7913393354, announced on #92 in comment 7913396206). I read it for this commit. Its one point for #92's amendments, "the exit status when a required signing tool is missing", is the one `beef858` took from the coordinator's summary.
 
 ## Implementation and files changed
-Sizes in bytes, before the eighth revision (`34818d1`), after its commits (`aedccda`, then `beef858`, whose files `a0c6ee2` keeps), after the ninth (`78c5586`, whose files `17f9532` keeps), and after the commit that holds this text:
+Sizes in bytes, before the eighth revision (`34818d1`), after its commits (`aedccda`, then `beef858`, whose files `a0c6ee2` keeps), after the ninth (`78c5586`, whose files `17f9532` keeps), after the tenth (`d671c49`, whose files `107d49d` keeps), and after the commit that holds this text:
 
-| File | `34818d1` | `aedccda` | `beef858` | `78c5586` | Now |
-| --- | --- | --- | --- | --- | --- |
-| `docs/architecture/targets.md` | 38,124 | 38,124 | 38,106 | 38,106 | 38,106 |
-| `docs/rfcs/target-independence.md` | 44,178 | 46,582 | 49,996 | 50,527 | 50,796 |
+| File | `34818d1` | `aedccda` | `beef858` | `78c5586` | `d671c49` | Now |
+| --- | --- | --- | --- | --- | --- | --- |
+| `docs/architecture/targets.md` | 38,124 | 38,124 | 38,106 | 38,106 | 38,106 | 38,111 |
+| `docs/rfcs/0004-target-independence.md` | 44,178 | 46,582 | 49,996 | 50,527 | 50,796 | 50,861 |
+
+The RFC was `docs/rfcs/target-independence.md` until this revision.
 
 The RFC still has 199 lines and `targets.md` 225, since every change is inside a line, so every line reference to either holds.
 
@@ -100,11 +114,13 @@ The RFC still has 199 lines and `targets.md` 225, since every change is inside a
 
 `targets.md` is unchanged. l.17, l.72 (Alternative 3) and l.193 (item 7) are unchanged, as the coordinator asked for l.17.
 
-**The commit that holds this text.** In the RFC, l.5 only. It adds the reviews of `a0c6ee2` and `17f9532` to the reviewer agents' approvals with suggestions. It adds the guardian's report on `34818d1` with VTX-012's `14399e2` to the guardian's reports, with where it is posted (pull request #93, comment 7913393354) and its verdict in the words of the description's table (R92-90). l.5 was read against that table (below). In this handoff: this status, the sizes, the checks, and a row for R92-90.
+**`d671c49`.** In the RFC, l.5 only. It adds the reviews of `a0c6ee2` and `17f9532` to the reviewer agents' approvals with suggestions. It adds the guardian's report on `34818d1` with VTX-012's `14399e2` to the guardian's reports, with where it is posted (pull request #93, comment 7913393354) and its verdict in the words of the description's table (R92-90). l.5 was read against that table (below). In this handoff: this status, the sizes, the checks, and a row for R92-90.
+
+**The commit that holds this text.** The rename; in the RFC, l.1 and l.7's first sentence; in `targets.md`, l.3's path; in this handoff, this revision's entries, and "the commit that holds this text" of `d671c49` named as `d671c49`.
 
 This handoff is updated for each commit.
 
-This revision changes no board file, and no source, specification or decision; it merges nothing from `main`.
+`d671c49` changed no board file and merged nothing from `main`. This revision changes no source, specification or decision. Of the board and its README it changes only what `1d27b09` brings from `main` and the README row resolved there; VTX-031's board object is as `107d49d` left it.
 
 ## Decisions (accepted vs proposed)
 All are proposed. The ones a reviewer should question first:
@@ -124,6 +140,11 @@ All are proposed. The ones a reviewer should question first:
    - Not added, because each would read the same whatever the answer had been: l.177; `targets.md` §2's diagram; S11, S16 and Alternative 1 on ADR-0001; "Tiers"'s list of the SDK and signing; the order row's "plus signing".
    - The header names the review of `34818d1`.
 7. Kept from earlier revisions: every branch or call that leaves its function is a relocation; veneers at the end of the function; no load-address relocations on Linux; the floor; the stack rule.
+8. This revision's, the eleventh:
+   - l.7's new sentence is the coordinator's instruction stated as a fact, in this RFC's words: "The coordinator assigned the number, RFC-0004, on 2026-12-21, after RFC-0001 to RFC-0003 merged in pull request #93."
+   - The shared table's "RFC numbers" row and its opening, RFC l.177 and "Known limitations" keep their wording (the list at the top), so that the table stays byte-identical and nothing changes beyond the number and the references.
+   - `targets.md` l.3 changes its path only and does not add the number.
+   - VTX-031's board object still names `d671c49` as its head; the board entry is the coordinator's.
 
 ## Exact test commands and observed results
 Checks of the text, written before the text was changed, kept in the session's scratchpad and not committed. Each is run with `/usr/bin/python3 -I <script> <worktree>`.
@@ -135,7 +156,7 @@ Checks of the text, written before the text was changed, kept in the session's s
   - one check was case-sensitive.
 - One sentence of the handoff quoted the phrases a check refuses, and was reworded.
 - On `aedccda`, all 39 pass.
-- Run again on `beef858` and on the commit that holds this text, it fails four checks, as `beef858` means it to: the three on decision 13's reading, and the one that `targets.md` is unchanged.
+- Run again on `beef858` and on `d671c49`, it fails four checks, as `beef858` means it to: the three on decision 13's reading, and the one that `targets.md` is unchanged.
 
 **`expect2.py`, for `beef858`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect2.py`): 37 checks.
 - **Invariants:** the shared table's bytes and hash; the RFC's 199 lines and `targets.md`'s 225.
@@ -149,7 +170,7 @@ Results:
 - On `aedccda`'s text, 28 failed. The nine that passed were the four invariants, the absence of the old reading from `targets.md`, l.199 being item 13, the existing R92-70 row and the two old sizes.
 - One check was wrong. It looked for "signing tool" at l.66, which says "the tool that makes a required signature is missing", as l.85 does. It was corrected after the text was written.
 - On `beef858`, all 37 pass.
-- Run again on the commit that holds this text, it fails one check, "l.33 no longer says 'never mandatory'", which R92-80 reverses on purpose.
+- Run again on `d671c49`, it fails one check, "l.33 no longer says 'never mandatory'", which R92-80 reverses on purpose.
 
 **`expect3.py`, for `78c5586`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect3.py`): 25 checks, run with a third argument, the RFC at `a0c6ee2` (`git show a0c6ee2:docs/rfcs/target-independence.md`).
 - **Invariants:** the shared table's bytes and hash; the RFC's 199 lines; `targets.md` unchanged at 38,106 bytes; l.17, l.72 and l.193 unchanged from `a0c6ee2`.
@@ -163,9 +184,9 @@ Results:
 Results:
 - On `a0c6ee2`'s text, 15 failed. The ten that passed were the seven invariants, l.33 already naming 7(a)'s clause, l.183 naming point 3, and the handoff's old size.
 - After the RFC was edited, only this handoff's six checks failed.
-- On `78c5586`, all 25 pass, and again on the commit that holds this text.
+- On `78c5586`, all 25 pass, and again on `d671c49`.
 
-**`expect4.py`, for the commit that holds this text** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect4.py`): 23 checks. It takes two more arguments, the RFC at `17f9532` and pull request #92's description (`gh api repos/CDierolf/vertex/pulls/92 --jq .body`). It checks:
+**`expect4.py`, for `d671c49`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect4.py`): 23 checks. It takes two more arguments, the RFC at `17f9532` and pull request #92's description (`gh api repos/CDierolf/vertex/pulls/92 --jq .body`). It checks:
 - the shared table, the RFC's 199 lines, and `targets.md` unchanged at 38,106 bytes;
 - that every RFC line but l.5 is as at `17f9532`;
 - that l.5 lists `a0c6ee2` and `17f9532` among the approvals, and the guardian's report on `34818d1` with `14399e2` and its comment;
@@ -177,8 +198,24 @@ Results:
 - After the edit: all 23 pass.
 - The description's table does not yet list the review of `17f9532`, which is newer than it. It does not list ChatGPT's re-review of `ac62cf3` either, which l.5 lists, so l.5 is the longer of the two.
 
+**`expect_renum.py`, for the commit that holds this text** (`/tmp/claude-1000/s/865087455363/scratchpad/renum031/expect_renum.py`): 27 checks, written after `1d27b09` and before the rename. It checks:
+- **The rename:** the old path gone, the new one present, 199 lines; l.1 the RFC-0004 title; l.7's new first sentence, with the rest of l.7 and every other line as at `107d49d`; no "RFC-NNNN" and no old path in the RFC.
+- **The table:** 5,522 bytes and the sha256 below, in this RFC and in RFC-0003.
+- **`targets.md`:** only l.3 changed, and only by the path; no old path.
+- **Outside VTX-031's files:** #93's four files as on `main`; nothing but VTX-031's five files differs from `main`; the board and README as `1d27b09` left them.
+- **This handoff:** RFC-0004, the new path, `1d27b09`, `1061dad` and the hash named; the sizes row under the new path; the old path only as history; `d671c49` named where its text said "the commit that holds this text"; #93's four files listed; the README conflict no longer left open.
+
+Results:
+- The first run stopped at an index error on the absent file. The script was changed to fail on it instead.
+- On `1d27b09`'s tree, before any edit, 7 of 27 passed.
+- Two checks were themselves wrong:
+  - the board was compared with `107d49d`, before the merge brought `main`'s board in. It was compared with `1d27b09` instead, before any edit, and 8 then passed: the five invariants, the table's hash already in this handoff, and two checks of the RFC that pass on an absent file;
+  - one refused the heading "The commit that holds this text" anywhere in this handoff, which the handoff's own convention reuses for this commit. It was narrowed, after this handoff was edited, to the places where `d671c49`'s text used it.
+- After the RFC and `targets.md` were edited, 20 passed and the handoff's seven failed. On the commit that holds this text, all 27 pass.
+
 Other checks:
-- The shared table, from its heading to the next heading, extracted with `/usr/bin/python3 -I`: 5,522 bytes and 20 lines, sha256 `4dc28ed66ccd64adb4a08772b7c21d64c284068c64af50fac1a51e3dc314dcb8`. This is the same as at `14399e2` and `124df8d`, and unchanged by any commit since `34818d1`. Since `34818d1`, every change lies in l.5, l.7, l.17, l.33, l.66, l.85, l.181, l.183, l.191–194, l.197 and l.199, outside the table (l.133–151); `78c5586`'s lie in l.7, l.33, l.181, l.183 and l.191, and this commit's in l.5 alone.
+- The shared table, from its heading to the next heading, extracted with `/usr/bin/python3 -I`: 5,522 bytes and 20 lines, sha256 `4dc28ed66ccd64adb4a08772b7c21d64c284068c64af50fac1a51e3dc314dcb8`. This is the same as at `14399e2` and `124df8d`, and unchanged by any commit since `34818d1`. Since `34818d1`, every change lies in l.1, l.5, l.7, l.17, l.33, l.66, l.85, l.181, l.183, l.191–194, l.197 and l.199, outside the table (l.133–151); `78c5586`'s lie in l.7, l.33, l.181, l.183 and l.191, `d671c49`'s in l.5 alone, and this revision's in l.1 and l.7. On the commit that holds this text the table is the same in `docs/rfcs/0004-target-independence.md` and in `main`'s `docs/rfcs/0003-v0.2-roadmap.md` at `1061dad` (l.77–96), as VTX-012's handoff (l.178) records it.
+- The merge, checked with `/usr/bin/python3 -I` on its resolved tree before `1d27b09` was committed: the board's top-level fields and task order are `main`'s, and only VTX-031's object differs from `main`'s, equal to `107d49d`'s. `git diff 1061dad` of the README shows VTX-031's row alone.
 - `grep` for the coordinator's earlier reading of decision 13 in the RFC, `targets.md` and this handoff finds nothing.
 - `orchestration/checks.sh` is run once on the commit that holds this revision, after it is made, with `PATH=/usr/bin:$PATH` and its log in `/tmp/claude-1000/s/865087455363/scratchpad/checks-031/`. Its result is reported to the coordinator with the commit's SHA, not quoted here. On `aedccda`, `beef858` and `78c5586` it passed all nine checks.
 
@@ -199,7 +236,7 @@ None was skipped by choice. The task builds nothing, so it has no tests of its o
   - what the owner saw or meant beyond the coordinator's reports, including when the owner gave the answer on decision 13;
   - whether #93's RFC-0003 ends up saying the same of its decision 12;
   - ADR-0012 beyond the lines cited;
-  - whether `main` has moved since `576d2f4`.
+  - whether `main` has moved since `1061dad`.
 
 ## Review findings and resolution
 Each finding was verified against the text before it was changed.
@@ -258,7 +295,7 @@ After acceptance:
 - then R2, after VTX-028, which edits the same trap routine, and R3;
 - then R4. R2, R3 and R4 come before v0.2's step 4.
 
-R1 needs `compiler/codegen/mod.rs`, which `compiler/lib.rs` l.30–32 reserves to the coordinator, and R1 and R4 edit `docs/architecture/compiler.md`. Also the coordinator's, after acceptance: the FFI task, from the shared table's row, and VTX-013's entry amended as that table says. The conflict in `orchestration/tasks/README.md` with #93 is the coordinator's, in whichever pull request merges second.
+R1 needs `compiler/codegen/mod.rs`, which `compiler/lib.rs` l.30–32 reserves to the coordinator, and R1 and R4 edit `docs/architecture/compiler.md`. Also the coordinator's, after acceptance: the FFI task, from the shared table's row, and VTX-013's entry amended as that table says. The conflict in `orchestration/tasks/README.md` with #93 is resolved in this revision's merge, `1d27b09`.
 
 ## Owner approval if applicable
 Thirteen questions under the RFC's "Owner decision", all answered, as the coordinator reports the sessions:
