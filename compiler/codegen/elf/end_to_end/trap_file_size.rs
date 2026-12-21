@@ -15,7 +15,9 @@
 //! (`tools/cli/tests/file_size_limit.rs`).
 
 use super::traps::{trapping, unmasked};
-use super::{BY_ZERO, Permit, Run, Scratch, TIME_LIMIT, TRAP_STATUS, built, finish, forking};
+use super::{
+    BY_ZERO, OVERFLOW, Permit, Run, Scratch, TIME_LIMIT, TRAP_STATUS, built, finish, forking,
+};
 use std::cmp::Ordering;
 use std::fs;
 use std::path::Path;
@@ -450,16 +452,24 @@ fn run_into_err(image: &[u8], setup: &Setup, parent: Parent) -> Written {
     Written { run, err }
 }
 
-/// Each program of [`trapping`], built, with its source and its message.
+/// Each program of [`trapping`], built, with its source and its message:
+/// all three, and both messages among them.
 fn trapping_programs() -> Vec<(String, Vec<u8>, &'static str)> {
-    trapping()
+    let programs: Vec<_> = trapping()
         .into_iter()
         .map(|(body, message)| {
             let source = format!("fn main() -> i64 {{\n{body}\n}}");
             let image = built(&source);
             (source, image, message)
         })
-        .collect()
+        .collect();
+    let messages: Vec<_> = programs.iter().map(|program| program.2).collect();
+    assert_eq!(
+        messages,
+        [BY_ZERO, BY_ZERO, OVERFLOW],
+        "the trapping programs"
+    );
+    programs
 }
 
 /// Requires of each program of [`trapping`], run as `setup` and `parent`
