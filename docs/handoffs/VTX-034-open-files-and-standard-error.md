@@ -2,24 +2,26 @@
 
 Task ID: VTX-034
 Primary: Claude (implementer agent)
-Reviewer: none yet. No specification guardian and no reviewer agent has reported. Any review from a Claude agent is a same-vendor agent review, not an independent one.
+Reviewer: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on this revision.
 Branch: `docs/VTX-034-adr-0016`
 Base SHA: `f6abea0` (`main`, after pull requests #108 and #110).
-Head SHA: the commit that adds this handoff. The commit before it on the branch, `6b9d0b6`, adds the record and its evidence.
-Status: first step, for review. ADR-0016 is Proposed, with one answer, V1, in two wordings. Wording A is recommended: C12 names open files, and C13 gains a clause scoped to a limit on open files. Nothing is accepted, and the specification is not edited.
+Head SHA: the commit that answers the reports on `2bf657f`. Before it on the branch are `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff) and `2bf657f` (the coordinator's board commit).
+Status: first step, for review. ADR-0016 is Proposed, with one answer, V1, in the wording the owner chose on 2026-12-21 (wording A): C12 names how many files the compiler has open, and C13 gains a clause scoped to a limit on open files. Nothing is accepted, and the specification is not edited.
 
 ## Scope and acceptance criteria
-The coordinator's brief for this step (`vertex-evidence/coordinator/brief-VTX-034-adr-0016.md`) asks for the record as Proposed, through `.claude/skills/vertex-rfc/SKILL.md`. Each item it asks for, and where the record has it:
+The coordinator's brief for this step (`vertex-evidence/coordinator/brief-VTX-034-adr-0016.md`) asks for the record as Proposed, through `.claude/skills/vertex-rfc/SKILL.md`. The coordinator's message of 2026-12-21 adds the findings on `2bf657f` and the owner's answer. Each item, and where the record has it:
 
 | Item | Where in ADR-0016 |
 | --- | --- |
 | 1. The question, and the rows with their counts and sources | "Question"; "The rows", with the revision each row is from |
-| 2. The three options, with their strongest case and their cost | "Options". N108-1 is carried under option 2 |
-| 3. The ruling, in the coordinator's words | "The ruling" |
-| 4. The exact text of C12 and C13 against today's, with both wordings weighed and tested on every row, `--help` among them, and the departure from the owner's words | "The texts"; "How each wording reads every row"; "How the text departs from the words the owner was shown" |
+| 2. The three options, with their strongest case and their cost | "Options". Wordings B and L are among the options not taken. N108-1 is carried under option 2 |
+| 3. The ruling, in the coordinator's words, and the owner's answer of 2026-12-21 as the coordinator reports it | "The ruling" |
+| 4. The exact text of C12 and C13 against today's, tested on every row, `--help` among them, and the departure from the owner's words | "The texts"; "How V1 reads every row"; "How the text departs from the words the owner was shown" |
 | 5. Everything the change touches, by file and line, and what a user sees change | "Everything the change touches" |
 | 6. What the ruling does not decide | "What V1 does not decide" |
-| 6a. Issue #98, row by row under each wording, the second case among them | "Issue #98's departures, row by row under each wording" |
+| 6a. Issue #98, row by row, the second case among them | "Issue #98's departures, row by row" |
+| The precedence of C12 over C2, the table's row 2 and W2 | "Does C12 outrank the other sentences that give status 2?" |
+| The reports on `2bf657f` | "Review" |
 | 7. This handoff | this file |
 
 Paths changed: the record, this handoff, and `docs/handoffs/evidence/VTX-034-*`.
@@ -29,28 +31,29 @@ Paths changed: the record, this handoff, and `docs/handoffs/evidence/VTX-034-*`.
   - C13, line 399;
   - W2, lines 401 to 407;
   - C12 and the general sentence, line 413;
+  - the table, line 396;
   - C2, line 289;
   - the header, lines 4 and 5.
 - **ADR-0010**:
-  - C12, lines 740 to 782, with "How wide the text is" at 768 to 770;
+  - C12, lines 740 to 782;
   - C13, lines 784 to 808;
   - Amendments, lines 1019 and 1020;
-  - review, line 1103.
-- **ADR-0012**: W1, W2, W4's "What B2R's start adds" and "What is not fixed", the limitation statement, Follow-up. The record lists every line it touches.
-- **ADR-0014** (Proposed), for the form, and its lines 272, 300, 314 and 358.
+  - lines 252, 1103 and 1275.
+- **ADR-0012**: W1, W2, W4, the limitation statement, Follow-up. The record lists every line it touches.
+- **ADR-0014** (Proposed), on `main` and at #111's head `d5b4a69`.
 - **ADR-0011**, line 154.
 - **Issues and comments**:
   - issue #102, with comments 7808143789, 7808288739 and 7809085085;
   - issue #98, with comments 7913955796 and 7914470078;
   - #105 comments 7913955102 and 7914469361;
-  - #110 comment 7857197181.
+  - #110 comment 7857197181;
+  - #112 comments 7918301731 (the reviewer agent), 7918302637 (the guardian agent) and 7918321847 (the owner's answer, the coordinator's report).
 
 ## Implementation and files changed
 - `docs/decisions/0016-open-files-and-standard-error.md`: the record.
-- `docs/handoffs/evidence/VTX-034-rows.py`: recounts issue #102's rows and #98's rows at a limit from E66's and E70's stored rows. It runs no program.
-- `docs/handoffs/evidence/VTX-034-rows.txt`: its output.
-- `docs/handoffs/evidence/VTX-034-apply-texts.py`: applies both wordings, in memory, to the specification at `f6abea0` and at #111's head `d5b4a69`, and checks them against the record's quoted lines.
-- `docs/handoffs/evidence/VTX-034-apply-texts.txt`: its output.
+- `docs/handoffs/evidence/VTX-034-rows.py` and `VTX-034-rows.txt`: the recount of the stored rows. This revision makes a missing row of today's command end with "rows: FAIL", not a `KeyError`. The output is unchanged.
+- `docs/handoffs/evidence/VTX-034-apply-texts.py` and `VTX-034-apply-texts.txt`: V1's texts and wording B's, applied in memory to the specification at `f6abea0` and at `d5b4a69`. This revision's texts are F1's "in one of the two runs, or in both" and F4's "how many files it has open".
+- `docs/handoffs/evidence/VTX-034-second-case.sh` and `VTX-034-second-case.txt`, new: #98's second case in four states, for the pair of the row with descriptors 0 and 2 closed.
 - This handoff.
 
 No code, test, specification, board or other record is changed.
@@ -58,97 +61,140 @@ No code, test, specification, board or other record is changed.
 ## Decisions (accepted vs proposed)
 **Accepted:** none.
 
-**Proposed: V1.** Five choices in it are mine, and a reviewer should question each:
-1. **Wording A over wording B.** A follows the owner's words for C12. B makes the status at a limit 2, which strengthens the ruling.
-2. **The C13 clause is scoped to a limit on open files.** It does not rewrite C13 to be "about a failed write only", which is a departure from the words the owner was shown. Read literally, those words would also take out of C13:
-   - #98's 38 E69 rows and its second case;
-   - the defect of issue #69 with standard error alone closed;
-   - W2's two references to C13;
-   - ADR-0014's `O_ASYNC` case.
-3. **Wording B's clause keeps a signal from replacing a status.** Without it, B would leave #98's 90 rows at a limit to ADR-0011's open question, instead of keeping them as departures, as the brief expects of B.
-4. **The tag V1.** No record or specification line uses it.
-5. **C13's line is left byte for byte as it is**, and the clause follows it as two new lines.
+**The owner's:**
+- the ruling of 2026-12-17;
+- wording A, chosen on 2026-12-21. That answer also accepts that 90 of #98's departures and "the abort at limits 1-2" become conforming, and that this bears on W3.
+
+Both are reported by the coordinator, not written by the owner.
+
+**Proposed, mine, for a reviewer to question:**
+1. **C13's clause is scoped to a limit on open files**, and C13's own line is kept. The owner chose this wording over "Your words, literally".
+2. **The precedence of C12 over the other sentences that give 2:**
+   - the general sentence yields to C12, by its "Any other";
+   - W2's 2 stands, by its "in place of any other", and is within C12's bound;
+   - the table's row 2 is read as ADR-0010 read row 3.
+   These are readings of the text. **C2 against C12 is not decided by the text**, so I give two sentences and recommend (a), C12 governs. The choice is the owner's.
+3. **The row of #98 with descriptors 0 and 2 closed.** I did not write it down simply as a departure:
+   - R105-5 and #98's comment 7914470078 count it as one, comparing it with 0, the status with every descriptor open.
+   - Its pair by the record's method (`cuu`), measured for this revision, gives 134 as well, so by that pairing C13 does not set it apart.
+   - The record states both, and leaves the count to the coordinator.
+4. **The owner's answer is read no wider than its words.** It is not taken as covering:
+   - row 12 in `absent`;
+   - the source's and the output's `EMFILE` by name;
+   - C2;
+   - today's command's aborts at limits 3 to 5.
 
 ## Exact test commands and observed results
 Every run went through `orchestration/capped` of the worktree.
 
 **Inputs.** `S` is a scratch directory with E66's rows extracted from `vertex-evidence/VTX-026/try-092/mx-out.tar.gz` (`S/e66/mx`) and E70's from `try-093/rows-e69-e70.tar.gz` (`S/e6970/e70-l.txt`), read only.
 
-**The recount.** `capped /usr/bin/python3 -I docs/handoffs/evidence/VTX-034-rows.py S/e66/mx S/e6970/e70-l.txt`: exit 0, "rows: all as expected" (`VTX-034-rows.txt`, 141 lines).
+**The recount.** `capped /usr/bin/python3 -I docs/handoffs/evidence/VTX-034-rows.py S/e66/mx S/e6970/e70-l.txt`: exit 0, "rows: all as expected". The output is byte for byte the stored `VTX-034-rows.txt`.
 - **Read:** 246,240 E66 rows and 13,056 E70 rows.
 - **Every expected count matched:**
   - #102's E66 rows: 95 a binary, row for row the same in both binaries; 39; 120 and 15 a build;
   - its E70 rows: 20 a binary, row for row; 14; 12 and 6;
   - #98's 90 rows at a limit (12 and 78), and the 66 rows of #102 under #98's filters (12 and 54);
   - row B's debug 134s at limits 1 and 2 (680).
-- **The first run ended with status 1**, on "row B … found {}": E66 writes an end by a signal as "134(sig6)". The script now reads the number before "(". Every #102 count had already matched.
+- **History of the runs:**
+  - The first run, before the first commit, ended with status 1 on "row B … found {}": E66 writes an end by a signal as "134(sig6)".
+  - On this revision, the same command was run with one row of today's command removed from E70's file, `base | uup | err:3 | 4 | --help`. It ended with "rows: FAIL: no row of today's command for ('debug', 'b2r', 'err:3', '4', 'uup', '--help')", exit 1. Before this revision it ended with a `KeyError` (F5).
+- **The states of row 12 that give 2 in `dev`** were read with `awk` from `S/e66/mx/out/dev-b2r.txt`, B2R's debug rows at limits 1 and 2:
+  - limit 1: `cpp`, `cpu`, `cup`, `cuu` give 2, and `ccc`, `ccp`, `ccu`, `cpc`, `cuc` give 134;
+  - limit 2: ten states give 2, and `ccc`, `cpc`, `cuc`, `pcc`, `ucc` give 134;
+  - every other state gives 127.
 
 **The texts applied.** `capped /usr/bin/python3 -I docs/handoffs/evidence/VTX-034-apply-texts.py docs/decisions/0016-open-files-and-standard-error.md docs/specification/language-v0.1.md <#111's specification>`: exit 0, "apply: all as expected" (`VTX-034-apply-texts.txt`).
-- **#111's specification** is `git show d5b4a69:docs/specification/language-v0.1.md`, fetched read-only through `gh api`. Its blob is `f94400eb…`, the same as `git hash-object` of the copy.
+- **#111's specification** is `d5b4a69:docs/specification/language-v0.1.md`, fetched read-only through `gh api`, blob `f94400eb…`.
 - **Each of the four cases** (two wordings, on two copies of the specification) marks eight lines. C13's line, section 6.2 and the table rows are unchanged.
+- `grep` finds no "either run" left in the record's texts or the script.
 
-**What a user sees change.** `capped cargo build --locked --workspace --all-targets` at `f6abea0`, exit 0, in this worktree's `target/` (since removed).
-- Of the 29 dependency files, one names `docs/specification/language-v0.1.md`: the test build of `vertex-compiler`.
-- `target/debug/vertex.d`, `libvertex_cli.d`, `libvertex_compiler.d` and `libvertex_xfsz.d` do not name it.
-- `compiler/diagnostics/tests.rs` (lines 34 and 154) reads only section 6.2 and its table of escapes.
+**#98's second case.** `capped sh docs/handoffs/evidence/VTX-034-second-case.sh <scratch> $E/vertex-base $E/vertex-head`, where `$E` is `vertex-evidence/VTX-026/try-094/bin`. Before the run, `sha256sum` gave `52b4471a…` and `badb106f…`, matching `try-094/RESULTS.md`. Exit 0 (`VTX-034-second-case.txt`), with strace 6.19 on Linux 7.0.0-48.
+- **Expectation, written in the script's header before the run:**
+  - today's command 0 in every state;
+  - #105's command: `uuu` 0, `uuc` 134, `cuc` 134, `cuu` 134.
+- **Observed:** exactly that, for `--help` and `check ok.vtx` alike.
+- **Every 134 is SIGABRT** after the second `openat` of `/dev/null`, which the injection refused. In `cuu` and `cuc`, the start's first open of `/dev/null` lands on 0 and is closed again.
 
-**PR #111 against `main`.** The diff of section 6.3 to the end of the file between `main` and `d5b4a69` is empty. `gh api` showed #111 open at `d5b4a69` and `main` at `f6abea0` when this was written.
+**F2's trace.** Read, not rerun: `/tmp/claude-1000/s/865087455363/scratchpad/review-112/probe/run/trace-f-n3-uuc-check.txt` and `trace-f-n3-uuc---help.txt`, the reviewer agent's traces of B2R's debug build at limit 3 with descriptor 2 closed. They show:
+- the start's `openat("/dev/null") = 2`, refused by nothing;
+- for `check ok.vtx`, `openat("ok.vtx") = -1 EMFILE`, then exit 2;
+- for `--help`, `fcntl(1, F_DUPFD_CLOEXEC, 3) = -1 EINVAL`, then exit 2.
 
-**`orchestration/checks.sh`.** It is run once, on the head that adds this handoff, as `PATH=/usr/bin:$PATH orchestration/checks.sh`. The log is kept at `/tmp/claude-1000/s/865087455363/scratchpad/checks-034/`. Its result is in the report to the coordinator, since this file is part of the head it checks.
+`tools/cli/src/report.rs` line 105 makes that duplicate (`try_clone_to_owned`).
+
+**ADR-0014 at #111.** `gh api` read ADR-0014 at `d5b4a69`. Its lines naming VTX-034, and its rewritten line 343, are at 9, 210, 294, 328, 343, 452 and 460. On `main` they are at 9, 193, 272, 300, 314, 358 and 365.
+
+**PR #111 against `main`.** The diff of section 6.3 to the end of the file between `main` and `d5b4a69` is empty. Both stood so when this revision was written.
+
+**What a user sees change.** From the first revision: `capped cargo build --locked --workspace --all-targets` at `f6abea0`. Of its 29 dependency files, only `vertex-compiler`'s test build names the specification, and it reads section 6.2 only.
+
+**`orchestration/checks.sh`** is run once, on this revision's head, as `PATH=/usr/bin:$PATH orchestration/checks.sh`. The log is kept at `/tmp/claude-1000/s/865087455363/scratchpad/checks-034/`. Its result is in the report to the coordinator, since this file is part of the head it checks.
 
 ## Skipped tests and why
-**No row was measured again.** The brief asks for stored evidence, and every row the record needs is stored.
-
-**Two things the record states without a measurement:**
-- **E70 on #105's command** was not run. For that command, the record argues the E70 rows from the binaries: the release binary is byte for byte B2R's, and the debug binary differs in 22 bytes of build ID and line numbers.
-- **The second case of #98** with descriptor 0 alone closed was not run. The record leaves the row with 0 and 2 closed unclassified.
+- **E70 on #105's command** was not run. The record argues those rows from the binaries: the release binary is byte for byte B2R's, and the debug binary differs in 22 bytes of build ID and line numbers.
+- **F2's trace** was not rerun. The reviewer agent's stored traces were read.
+- **The second case under a limit on open files** was not run. Nothing in the question needs it, and the record says it was not measured.
 
 ## Correctness/security review notes
-**Tests first.** These expectations were written before the code that produces them:
-- `VTX-034-rows.py`: `EXPECT`, `EXPECT_E66_BASE_EQ_B2R`, `EXPECT_E70`, `EXPECT_98_AT_LIMIT`, `EXPECT_102_UNDER_98` and `EXPECT_ROW_B`. They were typed from `VTX-026-matrix-summary.md`, issue #102 and ADR-0012 before the script's first run.
-- `VTX-034-apply-texts.py`: its checks, before its first run.
+**Written before the code that produces them:**
+- the expected counts of `VTX-034-rows.py` (`EXPECT` to `EXPECT_ROW_B`), from the summary, issue #102 and ADR-0012;
+- the checks of `VTX-034-apply-texts.py`;
+- the expected statuses in `VTX-034-second-case.sh`'s header.
 
-These were not written beforehand:
-- Row 11's counts (135 a binary), row B's release counts, and the `--help` counts. The script prints them as "counted, not asserted".
-- The number of lines marked by the texts. The record first said seven, and the run gave eight: the two header lines are each a line removed and a line added.
+**Not written beforehand:**
+- row 11's counts, row B's release counts and the `--help` counts, which the script prints as "counted, not asserted";
+- the number of lines marked by the texts, which the first revision first said was seven and the run showed is eight.
 
-**Where an expectation in the script is an equality**, it fails when it does not hold: any other count, a missing pair, or the two binaries' row sets differing. Each such failure ends the script with status 1 and a line "rows: FAIL: …". That this happens on a wrong count was seen once, on the first run. The other failure paths were not exercised.
+**The fail paths.** A missing pair, a missing row of today's command, a wrong count, or the two binaries' row sets differing each end the recount with "rows: FAIL", exit 1.
+- The missing row of today's command was shown on this revision.
+- A wrong count was shown on the first run.
+- The reviewer agent injected five faults into the scripts, and each ended with exit 1 (comment 7918301731).
 
-**The scripts run nothing and write nothing** but their output. They read the stored rows with `-I`.
+**What the scripts touch.** `VTX-034-rows.py` and `VTX-034-apply-texts.py` run nothing and write nothing but their output. `VTX-034-second-case.sh` runs the two named binaries under `strace` in a scratch directory it is given.
 
 ## Known limitations and outstanding questions
-**Found here, for the coordinator:**
-- **Row 11**: 135 rows a binary, the same in today's command and B2R. With no filter, in `dev`, at limits 1 and 2, with descriptor 0 or 1 closed as well, they give 134 with standard error closed and 2 with it usable.
-  - By ADR-0012's reasoning at line 514 they depart from C13 under today's text.
-  - ADR-0012 lists them only as row B (issues #69 and #79 not fixed), and they are not in issue #102's list.
-  - Wording A makes them conform.
+**For the coordinator, before acceptance:**
+- **C2 against C12** for `--help` at a limit: the owner's, (a) or (b).
+- **`EMFILE` on the source or the output.** It goes from 2 to "never 0 or 1". Comment 7808143789 described it as 2, and the owner's option said "unspecified" without naming it.
+- **The count for #98's row with descriptors 0 and 2 closed**, which differs between #98's comment and the record's pairing.
 
-**What the specification does not decide, and the record leaves open:**
+**Open after V1:**
 - issue #94;
-- row 12 in `absent`, where the end has two causes;
-- whether row 12 in `dev` still counts under #69 for W3, under wording A;
+- row 12 in `absent`;
 - `ENFILE`;
-- ADR-0011's question;
-- which call meets the limit while the usage is written.
+- ADR-0011's question.
 
-**Not mine to decide:**
-- the ruling;
-- the wording;
-- whether #98's 90 rows should become conforming;
-- the acceptance.
+**Not mine to decide:** the acceptance, and each of the above.
 
 ## Review findings and resolution
-None yet.
+**The reviewer agent on `2bf657f`:**
+- **F1**, confirmed: "in one of the two runs, or in both" in both wordings, in "Amendments" and in the script. Rows 1 to 12 were read again.
+- **F2**, confirmed: rows 3 and 6 and the context cite the source's `EMFILE` and the usage's `EINVAL`. The call that writes the usage is named.
+- **F3**, confirmed: ADR-0012 lines 942 and 1032 are listed.
+- **F4**, confirmed: "how many files it has open".
+- **F5**, confirmed: the labels of row 12 and of the limitation statement, and the script's fail line.
+
+**The guardian agent on `2bf657f`:**
+- **#111's effect on ADR-0014**, confirmed: both merge orders are given.
+- **The row with descriptors 0 and 2 closed:** the record's error ("as R105-5 left it") is corrected. Its classification is stated both ways, as above.
+- **The unlisted stale sentences:** listed, each with its state under V1.
+- **The precedence of C12:** answered, with C2 put to the owner.
+
+The record's "Review" gives each finding with what this revision does.
 
 ## Next ready tasks and blockers
 **For the coordinator:**
-- Tell the owner the difference from the words shown, and what wording A does to #98's 90 rows and to rows 11 and 12 (record, "Follow-up" 2).
-- Then a guardian's report and a reviewer agent's verdict on this head.
-- The acceptance is a later pull request of its own. It merges one at a time with VTX-028's #111 and with any VTX-026 step that changes the specification. If #111 merges first, the acceptance uses the header texts the record gives for it.
+- put the three points of "Known limitations" to the owner, or settle the third;
+- then a reviewer agent's verdict on this head, and the merge as Proposed.
 
-**After the acceptance:** ADR-0012's sentences listed in the record (VTX-026's pull request), #98's count, and closing #102.
+**The acceptance** is a later pull request of its own. It merges one at a time with VTX-028's #111 and with any VTX-026 step that changes the specification. If #111 merges first, the acceptance uses the header texts the record gives for it.
 
 ## Owner approval if applicable
-**The ruling** is the owner's of 2026-12-17, as the coordinator reports it (issue #102, comment 7808288739). **The record's form** follows the owner's answer on F4 (pull request #110, comment 7857197181).
+**The ruling** is the owner's of 2026-12-17 (issue #102, comment 7808288739), and **wording A** the owner's answer of 2026-12-21 (pull request #112, comment 7918321847). Both are the coordinator's reports of the session, not the owner's writing.
 
-The owner has not seen the record's text, its departure from the words shown, or what wording A does to #98. The coordinator tells the owner before the acceptance.
+**The record's form** follows the owner's answer on F4 (pull request #110, comment 7857197181).
+
+**Not put to the owner:**
+- C2 against C12;
+- the source's and output's `EMFILE` by name.

@@ -242,7 +242,9 @@ def e70(path):
             continue
         if binary != "b2r":
             continue
-        today = rows[(build, "base", flt, limit, state, command)]
+        today = rows.get((build, "base", flt, limit, state, command))
+        if today is None:
+            fail(f"no row of today's command for {key}")
         if today == "134" or today == status:
             continue
         alone = "alone" if state[:2] == "uu" else "with 0 or 1"

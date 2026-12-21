@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""VTX-034: apply ADR-0016's texts, wording A and wording B, to copies of the
-specification, in memory, and check them. It writes no file.
+"""VTX-034: apply ADR-0016's texts, wording A (V1, the owner's choice) and
+wording B (an option not taken, kept so that its text stays checked), to
+copies of the specification, in memory, and check them. It writes no file.
 
 Usage: python3 -I VTX-034-apply-texts.py ADR SPEC [SPEC ...]
 
@@ -48,7 +49,7 @@ C13_FIRST = (
 RUN_TWICE = (
     "Where the compiler is run twice the same way, except that standard error can be written "
     "in one run and not in the other, and that limit keeps it from finishing its work in "
-    "either run, "
+    "one of the two runs, or in both, "
 )
 C13_SECOND = {
     "A": RUN_TWICE + "what it does in each run is what sections 6.1 to 6.3 allow, C12 among "
@@ -64,8 +65,8 @@ C12_OLD = (
     "status 0 or 1 (C12)."
 )
 C12_A = (
-    "The memory and the time a compiler needs, the threads and processes it starts, and the "
-    "files it has open are not specified, and neither is what happens when it cannot have them "
+    "The memory and the time a compiler needs, the threads and processes it starts, and how "
+    "many files it has open are not specified, and neither is what happens when it cannot have them "
     "or exceeds a limit set on them, except that, if it cannot finish its work for want of "
     "them, it does not exit with status 0 or 1 (C12, V1)."
 )
