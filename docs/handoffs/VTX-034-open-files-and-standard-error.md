@@ -2,11 +2,11 @@
 
 Task ID: VTX-034
 Primary: Claude (implementer agent)
-Reviewer: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on `4de717a` or later.
+Reviewer: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. At `3c34905`, a Claude specification guardian agent found the merge as Proposed routine and put `ENFILE` to the owner (comment 7920606167), and a Claude reviewer agent approved with nonblocking suggestions, G1 to G4 (comment 7920721845). Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on a later head.
 Branch: `docs/VTX-034-adr-0016`
-Base SHA: `f6abea0` (`main`, after pull requests #108 and #110).
-Head SHA: the commit that records the owner's answer on C2 and the coordinator's correction on #98. Before it on the branch are `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff), `2bf657f` (the coordinator's board commit) and `4de717a` (the answer to the reports on `2bf657f`).
-Status: first step, for review. ADR-0016 is Proposed, with one answer, V1, in the wording the owner chose on 2026-12-21 (wording A): C12 names how many files the compiler has open; `--help` and `-h` at that limit are under C12, by the owner's answer on C2 of the same day; and C13 gains a clause scoped to a limit on open files. Nothing is accepted, and the specification is not edited.
+Base SHA: `f6abea0` (`main`, after pull requests #108 and #110); `main` at `b828fbe` (after #105) is merged into the branch.
+Head SHA: the merge of `main` at `b828fbe`, after the commit that answers the reports on `3c34905` and records the owner's answer on `ENFILE`. Before them on the branch are `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff), `2bf657f` (the coordinator's board commit), `4de717a` (the answer to the reports on `2bf657f`), `80027be` (the owner's answer on C2 and the correction on #98) and `3c34905` (the coordinator's board commit).
+Status: first step, for review. ADR-0016 is Proposed, with one answer, V1, in the wording the owner chose on 2026-12-21 (wording A): C12 names how many files the compiler has open; `--help` and `-h` that cannot write the usage for want of them are under C12, by the owner's answer on C2 of the same day; a full system-wide file table (`ENFILE`) is under C12 too, by the owner's answer on it; and C13 gains a clause scoped to a limit on open files. Nothing is accepted, and the specification is not edited.
 
 ## Scope and acceptance criteria
 The coordinator's brief for this step (`vertex-evidence/coordinator/brief-VTX-034-adr-0016.md`) asks for the record as Proposed, through `.claude/skills/vertex-rfc/SKILL.md`. The coordinator's message of 2026-12-21 adds the findings on `2bf657f` and the owner's answer. Each item, and where the record has it:
@@ -21,7 +21,9 @@ The coordinator's brief for this step (`vertex-evidence/coordinator/brief-VTX-03
 | 6. What the ruling does not decide | "What V1 does not decide" |
 | 6a. Issue #98, row by row, the second case among them | "Issue #98's departures, row by row" |
 | The precedence of C12 over C2, the table's row 2 and W2 | "Does C12 outrank the other sentences that give status 2?" |
-| The reports on `2bf657f` | "Review" |
+| The reports on `2bf657f` and on `3c34905` | "Review" |
+| The owner's answer on `ENFILE` | "The ruling"; "The texts"; "Why the texts are placed as they are" |
+| What the owner is told at acceptance, with no decision needed | "Follow-up", item 4 |
 | 7. This handoff | this file |
 
 Paths changed: the record, this handoff, and `docs/handoffs/evidence/VTX-034-*`.
@@ -47,16 +49,17 @@ Paths changed: the record, this handoff, and `docs/handoffs/evidence/VTX-034-*`.
   - issue #98, with comments 7913955796 and 7914470078;
   - #105 comments 7913955102 and 7914469361;
   - #110 comment 7857197181;
-  - #112 comments 7918301731 (the reviewer agent), 7918302637 (the guardian agent) and 7918321847 (the owner's answer, the coordinator's report).
+  - #112 comments 7918301731 (the reviewer agent), 7918302637 (the guardian agent) and 7918321847 (the owner's answer, the coordinator's report);
+  - #112 comments 7918713580 and 7920721141 (the owner's answers on C2 and on `ENFILE`, the coordinator's reports), 7920606167 (the guardian agent on `3c34905`) and 7920721845 (the reviewer agent on `3c34905`).
 
 ## Implementation and files changed
 - `docs/decisions/0016-open-files-and-standard-error.md`: the record.
 - `docs/handoffs/evidence/VTX-034-rows.py` and `VTX-034-rows.txt`: the recount of the stored rows. This revision makes a missing row of today's command end with "rows: FAIL", not a `KeyError`. The output is unchanged.
-- `docs/handoffs/evidence/VTX-034-apply-texts.py` and `VTX-034-apply-texts.txt`: V1's texts and wording B's, applied in memory to the specification at `f6abea0` and at `d5b4a69`. This revision's texts are F1's "in one of the two runs, or in both" and F4's "how many files it has open".
+- `docs/handoffs/evidence/VTX-034-apply-texts.py` and `VTX-034-apply-texts.txt`: V1's texts and wording B's, applied in memory to the specification at `f6abea0` and at `d5b4a69`. This revision's texts are F1's "in one of the two runs, or in both" and F4's "how many files it has open". The sentence on `--help` now follows the general sentence (G3), and the script fails if the general sentence does not follow C12's directly.
 - `docs/handoffs/evidence/VTX-034-second-case.sh` and `VTX-034-second-case.txt`, new: #98's second case in four states, for the pair of the row with descriptors 0 and 2 closed.
 - This handoff.
 
-No code, test, specification, board or other record is changed.
+No code, test, specification, board or other record is changed by this task's commits; the board's entry is the coordinator's commits', and the merge of `main` brings #105's files as they are on `main`.
 
 ## Decisions (accepted vs proposed)
 **Accepted:** none.
@@ -65,8 +68,9 @@ No code, test, specification, board or other record is changed.
 - the ruling of 2026-12-17;
 - wording A, chosen on 2026-12-21. That answer also accepts that 90 of #98's departures and "the abort at limits 1-2" become conforming, and that this bears on W3.
 - "C12 governs", answered on 2026-12-21 (pull request #112, comment 7918713580). At a limit on open files, `--help` and `-h` that cannot write the usage are under C12, in place of C2's status 2. Its option's "every unfinished command" also names the loosening at the source and the output.
+- "Accept for ENFILE", answered on 2026-12-21 (pull request #112, comment 7920721141). A full system-wide file table is under C12 at the source and the output, and C12's text stays as written. Its option's "running out of open files, whether the process's own limit or the system's table, is under C12" also covers `--help` at a full table, as the coordinator disposed of G1, so the sentence on `--help` keeps its words.
 
-All three are reported by the coordinator, not written by the owner.
+All four are reported by the coordinator, not written by the owner.
 
 **The coordinator's:** the correction on issue #98 (comment 7918712668). The row of the second case with descriptors 0 and 2 closed is not a departure from C13; the record states that count.
 
@@ -77,14 +81,16 @@ All three are reported by the coordinator, not written by the owner.
    - W2's 2 stands, by its "in place of any other", and is within C12's bound;
    - the table's row 2 is read as ADR-0010 read row 3.
    These are readings of the text. C2 against C12 is not decided by the text; the owner decided it, and its sentence is now in V1's text.
-3. **Where the sentence on `--help` lives.** It goes on line 413, after C12's sentence, and not in C2's line of section 6.1:
+3. **Where the sentence on `--help` lives.** It goes on line 413, after the general sentence, and not in C2's line of section 6.1:
    - section 6.3 already says which status gives way to which (W2);
-   - the acceptance then changes nothing outside the header and section 6.3.
-   It names the open-file limit only, as the question did. Choice (a) at `4de717a` said "for want of them", which would also have reached memory, time, threads and processes.
+   - the acceptance then changes nothing outside the header and section 6.3;
+   - after the general sentence, and not between it and C12's, the general sentence's "Any other" plainly refers back to C12 (G3).
+   It names open files, and not memory, time, threads or processes. Choice (a) at `4de717a` said "for want of them", which would also have reached those.
 4. **The owner's answers are read no wider than their words.** They are not taken as covering:
    - row 12 in `absent`;
    - C2 against C12 when memory, time, threads or processes run out, although the option says "one rule for all limits";
-   - today's command's aborts at limits 3 to 5.
+   - C13 at a full system-wide file table: the answer on `ENFILE` spoke of C12, and C13's clause still names `RLIMIT_NOFILE` only, so C13 still compares the two runs there, as today. Not measured.
+   Today's command's aborts at limits 3 to 5 in `dev`, which the guardian agent finds within "every unfinished command", are listed for the owner to be told at acceptance.
 
 ## Exact test commands and observed results
 Every run went through `orchestration/capped` of the worktree.
@@ -110,11 +116,14 @@ Every run went through `orchestration/capped` of the worktree.
 - **#111's specification** is `d5b4a69:docs/specification/language-v0.1.md`, fetched read-only through `gh api`, blob `f94400eb…`.
 - **Each of the four cases** (two wordings, on two copies of the specification) marks eight lines. C13's line, section 6.2 and the table rows are unchanged.
 - `grep` finds no "either run" left in the record's texts or the script.
+- **G3, test first.** The check that the general sentence follows C12's directly was added while the script still put the sentence on `--help` between them, and the run ended with "apply: FAIL: the general sentence does not follow C12's directly (G3)", exit 1. With the order changed, exit 0, and the output is byte for byte the stored `VTX-034-apply-texts.txt`, which shows only the first 72 characters of each marked line and so does not show the order.
+- The specification at `b828fbe` is the one at `f6abea0`: #105 changed no line of it.
 
 **#98's second case.** `capped sh docs/handoffs/evidence/VTX-034-second-case.sh <scratch> $E/vertex-base $E/vertex-head`, where `$E` is `vertex-evidence/VTX-026/try-094/bin`. Before the run, `sha256sum` gave `52b4471a…` and `badb106f…`, matching `try-094/RESULTS.md`. Exit 0 (`VTX-034-second-case.txt`), with strace 6.19 on Linux 7.0.0-48.
 - **Expectation, written in the script's header before the run:**
   - today's command 0 in every state;
   - #105's command: `uuu` 0, `uuc` 134, `cuc` 134, `cuu` 134.
+  - The script and its output arrived in one commit, `4de717a`, so that the expectation came first rests on this agent's report; the history does not show it (the reviewer agent's "Not verified" on `3c34905`).
 - **Observed:** exactly that, for `--help` and `check ok.vtx` alike.
 - **Every 134 is SIGABRT** after the second `openat` of `/dev/null`, which the injection refused. In `cuu` and `cuc`, the start's first open of `/dev/null` lands on 0 and is closed again.
 
@@ -123,7 +132,7 @@ Every run went through `orchestration/capped` of the worktree.
 - for `check ok.vtx`, `openat("ok.vtx") = -1 EMFILE`, then exit 2;
 - for `--help`, `fcntl(1, F_DUPFD_CLOEXEC, 3) = -1 EINVAL`, then exit 2.
 
-`tools/cli/src/report.rs` line 105 makes that duplicate (`try_clone_to_owned`).
+`tools/cli/src/report.rs` makes that duplicate (`try_clone_to_owned`), at line 106 on `main` at `b828fbe` and line 105 at `f6abea0`.
 
 **ADR-0014 at #111.** `gh api` read ADR-0014 at `d5b4a69`. Its lines naming VTX-034, and its rewritten line 343, are at 9, 210, 294, 328, 343, 452 and 460. On `main` they are at 9, 193, 272, 300, 314, 358 and 365.
 
@@ -141,8 +150,8 @@ Every run went through `orchestration/capped` of the worktree.
 ## Correctness/security review notes
 **Written before the code that produces them:**
 - the expected counts of `VTX-034-rows.py` (`EXPECT` to `EXPECT_ROW_B`), from the summary, issue #102 and ADR-0012;
-- the checks of `VTX-034-apply-texts.py`;
-- the expected statuses in `VTX-034-second-case.sh`'s header.
+- the checks of `VTX-034-apply-texts.py`, G3's among them, shown failing on the old order before the order was changed;
+- the expected statuses in `VTX-034-second-case.sh`'s header. This rests on this agent's report: the script and its output arrived in one commit.
 
 **Not written beforehand:**
 - row 11's counts, row B's release counts and the `--help` counts, which the script prints as "counted, not asserted";
@@ -156,14 +165,15 @@ Every run went through `orchestration/capped` of the worktree.
 **What the scripts touch.** `VTX-034-rows.py` and `VTX-034-apply-texts.py` run nothing and write nothing but their output. `VTX-034-second-case.sh` runs the two named binaries under `strace` in a scratch directory it is given.
 
 ## Known limitations and outstanding questions
-**For the coordinator, before acceptance:** nothing the record leaves open blocks it. The owner answered C2 against C12, and the loosening at the source and the output, on 2026-12-21. The coordinator corrected #98's count the same day.
+**For the coordinator, before acceptance:** nothing the record leaves open blocks it. The owner answered C2 against C12, the loosening at the source and the output, and `ENFILE`, on 2026-12-21. The coordinator corrected #98's count the same day. At acceptance the owner is told, with no decision needed, of today's aborts at limits 3 to 5 in `dev` meeting C12 and of W2's 2 surviving (the record's "Follow-up", item 4).
 
 **Open after V1:**
 - issue #94;
 - row 12 in `absent`;
-- `ENFILE`;
 - ADR-0011's question;
 - C2 against C12 when memory, time, threads or processes run out.
+
+**Not measured:** C13 at a full system-wide file table, where V1's clause does not reach and C13 still compares the two runs.
 
 **Not mine to decide:** the acceptance, and each of the above.
 
@@ -186,6 +196,18 @@ Every run went through `orchestration/capped` of the worktree.
 - The coordinator corrected #98 (comment 7918712668), and the record states that count.
 - `VTX-034-apply-texts.py` applies the new sentence and checks it. A copy of the record without the sentence ends it with "apply: FAIL: the record quotes this text 0 times", exit 1.
 
+**The guardian agent on `3c34905`** (comment 7920606167), routine as Proposed:
+1. `ENFILE`: put to the owner, who answered "Accept for ENFILE"; recorded in "The ruling", and gone from "What V1 does not decide".
+2. The sentence on `--help` and `ENFILE`: answered by the same answer; the record says so, and the words stay.
+3. Rows 3 and 6: "(C12, by V1's sentence on `--help`)".
+4. What the owner is told at acceptance: the record's "Follow-up", item 4.
+
+**The reviewer agent on `3c34905`** (comment 7920721845), approved with nonblocking suggestions:
+- G1 and G2: as the guardian agent's points 2 and 3.
+- G3: the sentence on `--help` follows the general sentence; the script checks the order.
+- G4: #105 merged as `b828fbe`; `report.rs` line 106, `start_limit.rs` and `xfsz/src/lib.rs` cited on `main`; `main` merged into the branch by a merge commit.
+- "Not verified": the record's "Validation" and this handoff say that the second case's script and output arrived in one commit.
+
 The record's "Review" gives each finding with what each revision does.
 
 ## Next ready tasks and blockers
@@ -201,6 +223,8 @@ The record's "Review" gives each finding with what each revision does.
 
 **C12 against C2** is the owner's answer of 2026-12-21, "C12 governs" (pull request #112, comment 7918713580), also the coordinator's report. Its option's words name the loosening at the source and the output.
 
+**`ENFILE`** is the owner's answer of 2026-12-21, "Accept for ENFILE" (pull request #112, comment 7920721141), also the coordinator's report.
+
 **Not put to the owner:**
-- row 12 in `absent`;
-- today's command's aborts at limits 3 to 5 in `dev`.
+- row 12 in `absent`, which stays the owner's before release, not before acceptance, as the guardian agent says;
+- today's command's aborts at limits 3 to 5 in `dev`, and W2's 2 surviving: the owner is told at acceptance, with no decision needed.

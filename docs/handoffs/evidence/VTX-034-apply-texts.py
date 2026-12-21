@@ -14,6 +14,9 @@ wording and each copy it checks that:
     unchanged;
   - section 6.2 and every line that begins with "| `" are unchanged;
   - every changed line is in the header (lines 4 and 5) or in section 6.3;
+  - for wording A, C12's line holds C12's new sentence, then the general
+    sentence, unchanged, so that its "Any other" still refers back to C12,
+    then the sentence on --help and -h (the reviewer agent's G3 on 3c34905);
 and prints the lines marked "-" or "+". Any failure ends it with status 1
 and a line "apply: FAIL: ...".
 """
@@ -116,9 +119,11 @@ def apply(spec, wording, header):
     if lines[at] != C12_OLD + " " + GENERAL:
         fail("C12's line is not C12's sentence and the general sentence")
     if wording == "A":
-        lines[at], last = C12_A + " " + C2_A + " " + GENERAL, [C12_A, C2_A]
+        lines[at], last = C12_A + " " + GENERAL + " " + C2_A, [C12_A, C2_A]
     else:
         lines[at], last = C12_OLD + " " + GENERAL_B, [GENERAL_B]
+    if wording == "A" and not lines[at].startswith(C12_A + " " + GENERAL + " "):
+        fail("the general sentence does not follow C12's directly (G3)")
     news = [n for _, n in HEADERS[header]] + [C13_FIRST, C13_SECOND[wording]] + last
     return "\n".join(lines), news
 
