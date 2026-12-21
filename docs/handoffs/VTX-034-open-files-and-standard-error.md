@@ -2,10 +2,10 @@
 
 Task ID: VTX-034
 Primary: Claude (implementer agent)
-Reviewer: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. At `3c34905`, a Claude specification guardian agent found the merge as Proposed routine and put `ENFILE` to the owner (comment 7920606167), and a Claude reviewer agent approved with nonblocking suggestions, G1 to G4 (comment 7920721845). At `e5a716b`, a Claude specification guardian agent found the merge as Proposed and the acceptance routine (comment 7921022073), and a Claude reviewer agent approved with nonblocking suggestions, H1 and H2 (comment 7921212999). Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on a later head.
+Reviewer: at `2bf657f`, on pull request #112, a fresh Claude reviewer agent requested changes, F1 to F5, and a Claude specification guardian agent found the merge as Proposed routine and the acceptance in need of the owner's decision. At `3c34905`, a Claude specification guardian agent found the merge as Proposed routine and put `ENFILE` to the owner (comment 7920606167), and a Claude reviewer agent approved with nonblocking suggestions, G1 to G4 (comment 7920721845). At `e5a716b`, a Claude specification guardian agent found the merge as Proposed and the acceptance routine (comment 7921022073), and a Claude reviewer agent approved with nonblocking suggestions, H1 and H2 (comment 7921212999). At `b72d6b9`, a Claude reviewer agent approved with nonblocking suggestions, J1 and J2 (comment 7921971957), and a Claude specification guardian agent found the merge as Proposed and the acceptance routine (comment 7922020555). Those are same-vendor agent reviews, not independent ones. No reviewer or guardian has reported on a later head.
 Branch: `docs/VTX-034-adr-0016`
 Base SHA: `f6abea0` (`main`, after pull requests #108 and #110); `main` at `b828fbe` (after #105) is merged into the branch at `59ed7eb`.
-Head SHA: the commit that answers the reports on `e5a716b` and records the owner's answer that widens C13's clause. Before it on the branch are `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff), `2bf657f` (the coordinator's board commit), `4de717a` (the answer to the reports on `2bf657f`), `80027be` (the owner's answer on C2 and the correction on #98), `3c34905` (the coordinator's board commit), `cc587b2` (the answer to the reports on `3c34905` and the owner's answer on `ENFILE`), `59ed7eb` (the merge of `main`) and `e5a716b` (the coordinator's board commit).
+Head SHA: the commit that answers the reports on `b72d6b9` and stores the `ENFILE` probe. Before it on the branch are `7f32da8` (the answer to the reports on `e5a716b` and the owner's answer that widens C13's clause), `b72d6b9` (the coordinator's board commit), and before them `6b9d0b6` (the record and its evidence), `eaf0094` (this handoff), `2bf657f` (the coordinator's board commit), `4de717a` (the answer to the reports on `2bf657f`), `80027be` (the owner's answer on C2 and the correction on #98), `3c34905` (the coordinator's board commit), `cc587b2` (the answer to the reports on `3c34905` and the owner's answer on `ENFILE`), `59ed7eb` (the merge of `main`) and `e5a716b` (the coordinator's board commit).
 Status: first step, for review. ADR-0016 is Proposed, with one answer, V1, in the wording the owner chose on 2026-12-21 (wording A): C12 names how many files the compiler has open; `--help` and `-h` that cannot write the usage for want of them are under C12, by the owner's answer on C2 of the same day; a full system-wide file table (`ENFILE`) is under C12 too, by the owner's answer on it; and C13 gains a clause for running out of open files, at the process's limit or at the system's table, by the owner's answer on H1. Nothing is accepted, and the specification is not edited.
 
 ## Scope and acceptance criteria
@@ -21,7 +21,10 @@ The coordinator's brief for this step (`vertex-evidence/coordinator/brief-VTX-03
 | 6. What the ruling does not decide | "What V1 does not decide" |
 | 6a. Issue #98, row by row, the second case among them | "Issue #98's departures, row by row" |
 | The precedence of C12 over C2, the table's row 2 and W2 | "Does C12 outrank the other sentences that give status 2?" |
-| The reports on `2bf657f`, `3c34905` and `e5a716b` | "Review" |
+| The reports on `2bf657f`, `3c34905`, `e5a716b` and `b72d6b9` | "Review" |
+| The `ENFILE` probe, stored and run again (J1) | "Validation"; `docs/handoffs/evidence/VTX-034-enfile.sh` and `.txt` |
+| The `ENFILE` form of #69's abort | "Requirements", item 4 |
+| What VTX-011 carries before release | "The limitation for a user of v0.1" |
 | The owner's answers on `ENFILE` and on C13 at a full system table | "The ruling"; "The texts"; "Why the texts are placed as they are"; "How V1 reads every row" |
 | What "today's command" means since #105 merged | "The rows" |
 | What the owner is told at acceptance, with no decision needed | "Follow-up", item 4 |
@@ -52,13 +55,17 @@ Paths changed: the record, this handoff, and `docs/handoffs/evidence/VTX-034-*`.
   - #110 comment 7857197181;
   - #112 comments 7918301731 (the reviewer agent), 7918302637 (the guardian agent) and 7918321847 (the owner's answer, the coordinator's report);
   - #112 comments 7918713580 and 7920721141 (the owner's answers on C2 and on `ENFILE`, the coordinator's reports), 7920606167 (the guardian agent on `3c34905`) and 7920721845 (the reviewer agent on `3c34905`);
-  - #112 comments 7921022073 (the guardian agent on `e5a716b`), 7921212999 (the reviewer agent on `e5a716b`) and 7921642668 (the owner's answer on C13 at a full system table, the coordinator's report).
+  - #112 comments 7921022073 (the guardian agent on `e5a716b`), 7921212999 (the reviewer agent on `e5a716b`) and 7921642668 (the owner's answer on C13 at a full system table, the coordinator's report);
+  - #112 comments 7921971957 (the reviewer agent on `b72d6b9`, with the `ENFILE` probe's text) and 7922020555 (the guardian agent on `b72d6b9`).
+- **ADR-0012**, lines 495 and 951 (`ENFILE` argued, not run).
 
 ## Implementation and files changed
 - `docs/decisions/0016-open-files-and-standard-error.md`: the record.
 - `docs/handoffs/evidence/VTX-034-rows.py` and `VTX-034-rows.txt`: the recount of the stored rows. This revision makes a missing row of today's command end with "rows: FAIL", not a `KeyError`. The output is unchanged.
 - `docs/handoffs/evidence/VTX-034-apply-texts.py` and `VTX-034-apply-texts.txt`: V1's texts and wording B's, applied in memory to the specification at `f6abea0` and at `d5b4a69`. This revision's texts are F1's "in one of the two runs, or in both" and F4's "how many files it has open". The sentence on `--help` follows the general sentence (G3). This revision applies V1's widened clause, keeps wording B's clause as it stood, and takes V1's line 413 from the record's full quote of it, failing unless it is C12's sentence, the general sentence and the sentence on `--help`, in that order (H2).
+  The latest revision's second sentence says "running out of open files in either of those ways" (the guardian agent on `b72d6b9`).
 - `docs/handoffs/evidence/VTX-034-second-case.sh` and `VTX-034-second-case.txt`, new: #98's second case in four states, for the pair of the row with descriptors 0 and 2 closed.
+- `docs/handoffs/evidence/VTX-034-enfile.sh` and `VTX-034-enfile.txt`, new: the reviewer agent's `ENFILE` probe as its comment 7921971957 gives it, with `ok.vtx` written first, the injection beside it, and the expected statuses in the header; run on #105's command (J1).
 - This handoff.
 
 No code, test, specification, board or other record is changed by this task's commits; the board's entry is the coordinator's commits', and the merge of `main` brings #105's files as they are on `main`.
@@ -125,8 +132,17 @@ Every run went through `orchestration/capped` of the worktree.
   - `order-between.md`, the revised record with the reviewer's two prose edits and its full line 413 reordered to put the sentence on `--help` second: "apply: FAIL: line 413 as the record gives it does not put the general sentence directly after C12's, and the sentence on --help after both (G3)", exit 1;
   - `clause-changed.md`, one character of V1's widened first sentence changed: "apply: FAIL: the record quotes this text 0 times", exit 1;
   - `prose-only.md`, the reviewer's two prose edits alone, the quoted line untouched: "apply: all as expected", exit 0. The script does not read prose, and the record says so.
-- **The stored output** changes only in V1's first new line, two lines in all (`VTX-034-apply-texts.txt`); it shows the first 72 characters of each marked line.
+- **The stored output** changed at `7f32da8` only in V1's first new line, two lines in all (`VTX-034-apply-texts.txt`); it shows the first 72 characters of each marked line.
+- **"In either of those ways", test first.** The script's expected second sentence was changed before the record's; on the record as it then stood it ended with "apply: FAIL: the record quotes this text 0 times: Where the compiler is run twice the same way, except that standard err…", exit 1. With the record changed, exit 0, and the output is byte for byte the stored one, whose 72 characters do not reach the changed words.
 - The specification at `b828fbe` is the one at `f6abea0`: #105 changed no line of it.
+
+**The `ENFILE` probe (J1).** `capped sh docs/handoffs/evidence/VTX-034-enfile.sh <empty scratch directory> $E/vertex-head`, where `$E` is `vertex-evidence/VTX-026/try-094/bin`. Before the run, `sha256sum` gave `badb106f458c09e3…`, matching `try-094/RESULTS.md`. Exit 0 (`VTX-034-enfile.txt`), with strace 6.19 on Linux 7.0.0-48.
+- **Expectation, written in the script's header before the run:** part 1, `uuu` 0 and `uuc` 0; `uuu` opens no `/dev/null`; `uuc` opens it on 2 twice, the second still open at `openat("ok.vtx")`. Part 2, `ENFILE` injected at that open: 2 in both states, and in `uuu` the line "vertex: cannot read the source: Too many open files in system (os error 23)".
+- **Observed:** every status and the trace as expected. The standard-error line differs: "vertex: ok.vtx: cannot read the source: Too many open files in system (os error 23)", with the file's name. The header keeps the line as written.
+- **Against the reviewer agent's stored output** (`opens.txt`, read from its scratch directory): part 1 is line for line the same once the process IDs and the padding before "=" are removed (`diff`, no output).
+- **What it does not show:** a full table. It shows which open files each run holds when it opens the source, and the status at an `ENFILE` refusal there; the pair at a full table is argued from that.
+- The script and its output arrive in one commit, so that the expectation came first rests on this agent's report.
+- `strace` writes "Requested path "ok.vtx" resolved into …" before each run of part 2; it is in the stored output, with the scratch directory's path.
 
 **#98's second case.** `capped sh docs/handoffs/evidence/VTX-034-second-case.sh <scratch> $E/vertex-base $E/vertex-head`, where `$E` is `vertex-evidence/VTX-026/try-094/bin`. Before the run, `sha256sum` gave `52b4471a…` and `badb106f…`, matching `try-094/RESULTS.md`. Exit 0 (`VTX-034-second-case.txt`), with strace 6.19 on Linux 7.0.0-48.
 - **Expectation, written in the script's header before the run:**
@@ -160,7 +176,8 @@ Every run went through `orchestration/capped` of the worktree.
 **Written before the code that produces them:**
 - the expected counts of `VTX-034-rows.py` (`EXPECT` to `EXPECT_ROW_B`), from the summary, issue #102 and ADR-0012;
 - the checks of `VTX-034-apply-texts.py`, G3's among them, shown failing on the old order before the order was changed; and this revision's widened texts and its reading of line 413 from the record, shown failing on the record before the record was revised;
-- the expected statuses in `VTX-034-second-case.sh`'s header. This rests on this agent's report: the script and its output arrived in one commit.
+- the expected statuses in `VTX-034-second-case.sh`'s header. This rests on this agent's report: the script and its output arrived in one commit;
+- the expected statuses and trace in `VTX-034-enfile.sh`'s header, on the same terms. One expected line, the message on standard error, was wrong in its wording, and is kept as written.
 
 **Not written beforehand:**
 - row 11's counts, row B's release counts and the `--help` counts, which the script prints as "counted, not asserted";
@@ -171,10 +188,12 @@ Every run went through `orchestration/capped` of the worktree.
 - A wrong count was shown on the first run.
 - The reviewer agent injected five faults into the scripts, and each ended with exit 1 (comment 7918301731).
 
-**What the scripts touch.** `VTX-034-rows.py` and `VTX-034-apply-texts.py` run nothing and write nothing but their output. `VTX-034-second-case.sh` runs the two named binaries under `strace` in a scratch directory it is given.
+**What the scripts touch.** `VTX-034-rows.py` and `VTX-034-apply-texts.py` run nothing and write nothing but their output. `VTX-034-second-case.sh` and `VTX-034-enfile.sh` run the named binaries under `strace` in a scratch directory they are given, and write `ok.vtx` there.
 
 ## Known limitations and outstanding questions
-**For the coordinator, before acceptance:** nothing the record leaves open blocks it. The owner answered C2 against C12, the loosening at the source and the output, `ENFILE`, and C13 at a full system table (H1, "Widen the clause"), on 2026-12-21. The coordinator corrected #98's count the same day. At acceptance the owner is told, with no decision needed, of today's aborts at limits 3 to 5 in `dev` meeting C12 and of W2's 2 surviving (the record's "Follow-up", item 4). The guardian agent's proposed item on C13 at a full table is superseded by the answer on H1.
+**For the coordinator, before acceptance:** nothing the record leaves open blocks it. The owner answered C2 against C12, the loosening at the source and the output, `ENFILE`, and C13 at a full system table (H1, "Widen the clause"), on 2026-12-21. The coordinator corrected #98's count the same day. At acceptance the owner is told, with no decision needed, the guardian agent's four points on `b72d6b9` (the record's "Follow-up", item 4): today's aborts at limits 3 to 5 in `dev` meeting C12; W2's 2 surviving; the `ENFILE` form of #69's abort now conforming, which bears on W3; and the widening resting on traces and an injection, now stored as `VTX-034-enfile.sh`. The guardian agent's earlier proposed item on C13 at a full table is superseded by the answer on H1.
+
+**Before release, the owner's, carried by VTX-011:** whether row 12 in `absent`, and the `ENFILE` race on `main`'s command, still count under W3 (the record's "The limitation for a user of v0.1").
 
 **Open after V1:**
 - issue #94;
@@ -182,7 +201,9 @@ Every run went through `orchestration/capped` of the worktree.
 - ADR-0011's question;
 - C2 against C12 when memory, time, threads or processes run out.
 
-**Not measured:** a full system-wide file table. The pair the owner's answer on H1 makes conform (`uuu` 0, `uuc` 2) is argued from the reviewer agent's traces and an injected `ENFILE` (`/tmp/claude-1000/s/865087455363/scratchpad/review-112/probe/enfile/`). I read those files and did not rerun them.
+**Not measured:** a full system-wide file table. The pair the owner's answer on H1 makes conform (`uuu` 0, `uuc` 2) is argued from the reviewer agent's traces and an injected `ENFILE`, stored as `docs/handoffs/evidence/VTX-034-enfile.sh` and run again on #105's command (`VTX-034-enfile.txt`). The `ENFILE` race on `main`'s command, and `ENFILE` at the start, are argued and not run (ADR-0012 lines 495 and 951).
+
+**Still in a session's scratch space:** the copies behind H2's checks (`ctx-034/h2/`) and F2's traces, which this handoff cites by their scratch paths. Neither is evidence an answer of the owner rests on.
 
 **Not mine to decide:** the acceptance, and each of the above.
 
@@ -224,6 +245,16 @@ Every run went through `orchestration/capped` of the worktree.
 **The reviewer agent on `e5a716b`** (comment 7921212999), approved with nonblocking suggestions:
 - H1: put to the owner, who answered "Widen the clause" (comment 7921642668). V1's two new sentences now cover both ways of running out of open files; the record's lines on the clause, the limitation statement, "Amendments" and "Follow-up" item 4 match.
 - H2: the script takes line 413 from the record, and the reviewer agent's copy ends it with exit 1. Prose is not read, and the record says so.
+
+**The reviewer agent on `b72d6b9`** (comment 7921971957), approved with nonblocking suggestions:
+- J1: the `ENFILE` probe and its injection are stored as `VTX-034-enfile.sh`, run again through `capped` on `badb106f…`, with the output `VTX-034-enfile.txt`; the record and this handoff cite that path.
+- J2: the description, fixed by the coordinator.
+
+**The guardian agent on `b72d6b9`** (comment 7922020555), routine as Proposed and for acceptance:
+- the clause's second sentence says "running out of open files in either of those ways";
+- the second case is decided by cause, not error code;
+- the `ENFILE` form of #69's abort is said outright under requirement 4;
+- its four points to tell the owner are in "Follow-up" item 4, and its two before release in the list VTX-011 carries.
 
 The record's "Review" gives each finding with what each revision does.
 

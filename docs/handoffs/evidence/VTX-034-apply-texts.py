@@ -72,8 +72,9 @@ RUN_TWICE = (
 )
 IN_ONE_OR_BOTH = "keeps it from finishing its work in one of the two runs, or in both, "
 C13_SECOND = {
-    "A": RUN_TWICE + "running out of open files " + IN_ONE_OR_BOTH + "what it does in each run "
-         "is what sections 6.1 to 6.3 allow, C12 among them, and the two need not agree (V1).",
+    "A": RUN_TWICE + "running out of open files in either of those ways " + IN_ONE_OR_BOTH
+         + "what it does in each run is what sections 6.1 to 6.3 allow, C12 among them, and "
+         "the two need not agree (V1).",
     "B": RUN_TWICE + "that limit " + IN_ONE_OR_BOTH + "the status of each run is the one "
          "sections 6.1 to 6.3 give it, and the two need not agree; but the run in which "
          "standard error cannot be written is not ended by a signal where the other exits "
