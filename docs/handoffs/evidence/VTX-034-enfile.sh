@@ -12,9 +12,13 @@
 # Part 1 is the reviewer agent's probe as comment 7921971957 gives it, with
 # ok.vtx written first: the opens, duplicates and closes of `check ok.vtx`
 # with descriptor 2 usable (uuu) and closed (uuc), with no injection and no
-# limit. Lines of close and fcntl that return 0, and F_GETFD and F_SETFD,
-# are left out. Column 1 of each traced line is a process ID, which differs
-# from run to run.
+# limit. Lines of F_GETFD and F_SETFD are left out. Lines of close and fcntl
+# that return 0 are printed: the filter meant for them, ^(close|fcntl), does
+# not match under -f, where each line starts with a process ID. They are kept
+# on purpose, since they show the start's /dev/null closed and the runtime's
+# kept (the reviewer agent's K2 on 8190b3e; the filter is its probe's, as
+# given). Column 1 of each traced line is a process ID, which differs from run
+# to run.
 # Part 2 is the injection the same comment gives beside it: ENFILE returned
 # to the open of ok.vtx, in both states.
 #
