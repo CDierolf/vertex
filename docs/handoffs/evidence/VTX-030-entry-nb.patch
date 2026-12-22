@@ -1,0 +1,50 @@
+VTX-030, variant nb of the entry (the review of pull request #114, F1), against the
+prototype: apply VTX-030-entry.patch to b828fbe's tools/cli/xfsz/src/lib.rs, then this.
+--- a/tools/cli/xfsz/src/lib.rs
++++ b/tools/cli/xfsz/src/lib.rs
+@@ -337,8 +337,8 @@
+             }
+         }
+     }
+-    // The entry of a statically linked command (VTX-030's prototype, not
+-    // proposed text). The kernel starts the process here, before the C
++    // The entry of a statically linked command (VTX-030's prototype, variant
++    // nb, not proposed text). The kernel starts the process here, before the C
+     // library's start: in secure-execution mode that start fills a closed
+     // descriptor 0, 1 or 2 itself, and stops the process at `hlt` when it
+     // cannot (issue #78). Here, where `AT_SECURE` is set, each of the three
+@@ -397,20 +397,29 @@
+         ".Lvx_fill:",
+         "    bt r14d, ebx",
+         "    jnc .Lvx_next",
+-        // openat(AT_FDCWD, "/dev/null", O_WRONLY|O_NOFOLLOW) for 0,
+-        // O_RDONLY|O_NOFOLLOW for 1 and 2: the C library's flags.
++        // openat(AT_FDCWD, "/dev/null", O_WRONLY|O_NONBLOCK|O_NOFOLLOW) for
++        // 0, O_RDONLY|O_NONBLOCK|O_NOFOLLOW for 1 and 2: the C library's modes,
++        // and O_NONBLOCK so that a FIFO does not make the open wait (VTX-030's
++        // variant nb); fcntl(N, F_SETFL, 0) clears it once the file is on N.
+         "    mov eax, 257",
+         "    mov rdi, -100",
+         "    lea rsi, [rip + .Lvx_null]",
+-        "    mov edx, 0x20000",
++        "    mov edx, 0x20800",
+         "    test ebx, ebx",
+         "    jnz .Lvx_flags",
+-        "    mov edx, 0x20001",
++        "    mov edx, 0x20801",
+         ".Lvx_flags:",
+         "    xor r10d, r10d",
+         "    syscall",
+         "    cmp rax, rbx",
+-        "    je .Lvx_next",
++        "    jne .Lvx_other",
++        "    mov eax, 72",
++        "    mov edi, ebx",
++        "    mov esi, 4",
++        "    xor edx, edx",
++        "    syscall",
++        "    jmp .Lvx_next",
++        ".Lvx_other:",
+         "    test rax, rax",
+         "    js .Lvx_place",
+         "    mov rdi, rax",

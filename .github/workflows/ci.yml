@@ -52,6 +52,20 @@ jobs:
         run: cargo fmt --all --check
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Allow an unprivileged user namespace
+        # A test of the command makes one, with `unshare -r -m`, to run it
+        # where /dev/null cannot be opened (ADR-0012 W4, "Regression tests";
+        # tools/cli/tests/start_namespace.rs, from VTX-026's implementing
+        # step). Ubuntu 24.04 refuses that to a program without an AppArmor
+        # profile: `unshare: write failed /proc/self/uid_map: Operation not
+        # permitted`, as the first run of that test here showed. The runner's
+        # user has sudo without a password, so turning the restriction off
+        # gives the code of a pull request nothing it could not already do.
+        # The last line fails this step, by name, if a namespace is still
+        # refused, before any test needs one.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare -r -m true
       - name: Test
         run: cargo test --workspace --locked
       - name: Test of the sources
