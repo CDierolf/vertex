@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """VTX-034: apply ADR-0016's texts, wording A (V1, the owner's choice) and
 wording B (an option not taken, kept so that its text stays checked), to
-copies of the specification, in memory, and check them. It writes no file.
+copies of the specification, in memory, and check them. It writes no file,
+unless --write is given: then, with one SPEC, and only after every check
+below has passed for both wordings, it writes wording A's result to OUT.
+That is how VTX-034's second step applied V1 to the specification.
 
 Usage: python3 -I VTX-034-apply-texts.py ADR SPEC [SPEC ...]
+       python3 -I VTX-034-apply-texts.py --write OUT ADR SPEC
 
 Each SPEC is a copy of docs/specification/language-v0.1.md: main's, and the
 one at the head of pull request #111, whose header names ADR-0014. For each
@@ -205,19 +209,38 @@ def check(spec_path, wording, quoted):
     print(f"wording {wording} on {spec_path.rsplit('/', 1)[-1]} ({header}'s header): "
           f"{len(marked)} lines marked; C13's line, 6.2 and the table rows unchanged")
     print("\n".join(marked))
-    return news
+    return new, news
+
+
+def arguments():
+    """The output path or None, the record, and the copies of the specification."""
+    args = sys.argv[1:]
+    if args[:1] == ["--write"]:
+        if len(args) != 4:
+            fail("usage: VTX-034-apply-texts.py --write OUT ADR SPEC")
+        return args[1], args[2], args[3:]
+    if len(args) < 2:
+        fail("usage: VTX-034-apply-texts.py [--write OUT] ADR SPEC [SPEC ...]")
+    return None, args[0], args[1:]
 
 
 def main():
-    if len(sys.argv) < 3:
-        fail("usage: VTX-034-apply-texts.py ADR SPEC [SPEC ...]")
-    with open(sys.argv[1], encoding="utf-8") as handle:
+    out, adr, specs = arguments()
+    with open(adr, encoding="utf-8") as handle:
         quoted = [line[2:] for line in handle.read().split("\n") if line.startswith("> ")]
-    for spec_path in sys.argv[2:]:
+    applied = None
+    for spec_path in specs:
         for wording in ("A", "B"):
-            for text in check(spec_path, wording, quoted):
+            new, news = check(spec_path, wording, quoted)
+            for text in news:
                 if quoted.count(text) != 1:
                     fail(f"the record quotes this text {quoted.count(text)} times: {text[:70]}")
+            if wording == "A":
+                applied = new
+    if out is not None:
+        with open(out, "w", encoding="utf-8", newline="") as handle:
+            handle.write(applied)
+        print(f"apply: wording A written to {out.rsplit('/', 1)[-1]}")
     print("apply: all as expected")
 
 
