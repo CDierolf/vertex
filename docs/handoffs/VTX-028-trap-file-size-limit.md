@@ -18,7 +18,7 @@ VTX-028 is done: the answer, Y1, is accepted in pull request #111 and implemente
 - **Second step**, Y1 accepted with section 5.2's text: pull request #111, merged as `54e2c4c` at head `37ce8ee`.
 - **Third step**, Y1 implemented: pull request #115, merged as `fad7ad5` at head `a65277f`. On it, after this file's last revision (`b28a7a5`): a Claude specification guardian agent found `0318077` routine (comment 7928351516); the reviewer agent of `1b9de0d` approved `0318077` with G1 and G2, both P4 (comment 7928478185), and `ac55170`, `main` at `5660778` merged in, with no findings (comment 7930560339); a fresh Claude reviewer agent approved `a65277f`, `main` at `8c2579c` merged in, with R115-1, P4 (comment 7953157953); and vertex-chatgpt-bot (ChatGPT, cross-vendor) approved `0318077` (review 6450308869) and `a65277f` (review 6462278271). CI on `a65277f` passed (run 51071202087, on its merge into `8c2579c`), and on `main` at `fad7ad5` (run 51087129677).
 - **What is left, and where it goes:**
-  - ADR-0005's pointer to Y1 (ADR-0014's Follow-up 5), with ADR-0011's passage on the trap and R115-1 (ADR-0016's citation of ADR-0014's `O_ASYNC` bullet at line 452, which #115 moves to 454): pull request #117, open when this section was written.
+  - ADR-0005's pointer to Y1 (ADR-0014's Follow-up 5), with ADR-0011's passage on the trap and R115-1 (ADR-0016's citation of ADR-0014's `O_ASYNC` bullet at line 452, which #115 moves to 454): done by pull request #117, merged as `b1644a4`.
   - G1, a test that makes two calls under one `should_panic`: declined for #115, and recorded for the next change to `trap_file_size.rs` (the coordinator's disposition in comment 7928478185). G2, the pull request's description, was fixed there.
   - The limitation for a user of v0.1 is ADR-0014's "If Y1 is accepted and implemented", which VTX-011 carries.
 - **The board**: VTX-028 is done, with its review record.
@@ -196,7 +196,7 @@ T74, N7 and N13 survived at `1b9de0d` in the mutation agent's rerun (its `second
 
 ### Known limitations and outstanding questions
 - The limitation for a user of v0.1 is ADR-0014's "If Y1 is accepted and implemented", which VTX-011 carries.
-- ADR-0005 T1 still names SIGPIPE alone; the pointer to ADR-0014 is Follow-up 5, outside this task's paths, the coordinator's to schedule.
+- ADR-0005 T1 still names SIGPIPE alone; the pointer to ADR-0014 is Follow-up 5, outside this task's paths, the coordinator's to schedule. Since pull request #117 (`b1644a4`) the pointer is there, after T1, whose text is not edited.
 - What a signal other than SIGPIPE and SIGXFSZ does to a trap is unchanged and stated as outside by section 5.2 (Y1's third text).
 - The specification decided every case these tests run; I found no gap.
 
@@ -208,7 +208,7 @@ T74, N7 and N13 survived at `1b9de0d` in the mutation agent's rerun (its `second
 
 ### Next ready tasks and blockers
 - **This step**: the same reviewer agent's confirmation of the change since `1b9de0d`, and a specification guardian agent's report on the head, since ADR-0014's record changes, as the coordinator disposed; then the merge. Once merged, ADR-0014's "Between acceptance and the implementing step" is in the past tense it now uses.
-- **A pointer at ADR-0005 T1** to ADR-0014 (ADR-0014, Follow-up 5), outside these paths.
+- **A pointer at ADR-0005 T1** to ADR-0014 (ADR-0014, Follow-up 5), outside these paths. Added since by pull request #117 (`b1644a4`).
 - VTX-011 waits for this task.
 
 ### Owner approval if applicable

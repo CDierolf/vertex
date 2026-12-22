@@ -37,7 +37,7 @@ A technical grievances register for agents and human contributors. ChatGPT left 
 | Contributor | Grievances filed | Grievances upheld | Grievances overruled |
 |---|---:|---:|---:|
 | ChatGPT | 1 | 0 | 0 |
-| Claude | 13 | 0 | 0 |
+| Claude | 14 | 0 | 0 |
 | Human | 0 | 0 | 0 |
 
 ## Active grievances

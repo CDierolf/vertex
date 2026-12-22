@@ -764,10 +764,10 @@ A Claude specification guardian agent's report on pull request #116, comment 792
 A Claude specification guardian agent's report on pull request #116, comment 7930607710: ROUTINE. It found the reading of C2's "0 or 2" recorded as its report on `1d29a65` asked, the specification's changed lines equal to this record's quoted lines byte for byte, `main`'s specification unchanged since `558f1e2`, and no owner decision needed: the fifth point of "Follow-up" item 4 is told with the four, not asked. Its three slips were in VTX-034's handoff, and were corrected there; this record did not change for them.
 
 ## ADR-0012's lines after pull request #113 (a note of 2026-12-22)
-Added when VTX-034 was set to done. It changes no sentence above, no quoted text and nothing V1 decides, and it decides nothing: it says where the lines of ADR-0012 that this record cites now stand.
+Added when VTX-034 was set to done, with one sentence above, at the end of line 505, that points here. The note changes no sentence that stood above, no quoted text and nothing V1 decides, and it decides nothing: it says where the lines of ADR-0012 that this record cites now stand.
 - **The revision of the numbers.** This record's line numbers for ADR-0012 are ADR-0012's at `f6abea0`, as "Everything the change touches" says. ADR-0012 is byte for byte the same at `8c2579c`, where V1 was accepted (blob `3132122`), so the numbers under "The rows" and "Requirements", which name no revision, are the same lines.
 - **What moved them.** Pull request #113 (VTX-026, merged as `03fdc66`) changed ADR-0012 twice: a first correction after #105's merge, on its branch before `main` at `8c2579c` was merged into it (`93377e9`), and a second after that merge, which brought the sentences V1 made stale in line with V1, as "Follow-up" item 5 asks. #113 is the pull request that the last column of "Accepted decisions" calls VTX-026's. So "ADR-0012's lines have not moved" under "Everything the change touches" was true of #111 and of V1's acceptance, and is not true of ADR-0012 since #113. ADR-0010's lines have not moved: no commit on `main` since `f6abea0` changes it.
-- **How the citations were counted.** Every number in this record that names a line of ADR-0012, once each time it is written: 66, on 26 lines of this record (26, 78, 81, 95 to 98, 348, 418, 440, 476, 557 to 565, 596, 615, 674, 685, 734 and 760), naming 35 lines of ADR-0012. Not counted: the lines of `tools/cli/xfsz/src/lib.rs` on lines 96 and 97, ADR-0010's on line 685, and the mentions of ADR-0012 that name no line. Each cited line was found in ADR-0012 on `main` at `358ce3c` by aligning its text at `f6abea0` with that text line by line; a rewritten line, by the closest line in the part that replaced it. The positions agree with those VTX-026's handoff gives ("The second correction, after ADR-0016's V1").
+- **How the citations were counted.** Every number in this record that names a line of ADR-0012, once each time it is written: 67, on 26 lines of this record (26, 78, 81, 95 to 98, 348, 418, 440, 476, 557 to 565, 596, 615, 674, 685, 734 and 760), naming 35 lines of ADR-0012. Not counted: the lines of `tools/cli/xfsz/src/lib.rs` on lines 96 and 97, ADR-0010's on line 685, and the mentions of ADR-0012 that name no line. Each cited line was found in ADR-0012 on `main` at `358ce3c` by aligning its text at `f6abea0` with that text line by line; a rewritten line, by the closest line in the part that replaced it. The positions agree with those VTX-026's handoff gives ("The second correction, after ADR-0016's V1").
 
 **Moved by #113, text unchanged:** 12 lines, cited 15 times. Each reads on `main` as it read at `f6abea0`.
 
@@ -786,7 +786,7 @@ Added when VTX-034 was set to done. It changes no sentence above, no quoted text
 | 1189 | 1198 | 565 |
 | 1227 | 1236 | 565 |
 
-**Rewritten by #113:** 23 lines, cited 51 times. What this record says of each describes the line as it read at `f6abea0`; the line now stands, rewritten, where the table gives. 22 were rewritten by the second correction, which brought ADR-0012 in line with V1, and 8 of those by the first as well. Line 495 was rewritten by the first correction only, after #105's merge, and not for V1. Whether a sentence of this record that cites a rewritten line is still true of it as it now reads is not examined here.
+**Rewritten by #113:** 23 lines, cited 52 times. What this record says of each describes the line as it read at `f6abea0`; the line now stands, rewritten, where the table gives. 22 were rewritten by the second correction, which brought ADR-0012 in line with V1, and 8 of those by the first as well. Line 495 was rewritten by the first correction only, after #105's merge, and not for V1. Whether a sentence of this record that cites a rewritten line is still true of it as it now reads is not examined here.
 
 | ADR-0012 at `f6abea0` | On `main` since #113 | Rewritten by | Cited here at |
 | --- | --- | --- | --- |
@@ -795,7 +795,7 @@ Added when VTX-034 was set to done. It changes no sentence above, no quoted text
 | 297 | 298 | the second | 440 and 557 |
 | 312 | 313 | the second | 563, 615 and 685 |
 | 319 | 320 | the second | 561 |
-| 320 | 321 | the second | 561 and 685 |
+| 320 | 321 | the second | 561 (twice) and 685 |
 | 361 | 362 | both corrections | 557 |
 | 459 | 460 | both corrections | 26 and 557 |
 | 495 | 496 | the first only | 95, 348, 596 and 734 |
