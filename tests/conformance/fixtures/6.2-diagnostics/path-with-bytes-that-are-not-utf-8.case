@@ -1,0 +1,10 @@
+section: 6.2
+why: FF never occurs in UTF-8, C0 AF is overlong, ED A0 80 is a surrogate, and C3 before `(` begins a sequence that is not completed: every such byte is written on its own. The file has no `main`: 1:1.
+make: file \xff\xc0\xaf\xed\xa0\x80\xc3(.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: \xff\xc0\xaf\xed\xa0\x80\xc3(.vtx
+compiler: 1
+error: 1:1 missing-main
+path: \x{ff}\x{c0}\x{af}\x{ed}\x{a0}\x{80}\x{c3}(.vtx
+compiler-stdout: empty
+after: unchanged

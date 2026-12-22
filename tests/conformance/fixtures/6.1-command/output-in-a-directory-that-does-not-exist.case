@@ -1,0 +1,10 @@
+section: 6.1, 6.3
+why: The output cannot be written: status 2, after the four phases.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+argument: build
+argument: ok.vtx
+argument: -o
+argument: missing/out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

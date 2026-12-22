@@ -1,0 +1,14 @@
+section: 6.1
+why: The source is the file the path leads to. The link and the file are as they were.
+make: file real.vtx fn main() -> i64 { return 7 }\n
+make: symlink ok.vtx real.vtx
+argument: build
+argument: ok.vtx
+argument: -o
+argument: out
+compiler: 0
+compiler-stdout: empty
+after: executable out
+program: 7
+program-stdout: empty
+program-stderr: empty

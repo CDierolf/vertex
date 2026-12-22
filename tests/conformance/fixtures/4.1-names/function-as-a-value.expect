@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: A function name may be used only as a callee.
+compiler: 1
+error: 3:12 not-a-value
+compiler-stdout: empty
+output: none

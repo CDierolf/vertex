@@ -1,0 +1,10 @@
+section: 2.1, 6.2
+why: 30 + 2 + 16777185 = 16777217 bytes: one more than a program may hold, though the text is a valid program otherwise (Z2). The position is 1:1 (Z3).
+length: 16777217
+generate: 1 x fn main() -> i64 { return 9 }\n
+generate: 1 x //
+generate: 16777185 x a
+compiler: 1
+error: 1:1 source-too-large
+compiler-stdout: empty
+output: none

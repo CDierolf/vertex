@@ -1,0 +1,6 @@
+section: 4.1
+why: A binding is in scope from the end of its own statement, and there is no enclosing one.
+compiler: 1
+error: 2:13 unknown-name
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 2.3, 3.1
+why: By longest match `<==` is `<=` and then `=`, which begins no operand.
+compiler: 1
+error: 2:12 syntax
+compiler-stdout: empty
+output: none

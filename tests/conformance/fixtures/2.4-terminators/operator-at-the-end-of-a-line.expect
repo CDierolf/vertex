@@ -1,0 +1,8 @@
+section: 2.4
+why: A line that ends in an operator, `=` or `return` goes on. a = 2 + 3*4 = 14, b = 14 - 1 = 13.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 13
+program-stdout: empty
+program-stderr: empty

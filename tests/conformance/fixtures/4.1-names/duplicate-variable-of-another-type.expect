@@ -1,0 +1,6 @@
+section: 4.1
+why: After a duplicate declaration the name still refers to the first, so `return x` is no second error.
+compiler: 1
+error: 3:9 duplicate-declaration
+compiler-stdout: empty
+output: none

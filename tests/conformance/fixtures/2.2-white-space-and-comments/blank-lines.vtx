@@ -1,0 +1,10 @@
+
+
+fn main() -> i64 {
+
+    let x = 12
+
+
+    return x
+
+}

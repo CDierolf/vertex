@@ -14,3 +14,5 @@ test "$status" -eq 120
 ```
 
 These are acceptance requirements, not results. No compiler has been supplied.
+
+The fixtures drafted from this list, their form and which item each one covers: `FIXTURES.md`.

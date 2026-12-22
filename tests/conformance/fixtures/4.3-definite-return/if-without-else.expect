@@ -1,0 +1,6 @@
+section: 4.3
+why: An `if` without `else` does not definitely return, whatever its condition: conditions are never evaluated at compile time (ADR-0004, row 5).
+compiler: 1
+error: 3:1 missing-return
+compiler-stdout: empty
+output: none

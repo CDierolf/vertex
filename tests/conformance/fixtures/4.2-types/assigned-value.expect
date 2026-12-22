@@ -1,0 +1,6 @@
+section: 4.2
+why: The value must have the type of the variable, which its `let` gave it.
+compiler: 1
+error: 3:9 type-mismatch
+compiler-stdout: empty
+output: none

@@ -1,0 +1,8 @@
+section: 4.1
+why: A variable may shadow a function in its block and its initialiser still sees the function; after the block the name is the function again. 5 + (5 + 20) + 5 = 35.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 35
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,8 @@
+section: 5.1, 3
+why: A call may stand as a statement, and its result, i64 or Bool, is discarded. main returns 9.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 9
+program-stdout: empty
+program-stderr: empty

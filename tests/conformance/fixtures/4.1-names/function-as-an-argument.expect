@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: As an argument a function name is used as a value.
+compiler: 1
+error: 3:14 not-a-value
+compiler-stdout: empty
+output: none

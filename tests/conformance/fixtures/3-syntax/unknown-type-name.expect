@@ -1,0 +1,6 @@
+section: 1, 6.2
+why: The only types are the reserved words `i64` and `Bool`. Another word where a type is required is a violation of the grammar, so `syntax` and not `unknown-name`.
+compiler: 1
+error: 2:12 syntax
+compiler-stdout: empty
+output: none

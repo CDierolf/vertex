@@ -1,0 +1,7 @@
+section: 6.2
+why: The specification's own example: a stray `@` on the last line is reported before a syntax error on the first.
+errors: 2
+compiler: 1
+error: 4:1 invalid-token
+compiler-stdout: empty
+output: none

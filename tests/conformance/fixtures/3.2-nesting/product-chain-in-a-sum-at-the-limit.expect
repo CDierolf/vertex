@@ -1,0 +1,11 @@
+section: 3.2
+why: After 126 `*` the first 1 has depth 127, and the `+` puts it at 128. 1 + 1 = 2.
+generate: 1 x fn main() -> i64 {\n    return 1
+generate: 126 x \x20* 1
+generate: 1 x \x20+ 1\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 2
+program-stdout: empty
+program-stderr: empty

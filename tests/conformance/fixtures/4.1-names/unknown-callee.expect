@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: A name that is not in scope as a callee is an unknown name, at the callee.
+compiler: 1
+error: 2:12 unknown-name
+compiler-stdout: empty
+output: none

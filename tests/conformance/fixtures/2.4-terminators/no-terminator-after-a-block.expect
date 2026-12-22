@@ -1,0 +1,8 @@
+section: 3
+why: `if` and `while` end with their block, so the next statement may follow on the same line. main returns 2.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 2
+program-stdout: empty
+program-stderr: empty

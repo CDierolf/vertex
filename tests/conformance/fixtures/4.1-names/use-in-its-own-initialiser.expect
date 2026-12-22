@@ -1,0 +1,6 @@
+section: 4.1
+why: The initialiser is before the end of the statement (S3), so `x` is not in scope there.
+compiler: 1
+error: 2:13 unknown-name
+compiler-stdout: empty
+output: none

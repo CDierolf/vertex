@@ -1,0 +1,6 @@
+section: 3.1
+why: An assignment is not an expression: the second `=` stands where a terminator, `}` or an operator is required.
+compiler: 1
+error: 4:11 syntax
+compiler-stdout: empty
+output: none

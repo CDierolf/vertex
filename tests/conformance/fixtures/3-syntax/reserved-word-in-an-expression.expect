@@ -1,0 +1,6 @@
+section: 3.1
+why: `let` stands where an expression is required.
+compiler: 1
+error: 2:12 syntax
+compiler-stdout: empty
+output: none

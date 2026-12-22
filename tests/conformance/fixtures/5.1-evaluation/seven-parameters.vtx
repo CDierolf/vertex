@@ -1,0 +1,13 @@
+fn seven(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64) -> i64 {
+    if a != 1 { return 1 }
+    if b != 2 { return 2 }
+    if c != 3 { return 3 }
+    if d != 4 { return 4 }
+    if e != 5 { return 5 }
+    if f != 6 { return 6 }
+    if g != 7 { return 7 }
+    return 107
+}
+fn main() -> i64 {
+    return seven(1, 2, 3, 4, 5, 6, 7)
+}

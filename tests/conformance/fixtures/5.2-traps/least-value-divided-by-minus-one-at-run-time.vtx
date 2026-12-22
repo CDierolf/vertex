@@ -1,0 +1,10 @@
+fn divide(a: i64, b: i64) -> i64 { return a / b }
+fn main() -> i64 {
+    let mut least = -1
+    let mut i = 0
+    while i < 63 {
+        least = least * 2
+        i = i + 1
+    }
+    return divide(least, i - 64)
+}

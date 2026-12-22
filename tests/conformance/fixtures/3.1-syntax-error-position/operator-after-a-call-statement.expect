@@ -1,0 +1,6 @@
+section: 3.1
+why: The specification's own example: after the closing `)` of a call statement the statement must end, so `f(1) + 2` is an error at `+`.
+compiler: 1
+error: 3:10 syntax
+compiler-stdout: empty
+output: none

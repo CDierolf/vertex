@@ -1,0 +1,12 @@
+section: 6.1, 6.3
+why: Until the four phases have passed `build` reports no error about the output path (O7): status 1.
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: build
+argument: bad.vtx
+argument: -o
+argument: missing/out
+compiler: 1
+error: 1:27 invalid-token
+path: bad.vtx
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,9 @@
+fn main() -> i64 {
+    if 20 - 6 - 4 != 10 { return 1 }
+    if 100 / 10 / 5 != 2 { return 2 }
+    if 100 / 10 * 5 != 50 { return 3 }
+    if 17 % 10 % 4 != 3 { return 4 }
+    if 2 * 7 % 4 != 2 { return 5 }
+    if 7 - 2 + 1 != 6 { return 6 }
+    return 100
+}

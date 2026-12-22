@@ -1,0 +1,8 @@
+section: 6.3
+why: A directory cannot be read as a source: status 2.
+make: directory d.vtx
+argument: check
+argument: d.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

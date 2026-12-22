@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: A symbolic link that leads to a device is not replaced (C9).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: symlink out /dev/null
+argument: build
+argument: ok.vtx
+argument: -o
+argument: out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

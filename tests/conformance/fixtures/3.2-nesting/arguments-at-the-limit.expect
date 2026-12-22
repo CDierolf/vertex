@@ -1,0 +1,13 @@
+section: 3.2
+why: Each argument is one level deeper than its call: in 127 calls the 0 has depth 128. f adds 1 each time: 127.
+generate: 1 x fn f(a: i64) -> i64 { return a + 1 }\nfn main() -> i64 {\n    return\x20
+generate: 127 x f(
+generate: 1 x 0
+generate: 127 x )
+generate: 1 x \n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 127
+program-stdout: empty
+program-stderr: empty

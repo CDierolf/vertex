@@ -1,0 +1,8 @@
+section: 5.2
+why: `i64 minimum % -1` is 0 and does not trap. 0 + 5 = 5.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 5
+program-stdout: empty
+program-stderr: empty

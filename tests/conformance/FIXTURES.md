@@ -1,0 +1,111 @@
+# The conformance fixtures
+
+Each fixture is one small program or one command line, with its whole expected result beside it.
+The expected results come from `docs/specification/language-v0.1.md` and `docs/specification/grammar.ebnf` alone, worked out by hand; `why` in each file says how.
+Where the specification leaves something open, a fixture asserts nothing about it, and says so under `open` where a reader could expect it to.
+
+These fixtures were drafted ahead of VTX-011, which waits for VTX-035. A run of them is conformance evidence only under VTX-011, on the official executable.
+
+The directories under `fixtures/` are named after the section of the specification that they test.
+`6.2-first-error` stands apart: see "One error in each" below.
+
+## The two kinds of fixture
+**A program**: `NAME.expect`, with its source in `NAME.vtx` beside it. The runner checks, builds, rebuilds and runs it.
+
+**A command line**: `NAME.case`, which makes some files, runs `vertex` once with the arguments it lists, and compares the status, what was written and the whole directory afterwards.
+
+Both are lines of `key: value` in UTF-8, one value to a line, with nothing else in the file.
+In the values of `generate`, `make`, `argument`, `path` and `after`, `\xHH` stands for one byte (two hexadecimal digits), and `\n`, `\r` and `\t` for a line feed, a carriage return and a tab.
+Every other backslash stands for itself, so `\u{1b}` and `\x{e2}` are the text a diagnostic shows.
+
+### Keys of both kinds
+| Key | Meaning |
+| --- | --- |
+| `section` | the sections of the specification that the fixture tests, the main one first |
+| `why` | how the expected result follows from the specification |
+| `open` | what the specification leaves open here, and the fixture does not assert |
+| `needs` | what the runner needs to run it: `an ordinary user` (not root) or `/dev/full`. Without it the fixture is skipped, counted and named |
+| `compiler` | the exit status of `vertex` (section 6.3) |
+| `compiler-stdout` | `empty` (section 6.2: `check`, `build` and a usage error write nothing there); `usage`, for `--help` and `-h`; or `/dev/full`, which connects it to that device and compares nothing |
+| `error` | with status 1: `LINE:COLUMN KIND` of the first header line on standard error |
+| `program` | the exit status of the built program (section 5.3) |
+| `program-stdout`, `program-stderr` | `empty`, or `line TEXT`: exactly that text and one line feed |
+
+### Keys of a program (`.expect`)
+| Key | Meaning |
+| --- | --- |
+| `source` | the source is this file, from the root of the repository, and not `NAME.vtx` |
+| `generate` | the source is not a file but these pieces, in order: `COUNT x TEXT` is the text that many times |
+| `length` | the number of bytes of the source, which the runner compares first |
+| `bytes` | the source in hexadecimal, for a source with bytes that a reader or an editor may not show; the runner compares it first. `none` is an empty file |
+| `errors` | `2` for a source that holds two errors on purpose; every other rejected source holds one |
+| `output` | `executable`: `build` leaves an executable at the output path and changes nothing else; `none`: it leaves the directory as it was |
+
+### Keys of a command line (`.case`)
+| Key | Meaning |
+| --- | --- |
+| `make` | one entry of the directory the command runs in, in order: `file NAME TEXT`, `append NAME COUNT x TEXT` (adds that text that many times to a file), `directory NAME`, `symlink NAME TARGET`, `hardlink NAME EXISTING`, `fifo NAME`, `socket NAME`, `mode NAME OCTAL`. A space in a name is written `\x20` |
+| `argument` | one argument, in order; nothing after the colon is an empty argument |
+| `umask` | the umask of the command, octal; 022 otherwise |
+| `path` | with status 1: the path as the header writes it (section 6.2, "Escapes in a diagnostic") |
+| `after` | `unchanged`: every entry of the directory is the one it was, with its content; `executable NAME`: the same, but NAME is now a regular file that is an executable |
+
+## What holds for every fixture
+These are checked on each run, and no file repeats them.
+
+- `check` never writes a file, and neither command writes to standard output (sections 6.1 and 6.2).
+- With status 1, the first header line on standard error is `PATH:LINE:COLUMN: error[KIND]: ` and a message, with the path, position and kind that the fixture gives. The message, further lines and further diagnostics are not compared (section 6.2, O5).
+- With any other status there is no header line: status 0 says that the source passed the four phases, and a usage or I/O error is not a diagnostic (sections 6.1 to 6.3).
+- `check` and `build` write the same to standard error for the same rejected source (section 6.1, O7).
+- No line on standard error holds a character of the table of section 6.2 (rule 2 and C5). Only the line feeds that end the lines are there.
+- `build` with status 1 or 2 leaves the directory as it was, without a temporary file (section 6.1, O2). The removal of the temporary file is best effort in the specification; nothing in these directories makes it fail.
+- A built program writes nothing but the message of a trap (sections 5.1 and 5.2) and makes no file.
+
+Two checks come from `README.md` and the board and not from the language's specification:
+
+- the ELF file of each program built, whose form `docs/architecture/compiler.md` describes;
+- two builds of the same source with the same command line, byte for byte the same.
+
+## One error in each
+Section 6.2 says: "Each negative conformance fixture contains exactly one error". Every rejected source here does, except those in `6.2-first-error`, marked `errors: 2`.
+Section 6.2 also says that the first error in source order within the first phase that fails must be reported, and no source with one error can show whether a compiler does that.
+Whether these fixtures fit the first sentence is a question for the specification's guardian. They are in a directory of their own, so that they can be taken out whole.
+
+## The required list
+What `README.md` requires, and where it is.
+
+| Required | Fixtures |
+| --- | --- |
+| factorial -> 120 | `5.1-evaluation/factorial`, on `examples/factorial.vtx` |
+| precedence 2 + 3 * 4 -> 14 | `3-syntax/product-before-sum`, `parentheses-group`, `binary-operators-are-left-associative`, `precedence-of-the-binary-operators`, `unary-operators` |
+| signed arithmetic | `5.1-evaluation/signed-arithmetic`, `comparisons` |
+| loops with mutable locals | `5.1-evaluation/loop-with-mutable-locals`, `loop-that-runs-zero-times`, `return-out-of-a-loop`, `nested-loops`, `quotient-and-remainder-agree` |
+| branches | `5.1-evaluation/branches`, `3-syntax/else-if-chain`, `4.3-definite-return/both-branches`, `return-nested-in-every-branch` |
+| nested function calls | `5.1-evaluation/nested-calls`, `calls-inside-long-argument-lists`, `recursion-in-an-argument` |
+| recursive calls | `5.1-evaluation/recursion-in-two-places`, `recursion-between-two-functions`, `locals-survive-a-recursive-call` |
+| more than six parameters | `5.1-evaluation/seven-parameters`, `twelve-parameters-of-both-types`, `calls-inside-long-argument-lists`, `eighth-argument-before-the-ninth` |
+| Bool short-circuit avoiding a trap | `5.1-evaluation/short-circuit-avoids-a-trap`, `truth-tables`, and `and-`, `or-evaluates-the-right-operand` |
+| signed division and remainder | `5.1-evaluation/division-truncates-toward-zero`, `division-of-the-extremes`, `5.2-traps` |
+| i64 overflow wrapping | `5.1-evaluation/arithmetic-wraps` |
+| negative return, low byte | `5.3-exit/minus-one`, `minus-three-hundred`, `least-value` |
+| local shadowing | `4.1-names/shadowing-in-nested-blocks` and the others of that directory |
+| invalid token | `2.1-source-text`, `2.2-white-space-and-comments`, `2.3-tokens` |
+| missing brace | `3-syntax/missing-closing-brace`, `missing-opening-brace`, and the `end-` fixtures of `3.1-syntax-error-position` |
+| unknown name | `4.1-names/unknown-name`, `unknown-callee`, `unknown-assignment-target` |
+| duplicate declaration | `4.1-names/duplicate-variable`, `duplicate-parameter`, `duplicate-function`, `variable-with-the-name-of-a-parameter` |
+| immutable assignment | `4.2-types/assignment-to-a-plain-variable`, `assignment-to-a-parameter`, `assignment-to-a-function` |
+| mismatched types | `4.2-types` |
+| wrong arity | `4.2-types/too-few-arguments`, `too-many-arguments`, `arguments-for-no-parameters` |
+| absent main | `4.4-entry-point/no-main`, `main-in-another-case`, `empty-file`, `comments-only` |
+| wrong main signature | `4.4-entry-point/main-with-a-parameter`, `main-that-returns-a-bool` |
+| missing reachable return | `4.3-definite-return` |
+| diagnostic span, nonzero exit, no new output | every rejected source |
+| ELF checks | every program built |
+| deterministic builds | every program built |
+
+## What is not here
+- **Status 3** (section 6.3): no source that the specification allows makes a compiler fail, so no fixture can ask for it.
+- **Stack exhaustion** (section 5.4): the specification says that no conformance test depends on it.
+- **A call without arguments at depth 128** (section 3.2): the text can be read both ways. See the handoff of VTX-011.
+- **Closed standard streams, limits on files and on open files, and a start in secure-execution mode**: these are tested under VTX-026, VTX-028 and VTX-035. None of the fixtures assumes an answer to what is open there.
+- **Encoder unit fixtures against known instruction bytes** (`README.md`): these need the compiler's library and not its command. They are unit tests of the code generator.

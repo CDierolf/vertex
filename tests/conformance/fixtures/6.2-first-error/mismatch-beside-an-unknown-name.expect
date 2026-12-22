@@ -1,0 +1,7 @@
+section: 4.2, 6.2
+why: The specification's own example: `true + missing` has two errors, and the mismatch is the first.
+errors: 2
+compiler: 1
+error: 2:12 type-mismatch
+compiler-stdout: empty
+output: none

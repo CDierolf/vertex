@@ -1,0 +1,7 @@
+section: 2.2, 6.2
+why: Line numbers count LF and CR LF only. Line 1 is `// CR CR` and CR LF, line 2 holds a U+2028 and ends in CR LF, so `fn` is on line 3 and the `@` on line 4, after 13 bytes.
+bytes: 2f 2f 20 0d 0d 0d 0a 2f 2f 20 e2 80 a8 20 78 0d 0a 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 0a 20 20 20 20 72 65 74 75 72 6e 20 31 20 40 0a 7d 0a
+compiler: 1
+error: 4:14 invalid-token
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 3, 3.1
+why: There are no empty statements (D3): the second `;` stands where a statement or `}` is required.
+compiler: 1
+error: 2:15 syntax
+compiler-stdout: empty
+output: none

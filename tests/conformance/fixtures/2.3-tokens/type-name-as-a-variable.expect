@@ -1,0 +1,6 @@
+section: 2.3, 3.1
+why: `i64` is a reserved word.
+compiler: 1
+error: 2:9 syntax
+compiler-stdout: empty
+output: none

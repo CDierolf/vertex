@@ -1,0 +1,13 @@
+section: 6.1, 6.3
+why: The temporary file cannot be made in the destination directory (O1): status 2.
+needs: an ordinary user
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: directory d
+make: mode d 0555
+argument: build
+argument: ok.vtx
+argument: -o
+argument: d/out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,9 @@
+section: 5.1, 5.3
+why: The first target of the README and of the board: 5! = 120.
+source: examples/factorial.vtx
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 120
+program-stdout: empty
+program-stderr: empty

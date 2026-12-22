@@ -1,0 +1,15 @@
+fn main() -> i64 {
+    let max = 9223372036854775807
+    let min = -9223372036854775807 - 1
+    if min / 1 != min { return 1 }
+    if min / 2 != -4611686018427387904 { return 2 }
+    if min % 10 != -8 { return 3 }
+    if max % 10 != 7 { return 4 }
+    if min / min != 1 { return 5 }
+    if min / max != -1 { return 6 }
+    if min % max != -1 { return 7 }
+    if max / min != 0 { return 8 }
+    if max % min != max { return 9 }
+    if max / -1 != min + 1 { return 10 }
+    return 100
+}

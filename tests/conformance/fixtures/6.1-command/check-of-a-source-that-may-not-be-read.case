@@ -1,0 +1,10 @@
+section: 6.3
+why: The operating system refuses to open the source: status 2.
+needs: an ordinary user
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: mode ok.vtx 0000
+argument: check
+argument: ok.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

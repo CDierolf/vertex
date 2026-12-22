@@ -1,0 +1,7 @@
+section: 6.2, 2.1
+why: C0 AF is an overlong encoding of `/`; the position is its first byte (C14).
+bytes: 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 20 72 65 74 75 72 6e 20 30 20 7d 0a 2f 2f 20 c0 af 0a
+compiler: 1
+error: 2:4 invalid-token
+compiler-stdout: empty
+output: none

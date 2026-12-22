@@ -1,0 +1,15 @@
+section: 6.1
+why: A symbolic link that leads to a regular file is replaced: the link itself, not the file it names (C9).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file target an older output\n
+make: symlink out target
+argument: build
+argument: ok.vtx
+argument: -o
+argument: out
+compiler: 0
+compiler-stdout: empty
+after: executable out
+program: 7
+program-stdout: empty
+program-stderr: empty

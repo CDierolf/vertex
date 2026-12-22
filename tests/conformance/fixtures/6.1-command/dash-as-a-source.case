@@ -1,0 +1,9 @@
+section: 6.1, 6.3
+why: `-` does not stand for standard input (C3), and is not a path although a file has that name.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file - fn main() -> i64 { return 7 }\n
+argument: check
+argument: -
+compiler: 2
+compiler-stdout: empty
+after: unchanged

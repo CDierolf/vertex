@@ -1,0 +1,4 @@
+fn sub(a: i64, b: i64) -> i64 { return a - b }
+fn main() -> i64 {
+    return sub(sub(9, 4), sub(sub(5, 2), sub(8, 3)))
+}

@@ -1,0 +1,6 @@
+section: 3.1
+why: An identifier that begins a statement must be followed by `=` or `(`; otherwise the error is at the identifier.
+compiler: 1
+error: 3:5 syntax
+compiler-stdout: empty
+output: none

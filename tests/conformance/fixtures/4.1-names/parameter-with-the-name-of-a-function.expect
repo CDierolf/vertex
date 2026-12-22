@@ -1,0 +1,8 @@
+section: 4.1
+why: Parameters are declared in the scope of the body, which is nested in the file scope, so they may shadow a function, their own included. 6 * 7 = 42.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 42
+program-stdout: empty
+program-stderr: empty

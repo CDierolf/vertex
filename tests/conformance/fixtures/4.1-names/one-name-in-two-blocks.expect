@@ -1,0 +1,8 @@
+section: 4.1
+why: Blocks side by side are separate scopes, and the types may differ. The first `if` adds 1, the `else` adds 20: 21.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 21
+program-stdout: empty
+program-stderr: empty

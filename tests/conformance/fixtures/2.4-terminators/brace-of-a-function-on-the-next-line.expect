@@ -1,0 +1,6 @@
+section: 2.4, 3.1
+why: `i64` is in the list of rule 1, so a terminator is inserted after it, where `{` is required.
+compiler: 1
+error: 1:17 syntax
+compiler-stdout: empty
+output: none

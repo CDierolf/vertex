@@ -1,0 +1,8 @@
+section: 2.3, 5.3
+why: 9223372036854775807 is in range. Its low 8 bits are all set: 255.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 255
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,8 @@
+section: 4.1
+why: The assignment before the inner `let` reaches the outer x (2), those after it the inner one (30, 31). 2 + 31 = 33.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 33
+program-stdout: empty
+program-stderr: empty

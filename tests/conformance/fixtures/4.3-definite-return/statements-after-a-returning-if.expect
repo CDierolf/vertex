@@ -1,0 +1,8 @@
+section: 4.3
+why: A block definitely returns if any statement directly inside it does, here the `if` in the middle. main returns 3.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 3
+program-stdout: empty
+program-stderr: empty

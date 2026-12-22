@@ -1,0 +1,9 @@
+section: 6.1, 6.3
+why: The specification's own example: status 2 whatever `bad.vtx` contains, since a usage error reads no source (C4). So there is no diagnostic either.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: build
+argument: bad.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

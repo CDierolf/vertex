@@ -1,0 +1,8 @@
+section: 5.2, 5.3
+why: A program whose `main` returns 70 exits with the status of a trap and writes nothing.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 70
+program-stdout: empty
+program-stderr: empty

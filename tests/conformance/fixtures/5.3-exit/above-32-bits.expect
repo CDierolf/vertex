@@ -1,0 +1,8 @@
+section: 5.3
+why: 4294967297 is 2^32 + 1, whose low 8 bits are 1.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 1
+program-stdout: empty
+program-stderr: empty

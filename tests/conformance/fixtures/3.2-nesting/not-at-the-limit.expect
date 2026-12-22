@@ -1,0 +1,11 @@
+section: 3.2
+why: The condition has depth 1, the depth of the block that holds the `if`, so after 127 `!` the `true` has depth 128. An odd number of them gives false: main returns 2.
+generate: 1 x fn main() -> i64 {\n    if\x20
+generate: 127 x !
+generate: 1 x true { return 1 }\n    return 2\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 2
+program-stdout: empty
+program-stderr: empty

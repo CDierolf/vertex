@@ -1,0 +1,6 @@
+section: 4.1
+why: The variable `f` shadows the function, so the callee names a variable.
+compiler: 1
+error: 4:12 not-a-function
+compiler-stdout: empty
+output: none

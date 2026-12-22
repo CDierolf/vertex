@@ -1,0 +1,7 @@
+section: 6.2, 2.1
+why: In the bytes C3 28 the position is that of C3, the first byte after the longest prefix that is valid UTF-8 (C14). Being in a comment does not help: the source must be UTF-8 (L1). `// a` is 4 bytes.
+bytes: 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 20 72 65 74 75 72 6e 20 30 20 7d 0a 2f 2f 20 61 c3 28 0a
+compiler: 1
+error: 2:5 invalid-token
+compiler-stdout: empty
+output: none

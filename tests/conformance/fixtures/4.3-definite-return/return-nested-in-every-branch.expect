@@ -1,0 +1,8 @@
+section: 4.3
+why: An `if` in a branch counts by the same rule. sign(-4) = 1, sign(0) = 2, sign(4) = 3: 1 + 2*4 + 3*16 = 57.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 57
+program-stdout: empty
+program-stderr: empty

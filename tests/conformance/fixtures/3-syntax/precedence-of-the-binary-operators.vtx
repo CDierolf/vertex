@@ -1,0 +1,11 @@
+fn main() -> i64 {
+    if !(true || false && false) { return 1 }
+    if false == false && false { return 2 }
+    if !(1 < 2 == true) { return 3 }
+    if !(true == 1 < 2) { return 4 }
+    if !(1 + 2 < 4) { return 5 }
+    if !(1 == 2 == false) { return 6 }
+    if !(1 < 2 != 3 < 2) { return 7 }
+    if !(3 - 1 >= 1 + 1) { return 8 }
+    return 100
+}

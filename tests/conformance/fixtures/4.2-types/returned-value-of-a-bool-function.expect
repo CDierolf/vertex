@@ -1,0 +1,6 @@
+section: 4.2
+why: The function returns Bool, so its `return` needs one.
+compiler: 1
+error: 1:25 type-mismatch
+compiler-stdout: empty
+output: none

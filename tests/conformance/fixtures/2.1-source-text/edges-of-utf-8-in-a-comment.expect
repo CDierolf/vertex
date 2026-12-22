@@ -1,0 +1,9 @@
+section: 2.1, 2.2
+why: C2 80, ED 9F BF, EE 80 80, EF BF BF and F4 8F BF BF are U+0080, U+D7FF, U+E000, U+FFFF and U+10FFFF, all valid UTF-8, and EF BB BF is only an error outside a comment. main returns 8.
+bytes: 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 20 72 65 74 75 72 6e 20 38 20 7d 0a 2f 2f 20 c2 80 20 ed 9f bf 20 ee 80 80 20 ef bf bf 20 f4 8f bf bf 20 ef bb bf 0a
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 8
+program-stdout: empty
+program-stderr: empty

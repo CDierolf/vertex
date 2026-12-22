@@ -1,0 +1,11 @@
+section: 3.2
+why: With 127 operators the first 1 has depth 128. The sum of 128 ones is 128.
+generate: 1 x fn main() -> i64 {\n    return 1
+generate: 127 x \x20+ 1
+generate: 1 x \n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 128
+program-stdout: empty
+program-stderr: empty

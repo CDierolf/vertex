@@ -1,0 +1,13 @@
+section: 6.1, 6.3
+why: Until the four phases have passed `build` creates no file, and the output path names what it named before (O2, O7). `fn main() -> i64 { return ` is 26 bytes.
+make: file bad.vtx fn main() -> i64 { return @ }\n
+make: file out an older output\n
+argument: build
+argument: bad.vtx
+argument: -o
+argument: out
+compiler: 1
+error: 1:27 invalid-token
+path: bad.vtx
+compiler-stdout: empty
+after: unchanged

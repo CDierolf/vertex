@@ -1,0 +1,9 @@
+fn inner(n: i64) -> i64 { return 10 % n }
+fn outer(n: i64) -> i64 {
+    let r = inner(n) + 1
+    return r
+}
+fn main() -> i64 {
+    let r = outer(0)
+    return 3
+}

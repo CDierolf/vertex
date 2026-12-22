@@ -1,0 +1,6 @@
+section: 4.4, 6.2
+why: README "wrong main signature". The body fits the declared type, so this is the one error.
+compiler: 1
+error: 1:4 main-signature
+compiler-stdout: empty
+output: none

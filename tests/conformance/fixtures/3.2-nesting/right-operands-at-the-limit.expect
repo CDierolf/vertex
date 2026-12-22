@@ -1,0 +1,13 @@
+section: 3.2
+why: Each `1 + (` opens two levels, one at the `+` and one at the `(`: after 63 of them the depth is 127, and the last `1 + 1` has operands at 128. 63 + 2 = 65.
+generate: 1 x fn main() -> i64 {\n    return\x20
+generate: 63 x 1 + (
+generate: 1 x 1 + 1
+generate: 63 x )
+generate: 1 x \n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 65
+program-stdout: empty
+program-stderr: empty

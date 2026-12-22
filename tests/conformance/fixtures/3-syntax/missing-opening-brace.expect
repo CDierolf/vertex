@@ -1,0 +1,6 @@
+section: 3.1
+why: README "missing brace". `return` stands where `{` is required. `fn main() -> i64 ` is 17 bytes.
+compiler: 1
+error: 1:18 syntax
+compiler-stdout: empty
+output: none

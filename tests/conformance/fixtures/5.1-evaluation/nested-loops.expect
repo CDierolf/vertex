@@ -1,0 +1,8 @@
+section: 5.1
+why: There are 25 primes below 100.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 25
+program-stdout: empty
+program-stderr: empty

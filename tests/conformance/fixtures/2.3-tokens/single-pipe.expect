@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: A single `|` is an invalid token.
+compiler: 1
+error: 2:13 invalid-token
+compiler-stdout: empty
+output: none

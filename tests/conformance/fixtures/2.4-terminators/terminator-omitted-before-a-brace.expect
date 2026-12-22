@@ -1,0 +1,8 @@
+section: 3, 2.4
+why: The terminator of each kind of statement may be omitted before `}` (D2). f is called, x becomes 5, y is unused; main returns 5.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 5
+program-stdout: empty
+program-stderr: empty

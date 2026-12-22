@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: `-o` appears only where section 6.1 shows it, in `build` (C1).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: check
+argument: ok.vtx
+argument: -o
+argument: out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

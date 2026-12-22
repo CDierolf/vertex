@@ -1,0 +1,6 @@
+section: 4.1
+why: A parameter is declared in the scope of the body block, so a `let` directly in the body is a duplicate (ADR-0004, row 1).
+compiler: 1
+error: 2:9 duplicate-declaration
+compiler-stdout: empty
+output: none

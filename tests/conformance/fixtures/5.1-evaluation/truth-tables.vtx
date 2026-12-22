@@ -1,0 +1,14 @@
+fn both(a: Bool, b: Bool) -> Bool { return a && b }
+fn any(a: Bool, b: Bool) -> Bool { return a || b }
+fn main() -> i64 {
+    let mut n = 0
+    if both(false, false) { n = n + 1 }
+    if both(false, true) { n = n + 2 }
+    if both(true, false) { n = n + 4 }
+    if both(true, true) { n = n + 8 }
+    if any(false, false) { n = n + 16 }
+    if any(false, true) { n = n + 32 }
+    if any(true, false) { n = n + 64 }
+    if any(true, true) { n = n + 128 }
+    return n
+}

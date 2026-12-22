@@ -1,0 +1,6 @@
+section: 4.2
+why: The initialiser `-1` starts at its first token, the `-`.
+compiler: 1
+error: 2:19 type-mismatch
+compiler-stdout: empty
+output: none

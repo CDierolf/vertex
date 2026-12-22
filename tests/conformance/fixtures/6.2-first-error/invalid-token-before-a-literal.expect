@@ -1,0 +1,7 @@
+section: 6.2
+why: The other way round: the malformed number comes first.
+errors: 2
+compiler: 1
+error: 2:13 invalid-token
+compiler-stdout: empty
+output: none

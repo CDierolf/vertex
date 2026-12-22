@@ -1,0 +1,6 @@
+section: 4.2, 6.2
+why: f has no parameters. The call is a statement, which is checked as any call is.
+compiler: 1
+error: 3:5 wrong-arity
+compiler-stdout: empty
+output: none

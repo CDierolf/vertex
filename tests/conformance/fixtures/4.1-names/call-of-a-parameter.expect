@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: A parameter cannot be called.
+compiler: 1
+error: 1:30 not-a-function
+compiler-stdout: empty
+output: none

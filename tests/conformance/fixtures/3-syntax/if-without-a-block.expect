@@ -1,0 +1,6 @@
+section: 3.1
+why: `return` stands where `{` or an operator is required.
+compiler: 1
+error: 2:15 syntax
+compiler-stdout: empty
+output: none

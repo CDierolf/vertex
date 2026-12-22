@@ -1,0 +1,8 @@
+section: 5.2
+why: 2^63 is not an i64.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 70
+program-stdout: empty
+program-stderr: line vertex: trap: integer overflow in division

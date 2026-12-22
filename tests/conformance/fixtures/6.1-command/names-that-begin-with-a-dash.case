@@ -1,0 +1,13 @@
+section: 6.1
+why: A file whose name begins with `-` is named with a directory part, as in `./-x.vtx` (C3).
+make: file -x.vtx fn main() -> i64 { return 7 }\n
+argument: build
+argument: ./-x.vtx
+argument: -o
+argument: ./-out
+compiler: 0
+compiler-stdout: empty
+after: executable -out
+program: 7
+program-stdout: empty
+program-stderr: empty

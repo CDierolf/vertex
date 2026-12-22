@@ -1,0 +1,8 @@
+section: 5.2
+why: `x / 0` traps for every x, 0 included.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 70
+program-stdout: empty
+program-stderr: line vertex: trap: division by zero

@@ -1,0 +1,6 @@
+section: 4.2, 4.1
+why: The nearest binding is the inner x, a plain `let`, although the outer one is mutable.
+compiler: 1
+error: 5:9 immutable-assignment
+compiler-stdout: empty
+output: none

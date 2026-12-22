@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: The minus sign is not part of the literal, which is out of range (L7). `    return -` is 12 bytes, and the span is the literal alone.
+compiler: 1
+error: 2:13 integer-out-of-range
+compiler-stdout: empty
+output: none
