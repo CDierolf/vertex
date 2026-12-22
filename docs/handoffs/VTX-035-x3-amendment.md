@@ -6,7 +6,7 @@ Reviewer: none yet
 Branch: `docs/VTX-035-x3-amendment`
 Base SHA: `b1644a4` (`main`); `main` at `9559c12` (#118) is merged in at `58186a9`
 Head SHA: the branch's head, which the report to the coordinator names
-Status: ADR-0017's U1 is put forward for acceptance, with the texts that its acceptance applies. Nothing is implemented, and nothing is pushed.
+Status: ADR-0017's U1 is put forward for acceptance, in pull request #119, with the texts that its acceptance applies. Nothing is implemented. The coordinator pushes the branch; this agent pushed nothing.
 
 ## Scope and acceptance criteria
 The record that ADR-0015's condition 3 and question 4 ask for, before any code: an explicit, narrow exception in X3 for the entry's `global_asm!`, the entry's safety argument, and every sentence of ADR-0011 that the exception makes false. One pull request proposes and accepts it, separate from the implementation, and applies what the acceptance applies.
@@ -38,7 +38,7 @@ All proposed, in ADR-0017:
 - **The manifest of `vertex-xfsz` stays as it is.** The test pins it. Its description does not name the entry, and whether it should is the implementing step's to choose.
 
 ## Exact test commands and observed results
-`orchestration/checks.sh` on `279da3a`, the head of the fifth round: exit 0, every check passed. The sixth changes no code; the report to the coordinator gives its run. Its test runs together: 757 passed, 0 failed, 3 ignored; the test of the sources: 159 passed; doctests: 0 in each of 3 crates. `target` was removed after. The entry is not in that code, so these runs say nothing of it.
+`orchestration/checks.sh` on `db54b96`, the head of the sixth round: exit 0, every check passed. The seventh changes no code; the report to the coordinator gives its run. Its test runs together: 757 passed, 0 failed, 3 ignored; the test of the sources: 159 passed; doctests: 0 in each of 3 crates. `target` was removed after. The entry is not in that code, so these runs say nothing of it.
 
 The rest reads text:
 
@@ -60,6 +60,8 @@ The rest reads text:
 | Fourth and fifth rounds: a script that looks for the new quotations of ADR-0011, 0012 and 0015 in the lines cited, and compares those records with `9559c12` | 19 quotations, all found; ADR-0011 differs in line 734 only, ADR-0015 in its six lines only; the pinned diff is the same bytes as before |
 | Sixth round: `sha256sum -c SHA256SUMS` in `VTX-035/rerun-2026-12-22`, and the two builds' rows compared with the pipes' numbers set aside | all six OK; the 37 rows equal, 23 of which reach `_start` |
 | Sixth round: `objdump` of `_dl_aux_init` and `__libc_check_standard_fds` in `vertex-staticnb-release` | the C library stores the lower four bytes of `AT_SECURE`; an open that lands on another number ends in `hlt` |
+| Seventh round: `sha256sum -c SHA256SUMS` in `VTX-035/review-db54b96`, and a script of my own that counts its rows | all OK; the counts that ADR-0017 gives under [W] |
+| Seventh round: that agent's `model.py`, read, then run on its 3,456 rows of each build | 0 rows differ from the model |
 | `/usr/bin/python3 -I orchestration/check_board.py` | "Validated 36 tasks; dependency graph is acyclic." |
 
 The scripts were in the session's scratch folder and are not kept.
@@ -67,7 +69,7 @@ The scripts were in the session's scratch folder and are not kept.
 **Expected first.** Before the searches, but after reading ADR-0015 and most of ADR-0011, I wrote down: about 17 sentences of ADR-0011, each by its place; one row for ADR-0010's requirement 6; no governance file; two or three sentences of the harness; nine system calls in nb. Found then: 18, the one not expected being line 1092 (three more since, and five of ADR-0012: the fourth round, below); that row; none; four sentences in three files; nine.
 
 ## Skipped tests and why
-- I did not compile the pinned text, run the entry, or run the changed test of the sources: the brief rules out a build. The reviewer agent did, and the coordinator again (fifth and sixth rounds, below).
+- I did not compile the pinned text, run the entry, or run the changed test of the sources: the brief rules out a build. Two reviewer agents did, and the coordinator (fifth to seventh rounds, below).
 
 ## Correctness/security review notes
 Where a reviewer's doubt is best spent:
@@ -79,9 +81,11 @@ Where a reviewer's doubt is best spent:
 
 ## Known limitations and outstanding questions
 For the coordinator:
-1. **A filter that kills a call the entry adds** ends a start by SIGSYS where today's command can give a status. It is of issue #98's kind. It is measured for `fcntl(F_SETFL)` and the entry run alone, and argued for a start in secure-execution mode and for the two other calls. ADR-0015 records only filters that count.
-2. **Two wrong or refused answers together**: a refused `close` of a number below N lets the placeholder land on N, and the entry goes on with `/dev/null` on the lower number. Read in the pinned text, not run.
-3. **A measurement for the implementing step**: making `F_SETFL` fail in secure-execution mode may be possible after all, with a filter installed under `CAP_SYS_ADMIN` instead of `no_new_privs` (ADR-0017, "Validation", 6). Not tried.
+1. **A filter that kills a call the entry adds** ends a start by SIGSYS where today's command can give a status. It is of issue #98's kind. It is measured for all three calls in secure-execution mode, and the owner is told. ADR-0015 records only filters that count.
+2. **Two wrong or refused answers together**: a refused `close` of a number below N lets the placeholder land on N, and the entry goes on with `/dev/null` on the lower number. Seen in the entry run alone, not in a start in secure-execution mode.
+3. **A measurement for the implementing step**: `F_SETFL` can be made to fail in secure-execution mode, by a filter installed after the nested namespace is made (ADR-0017, "Validation", 6). The reviewer agent did it on its own builds; the step does it on the recipe's executable.
+4. **At the limits on open files**, the reviewer agent's report gives 72 equal rows for both builds of the pinned text. The evidence folder holds the debug build's only, and the record says so.
+5. **A question of the specification**, left open: what the compiler may do where the operating system answers falsely (ADR-0017, "Where the specification does not decide").
 
 ## Review findings and resolution
 The coordinator read the draft at `8e6ed4f` and asked for a second round, in which the safety argument rests on the ABI's text and the kernel's source where it had rested on memory or said "not established":
@@ -120,9 +124,23 @@ The coordinator accepted that round at `6381028` and asked for a third, which pu
 - **The table of the probes** agrees with the two logs, row by row. The logs also show the entry's own `global_asm` under today's rules in every probe, which the record now says.
 - None of these touches the pinned text or U1's terms.
 
+**Seventh round.** On `db54b96` the specification guardian agent found nothing blocking (comment 7960189643), and a fresh reviewer agent approved with four P4 suggestions (comment 7960418045). I checked each against the files, and all hold:
+- **R119-1**, and the guardian on the reviewers' line: ADR-0017's line 6 cites the two reports with their head, and says that the pull request does not merge before the reports on its final head are posted.
+- **R119-2**: this handoff's status line.
+- **R119-3**: where a closed descriptor is reported open and the higher closed number is 2, nothing is written. The step table says so, and that it is so whenever 2 is closed.
+- **R119-4**: the name of the test at line 69 of `unsafe_exception.rs` is among what the implementing step changes.
+- **The guardian's points**:
+  - The sentence that line 1152 of ADR-0011 gains names the addresses among the calls' arguments. The claim stands nowhere else for the entry, and not in the pinned text.
+  - ADR-0012's lines 464 and 939 are named as option A's to bring up to date, in the implementing step. ADR-0015's list lacks them.
+  - "Consequences and risks" and the owner's points agree that question 1 did not name two things.
+  - ADR-0011's lines 324, 325 and 331 are in the list of those that stay true, with 774.
+  - What the compiler may do where an answer is false is a new open question.
+- **What that agent ran** has a mark of its own, [W]: the pinned text as the whole command, in secure-execution mode, under filters too. I read its rows and counted them. The points of "Validation" are asked of the implementing step as before; point 6 says how the filter is installed.
+- **The owner's points** are rewritten for a reader who has not followed the work. There are eight, so the numbers in the rounds above are of the older list.
+
 ## Next ready tasks and blockers
 - This record's pull request: a specification guardian's report, a reviewer agent's approval, an exact-head cross-vendor review, and the owner told.
-- **What the implementing step takes from here**, after that merges: the pinned text, byte for byte; the changes to the test of the sources and its new probes, written first (ADR-0017, "How the test of the sources changes"); and the seven points of its "Validation". The harness's sentences on the entry say "once VTX-035's implementing step merges", so they need a last edit after it, as line 23 of `vertex-task/SKILL.md` did for VTX-026.
+- **What the implementing step takes from here**, after that merges: the pinned text, byte for byte; ADR-0012's lines 464 and 939, with what ADR-0015 lists; the changes to the test of the sources, the name of one test among them, and its new probes, written first (ADR-0017, "How the test of the sources changes"); and the seven points of its "Validation". The harness's sentences on the entry say "once VTX-035's implementing step merges", so they need a last edit after it, as line 23 of `vertex-task/SKILL.md` did for VTX-026.
 
 ## Owner approval if applicable
 None is asked for here. The owner is told at acceptance, and may overrule.
