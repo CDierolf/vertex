@@ -4,7 +4,7 @@ Task ID: VTX-035, its first step: the amendment of ADR-0011 X3, as ADR-0017
 Primary: Claude (implementer agent)
 Reviewer: none yet
 Branch: `docs/VTX-035-x3-amendment`
-Base SHA: `b1644a4` (`main`); `main` at `9559c12` (#118) is merged in at `58186a9`
+Base SHA: `b1644a4` (`main`); `main` at `9559c12` (#118) is merged in at `58186a9`, and at `d5f14ce` (#92) at `d83a235`
 Head SHA: the branch's head, which the report to the coordinator names
 Status: ADR-0017's U1 is put forward for acceptance, in pull request #119, with the texts that its acceptance applies. Nothing is implemented. The coordinator pushes the branch; this agent pushed nothing.
 
@@ -145,6 +145,10 @@ The coordinator accepted that round at `6381028` and asked for a third, which pu
 - **R119-9**: the `F_GETFD` row says which rows show today's crash as the filter's doing, and that what lands on N may be the placeholder alone. The open question says where nothing is written; that is so too where an open descriptor 2 is reported closed.
 - **Nonblocking**: point 3 says that every other rule stands, and point 6 tells the owner of the open question.
 - Found on the way: point 7 now says that 18 of the runs waited, on a FIFO at `/dev/null` that the command line itself read. nb's stored rows wait in the same 18.
+- **`main` at `d5f14ce` (#92) is merged in.** It changes no file whose lines ADR-0017 cites. `docs/architecture/targets.md` and `docs/rfcs/0004-target-independence.md` hold no sentence that U1 makes false, and are not edited. For whoever next edits `targets.md`:
+  - line 38 (S14) cites ADR-0011's line 738, which this pull request's pointer moves to 739. It names W4 as what amends X3, and not U1, which is true of what the row is about. Its "Until VTX-026's implementing step merges" is out of date on `main` already.
+  - line 39 (S15) lists what W4's start assumes of the host. Once the entry is in, its own assumptions (S1 to S9 of ADR-0017) are in no row.
+  - line 100 (K2) cites lines 4 to 22 of the exception's file, by the revision its method names, `5f8702b`.
 
 ## Next ready tasks and blockers
 - This record's pull request: a specification guardian's report, a reviewer agent's approval, an exact-head cross-vendor review, and the owner told.
