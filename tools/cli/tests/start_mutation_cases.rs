@@ -35,11 +35,13 @@
 //! namespace, so that a file of mode 222 does not open for reading, or
 //! `strace`, whose `-e inject` makes one system call of the command fail
 //! with an error the kernel did not give. Row G needs `epoll_create1`
-//! refused: W4 says no test the repository can hold reaches it, since a
-//! seccomp filter needs `unsafe` or a program in another language, and
-//! `strace` is such a program, which the system has and this repository
-//! does not hold. Each case that injects checks in `strace`'s log that the
-//! one call injected is the start's.
+//! refused, or a placeholder that lands on another number. At acceptance
+//! W4 said that no test the repository can hold reaches it, since a seccomp
+//! filter needs `unsafe` or a program in another language; `strace` is such
+//! a program, which the system has and this repository does not hold, and
+//! W4, as corrected since, names this file's tests as the ones that reach
+//! row G. Each case that injects checks in `strace`'s log that the one call
+//! injected is the start's.
 //!
 //! The statuses and lines are the command's choice among what W2 allows,
 //! its present wording included; a conformance test does not copy them.
