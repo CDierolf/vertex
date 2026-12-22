@@ -35,7 +35,7 @@ file() { echo "     Running tests/$1.rs (target/debug/deps/$1-0123456789abcdef)"
 unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123456789abcdef)"; }
 put() { echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
-refuses=0 build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
+refuses=0 clean_status=0 build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
 changes='' library=$top/libc.a
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
@@ -55,6 +55,10 @@ case "$name $1" in
 "cargo "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment" ;;
 esac
 case "$name $1" in
+"cargo clean")
+    echo "stand-in: cleans"
+    exit "$clean_status"
+    ;;
 "cargo build")
     echo "stand-in: builds"
     case " $* " in *" --release "*) profile=release ;; *) profile=debug ;; esac
@@ -97,6 +101,9 @@ const FLAGS: &str = "-C target-feature=+crt-static -C link-arg=-Wl,-e,vertex_ent
 /// The calls of a run, in order, one to a line.
 const BEFORE: &str = "check_before_cargo.sh \n";
 const CC: &str = "cc -print-file-name=libc.a\n";
+/// Cargo does not see that the C library has changed: without this it puts
+/// back the executable it linked with the old one.
+const CLEAN: &str = "cargo clean --locked --target x86_64-unknown-linux-gnu -p vertex-cli";
 const BUILD: &str =
     "cargo build --locked --target x86_64-unknown-linux-gnu -p vertex-cli --bin vertex";
 const TEST: &str = "cargo test -p vertex-cli --locked --no-fail-fast\n";
@@ -256,7 +263,7 @@ fn built(profile: &str, changed: &str) -> String {
 
 /// The calls of a release build up to Cargo's, and those after it.
 fn calls_to_build() -> String {
-    format!("{BEFORE}{CC}{BUILD} --release\n")
+    format!("{BEFORE}{CC}{CLEAN} --release\n{BUILD} --release\n")
 }
 const VERSIONS: &str = "cargo --version\nrustc --version\n";
 
@@ -300,7 +307,7 @@ fn a_build_is_printed_whole_or_refused() {
             "debug",
             "",
             built("debug", ""),
-            format!("{BEFORE}{CC}{BUILD}\n{VERSIONS}"),
+            format!("{BEFORE}{CC}{CLEAN}\n{BUILD}\n{VERSIONS}"),
         ),
         good(
             "files that are not committed",
@@ -329,6 +336,12 @@ fn a_build_is_printed_whole_or_refused() {
             "library=$top/unnamed.a",
             "release build: {top}/unnamed.a does not name its version\n",
             format!("{BEFORE}{CC}"),
+        ),
+        case(
+            "a Cargo that cannot clean, so that an older library could stay in the executable",
+            "clean_status=101",
+            "release build: cargo clean failed\n",
+            format!("{BEFORE}{CC}{CLEAN} --release\n"),
         ),
         case(
             "a Cargo that fails, with an executable there",

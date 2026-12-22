@@ -664,7 +664,11 @@ fn what_the_entry_puts_on_a_closed_descriptor_has_the_flags_of_the_record() {
             .collect();
         assert_eq!(read, flags, "{line}");
     }
-    say("the flags of 0, 1 and 2 were read", found.len(), rows.len());
+    say(
+        "the flags of 0, 1 and 2 are read of the given command alone",
+        found.len(),
+        rows.len(),
+    );
 }
 
 #[test]

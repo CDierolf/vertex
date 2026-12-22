@@ -180,6 +180,12 @@ build() {
     library=$(c_library) || exit 1
     # So that the file found there afterwards is one this run put there.
     rm -f "$built" || fail "$built cannot be removed"
+    # And one it linked now. Cargo does not see that libc.a has changed: it
+    # would put back what it linked with the old one, a C library without its
+    # fixes, under the new one's name. So it is told to forget the command.
+    set -- clean --locked --target "$target" -p vertex-cli
+    [ "$profile" = debug ] || set -- "$@" --release
+    with_flags "$static $entry" cargo "$@" >&2 || fail "cargo clean failed"
     set -- build --locked --target "$target" -p vertex-cli --bin vertex
     [ "$profile" = debug ] || set -- "$@" --release
     with_flags "$static $entry" cargo "$@" >&2 || fail "cargo build failed"
