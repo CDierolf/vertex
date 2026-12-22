@@ -1,13 +1,27 @@
 == table: status 2
+   poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = 1 ([{fd=2, revents=POLLNVAL}])
    openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENFILE (Too many open files in system) (INJECTED)
-   fcntl(2, F_GETFL)                = -1 EBADF (Bad file descriptor)
-   epoll_create1(EPOLL_CLOEXEC)     = -1 ENFILE (Too many open files in system) (INJECTED)
-   exit_group(2)                    = ?
+   fcntl(2, F_GETFL)               = -1 EBADF (Bad file descriptor)
+   epoll_create1(EPOLL_CLOEXEC)    = -1 ENFILE (Too many open files in system) (INJECTED)
+   exit_group(2)                   = ?
 Aborted
 == table+fcntl: status 134
+   poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = 1 ([{fd=2, revents=POLLNVAL}])
    openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENFILE (Too many open files in system) (INJECTED)
-   fcntl(2, F_GETFL)                = -1 EPERM (Operation not permitted) (INJECTED)
+   fcntl(2, F_GETFL)               = -1 EPERM (Operation not permitted) (INJECTED)
+   poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = 1 ([{fd=2, revents=POLLNVAL}])
    openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENFILE (Too many open files in system) (INJECTED)
-   tgkill(245317, 245317, SIGABRT)  = 0
-   --- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=245317, si_uid=1000} ---
+   tgkill(1083327, 1083327, SIGABRT) = 0
+   --- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=1083327, si_uid=1000} ---
+   +++ killed by SIGABRT +++
+Aborted
+== table+poll: status 134
+   poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument) (INJECTED)
+   poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument) (INJECTED)
+   fcntl(0, F_GETFD)               = 0
+   fcntl(1, F_GETFD)               = 0
+   fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+   openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENFILE (Too many open files in system) (INJECTED)
+   tgkill(1083336, 1083336, SIGABRT) = 0
+   --- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=1083336, si_uid=1000} ---
    +++ killed by SIGABRT +++
