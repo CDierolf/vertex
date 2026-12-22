@@ -1,0 +1,8 @@
+section: 5.1
+why: Five calls one after another, each with seven or eight arguments, leave the variables of main with their values, whatever a calling convention does with the arguments past the sixth. first = 1 + 2 * 7 = 15. second = 15 + 3 * 7 + 1 * 8 = 44. The third call's result is discarded. third = 1 * 2 + 44 * 7 - 15 * 8 = 190, and then 190 - 6 + 5 * 7 = 219. Each `if` names the variable that is wrong; none is, so main returns 100.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 100
+program-stdout: empty
+program-stderr: empty
