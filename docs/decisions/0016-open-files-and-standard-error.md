@@ -515,7 +515,7 @@ Pull request #111 (head `d5b4a69`, VTX-028's acceptance of ADR-0014):
 **#111 first, then V1's acceptance.**
 - The specification's lines cited here from line 289 move by 5: C2 294, section 6.3 396, the table's row 2 401, C13 404, W2 406 to 412, O6 414, Z4 416 and 417, C12 418.
 - V1's header texts are the second pair above.
-- ADR-0014's lines cited here are #111's: 193 becomes 210, 272 becomes 294, 300 becomes 328, 314 becomes 343, 358 becomes 452 and 365 becomes 460.
+- ADR-0014's lines cited here are #111's: 193 becomes 210, 272 becomes 294, 300 becomes 328, 314 becomes 343, 358 becomes 452 (454 on `main` since #115) and 365 becomes 460 (462 on `main` since #115).
 - Line 343 is rewritten. It says that "Section 6.3 is not touched, and Y1 narrows nothing that C13 promises", and that "C13 speaks of whether standard error can be written, not of signals sent to the compiler". Both stay true under V1, whose clause is about running out of open files and names no signal; wording B's would have named one.
 
 **V1's acceptance first, then #111.**
@@ -564,7 +564,7 @@ Records are not edited: a sentence that describes the text as it stood when it w
 | ADR-0012, lines 500, 942 and 1032, and W3 | row B, at a limit of one or two open files, among #69's and #79's cases, "Issues #69 and #79 stay open for them" | stale for `dev`, where row B meets C12, as the owner accepted for "the abort at limits 1-2"; true for `absent` | the same |
 | ADR-0012, lines 7, 63, 1053, 1189, 1227 | the record's history | true of their date | nothing |
 | ADR-0014, lines 193, 272, 300, 314 at `f6abea0`, where it was Proposed; 210, 294, 328, 343 on `main` since #111 accepted Y1 and merged | VTX-034 changes section 6.3; shares only the header with Y1; section 6.3 not touched by Y1 | true | nothing; #111 rewrote line 314 as 343 (above) |
-| ADR-0014, line 358 at `f6abea0` (452 on `main` since #111) | "VTX-034 does not change it", the `O_ASYNC` case | true under V1; it would be false under wording L | nothing |
+| ADR-0014, line 358 at `f6abea0` (452 on `main` since #111, 454 since #115) | "VTX-034 does not change it", the `O_ASYNC` case | true under V1; it would be false under wording L | nothing |
 
 ADR-0005, ADR-0006 and ADR-0009 do not cite C12 or C13.
 
