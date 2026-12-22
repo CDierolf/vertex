@@ -2,7 +2,7 @@
 
 Task ID: VTX-030
 Primary: Claude (implementer agent)
-Reviewer: Claude reviewer agents and Claude specification guardian agents on pull request #114, from `e977a05` to `d8b37b4` ("Review findings and resolution"; ADR-0015, "Reviewers"). Those are same-vendor agent reviews, not independent ones.
+Reviewer: Claude reviewer agents and Claude specification guardian agents on pull request #114, from `e977a05` to `d8b37b4` ("Review findings and resolution"; ADR-0015, "Reviewers"). At `b350b2b`, the head merged as `358ce3c`, the guardian agent of `d8b37b4` found it routine (comment 7954154957), and the reviewer agent of `24a00c9` and `d8b37b4` approved it with N10 and N11, nonblocking (comment 7954173858). Those are same-vendor agent reviews, not independent ones. ChatGPT (vertex-chatgpt-bot) approved `b350b2b` as Proposed only (review 6462293612), a cross-vendor review.
 Branch: `docs/VTX-030-adr-0015`
 Base SHA: `f6abea0` (`main`, after pull requests #107, #108 and #110); `main` at `b828fbe` (pull request #105, VTX-026) merged into the branch, then, after the review of pull request #114 (head `e977a05`), `main` at `54e2c4c` (pull request #111, VTX-028); then `main` at `8c2579c` (pull request #116, VTX-034, ADR-0016 accepted), merged as `24a00c9`.
 Head SHA: the commit that adds this handoff; the coordinator reads it from the branch.
@@ -171,4 +171,4 @@ Written before the edits of the record and this handoff, after the two runs: a s
 - At review: then the owner's questions (ADR-0015, "For the owner"). If A: the amendment of X3 by the first row, then the implementation; VTX-011's evidence follows the owner's choice. Since 2026-12-22 the choice is A, and both steps are VTX-035's (ADR-0015, "What follows").
 
 ## Owner approval if applicable
-Since 2026-12-22 (ADR-0015, "The answers" and "Decision authority"): the choice is decided, A, by the owner; where the flags live for v0.1 is decided, outside the repository, by a delegated decision (question 3); the C library's rule is not decided, and stays the owner's, with the release. At review: required, the choice among A, B and C, and, for A, the C library's rule and where the flags live; not given then, and the record asked for it.
+Since 2026-12-22 (ADR-0015, "The answers" and "Decision authority"): the choice is decided, A, by the owner; where the flags live for v0.1 is decided, outside the sources and Cargo's configuration, in a release recipe, by a delegated decision (question 3); the C library's rule, licence handling and signing are not decided, and stay the owner's, with the release. At review: required, the choice among A, B and C, and, for A, the C library's rule and where the flags live; not given then, and the record asked for it.
