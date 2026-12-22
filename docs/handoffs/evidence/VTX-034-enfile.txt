@@ -1,0 +1,56 @@
+== vertex-head uuu status 0
+   2594935 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+   2594935 close(3)                        = 0
+   2594935 openat(AT_FDCWD, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+   2594935 close(3)                        = 0
+   2594935 openat(AT_FDCWD, "e", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 3
+   2594935 fcntl(2, F_DUPFD, 10)           = 10
+   2594935 close(2)                        = 0
+   2594935 dup2(3, 2)                      = 2
+   2594935 close(3)                        = 0
+   2594935 close(10)                       = 0
+   2594935 openat(AT_FDCWD, "o", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 3
+   2594935 fcntl(1, F_DUPFD, 10)           = 10
+   2594935 close(1)                        = 0
+   2594935 dup2(3, 1)                      = 1
+   2594935 close(3)                        = 0
+   2594935 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+   2594935 close(3)                        = 0
+   2594935 openat(AT_FDCWD, "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 3
+   2594935 close(3)                        = 0
+   2594935 openat(AT_FDCWD, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+   2594935 close(3)                        = 0
+   2594935 openat(AT_FDCWD, "/proc/self/maps", O_RDONLY|O_CLOEXEC) = 3
+   2594935 close(3)                        = 0
+   2594944 openat(AT_FDCWD, "ok.vtx", O_RDONLY|O_CLOEXEC) = 3
+   2594944 close(3)                        = 0
+== vertex-head uuc status 0
+   2594976 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+   2594976 close(3)                        = 0
+   2594976 openat(AT_FDCWD, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+   2594976 close(3)                        = 0
+   2594976 fcntl(2, F_DUPFD, 10)           = 10
+   2594976 close(2)                        = 0
+   2594976 close(10)                       = 0
+   2594976 openat(AT_FDCWD, "o", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 2
+   2594976 fcntl(1, F_DUPFD, 10)           = 10
+   2594976 close(1)                        = 0
+   2594976 dup2(2, 1)                      = 1
+   2594976 close(2)                        = 0
+   2594976 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 2
+   2594976 close(2)                        = 0
+   2594976 openat(AT_FDCWD, "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 2
+   2594976 close(2)                        = 0
+   2594976 openat(AT_FDCWD, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 2
+   2594976 close(2)                        = 0
+   2594976 openat(AT_FDCWD, "/dev/null", O_RDWR) = 2
+   2594976 close(2)                        = 0
+   2594976 openat(AT_FDCWD, "/dev/null", O_RDWR) = 2
+   2594976 openat(AT_FDCWD, "/proc/self/maps", O_RDONLY|O_CLOEXEC) = 3
+   2594976 close(3)                        = 0
+   2594983 openat(AT_FDCWD, "ok.vtx", O_RDONLY|O_CLOEXEC) = 3
+   2594983 close(3)                        = 0
+strace: Requested path "ok.vtx" resolved into "/tmp/claude-1000/s/865087455363/scratchpad/enfile-034/ok.vtx"
+== vertex-head uuu ENFILE injected at ok.vtx: status 2; e: vertex: ok.vtx: cannot read the source: Too many open files in system (os error 23)
+strace: Requested path "ok.vtx" resolved into "/tmp/claude-1000/s/865087455363/scratchpad/enfile-034/ok.vtx"
+== vertex-head uuc ENFILE injected at ok.vtx: status 2; e: 
