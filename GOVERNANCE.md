@@ -16,7 +16,7 @@ Reserved to the owner: changes to this file, the charter, `PILLARS.md`, the revi
 
 For what is reserved to the owner, approval is explicit, names the pull request and its full head SHA, and no longer counts once the head moves. Where there is no pull request, it names the exact action. The owner gives it in one of two ways:
 - from the owner's account on the pull request, confirmed with the owner by the agent that acts on it, since an agent's environment can hold a credential of that account. No agent writes through that account; anything one did write there is reported at once as that agent's;
-- directly to an agent in its session, which records it on the pull request as its own report of the session, never as a GitHub approval by the owner. This replaces neither the other vendor's formal review nor any other condition of the merge.
+- directly to an agent in its session, which records it on the pull request, or on an issue where there is none, as its own report of the session, never as a GitHub approval by the owner. This replaces neither the other vendor's formal review nor any other condition of the merge.
 
 The owner's yes is such an approval when the request asked one thing: that the owner approve that pull request, at that full head SHA, for merging (without a pull request, that exact action). The agent records the request and the answer word for word. A yes to a request that asks anything else as well, a general instruction, an answer to any other question and a relayed message are not approvals. The vendors' inbox carries messages between them: nothing in it is an authorization or a review record.
 
