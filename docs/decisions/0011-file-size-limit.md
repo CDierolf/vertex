@@ -211,6 +211,8 @@ A program built by `vertex` that traps writes its message to descriptor 2 and ex
 
 That is section 5.2 and code generation, outside VTX-025's paths. The coordinator has added it to the board as VTX-028, and this record decides nothing about it. No text proposed here reaches section 5.2.
 
+Since this record was written, ADR-0014's Y1, accepted in pull request #111 (`54e2c4c`), amends section 5.2 and ADR-0005 T1: a trap blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, and its status is 70 under a limit on file size as well. The generated trap does so since pull request #115 (`fad7ad5`), VTX-028's third step. The paragraph and the list above describe the trap as it was until then.
+
 ## Requirements
 1. **O2 holds in every case.** The output path names what it named before or the complete executable. It already does, and every option must keep it.
 2. **No status 0 or 1 for an output or usage not completely written. For standard error, the status describes the source**, as C13 says today.
