@@ -1,0 +1,626 @@
+//! What `orchestration/release-build.sh` does around Cargo (ADR-0015,
+//! condition 2): what it starts, with which arguments and environment, when
+//! it refuses, and what it prints. The official command is what this script
+//! says it is, so a script that skips a step must not pass.
+//!
+//! Each case runs a copy of the script in a tree of its own. In place of
+//! `check_before_cargo.sh`, `cargo`, `rustc`, `cc`, `git` and `readelf` it
+//! finds stand-ins, so nothing is built, nothing is fetched and each of them
+//! can fail. What `--check` finds in a real file is for `release_check.rs`,
+//! and what the real recipe builds is for `orchestration/checks.sh`.
+//!
+//! The expectations were written by hand, from the script's own header and
+//! ADR-0015, before the first run.
+
+mod common;
+
+use common::{Run, Scratch, copy_while_none_starts, output_of};
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Every stand-in: one script, which acts by the name it is started under.
+///
+/// It notes the call and Cargo's environment, and does what the case says:
+/// `$top/case` may set any of the words below. An executable is a file that
+/// holds the word `good`, or anything else for one whose entry is not
+/// `vertex_entry`. What a stand-in says itself begins with `stand-in:`.
+const STAND_IN: &str = r#"#!/bin/sh
+name=${0##*/}
+top=$(cd "${0%/*}/.." && pwd)
+[ "$name" != check_before_cargo.sh ] || top=${top%/tree}
+file() { echo "     Running tests/$1.rs (target/debug/deps/$1-0123456789abcdef)"; }
+unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123456789abcdef)"; }
+said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
+refuses=0 build='echo good' build_status=0 lint_status=0 version_status=0 git_status=0
+changes='' library=$top/libc.a
+tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
+. "$top/case"
+case $name in
+git | readelf) ;;
+*) echo "$name $*" >>"$top/calls" ;;
+esac
+case "$name $1" in
+"check_before_cargo.sh "*)
+    echo "stand-in: before cargo"
+    exit "$refuses"
+    ;;
+"cargo --version" | "rustc --version")
+    echo "$name 1.2.3 (stand-in)"
+    exit "$version_status"
+    ;;
+"cargo "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment" ;;
+esac
+case "$name $1" in
+"cargo build")
+    echo "stand-in: builds"
+    case " $* " in *" --release "*) profile=release ;; *) profile=debug ;; esac
+    eval "$build" >"$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex"
+    [ -s "$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex" ] ||
+        rm "$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex"
+    exit "$build_status"
+    ;;
+"cargo test") eval "$tests" ;;
+"cargo clippy")
+    echo "stand-in: lints"
+    exit "$lint_status"
+    ;;
+"cc "*) echo "$library" ;;
+"git rev-parse") echo 0123456789abcdef0123456789abcdef01234567 && exit "$git_status" ;;
+"git status") printf '%b' "$changes" ;;
+"readelf -p") printf '  [     0]  GCC: one\n  [     9]  Linker: two\n' ;;
+"readelf -sW") echo '     7: 0000000000001234   311 FUNC    GLOBAL HIDDEN    14 vertex_entry' ;;
+"readelf -hW")
+    for last; do :; done
+    start=0x1000
+    [ "$(cat "$last")" != good ] || start=0x1234
+    echo '  Class:                             ELF64'
+    echo '  Type:                              DYN (Position-Independent Executable file)'
+    echo '  Machine:                           Advanced Micro Devices X86-64'
+    echo "  Entry point address:               $start"
+    ;;
+esac
+"#;
+
+/// The SHA-256 of `good` and a line feed, by `sha256sum`.
+const GOOD: &str = "106675dc1490d5cdd6d1f0410731316ce93fc964c6cf6726e2b0d53e19688feb";
+/// The line in the stand-in for `libc.a`, and the SHA-256 of that file.
+const LIBRARY: &str = "GNU C Library (stand-in) stable release version 1.2";
+const LIBRARY_SHA: &str = "965bbb6dcc7cb9ea625930f41fdbf933bfe03995f964c43f15584e41483b4687";
+
+/// The flags of the static build, and those that also set the entry.
+const STATIC: &str = "-C target-feature=+crt-static";
+const FLAGS: &str = "-C target-feature=+crt-static -C link-arg=-Wl,-e,vertex_entry";
+
+/// The calls of a run, in order, one to a line.
+const BEFORE: &str = "check_before_cargo.sh \n";
+const CC: &str = "cc -print-file-name=libc.a\n";
+const BUILD: &str =
+    "cargo build --locked --target x86_64-unknown-linux-gnu -p vertex-cli --bin vertex";
+const TEST: &str = "cargo test -p vertex-cli --locked --no-fail-fast\n";
+const LINT: &str = "cargo clippy --target x86_64-unknown-linux-gnu --workspace --all-targets --locked -- -D warnings\n";
+
+/// One run of the script. In its texts `{top}` is the case's directory and
+/// `{given}` the file in it that the `--test` cases name.
+struct Case {
+    what: &'static str,
+    arguments: &'static str,
+    /// What the stand-ins do otherwise than well.
+    stand_ins: &'static str,
+    status: i32,
+    out: String,
+    /// Standard error, without what the stand-ins say.
+    err: &'static str,
+    calls: String,
+}
+
+/// What the script did.
+struct Done {
+    run: Run,
+    top: PathBuf,
+    calls: String,
+    /// The environment of the last `cargo` that builds, tests or lints.
+    environment: Vec<String>,
+    _scratch: Scratch,
+}
+
+/// Runs the script on `arguments`, from a directory that is not the tree's,
+/// with an older executable in place and an environment full of what must
+/// not reach the build.
+fn done(arguments: &str, stand_ins: &str) -> Done {
+    let scratch = Scratch::new();
+    let top = fs::canonicalize(scratch.path()).expect("the scratch directory");
+    let write = |name: &str, text: &str| fs::write(top.join(name), text).expect("a scratch file");
+    for profile in ["release", "debug"] {
+        let directory = format!("tree/target/x86_64-unknown-linux-gnu/{profile}");
+        fs::create_dir_all(top.join(&directory)).expect("a directory");
+        write(&format!("{directory}/vertex"), "good\n");
+    }
+    for directory in ["tree/orchestration", "bin", "elsewhere"] {
+        fs::create_dir_all(top.join(directory)).expect("a directory");
+    }
+    write("case", stand_ins);
+    write("calls", "");
+    write("environment", "");
+    write("libc.a", &format!("{LIBRARY}\n"));
+    write("unnamed.a", "an archive\n");
+    write("elsewhere/vertex", "good\n");
+    write("elsewhere/wrong", "wrong\n");
+    write("stand-in", STAND_IN);
+    let mode = fs::Permissions::from_mode(0o755);
+    fs::set_permissions(top.join("stand-in"), mode).expect("an executable file");
+    for name in ["bin/cargo", "bin/rustc", "bin/cc", "bin/git", "bin/readelf"] {
+        copy_while_none_starts(&top.join("stand-in"), &top.join(name));
+    }
+    let orchestration = top.join("tree/orchestration");
+    copy_while_none_starts(
+        &top.join("stand-in"),
+        &orchestration.join("check_before_cargo.sh"),
+    );
+    let script = orchestration.join("release-build.sh");
+    let original = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration");
+    copy_while_none_starts(&original.join("release-build.sh"), &script);
+
+    let run = Run::of(output_of(
+        Command::new(script)
+            .args(
+                arguments
+                    .replace("{top}", &top.display().to_string())
+                    .split_whitespace(),
+            )
+            .current_dir(top.join("elsewhere"))
+            .env_clear()
+            .env("PATH", format!("{}/bin:/usr/bin:/bin", top.display()))
+            .envs([
+                ("HOME", "/home"),
+                ("TMPDIR", "/tmp"),
+                ("CARGO_HOME", "/cargo"),
+                ("RUSTUP_HOME", "/rustup"),
+                ("RUSTUP_TOOLCHAIN", "1.2.3"),
+                ("CARGO_BUILD_JOBS", "4"),
+                ("LC_ALL", "C.UTF-8"),
+                ("RUSTFLAGS", "-C opt-level=0"),
+                ("CARGO_ENCODED_RUSTFLAGS", "-Cdebuginfo=2"),
+                ("CARGO_BUILD_TARGET", "another"),
+                ("CARGO_PROFILE_RELEASE_OPT_LEVEL", "0"),
+                ("CARGO_TARGET_DIR", "/another"),
+                ("RUSTC_WRAPPER", "/bin/false"),
+                ("VERTEX_COMMAND", "/another"),
+            ]),
+    ));
+
+    let read = |name: &str| fs::read_to_string(top.join(name)).expect("what a stand-in noted");
+    Done {
+        run,
+        calls: read("calls"),
+        environment: read("environment").lines().map(str::to_owned).collect(),
+        top,
+        _scratch: scratch,
+    }
+}
+
+/// Runs each case and requires what it says, whole.
+fn hold(cases: &[Case]) {
+    for case in cases {
+        let done = done(case.arguments, case.stand_ins);
+        let top = done.top.display().to_string();
+        let fill = |text: &str| {
+            text.replace("{given}", "{top}/elsewhere/vertex")
+                .replace("{top}", &top)
+        };
+        let err: String = done
+            .run
+            .lines()
+            .iter()
+            .filter(|line| !line.starts_with("stand-in: "))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let found = (
+            done.run.status,
+            String::from_utf8_lossy(&done.run.stdout).into_owned(),
+            err,
+            done.calls,
+        );
+        let wanted = (
+            Some(case.status),
+            fill(&case.out),
+            fill(case.err),
+            fill(&case.calls),
+        );
+        assert_eq!(found, wanted, "{}", case.what);
+    }
+}
+
+/// What a build of `profile` prints, with `changed` after the revision.
+fn built(profile: &str, changed: &str) -> String {
+    let file = format!("{{top}}/tree/target/x86_64-unknown-linux-gnu/{profile}/vertex");
+    let release = if profile == "release" {
+        " --release"
+    } else {
+        ""
+    };
+    format!(
+        "executable: {file}\n\
+         sha-256: {GOOD}\n\
+         revision: 0123456789abcdef0123456789abcdef01234567{changed}\n\
+         profile: {profile}\n\
+         toolchain: rustc 1.2.3 (stand-in); cargo 1.2.3 (stand-in)\n\
+         linker: GCC: one; Linker: two\n\
+         C library: {LIBRARY}; {{top}}/libc.a, sha-256 {LIBRARY_SHA}\n\
+         flags: RUSTFLAGS=\"{FLAGS}\" {BUILD}{release}\n\
+         check: {file}: linked statically, and entered at vertex_entry, 0x1234\n"
+    )
+}
+
+/// The calls of a release build up to Cargo's, and those after it.
+fn calls_to_build() -> String {
+    format!("{BEFORE}{CC}{BUILD} --release\n")
+}
+const VERSIONS: &str = "cargo --version\nrustc --version\n";
+
+#[test]
+fn a_build_is_printed_whole_or_refused() {
+    let case = |what, stand_ins, err, calls| Case {
+        what,
+        arguments: "release",
+        stand_ins,
+        status: 1,
+        out: String::new(),
+        err,
+        calls,
+    };
+    let good = |what, arguments, stand_ins, out, calls| Case {
+        what,
+        arguments,
+        stand_ins,
+        status: 0,
+        out,
+        err: "",
+        calls,
+    };
+    hold(&[
+        good(
+            "no word is the release profile",
+            "",
+            "",
+            built("release", ""),
+            calls_to_build() + VERSIONS,
+        ),
+        good(
+            "release",
+            "release",
+            "",
+            built("release", ""),
+            calls_to_build() + VERSIONS,
+        ),
+        good(
+            "debug",
+            "debug",
+            "",
+            built("debug", ""),
+            format!("{BEFORE}{CC}{BUILD}\n{VERSIONS}"),
+        ),
+        good(
+            "files that are not committed",
+            "",
+            r"changes=' M a\n?? b\n'",
+            built(
+                "release",
+                " with 2 uncommitted or untracked file(s): NOT the revision alone",
+            ),
+            calls_to_build() + VERSIONS,
+        ),
+        case(
+            "a checkout that check_before_cargo.sh refuses",
+            "refuses=1",
+            "release build: orchestration/check_before_cargo.sh refuses this checkout\n",
+            BEFORE.to_owned(),
+        ),
+        case(
+            "no static C library: cc gives back the name alone",
+            "library=libc.a",
+            "release build: cc finds no libc.a: the C library's static archive is needed (Debian and Ubuntu: libc6-dev)\n",
+            format!("{BEFORE}{CC}"),
+        ),
+        case(
+            "a C library that does not name its version",
+            "library=$top/unnamed.a",
+            "release build: {top}/unnamed.a does not name its version\n",
+            format!("{BEFORE}{CC}"),
+        ),
+        case(
+            "a Cargo that fails, with an executable there",
+            "build_status=101",
+            "release build: cargo build failed\n",
+            calls_to_build(),
+        ),
+        case(
+            "a Cargo that builds nothing, where an older executable was",
+            "build=:",
+            "check: {top}/tree/target/x86_64-unknown-linux-gnu/release/vertex: not a regular file\n",
+            calls_to_build(),
+        ),
+        case(
+            "an executable entered elsewhere",
+            "build='echo wrong'",
+            "check: {top}/tree/target/x86_64-unknown-linux-gnu/release/vertex: its entry address is 0x1000, and vertex_entry is at 0x1234\n",
+            calls_to_build(),
+        ),
+        case(
+            "a revision that git cannot tell",
+            "git_status=128",
+            "release build: git cannot tell the revision\n",
+            calls_to_build(),
+        ),
+        case(
+            "a Cargo without a version",
+            "version_status=1",
+            "release build: cargo or rustc does not say its version\n",
+            calls_to_build() + "cargo --version\n",
+        ),
+    ]);
+}
+
+/// Requires that Cargo was given exactly this environment, with `flags`.
+fn assert_environment(done: &Done, flags: &str) {
+    let top = done.top.display();
+    let wanted = [
+        format!("CARGO_BUILD_BUILD_DIR={top}/tree/target"),
+        "CARGO_BUILD_JOBS=4".to_owned(),
+        "CARGO_HOME=/cargo".to_owned(),
+        format!("CARGO_TARGET_DIR={top}/tree/target"),
+        "HOME=/home".to_owned(),
+        "LC_ALL=C".to_owned(),
+        format!("PATH={top}/bin:/usr/bin:/bin"),
+        format!("RUSTFLAGS={flags}"),
+        "RUSTUP_HOME=/rustup".to_owned(),
+        "RUSTUP_TOOLCHAIN=1.2.3".to_owned(),
+        "TMPDIR=/tmp".to_owned(),
+    ];
+    assert_eq!(done.environment, wanted);
+}
+
+#[test]
+fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
+    assert_environment(&done("release", ""), FLAGS);
+    assert_environment(&done("debug", ""), FLAGS);
+    assert_environment(&done("--lint", ""), STATIC);
+}
+
+#[test]
+fn the_lint_refuses_warnings_and_a_refused_checkout() {
+    let case = |what, stand_ins, status, err, calls: String| Case {
+        what,
+        arguments: "--lint",
+        stand_ins,
+        status,
+        out: String::new(),
+        err,
+        calls,
+    };
+    // Clippy's own words go where Cargo puts them: the stand-in's is on
+    // standard output, and it is the only line there.
+    let mut cases = [
+        case("nothing found", "", 0, "", format!("{BEFORE}{LINT}")),
+        case(
+            "a warning",
+            "lint_status=101",
+            1,
+            "release build: clippy refuses the static build\n",
+            format!("{BEFORE}{LINT}"),
+        ),
+        case(
+            "a checkout that check_before_cargo.sh refuses",
+            "refuses=1",
+            1,
+            "release build: orchestration/check_before_cargo.sh refuses this checkout\n",
+            BEFORE.to_owned(),
+        ),
+    ];
+    for case in &mut cases[..2] {
+        case.out = "stand-in: lints\n".to_owned();
+    }
+    hold(&cases);
+}
+
+/// What `--test` prints first, of a file it takes.
+const TAKEN: &str = "check: {given}: linked statically, and entered at vertex_entry, 0x1234\n";
+
+/// The lines Cargo prints of a test file, and of the unit tests.
+fn running(name: &str) -> String {
+    format!("     Running tests/{name}.rs (target/debug/deps/{name}-0123456789abcdef)\n")
+}
+const UNIT_TESTS: &str =
+    "     Running unittests src/main.rs (target/debug/deps/vertex-0123456789abcdef)\n";
+const SAID: &str = "command under test: {given}\n";
+
+/// The transcript of the stand-in's tests, unless the case says another.
+fn transcript() -> String {
+    [
+        &running("internal"),
+        &running("release_recipe"),
+        &running("help"),
+        SAID,
+        &running("usage"),
+        "test a ... ",
+        SAID,
+    ]
+    .concat()
+}
+
+#[test]
+fn the_tests_of_a_file_pass_only_when_every_test_file_started_it() {
+    let good = |what, arguments| Case {
+        what,
+        arguments,
+        stand_ins: "",
+        status: 0,
+        out: format!(
+            "{TAKEN}{}tested: {{given}}, sha-256 {GOOD}, 2 of 4 test files started it\n",
+            transcript()
+        ),
+        err: "",
+        calls: format!("{BEFORE}{TEST}"),
+    };
+    let case = |what, stand_ins, transcript: String, err| Case {
+        what,
+        arguments: "--test vertex",
+        stand_ins,
+        status: 1,
+        out: format!("{TAKEN}{transcript}"),
+        err,
+        calls: format!("{BEFORE}{TEST}"),
+    };
+    let refused = |what, arguments, stand_ins, err| Case {
+        what,
+        arguments,
+        stand_ins,
+        status: 1,
+        out: String::new(),
+        err,
+        calls: BEFORE.to_owned(),
+    };
+    let (help, usage) = (running("help"), running("usage"));
+    hold(&[
+        good("an absolute path", "--test {top}/elsewhere/vertex"),
+        good("a path from the caller's directory", "--test vertex"),
+        refused(
+            "a checkout that check_before_cargo.sh refuses",
+            "--test vertex",
+            "refuses=1",
+            "release build: orchestration/check_before_cargo.sh refuses this checkout\n",
+        ),
+        refused(
+            "a file entered elsewhere",
+            "--test wrong",
+            "",
+            "check: {top}/elsewhere/wrong: its entry address is 0x1000, and vertex_entry is at 0x1234\n",
+        ),
+        refused(
+            "no file",
+            "--test missing",
+            "",
+            "check: {top}/elsewhere/missing: not a regular file\n",
+        ),
+        case(
+            "a test that fails",
+            r#"tests="$tests; exit 101""#,
+            transcript(),
+            "release build: the tests fail against {given}\n",
+        ),
+        case(
+            "a file that changes while it is tested",
+            r#"tests="$tests; echo >>\"\$VERTEX_COMMAND\"""#,
+            transcript(),
+            "release build: {given} changed while it was tested\n",
+        ),
+        case(
+            "a test file that does not say what it started",
+            "tests='file help; file usage; said'",
+            format!("{help}{usage}{SAID}"),
+            "release build: against {given}: tests/help.rs does not say that it started it\n",
+        ),
+        case(
+            "a test file that started another command too",
+            "tests='file help; said; file usage; said; said /another'",
+            format!("{help}{SAID}{usage}{SAID}command under test: /another\n"),
+            "release build: against {given}: another command under test: /another\n",
+        ),
+        case(
+            "a file whose name only begins as the given one's",
+            r#"tests='file help; said "$VERTEX_COMMAND.old"; said'"#,
+            format!("{help}command under test: {{given}}.old\n{SAID}"),
+            "release build: against {given}: another command under test: {given}.old\n",
+        ),
+        case(
+            "the unit tests' line does not count for the test file before them",
+            "tests='file help; unit; said; file usage; said'",
+            format!("{help}{UNIT_TESTS}{SAID}{usage}{SAID}"),
+            "release build: against {given}: tests/help.rs does not say that it started it\n",
+        ),
+        case(
+            "nothing but test files that may be silent",
+            "tests='file internal'",
+            running("internal"),
+            "release build: against {given}: no test started it\n",
+        ),
+    ]);
+}
+
+#[test]
+fn the_tests_are_told_the_file_and_write_in_the_same_target_directory() {
+    let done = done("--test vertex", "");
+    let top = done.top.display();
+    for wanted in [
+        format!("VERTEX_COMMAND={top}/elsewhere/vertex"),
+        format!("CARGO_TARGET_DIR={top}/tree/target"),
+        format!("CARGO_BUILD_BUILD_DIR={top}/tree/target"),
+        "CARGO_TERM_COLOR=never".to_owned(),
+        "CARGO_TERM_QUIET=false".to_owned(),
+    ] {
+        assert!(
+            done.environment.contains(&wanted),
+            "{wanted}: {done:?}",
+            done = done.environment
+        );
+    }
+}
+
+#[test]
+fn two_test_files_may_start_no_command_and_no_other() {
+    // Every file of this directory, silent: all but the two must be named.
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut names: Vec<String> = fs::read_dir(tests)
+        .expect("the tests")
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
+        .map(|path| {
+            path.file_stem()
+                .expect("a name")
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let calls: String = names.iter().map(|name| format!("file {name}; ")).collect();
+
+    let done = done("--test vertex", &format!("tests='{calls}'"));
+
+    names.retain(|name| !["internal", "release_recipe"].contains(&name.as_str()));
+    let err = done.run.lines().join("\n");
+    assert_eq!(done.run.status, Some(1), "{err}");
+    let mut named: Vec<&str> = err
+        .split(['\n', ' '])
+        .filter_map(|word| word.strip_prefix("tests/")?.strip_suffix(".rs"))
+        .collect();
+    named.sort_unstable();
+    names.sort_unstable();
+    assert_eq!(named, names, "{err}");
+}
+
+#[test]
+fn any_other_word_is_answered_with_the_usage() {
+    let case = |arguments| Case {
+        what: arguments,
+        arguments,
+        stand_ins: "",
+        status: 64,
+        out: String::new(),
+        err: "usage: orchestration/release-build.sh [release|debug]\n\
+              usage: orchestration/release-build.sh --check FILE\n\
+              usage: orchestration/release-build.sh --test FILE\n\
+              usage: orchestration/release-build.sh --lint\n",
+        calls: String::new(),
+    };
+    hold(&[
+        case("--check"),
+        case("--test"),
+        case("--check vertex vertex"),
+        case("--test vertex vertex"),
+        case("--lint vertex"),
+        case("release debug"),
+        case("--bogus"),
+        case("--help"),
+        case("-h"),
+    ]);
+}

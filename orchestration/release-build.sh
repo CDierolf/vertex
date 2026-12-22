@@ -54,8 +54,9 @@ target=x86_64-unknown-linux-gnu
 static="-C target-feature=+crt-static"
 entry="-C link-arg=-Wl,-e,vertex_entry"
 # The test files that may run without naming the command they start:
-# internal.rs starts itself, to see a panic reported.
-silent="internal"
+# internal.rs starts itself, to see a panic reported, and release_recipe.rs
+# starts this script with stand-ins, and holds that these two are all.
+silent="internal release_recipe"
 
 usage() {
     sed -n 's/^#   \(orchestration\/release-build\.sh\)/usage: \1/p' "$0" >&2
