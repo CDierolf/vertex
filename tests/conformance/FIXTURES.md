@@ -9,6 +9,17 @@ These fixtures were drafted ahead of VTX-011, which waits for VTX-035. A run of 
 The directories under `fixtures/` are named after the section of the specification that they test.
 `6.2-first-error` stands apart: see "One error in each" below.
 
+## Running them
+```bash
+orchestration/capped python3 -I tests/conformance/run.py PATH-TO-VERTEX
+orchestration/capped python3 -I tests/conformance/test_runner.py
+```
+
+The first runs the fixtures against the executable it is given, and builds none. Its first line has the SHA-256 of that executable, and its last line says how many fixtures ran, passed, failed and were skipped. The status is 0 only if every fixture ran and passed; `run.py` has the others.
+The last line also says that the check of the official executable, its linkage and its entry, is not done: VTX-035 defines it, and `runner/official.py` is the place for it.
+
+The second tests the runner itself, with the stand-ins of `stand_in.py` in place of a compiler. With `SHOW=1` in the environment it prints what the runner said each time.
+
 ## The two kinds of fixture
 **A program**: `NAME.expect`, with its source in `NAME.vtx` beside it. The runner checks, builds, rebuilds and runs it.
 
