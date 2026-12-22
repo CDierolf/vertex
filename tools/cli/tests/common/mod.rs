@@ -256,7 +256,10 @@ pub fn given_command() -> Option<&'static Path> {
                 "{COMMAND_VARIABLE} must be the absolute path of a file: {}",
                 given.display()
             );
-            let _ = writeln!(std::io::stderr(), "command under test: {}", given.display());
+            // In one write, so that the line of a test that ends meanwhile, in
+            // another thread, does not cut it: `--test` reads it whole.
+            let line = format!("command under test: {}\n", given.display());
+            let _ = std::io::stderr().write_all(line.as_bytes());
             Some(given)
         })
         .as_deref()

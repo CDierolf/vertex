@@ -73,7 +73,7 @@ Host: rustc and Cargo 1.100.1, glibc 2.43-2ubuntu2.8 (`/usr/lib/x86_64-linux-gnu
 ## Skipped tests and why
 - **A second computation from the specification**: none. This step changes nothing in what a program means, and how a start ends is seen by running it. What stands in: rows that other agents measured before this step, ADR-0015's and those of R119-10, compared with the recipe's executables (5, above), and expectations written before each run.
 - **Starts by a set-user-ID or set-group-ID file, as real root, or under a security module**: not run. ADR-0015's question 8 allows no privileged set-group-ID file on this machine. The mode is untested there; the entry reads only `AT_SECURE`, which the kernel sets for all of them.
-- **CI**: not run by this agent. Its host has another C library (glibc 2.39) and another binutils (2.42). Whether `setcap` is on its image was not looked up; the workflow installs it if it is missing.
+- **CI**: not run by the implementer agent. Its first run, on `42cae13` (run 51148048175, glibc 2.39), failed in its last step: the starts all passed, 94 of the recipe's executable among them, and `--test` then missed one test file's line "command under test", which `common/mod.rs` wrote in more than one write and another test's line had cut in two. It is one write since. Measured on this machine by the coordinator, two test threads or more and a pipe: 25 lines cut in 4,000 runs before, 0 in 4,000 after.
 - **Another machine, kernel or C library**: not run.
 - **Starts under a limit on address space**: `imp035/EXPECTED.txt` (E7) names such rows of ADR-0015's V6, by mistake. That record has none, and none were run.
 
