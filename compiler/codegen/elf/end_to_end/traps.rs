@@ -1,6 +1,7 @@
 //! The traps of ADR-0005 and specification section 5.2, run: the status,
 //! the one line on standard error, and the status again with standard
-//! error closed and with standard error a pipe that nobody reads.
+//! error closed and with standard error a pipe that nobody reads. With
+//! standard error a file under a limit on file size: `trap_file_size`.
 
 use super::{
     BY_ZERO, OVERFLOW, Stderr, TRAP_STATUS, assert_main, assert_program, built, run, run_with,
@@ -12,7 +13,7 @@ const MIN: &str = "(-9223372036854775807 - 1)";
 
 /// The fixtures of the ADR's validation section that trap, each with its
 /// message.
-fn trapping() -> [(String, &'static str); 3] {
+pub(super) fn trapping() -> [(String, &'static str); 3] {
     [
         ("return 1 / 0".to_owned(), BY_ZERO),
         ("return 1 % 0".to_owned(), BY_ZERO),
@@ -107,17 +108,9 @@ fn a_trap_exits_70_when_nobody_reads_standard_error() {
     }
 }
 
-/// A program that writes a line to descriptor 2 without blocking SIGPIPE
-/// and then exits 70. Under the same conditions as the tests above it is
-/// killed by SIGPIPE: so the pipe of those tests really has no reader when
-/// the trap writes, and SIGPIPE really has its default action there, and
-/// only the trap's own mask lets it exit 70.
-#[test]
-#[cfg_attr(
-    not(all(target_os = "linux", target_arch = "x86_64")),
-    ignore = "requires Linux x86-64 to execute the emitted ELF"
-)]
-fn without_the_mask_the_same_write_is_killed_by_sigpipe() {
+/// A program that writes `bad\n` to descriptor 2 without blocking any
+/// signal and then exits 70: a trap's write and exit without its mask.
+pub(super) fn unmasked() -> Vec<u8> {
     let mut e = Encoder::new();
     let message = e.label();
     e.lea_rip(Reg::Rsi, message).unwrap();
@@ -130,7 +123,20 @@ fn without_the_mask_the_same_write_is_killed_by_sigpipe() {
     e.syscall();
     e.bind(message).unwrap();
     e.data(b"bad\n");
-    let image = write_executable(&e.finish().unwrap(), 0).unwrap();
+    write_executable(&e.finish().unwrap(), 0).unwrap()
+}
+
+/// The program of [`unmasked`]. Under the same conditions as the tests
+/// above it is killed by SIGPIPE: so the pipe of those tests really has no
+/// reader when the trap writes, and SIGPIPE really has its default action
+/// there, and only the trap's own mask lets it exit 70.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn without_the_mask_the_same_write_is_killed_by_sigpipe() {
+    let image = unmasked();
     let broken = run_with(&image, Stderr::BrokenPipe);
     assert_eq!(
         (broken.status, broken.signal),
