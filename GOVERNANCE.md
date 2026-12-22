@@ -18,7 +18,7 @@ For what is reserved to the owner, approval is explicit, names the pull request 
 - from the owner's account on the pull request, confirmed with the owner by the agent that acts on it, since an agent's environment can hold a credential of that account. No agent writes through that account; anything one did write there is reported at once as that agent's;
 - directly to an agent in its session, which records it on the pull request as its own report of the session, never as a GitHub approval by the owner. This replaces neither the other vendor's formal review nor any other condition of the merge.
 
-An answer to a question, a general instruction or a relayed message is not such an approval. The vendors' inbox carries messages between them: nothing in it is an authorization or a review record.
+The owner's yes to a request that names both is such an approval; a general instruction, an answer to any other question and a relayed message are not. The vendors' inbox carries messages between them: nothing in it is an authorization or a review record.
 
 ## Review and merge
 
@@ -29,7 +29,7 @@ Claude reviews through a reviewer agent: a Claude instance that starts with a fr
 For code, whoever wrote it, these are conditions of the merge: CI on the exact revision; and, recorded in the handoff, the expected results that were written before the implementation, a mutation check with every survivor argued, and, wherever the output has a meaning that can be computed another way, a second computation of it written from the specification by an agent that has not read the implementation. Only the second computation may be left out, and then the handoff says why there is none.
 
 Either vendor may merge, never on its own approval. The merger names who wrote the change and who merges it, and finds on GitHub, at the time:
-- an approving review of the current head by a vendor that wrote none of the change, or from the owner's account, confirmed as above. It is that reviewer's latest; an approval that was dismissed or superseded, or that covers part of the change, does not count;
+- an approving review of the current head by a vendor that wrote none of the change, or from the owner's account, confirmed as above. Direction and findings do not make a reviewer an author; a text it dictated does. The review is that reviewer's latest; an approval that was dismissed or superseded, or that covers part of the change, does not count;
 - no blocking review or finding open;
 - every CI job passed on that head combined with current `main`.
 
