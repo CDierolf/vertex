@@ -276,3 +276,135 @@ It is nb's text with other comments: every line of it that is not blank and not 
 +    );
  }
 ```
+
+### The entry's safety argument
+W4's argument for the start does not cover the entry (ADR-0015, line 192). This one is of the pinned text above.
+
+**The marks.** [A] is argued, from the source named. [M] is measured, in ADR-0015's V-number: "prototype", debug and release unless said, or "nb", release only. [R] was read for this record: in the host's headers and manual pages (man-pages 6.17), or with `readelf` and `objdump` in the executable V2a measured, `vertex-staticnb-release` (SHA-256 `b13ddf66…`, in the evidence folder), whose 92 instructions and nine `syscall` sites are nb's. [R] is reading, not running.
+
+**What it assumes at the kernel's entry**, on x86-64 Linux:
+
+| | Assumption | Mark |
+| --- | --- | --- |
+| S1 | The kernel enters the process at `vertex_entry`, with no loader before it | [M] `e_entry` is its address in both static builds (V0, prototype). [R] The same in nb's executable, which has no `PT_INTERP`. |
+| S2 | `rsp` points at `argc`; above it lie the `argv` pointers and a null, the `envp` pointers and a null, then the auxiliary vector, pairs of eight-byte words that end with `AT_NULL` | [A] The System V ABI's initial process stack, from memory: its text was not at hand. [R] The C library's `_start` takes `argc` and `argv` from the same places. [M] In effect: with a descriptor closed in secure-execution mode, the entry found `AT_SECURE` and filled in every row (V2; V2a for nb). |
+| S3 | `rdx` holds a function to register with `atexit`, or 0. The entry does not use it; it keeps it for `_start` | [R] The kernel's header sets it to 0 (`arch/x86/include/asm/elf.h` of 7.0.0-48, lines 153 to 167), and `_start` passes it on. |
+| S4 | No other register means anything. `_start` needs only `rsp` and `rdx` as they were | [R] `_start` clears `rbp`, `r8` and `rcx`, sets the others it uses, and reads `rax` only to push it. [A] That the pushed word is padding. |
+| S5 | Nothing is relocated, no thread-local storage exists and no IFUNC is resolved, and the entry needs none of them | [R] It addresses its strings relative to `rip` and jumps to `_start` directly, and no relocation of the executable lies below its first writable segment. |
+| S6 | One thread runs, and no signal handler is installed | [R] `execve(2)`: other threads are destroyed, and caught signals go back to their defaults. |
+| S7 | `AT_SECURE` nonzero means secure-execution mode, by the kernel's word and not the caller's | [R] `ld.so(8)`. [A] The kernel writes the vector at `execve`. |
+
+**What it touches before the C library's start runs:**
+- **Memory it reads** [A, from the text]: `argc`, each `argv` and `envp` slot up to the null, the vector up to `AT_SECURE` or `AT_NULL`, and its own strings, which the kernel reads for it. It follows no pointer from the stack, so it reads no byte of an argument or of the environment. The walk is linear in their number.
+- **Memory it writes** [A]: one word of eight bytes below the kernel's stack pointer, the signal set, and only on the path that ends the process. `_start` pushes at the same place [R], so it asks for no stack that a start does not need.
+- **Descriptors** [A]: it asks about 0, 1 and 2, changes only those that `fcntl` reported closed, and closes only a number that its own `openat` or `epoll_create1` has just returned. It neither closes nor changes one that the caller gave.
+- **System calls**: none outside secure-execution mode [A; M in two starts traced, V5a, prototype, debug]. In it, those below. [R] Their numbers, flags and signal numbers are those of the host's headers.
+
+**Each step**, for N from 0 to 2:
+
+| Step | Why it is sound | When it fails, what the entry does |
+| --- | --- | --- |
+| The walk to `AT_SECURE` | S2. Each loop ends at a null the kernel wrote [A] | `AT_SECURE` absent: taken as 0, and `_start` runs [A] |
+| `fcntl(N, F_GETFD)` | Reads a number's flags and no memory [A]. Asked of all three before anything is opened | `EBADF` is closed. Any other error is taken as open, as the C library takes it, and N is left to it and to W4's start [A; no such error was run] |
+| `openat(AT_FDCWD, "/dev/null", …, 0)`, `O_WRONLY` for 0 and `O_RDONLY` for 1 and 2, with `O_NONBLOCK` and `O_NOFOLLOW` | The path is a constant string with its zero. Without `O_CREAT` or `O_TRUNC` it makes and empties nothing. Every lower number is open, so a new descriptor lands on N [A] | An error: the placeholder, next [M, V2 and V3, both forms]. A FIFO does not make it wait [M, V2a, nb]. Another number, M: M is closed, then the placeholder [A; not run]. It can come only of a false `fcntl` answer |
+| `fcntl(N, F_SETFL, 0)` | N was just returned, by one thread. It clears `O_NONBLOCK` and changes nothing else that was set [R, `F_SETFL(2const)`] | Its result is not read ("A failing `fcntl(F_SETFL)`") [A] |
+| `close(M)`, at two sites | M is a new descriptor that nothing else holds [A] | Its result is not read. M stays open, the placeholder does not land on N, and the process ends as below [A; not run] |
+| `epoll_create1(EPOLL_CLOEXEC)` | Takes a number and touches no memory. It is W4's placeholder (ADR-0012, line 938) [A] | An error, or another number (closed first): the end [M for an error at a limit on open files, V3, both forms; A for another number and for `ENFILE`] |
+| The end: `rt_sigprocmask` blocks SIGPIPE and SIGXFSZ; one `write` of N's line of 103 bytes to descriptor 2, unless 2 was closed; `exit_group(2)` | The set is one valid word on the stack, and the line is a constant. Blocked, neither signal can end the process before `exit_group` [A] | Status 2, with the line or with nothing [M, V3, both forms]. If the mask were refused, the `write` could end the process by a signal [A]. A `write` that fails or is cut short loses the rest, as C13 and W2 allow [A]. If `exit_group` were refused, `hlt` ends the process by SIGSEGV [A]. None of the three was run |
+| `mov rsp`, `mov rdx`, `jmp _start` | S3 and S4: `_start` finds what the kernel left. The C library's check then finds no descriptor closed [M in effect: no end by a signal in the 1,512 rows of seven environments, nor in the 72 at a limit, V2, V2a and V3, both forms] | Nothing in it can fail |
+
+**A failing `fcntl(F_SETFL)`** (ADR-0015, condition 4 and line 370). All of this is argued; no run made the call fail.
+- **Can it fail?** The manual gives `EBADF`, which cannot be, and `EPERM` for an attempt to clear `O_APPEND` on an append-only file, a flag the entry never sets [R]. Whether a security module, a driver or a file system may refuse it is not established: the kernel's source was not read. A system-call filter can.
+- **What is then left.** `O_NONBLOCK` stays on the open file description on N, which the entry made and to which only N refers.
+- **Who could notice.** Nobody, in this command:
+  - It reads its source only through a file it opens by path (`tools/cli/src/source.rs`, line 63), and never reads descriptor 0. N is write-only for 0, and read-only for 1 and 2, so a read of 0, or a write of usage or diagnostics to 1 or 2, fails with the flag or without it.
+  - Opening a path that names N makes a new open file description with its own flags [R, `open(2)`].
+  - `poll`, which W4's start and the runtime call, does not regard the flag [R, `open(2)`].
+  - The command starts no process that could inherit N (ADR-0011, line 320).
+- **So the entry does not read the result and goes on**, with the same status, output and files as when the call succeeds. To close N and put the placeholder there instead would trade a flag that nothing sees for another state of the descriptor.
+- **A filter that kills the call is another matter.** One that kills `fcntl(F_SETFL)`, `epoll_create1`, or `openat` by its `O_NONBLOCK`, ends the process by SIGSYS, where today's command, whose C library makes none of these calls there, can give a status. It is of issue #98's kind, a call that the fix adds. ADR-0015 records that a filter can count the entry's calls (line 155), and not this.
+
+**Judgements that the reviewers should question:**
+- **The C library's check of the device is given up.** It requires that what it opened be the null or the full device, or it ends the process. The entry keeps whatever file `/dev/null` leads to, as W2 allows (ADR-0015, line 50), and the C library then finds the descriptor open and does not look. In a privileged start whose `/dev/null` is another file, the command goes on with that file on the descriptor, where it was ended before. What bounds it: the entry never creates or empties a file, and 1 and 2 are read-only, so nothing the command prints reaches the file [A]; neither regular file was written in any row of `nullfile` [M, V2; nb's rows there equal the prototype's whole, V2a].
+- **The open can still wait for a file system.** A FIFO was measured. A `/dev/null` on a file system that another process serves may make any open wait, `O_NONBLOCK` or not. The C library's own open would wait there too [A; not run].
+- **S2 rests on the ABI from memory** and on what was observed, not on its text.
+
+### What X3 then reads
+ADR-0011 keeps X3's words of 2026-12-10, and W4's replacements stand in ADR-0012, whose line is given. Each sentence below is false once the entry is in the crate, or would be read as leaving it out. "…" marks words that do not change.
+
+| | ADR-0011, line | Now | Then |
+| --- | --- | --- | --- |
+| 1 | 4, the status line | "one function, in a crate of its own"; W4 (919): "one function and the command's start, in a crate of its own, amended by ADR-0012 W4" | "one function, the command's start and the entry point of the statically linked command, in a crate of its own, amended by ADR-0012 W4 and ADR-0017 U1" |
+| 2 | 18, the summary | the same words, and W4's (919) | the same as 1 |
+| 3 | 274, form (i) | "Its `src/lib.rs` is the function above and nothing else."; W4 (920): "the function above and the command's start, and nothing else" | "the function above, the command's start and the entry point of the statically linked command, and nothing else" |
+| 4 | 316, "Why it is sound" | "Nothing is written before `main`."; W4 (917): "…, except the start's one line when it ends the process, which then never reaches `main`; the start ignores SIGPIPE and SIGXFSZ, by the same call, before it writes that line (ADR-0012 W4)." | W4's sentence, then: "In the statically linked command the entry writes one line of its own, before the C library's start, when it ends the process; it blocks the two signals first (ADR-0017)." |
+| 5 | 318, "Why it is sound" | "**It links nothing new.** … The binary with (a1) has the same 81 undefined dynamic symbols as today's."; W4 (918): "it links two symbols more from the same C library, … 83 undefined dynamic symbols in the debug build against 81, and 82 against 80 in the release build (E66); …" | W4's sentence, then: "That is the dynamically linked command. The statically linked one has no undefined dynamic symbol, since the C library is linked into it (ADR-0015, "Consequences and risks"); the entry names one symbol of it, `_start`." |
+| 6 | 352, item 2 of the check | "The identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere, in any position: …" | as U1 gives it, above |
+| 7 | 476, the claim | "holds one `unsafe` call, `signal(SIGXFSZ, SIG_IGN)` with constant arguments, and nothing else, …"; W4 (913): "holds the call that ignores SIGXFSZ, and the command's start before the Rust runtime's, with nine `unsafe` in one module, seven foreign functions of the C library and one static in `.init_array`, and nothing else, …" | "holds the call that ignores SIGXFSZ, the command's start before the Rust runtime's, and the entry point of the statically linked command before the C library's start, with nine `unsafe` and one `global_asm!` in one module, seven foreign functions of the C library and one static in `.init_array`, and nothing else, …" |
+| 8 | 724, X3's heading | "One function, in a crate of its own, may use `unsafe`"; W4 (888): "One crate may use `unsafe`: one function, and the command's start before the Rust runtime's" | "One crate may use `unsafe`: one function, the command's start before the Rust runtime's, and the statically linked command's entry point before the C library's" |
+| 9 | 737, X3's answer | "yes, in form (i) of (a1), and nothing more."; W4 (889): "yes, in form (i) of (a1), with the command's start as ADR-0012 W4 adds it, and nothing more." | "yes, in form (i) of (a1), with the command's start as ADR-0012 W4 adds it and the entry point as ADR-0017 U1 adds it, and nothing more." |
+| 10 | 738 | "holds `ignore_file_size_signal` and nothing else."; W4 (890): "holds `ignore_file_size_signal` and the command's start, and nothing else: a module `start` in safe code, and a module `linux` that holds every `unsafe` of the crate." | "holds `ignore_file_size_signal`, the command's start and the entry point of the statically linked command, and nothing else: a module `start` in safe code, and a module `linux` that holds every `unsafe` of the crate and its one `global_asm!`." |
+| 11 | 740 | what the function holds; W4 (892), what `linux` holds, ending "…; and a `#[used]` static in `.init_array` that holds `start::run`. `start` holds no `unsafe`." | W4's, ending "…; a `#[used]` static in `.init_array` that holds `start::run`; and, compiled only with `crt-static`, the one `global_asm!` that ADR-0017 U1 describes. `start` holds no `unsafe`." |
+| 12 | 758, what the owner is told, point 1 | "**The call.** X3 permits one `unsafe` call, …"; W4 (914): "**The call and the start.** … and nine `unsafe` in one module." | "**The call, the start and the entry.** …", W4's text, then: "As amended by ADR-0017 U1, it also permits the statically linked command's entry point, one `global_asm!` in the same module, which the kernel enters before the C library's start and which makes system calls of its own in secure-execution mode only." |
+| 13 | 782, the same, point 8 | "the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too;" | "the identifier `global_asm` occurs only in the exception, once; the identifiers `asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too;" |
+| 14 | 1092, "Follow-up" 5 | the same sentence as 13 | the same as 13 |
+| 15 | 1131, "Amendments" | "with one allowed function that a test pins."; W4 (922): "with one allowed module, which holds the function's call and the command's start, that a test pins (ADR-0012 W4)." | "with one allowed module, which holds the function's call, the command's start and the entry point of the statically linked command, that a test pins (ADR-0012 W4, ADR-0017 U1)." |
+| 16 | 1132, "Amendments" | the same sentence as 13, within the row | the same as 13 |
+| 17 | 1134, "Amendments", on ADR-0010's requirement 6 | "the compiler has one pinned `unsafe` call"; W4 (922): "the compiler has one pinned module with `unsafe`: the call that ignores SIGXFSZ and, as amended by ADR-0012 W4, the command's start" | W4's words, then: "and, as amended by ADR-0017 U1, the entry point of the statically linked command, in assembly" |
+| 18 | 1148, "Consequences and risks" | "**X3 puts one `unsafe` call, in one crate, into the program.**"; W4 (923): "X3, as amended by ADR-0012 W4, puts nine `unsafe`, seven foreign functions and one entry in `.init_array`, in one module of one crate, into the program." | "X3, as amended by ADR-0012 W4 and ADR-0017 U1, puts nine `unsafe`, seven foreign functions and one entry in `.init_array`, and into the statically linked command one entry point in assembly, in one module of one crate, into the program." |
+
+- **Line 1152 gains a sentence**, after the one W4 gave it (923): "The entry runs on every start of the statically linked command, before the C library's start. Outside secure-execution mode it reads the kernel's stack and makes no system call; in that mode the arguments of its calls are constants, the numbers 0 to 2, and descriptors it made."
+- **ADR-0010, requirement 6** (line 166): "Each answer can be built with the standard library alone and without `unsafe`, as the compiler must be." It is not edited. "As the compiler must be" is qualified by row 17, as X3 and W4 qualified it. The requirement still binds ADR-0010's own answers.
+- **Lines that stay true**, read for this list: 350 as W4 has it, since the keyword still occurs nine times (ADR-0015's list names this item's lines too); 477, 739, 741, 746, 752, 753, 755, 759, 774, 777, 781, 1122, 1133 and 1149 to 1156. Line 754, "a list of spellings that the test refuses in every file it reads", has been loose since X3, which allows `unsafe` in the exception. Lines 288, 520, 662, 667, 677, 686 and 690 are records of the weighing at X3's acceptance, which W4 left (ADR-0012, line 925), and so does U1.
+- **Against ADR-0015's list** (lines 274 to 281): all eight sentences it names that become false are here, at 274, 316, 318, 352, 476, 737, 758 and 1148. The other ten are new.
+- **Other accepted records** state no rule that this makes false: ADR-0012, line 130 ("The one place where `unsafe` is allowed is `vertex-xfsz`, whose text the test pins byte for byte"), ADR-0008, line 38, and ADR-0016, line 156, stay true. What option A, and not U1, makes false in ADR-0012 is on ADR-0015's list (line 273), and is the implementing step's.
+
+**What acceptance applies.** As for W4, ADR-0011's sentences are not edited in place. ADR-0011 gains one item under X3's "Amended since acceptance", after line 733, with the pull request's number and commit filled in:
+
+> - in pull request #NNN, merged as `…`: ADR-0017's U1 amends X3, so that the crate `vertex-xfsz` also holds the entry point of the statically linked command (ADR-0015, option A): one `global_asm!`, in the module `linux`, behind `cfg(target_feature = "crt-static")`, counted by its name as an unsafe item. It narrows item 2 of the check, where `global_asm` occurred nowhere. The whole amendment, sentence by sentence, is ADR-0017's "What X3 then reads". Until VTX-035's implementing step merges, the code is as ADR-0012's W4 has it, and the test of the sources checks that.
+
+### The charter and the harness
+- **No governance file becomes false, so there is no question for the owner here.** `CLAUDE.md`, `CODE_REVIEW.md` and `GOVERNANCE.md` do not hold the word `unsafe`. `AGENTS.md`, line 29, asks to "Document unsafe assumptions", which the safety argument does. `PILLARS.md`, line 17, is weighed under "Alternatives".
+- **Three files of the harness state the rule, and four of their sentences become false or incomplete.** They are not governance: a change under `.claude/` is "a pull request like any other, with a reviewer's verdict" (`.claude/README.md`, line 72). VTX-035's `allowed_paths` do not hold them, so the coordinator makes the change, after acceptance and before the implementing step is briefed, as ADR-0011's "Follow-up" 5 did:
+  - `.claude/skills/vertex-task/SKILL.md`, line 23: "as ADR-0012's W4 amends it" becomes "as ADR-0012's W4 and ADR-0017's U1 amend it", and "holds `ignore_file_size_signal` and, once VTX-026's implementing step merges, the command's start, with no `unsafe` but what X3 lists" becomes "holds `ignore_file_size_signal`, the command's start and, once VTX-035's implementing step merges, the entry point of the statically linked command, with no `unsafe` and no `global_asm!` but what X3 lists";
+  - the same file, line 26: "the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too: …" becomes "the identifier `global_asm` occurs only in the exception, once, and only once VTX-035's implementing step merges; the identifiers `asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too: …";
+  - `.claude/skills/vertex-review/SKILL.md`, line 25, and `.claude/agents/vertex-implementer.md`, line 7: "the `unsafe` its X3 lists", "as ADR-0012's W4 amends it", become "the `unsafe` and the one `global_asm!` its X3 lists" and "as ADR-0012's W4 and ADR-0017's U1 amend it".
+- The comments of the root `Cargo.toml` (lines 5 to 8 and 23 to 30) stay true: the crate still "holds no `unsafe` but what X3 lists".
+
+## Rationale
+- **Security and correctness.** The owner chose the entry. What is left to choose is how X3 sees it. (a) lets one name through, once, in the one file that is compared byte for byte, and says in X3's own words that the crate has gained an unsafe item. (b) lets three names move for the same assembly. (c) leaves X3's words whole and its purpose defeated.
+- **What the exception costs the claim.** X3's rules and `forbid` are tripwires, not proofs (ADR-0011, line 335). Inside the assembly there is not even a tripwire but the pin: a wrong instruction passes every check that reads sources. So the argument above is written out step by step, and the evidence that stands behind it is the runs.
+- **The terms bind the text, not only its place.** Without "string literals, no macro", `global_asm!(include_str!("…"))` would keep the count at one and move the code to a file that the test does not read.
+
+**What would change it:** a step of the argument shown false, or a run that ends by a signal or waits in the start in secure-execution mode; a toolchain that asks for another spelling of `global_asm!`; or nb's assembly built as a naked function to the same instructions, which would take (b)'s first cost away and leave its three names.
+
+## Consequences and risks
+- **For a user of the command: nothing, by this record.** It changes no code, no specification text and no status. What the implementing step then changes is in ADR-0015's V5, and the owner chose it.
+- **A rule of X3 is narrowed**, for the first time. The next request for assembly will cite this one. U1 answers it: any other is an amendment of its own.
+- **The entry runs first in every start of the official executable**, and no check reads what it does. In a start without secure-execution mode, that is a walk over the kernel's stack and a jump.
+- **The ordinary build and its lints do not see the entry**, which `cfg(target_feature = "crt-static")` leaves out (ADR-0015, line 197). A plain `cargo build` neither compiles it nor would notice that it no longer compiles.
+- **`-e` with a misspelled or missing name** gives an executable whose start address is 0, with only a warning, and it is ended by SIGSEGV (V8a, line 196). X3 does not guard that; the recipe's ELF check does.
+- **x86-64 Linux only**, as the module is.
+
+**What the owner is told at acceptance:**
+1. X3 now also permits one item of assembly, the entry point the owner chose with option A. It is the first code to run in the official executable.
+2. It narrows a rule of the test of the sources: `global_asm`, refused everywhere, is allowed once, in the pinned file. Every other rule stands.
+3. No tool checks the assembly. Review stands behind it, with the argument above and ADR-0015's runs.
+4. In secure-execution mode the entry keeps whatever file `/dev/null` leads to, where the C library requires the device and otherwise ends the command.
+5. Argued, not measured: that a failing `fcntl(F_SETFL)` changes nothing, and the steps marked so. nb has been built in release only.
+6. Overruling it, before the implementing step merges, undoes a pointer in ADR-0011 and the harness's sentences. Option A cannot then be built as decided.
+
+## Validation
+The implementing step shows, in a pull request of its own after U1 is accepted, tests first (ADR-0015, "Validation" and conditions 1, 2 and 4):
+1. **The text.** `tools/cli/xfsz/src/lib.rs` has the SHA-256 above, and the disassembly of `vertex_entry` in the built executable is read against it.
+2. **The test of the sources**, changed as above, with its new probes seen to fail before the change where today's rules pass them. And, since a rule is narrowed, **the probes that ADR-0011 lists run again** against the changed test (ADR-0011, line 431 and lines 1045 to 1056).
+3. **The regression test**: a start in secure-execution mode with `/dev` empty and a descriptor closed gives 139 without the entry and W2's status with it.
+4. **The recipe's build**: the executable has no `PT_INTERP`, and its `e_entry` is `vertex_entry`'s address. The repository's tests, and the start of 3, run against it in `orchestration/checks.sh` and CI.
+5. **nb in full**: V2 to V8 on that head and on the recipe's executable, debug and release, V4's matrices included, with nothing in class `other`, and no signal and no wait in the start in secure-execution mode. V7 then finds nothing.
+6. **`fcntl(F_SETFL)` made to fail**, with an error, in secure-execution mode: the rows equal those where it succeeds, in every row where a descriptor was filled with `/dev/null`. V3 found that no filter could be combined with these starts, because the launcher sets `no_new_privs` (`VTX-026-launch4.c`, line 87). `seccomp(2)` also lets a thread with `CAP_SYS_ADMIN` in its user namespace install a filter without it, and the driver's outer `unshare -r` gives that. So a filter installed there, before the nested namespace, may reach the start. Not tried. With the same means: the other steps marked "not run", and a filter that kills the call, recorded against issue #98.
+7. **Lints on the static build**: clippy with `-D warnings`, with `crt-static` set, since the ordinary run leaves the entry out.
+
+**Not established by this record:** that the pinned text compiles, though its code is line for line what nb was built from; nb in a debug build; the entry under a filter, at `ENFILE`, or where a descriptor lands on another number; the entry in a set-user-ID or set-group-ID start or under a security module (ADR-0015, "What could not be run"); and what in the kernel, other than a filter, may refuse `fcntl(F_SETFL, 0)`.
+
+## Where the specification does not decide
+Nothing new. U1 has no specification text. The questions that the entry meets, among them with what access and by which name `/dev/null` is opened, are in ADR-0015 under the same heading, and are left as they are.
