@@ -1,0 +1,97 @@
+# Engineering handoff
+
+Task ID: VTX-035, its second step: the entry point of the statically linked command, the release recipe and the checks (issue #78)
+Primary: Claude (implementer agent)
+Reviewer: none yet
+Branch: `feat/VTX-035-secure-execution-entry`
+Base SHA: `fdd121e` (`main`, with ADR-0017 accepted)
+Head SHA: the branch's head, which the report to the coordinator names
+Status: ready for review. The coordinator pushes the branch; this agent pushed nothing.
+
+## Scope and acceptance criteria
+What the board's acceptance asks after the amendment of X3 (the first step: `docs/handoffs/VTX-035-x3-amendment.md`), and what shows each:
+
+| Asked | Shown by |
+| --- | --- |
+| The entry, the accepted text byte for byte, W4's start unchanged | `tools/cli/xfsz/src/lib.rs`, SHA-256 `172a5e8f23d06d857c05a922b351d7b14d83f5ac39702c920f1b22ab37025f82`, compared with the pinned copy by the test of the sources |
+| Items 1 and 2 of the test of the sources changed only as U1 says, with probes seen to fail | "Exact test commands", 1 and 2 |
+| A start in secure-execution mode with `/dev` empty and a descriptor closed: 139 without the entry, W2's status with it | `tools/cli/tests/secure_execution.rs` |
+| One documented recipe that `orchestration/checks.sh` and CI invoke, with no Cargo configuration and no build script | `orchestration/release-build.sh` |
+| The checks build the command by it, check that it is the fixed one, test it and start it in secure-execution mode | `orchestration/checks.sh`'s last three checks and CI's last three steps |
+| V2 to V8 on the recipe's executable, debug and release; `fcntl(F_SETFL)` made to fail | "Exact test commands", 5 and 6 |
+| The records ADR-0015 lists | "Implementation and files changed" |
+
+## Specification and ADR references
+Specification section 6.3 (W2's two paragraphs, C12, C13, V1); ADR-0015 (option A, conditions 1 to 4, "The answers"); ADR-0017 (U1, the pinned text, "Validation"); ADR-0011 X3 with the amendments of pull requests #61, #66, #75 and #119; ADR-0012 W4; ADR-0016 V1. No specification text changes.
+
+## Implementation and files changed
+- **The entry**: `tools/cli/xfsz/src/lib.rs`, ADR-0017's text. An ordinary build leaves it out: the ordinary release executable is byte for byte the same with it in the source as without. The ordinary debug build differs in its build ID and in four line numbers of panic locations, eight higher.
+- **The test of the sources**: `tools/cli/tests/source_rules/pinned.rs` (the copy), `rules.rs` (`global_asm` leaves the list of names that occur nowhere, and is counted once in the exception), `rules_entry_tests.rs` (new; ADR-0017's probes), `rules_start_tests.rs`, `rules_tests.rs`, and `tools/cli/tests/unsafe_exception.rs` (the header, and one test renamed to `no_source_holds_a_name_that_item_2_allows_nowhere`; ADR-0017 and VTX-025's handoff cite the old name, `no_source_names_inline_assembly_include_or_an_exported_macro`).
+- **Which command the tests start**: `tools/cli/tests/common/mod.rs`. They start Cargo's, or the file `VERTEX_COMMAND` names, and print it. `command_under_test.rs` (new) checks that no other test file names Cargo's. `common/` is compiled into the binary of the test of the sources too, so this is a change to that binary, and to none of its rules.
+- **The regression test**: `tools/cli/tests/secure_execution.rs`. It makes a user namespace, gives a copy of the command a file capability there and starts it from a nested namespace: no root, and no set-user-ID or set-group-ID file. In every run it starts Cargo's own command, which has no entry, and expects the 139 where ADR-0015 gives it: 55 starts, the control that the mode and the crash are reached. The command `VERTEX_COMMAND` names must have the entry and give a status in every case; without that variable, a plain `cargo test`, only the control runs, and the test says so.
+- **The recipe**: `orchestration/release-build.sh`. It builds (`release`, or `debug`), checks what it built and prints what identifies it; `--check FILE`, `--test FILE` and `--lint` do one thing each. Exit 0, 1, or 64 for usage. It runs `orchestration/check_before_cargo.sh` before Cargo, takes no flag from the environment, removes the old file before it builds, and leaves `CARGO_TARGET_DIR` as it is. The executable is `target/x86_64-unknown-linux-gnu/release/vertex`. `tools/cli/tests/release_check.rs` holds what `--check` takes and refuses, by ELF files made by hand.
+- **`orchestration/checks.sh` and `.github/workflows/ci.yml`**: "static lint", "release build" and "test of the release build" are added after what was there, and CI gains a step that finds or installs `setcap`. `checks.sh` also unsets `VERTEX_COMMAND`, so that its ordinary test run starts Cargo's command. No step that was there is changed, moved or removed.
+- **The records**: ADR-0012 (W4's answer and its passages on the loader; "What is not fixed", #78 and #94; "What would change it"; the limitation statement; follow-up 7; a pointer for the five sentences on the exception's text), ADR-0011 (the item on #119), ADR-0015 (status, "What follows"), ADR-0017 (status; point 5 of "What the owner is told", which answers R119-10; the issues of point 6; "Validation"), `README.md` (the build steps, and what the tests need), `.claude/skills/vertex-task/SKILL.md` (two sentences), and the task's board object (branch and base). `.claude/agents/vertex-implementer.md`, `.claude/skills/vertex-review/SKILL.md` and the root `Cargo.toml` read right since #119 and are not changed.
+
+**For VTX-011.** Take the path from the recipe's `executable:` line, and call `orchestration/release-build.sh --check FILE` on whatever file is under test: exit 0 says that it is linked statically and entered at `vertex_entry`. It does not say that the file came from this revision; the `sha-256:` and `revision:` lines of the build do.
+
+## Decisions (accepted vs proposed)
+Accepted, and followed as written: ADR-0015's option A and conditions, ADR-0017's U1. This step's own choices, for the reviewer to question:
+- **`--check` reads the file and starts nothing**, so an entry that has the right name and does nothing passes it. The start in secure-execution mode, in `--test`, is what catches that; it was tried with a dead entry.
+- **A stripped file is refused**, since its symbol table is what names the entry. If v0.1's executable is to be stripped, the check goes before the stripping (VTX-036).
+- **`--test` fails unless 23 of the command's 24 test files say that they started FILE.** The one named exception, `internal`, starts itself.
+- **A missing `setcap`, `unshare` or user namespace fails the test**, by name, and does not skip it.
+- **The recipe builds with `+crt-static` on the host's own C library**, and prints that library's `libc.a` with its SHA-256. CI's is another (Ubuntu 24.04's), so CI's executable is not this machine's.
+
+## Exact test commands and observed results
+Host: rustc and Cargo 1.100.1, glibc 2.43-2ubuntu2.8 (`/usr/lib/x86_64-linux-gnu/libc.a`, SHA-256 `bd001ad97ed0c0794e360a40bc080e261ae04ba8a2ffcbce7af30481e56476ea`; the linker's own trace names this file, `logs/link-trace.txt`), GCC 15.2.0, binutils 2.46, Linux 7.0.0-48, 22 processors. Everything built was started through `orchestration/capped`. Logs and rows are in this step's folder, `imp035/` below, which the report names and the coordinator stores.
+
+**Written before the code.** The regression test, the probes, the files of `release_check.rs` and the expected rows of 5 and 6 (`imp035/EXPECTED.txt`, `EXPECTED-filters.txt`) were each written before what they test existed or ran. Three things were corrected afterwards, in the tests and not in what they test: two expected messages of `release_check.rs` ("readelf cannot read its tables"), and two fields of its hand-made ELF files that `readelf` warned about.
+
+1. **Red, then green.** `secure_execution.rs` with today's command given, and with a static one without the entry: both tests fail, with 139 (`logs/red-secure-*.txt`). The probes under today's rules: 9 fail. The accepted source under today's rules: items 1 and 2 find it, 11 fail; with the new pin and today's list, 46 fail, by one finding, `lib.rs:363 global_asm`. With the change: 166 passed.
+2. **Each rule taken out** (`logs/rules-taken-out.txt`): item 1's comparison, 6 tests fail, the probe of another template among them; `asm` out of the list, 3; `naked_asm`, 2; `global_asm`'s count, 6; a count of 2, 1. **ADR-0011's probes, built again and run against the changed test** (`gate/gate-1.md`): 84, of which 77 must fail and 7 must pass, and all 84 did as they must. VTX-025's driver for them was lost, so this one is new. rustdoc's second count of doctests was not repeated on each probe.
+3. **The recipe refuses what it must** (`logs/recipe-negatives.txt`): 45 cases, all as expected; among them a build without `-e`, without `crt-static` or from a source without the entry, a stripped file, a Cargo configuration or toolchain file in the tree, flags in the environment, a missing `libc.a` or `readelf`, a failing build with an older file in place, a dead entry, and a file changed while it is tested. `checks.sh` with a recipe that leaves out `-e` prints FAIL for "release build" and "test of the release build" and exits 1 (`logs/checks-negative.txt`).
+4. **`orchestration/checks.sh`**: on the tree of the last commit, before it was made (`logs/checks-step5.txt`): exit 0, 12 of 12 pass, in 27 seconds. The `test` check: 774 passed, 0 failed, and the same 3 ignored as before this task. Test of the sources: 166 passed, none ignored or filtered out. Doctests: 0 in each of 3 crates. Test of the release build: 23 of 24 test files started the recipe's executable. The report gives the run on the commit itself.
+5. **ADR-0015's measurements on the recipe's executables**, release `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622` and debug `0b8a9ca3b960caffeea3a4cc4f55301951b9b50f8b8bf6230742d98021346831`:
+   - V1: 92 instructions, 9 of them `syscall`, 311 bytes, the same in both builds, read against the text (`logs/dis.txt`, `logs/dis-release.txt`).
+   - V2 and V2a: 1,512 starts in secure-execution mode a build, in seven arrangements of `/dev`: 0 differ from ADR-0015's rows for the same entry, no end by a signal, and 18 waits, all `check l2` with descriptor 2 closed and a FIFO at `/dev/null`, where the command reads the FIFO as its source. V3: 72 starts a build at low limits, all status 2, 0 differ. The control, the ordinary command: 1,080 rows as ADR-0015's, 496 of them SIGSEGV (`logs/secure-compared.txt`).
+   - V4, the matrix, static against the ordinary command of the same source: 104,760 debug rows and 18,360 release rows a command. Nothing in class `other`. What differs between the two is what ADR-0015 records, count for count: 8,130 and 1,608 rows that act by `LD_PRELOAD`, and 1,520 and 1,040 where the loader gave 127, now 2 in 960 and 640 and 134 in 560 and 400 (`logs/classify-*.txt`). Each of the 246,240 rows, both commands, equals ADR-0015's stored row (`logs/mx-*-compared.txt`).
+   - V4, the rest: E67, the ending cases, the count probe, E1 and E25: 0 rows differ but for the digest of the file the command built (`logs/rest-compared.txt`). The nine reproduction scripts give ADR-0015's results; three of them act by `LD_PRELOAD`, which no static command loads.
+   - V5: outside secure-execution mode the entry makes no system call; inside, the entry's calls are those of ADR-0015's list, with no `poll` and no wait (`logs/trace-secure.txt`). V5b's 26 cases as recorded (`logs/absent-emfile.txt`).
+   - V6: release, 1,893,816 bytes as built and 1,612,624 stripped, against the ordinary command's 774,880 and 592,616; medians of 1,000 starts, 613 to 645 microseconds against 884 to 936, so again about 30 per cent sooner (`logs/timing.txt`). **The recipe's debug build is 10,453,096 bytes, where ADR-0015's was 2,757,784**: that record built it with `CARGO_PROFILE_DEV_DEBUG=0`, and the recipe leaves the profile's debug information in. Built with that setting, the recipe's has the record's size to the byte.
+   - V7: the test of the sources finds nothing. V8: a plain build, and static flags without `-e`, are each told apart by `--check`.
+   - R119-10's 120 rows a build, and 160 with an odd file at `/dev/null`: as the reviewer agent's (`logs/odd-modes2.txt`).
+6. **`fcntl(F_SETFL)` made to fail, and the entry's other failing steps, in secure-execution mode** (`filters/`): a system-call filter without `no_new_privs`, installed after the nested namespace is made, so that it reaches the start; 25 faults and none, seven arrangements of `/dev`, eight states and eight command lines, 11,648 starts a build, debug and release the same in every row.
+   - **`F_SETFL` refused with `EPERM`, `EINVAL` or `ENOSYS`: every row, 448 for each, equals the row where it succeeds**, status, streams, links and files.
+   - The other steps were each made to fail: a refused `close`, open or `epoll_create1`, both of these with `ENFILE`, `F_GETFD` with an error other than `EBADF`, a file that lands on another number, a refused `rt_sigprocmask`, a `write` that fails or is cut short (by a limit on the file's size, and by a pipe nobody reads), a refused `exit_group`. The entry ends as ADR-0017's step table says: status 2 and its line, or as much of it as could be written; with the mask refused, 153 or 141, the signal of the write; with `exit_group` refused, 139, its `hlt`.
+   - A filter that kills `F_SETFL`, an open with `O_NONBLOCK` or `epoll_create1` ends the command by SIGSYS in the 264, 392 and 176 rows where the entry makes that call, and in no other. It is recorded on issue #98.
+   - **24 rows a build were not as I had written them**, and the expectation was wrong, not the command (`filters/waits/`). All 24 wait. In 14, descriptor 2 is the pipe the driver put there, nothing is closed, and `check l2` reads it as its source. In 10, the filter calls the closed descriptor 0 open, a FIFO is at `/dev/null` and ends up on 0, and `check /dev/stdin` opens or reads it. Each process was looked at while it waited: its start is over, and it is blocked on its source in every one. The ordinary command, given the same descriptors with no filter, waits in the same call. The check's first output is kept as it was, with the 24 in it (`logs/filters-check-*-first.txt`).
+7. **Lints of the static build**: `orchestration/release-build.sh --lint`, clippy with `-D warnings` and `+crt-static`: no finding.
+
+**Rows that differ from ADR-0015's: none**, once two things are set aside that are not the start's: the SHA-256 of the two programs the runs build, which pull request #115's code generation changed (`2acfb50a…` to `cde57d52…`, and `6d6615df…` to `b656fa4c…`; the ordinary command before and since gives the same pairs), and the directory a run was made in. The debug build's size, above, differs too. `base`, the command before W4, was not run again: it is the same file.
+
+## Skipped tests and why
+- **Starts by a set-user-ID or set-group-ID file, as real root, or under a security module**: not run. ADR-0015's question 8 allows no privileged set-group-ID file on this machine. The mode is untested there; the entry reads only `AT_SECURE`, which the kernel sets for all of them.
+- **CI**: not run by this agent. Its host has another C library (glibc 2.39) and another binutils (2.42). Whether `setcap` is on its image was not looked up; the workflow installs it if it is missing.
+- **Another machine, kernel or C library**: not run.
+- **Starts under a limit on address space**: `imp035/EXPECTED.txt` (E7) names such rows of ADR-0015's V6, by mistake. That record has none, and none were run.
+
+## Correctness/security review notes
+- No check reads what the assembly does. The pin compares it with the accepted text, and the runs of 5 and 6 are what shows its behaviour.
+- `orchestration/check_before_cargo.sh`, `check_sources_test.sh` and `check_doctests.sh` are unchanged, and so are the steps that run them. The recipe calls the first one before its own Cargo.
+- The recipe and the static command link the host's C library. Its fixes reach the command only by a new build.
+
+## Known limitations and outstanding questions
+- **A plain `cargo build` still gives a command that crashes** in issue #78's case, and nothing in that file says so.
+- The end by SIGSYS where a sandbox kills a call the entry adds is on issue #98, and what the compiler may do where the system answers falsely is issue #120. Neither is waived.
+- At open-file limits 1 and 2 the static command can end with 134 where the loader gave 127, as question 1 of ADR-0015 listed.
+- **`docs/architecture/targets.md` needs a task.** Its lines 38 and 39 (S14 and S15) and 100 describe the start without the entry, and S14 cites a line of ADR-0011 that has moved. The file is not in this task's paths.
+
+## Review findings and resolution
+R119-10 (comment 7961056916) is answered in ADR-0017, point 5 of "What the owner is told", with the wording the guardian agent suggested for `/dev/full` (comment 7961005511). No review of this step yet.
+
+## Next ready tasks and blockers
+VTX-011, once this merges and issue #78 is verified; VTX-036, the release. No blocker known to this agent.
+
+## Owner approval if applicable
+None is asked by this step. ADR-0015's answers to question 2, and to the rest of questions 5 and 6, stay the owner's to adopt with the release.
