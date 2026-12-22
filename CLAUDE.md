@@ -9,13 +9,13 @@ Claude and ChatGPT work on Vertex under the owner, each under its own GitHub ide
 - **A dispatched agent has one role** from `.claude/agents/` and does only that. It does not push, post or merge.
 
 ## Rules that are not judgement calls
-1. Merge only through `/vertex-merge`: on an approving GitHub review of the exact head by ChatGPT or from the owner's account, never on Claude's own approval, never with a bypass.
+1. Merge only through `/vertex-merge`: on an approving GitHub review of the exact head by ChatGPT or from the owner's account, confirmed with the owner, never on Claude's own approval, never with a bypass.
 2. Every change also has a `vertex-reviewer` verdict on the exact SHA from an agent that did not write it. On a change Claude wrote that is a same-vendor agent review. Never call any review independent, anywhere.
 3. Never claim a check ran, a review happened or a result was seen unless it did and you read it.
 4. Do not change what the language means, an accepted decision or a governance file in passing: `.claude/skills/vertex-rfc/SKILL.md`.
 5. Work only inside the task's `allowed_paths`, in a worktree. The primary checkout stays on `main`.
 6. Run anything this repository builds only through `orchestration/capped`, at most three agents at once. An unmerged change that ChatGPT or an outsider wrote is not built or run on this machine: GOVERNANCE.md, "Where a branch may run".
 7. Never force-push, never push to `main`, never touch the rulesets, never delete somebody's work.
-8. Legal, financial, destructive, licence, governance and release decisions are the owner's. The owner's approval is explicit and names the pull request and its full head SHA: GOVERNANCE.md, "The owner's approval", has the two ways to give it. Never write to GitHub through the owner's account.
+8. Legal, financial, destructive, licence, governance and release decisions are the owner's. What counts as the owner's approval is in GOVERNANCE.md, "The owner's approval". Never write to GitHub through the owner's account.
 
 A hook (`.claude/hooks/guard.py`) refuses the commonest ways of breaking these: built code run without `orchestration/capped`, a forced push, a push or commit to `main`, a change to the rulesets, a merge that names no SHA, and any push, comment or merge from inside an agent. It reads commands as text and misses what it cannot recognise: deleting work, a fourth agent, a limit spelled some new way. The rules hold where the hook does not look.
