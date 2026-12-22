@@ -35,7 +35,7 @@ All proposed, in ADR-0017:
 - **The manifest of `vertex-xfsz` stays as it is.** The test pins it. Its description does not name the entry, and whether it should is the implementing step's to choose.
 
 ## Exact test commands and observed results
-`orchestration/checks.sh` on `2d0048b`, which holds every change but this handoff's own: exit 0, every check passed. Its test runs together: 737 passed, 0 failed, 3 ignored; the test of the sources: 159 passed; doctests: 0 in each of 3 crates. `target` was removed after. The entry is not in that code, so these runs say nothing of it.
+`orchestration/checks.sh` on `2d0048b`, which holds every change but this handoff's own: exit 0, every check passed. Its test runs together: 757 passed, 0 failed, 3 ignored; the test of the sources: 159 passed; doctests: 0 in each of 3 crates. `target` was removed after. The entry is not in that code, so these runs say nothing of it.
 
 The rest reads text:
 
