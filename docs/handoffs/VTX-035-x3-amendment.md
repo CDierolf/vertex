@@ -63,13 +63,14 @@ The scripts were in the session's scratch folder and are not kept.
 **Expected first.** Before the searches, but after reading ADR-0015 and most of ADR-0011, I wrote down: about 17 sentences of ADR-0011, each by its place; one row for ADR-0010's requirement 6; no governance file; two or three sentences of the harness; nine system calls in nb. Found then: 18, the one not expected being line 1092 (three more since, and five of ADR-0012: the fourth round, below); that row; none; four sentences in three files; nine.
 
 ## Skipped tests and why
-- The pinned text was not compiled, and the test of the sources was not run on it: the brief rules out a build.
+- I did not compile the pinned text, run the entry, or run the changed test of the sources: the brief rules out a build. The reviewer agent did (fifth round, below), and I ran none of it again.
 
 ## Correctness/security review notes
 Where a reviewer's doubt is best spent:
-- **The device check.** In secure-execution mode the C library requires the null or the full device. The entry keeps whatever `/dev/null` leads to. ADR-0015 decided it; ADR-0017 names it as a judgement.
+- **The device check.** In secure-execution mode the C library requires the null or the full device. The entry keeps whatever file it opens at `/dev/null`. ADR-0015 decided it; ADR-0017 names it as a judgement.
 - **S8, the width of the vector's tag.** The entry compares eight bytes. The ABI types the tag as an `int` and promises nothing of the other four; the kernel's source, v7.0, writes all eight. The record says what the entry would do otherwise, and why nb's compare stays.
-- **The failing `F_SETFL`.** On the null device, in v7.0, only a security module or a filter can refuse it. For another file that `/dev/null` leads to, that is not established. The argument still is that nothing in the command can notice the flag.
+- **The failing `F_SETFL`.** On the null device, in v7.0, only a security module or a filter can refuse it. For another file at `/dev/null`, that is not established. The argument still is that nothing in the command can notice the flag.
+- **S9, what a system call destroys.** The ABI's text says it in a section it calls informative only. The kernel's entry code is not among the stored sources and was not read.
 - **The list of lines that stay true**, line 754 among them.
 
 ## Known limitations and outstanding questions
@@ -89,11 +90,20 @@ The coordinator accepted that round at `6381028` and asked for a third, which pu
 
 **Fourth round.** A Claude specification guardian agent read `ea51942` and answered ADR NEEDED, this record being that ADR, with four text fixes before acceptance. The coordinator checked them; so did I, and all hold:
 - **B1**, ADR-0017 said that all the implementing step changes is in ADR-0015's V5 and was chosen. Corrected: V2, V2a, V3 and V5, and the end by SIGSYS under a filter that kills an added call, which was not put to the owner.
-- **B2**, what the owner is told: point 4 says what follows from keeping `/dev/null`'s file, as far as V2a's rows show; SIGSYS is a point of its own; the pinned text was not compiled when this was written; the cost of overruling, before and after the implementation. Seven points now.
+- **B2**, what the owner is told: point 4 says what follows from keeping the file at `/dev/null`, as far as V2a's rows show; SIGSYS is a point of its own; the pinned text was not compiled when this was written; the cost of overruling, before and after the implementation. Seven points now.
 - **B3**, U1's terms: term 2 excludes directives that read a file; term 3 makes every later change to the entry's text an amendment. The other directives a reader may think of are answered in one paragraph after the terms.
 - **B4**, sentences missed: ADR-0011, lines 797 and 1132, and ADR-0012, lines 538 and 910. A search of every record in `docs/decisions/`, the harness, the code's comments and the architecture documents for the kind (that no rule is narrowed; the file's length, hash or line numbers; what the exception's files hold) found four more: ADR-0011, line 311 ("holds only the pinned function", which W4 does not name either), and ADR-0012, lines 896, 899 and 900. ADR-0011, lines 188, 433 and 1317, are of the kind and stay, as records of the weighing at X3's acceptance. So twenty-one sentences of ADR-0011, and five of ADR-0012.
 - **Nonblocking**: term 1 says "the identifier"; term 5 says what #66 does not cover; "Alternatives" says that only (a) was built.
 - ADR-0015's corrections are R118c-1's, by the reviewer agent of `1499cb1`, and line 281's. Those on the board are the coordinator's, the guardian agent's of `1499cb1`, and ChatGPT's (review 6464360358): all of #66's rule stands, not two examples.
+
+**Fifth round.** A Claude reviewer agent read `ea51942` and requested changes. It found no error in the pinned text. I checked each finding against the files, and all hold:
+- **A35-1** (P2, blocking), two of the kinds of probe cannot be refused by a finding that today's rules lack. ADR-0017 now has a table of which finding refuses each kind, before and after, and Validation 2, the list of what no rule reads and "Rationale" agree with it. For the kinds that today's rules refuse alike, it asks that the probe be seen to fail with the rule it rests on taken out.
+- **A35-2** (P3) is the guardian's B3, answered in the fourth round (term 2); the fifth adds the agent's measurement.
+- **A35-3** (P3), S9, with its source; each row of the steps after the walk says what it keeps by it. The report counts up to nine calls. A start can make more, where a descriptor lands on another number, so the record gives no number.
+- **A35-4** (P4), `rules_start_tests.rs`, line 253.
+- **A35-5** (P4), a symbolic link at `/dev/null` gives the placeholder: "Judgements" and the owner's point 4.
+- **What the agent measured** is recorded as its measurement: what was compiled, under "The pinned text"; the 37 cases of the entry run alone, under a mark of their own, [E], which is said not to be a start in secure-execution mode. Validation 6 names the steps it had called "not run", and asks for the same ones.
+- The evidence folder holds the harness, the disassemblies and the output of the test of the sources, which I read. It does not hold the output of the harness or of the probes: for those the record rests on the agent's report. The report does not give the result of the harness's last case, a filter that kills `F_SETFL`, so the owner's point 5 still says argued.
 
 ## Next ready tasks and blockers
 - This record's pull request: a specification guardian's report, a reviewer agent's approval, an exact-head cross-vendor review, and the owner told.
