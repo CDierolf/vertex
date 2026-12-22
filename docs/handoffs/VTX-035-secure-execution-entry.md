@@ -87,9 +87,10 @@ Host: rustc and Cargo 1.100.1, glibc 2.43-2ubuntu2.8 (`/usr/lib/x86_64-linux-gnu
 - The end by SIGSYS where a sandbox kills a call the entry adds is on issue #98, and what the compiler may do where the system answers falsely is issue #120. Neither is waived.
 - At open-file limits 1 and 2 the static command can end with 134 where the loader gave 127, as question 1 of ADR-0015 listed.
 - **`docs/architecture/targets.md` needs a task.** Its lines 38 and 39 (S14 and S15) and 100 describe the start without the entry, and S14 cites a line of ADR-0011 that has moved. The file is not in this task's paths.
+- **Two more texts outside these paths need the same**, found by the guardian agent of `f54ad5a`: ADR-0016, line 590, which VTX-011 carries, says the abort at a limit on open files comes "with two or three standard descriptors closed", and the official command also gives it with one closed (ADR-0015, line 152); and `.claude/skills/vertex-checks/SKILL.md`, lines 10 to 22, lists nine checks where there are twelve.
 
 ## Review findings and resolution
-R119-10 (comment 7961056916) is answered in ADR-0017, point 5 of "What the owner is told", with the wording the guardian agent suggested for `/dev/full` (comment 7961005511). No review of this step yet.
+R119-10 (comment 7961056916) is answered in ADR-0017, point 5 of "What the owner is told", with the wording the guardian agent suggested for `/dev/full` (comment 7961005511). The specification guardian agent's report on `f54ad5a` (pull request #121): routine, no decision needed, four corrections of text (B1 to B4) and two suggestions, all taken in the commit after it. ADR-0017's sentences that still say "Proposed", and ADR-0012's that say the owner decided none of those cases or that VTX-030 is measuring, are left as dated records; their status lines and the notes beside them say what came after.
 
 ## Next ready tasks and blockers
 VTX-011, once this merges and issue #78 is verified; VTX-036, the release. No blocker known to this agent.

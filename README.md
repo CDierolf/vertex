@@ -69,7 +69,7 @@ echo $?
 # Expected: 120
 ```
 
-**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the official command is `target/x86_64-unknown-linux-gnu/release/vertex`, which `orchestration/release-build.sh` builds. The end-to-end conformance review (VTX-011) comes next, and its evidence goes to the owner's release decision.
+**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the official command is `target/x86_64-unknown-linux-gnu/release/vertex`, which `orchestration/release-build.sh` builds. The end-to-end conformance review (VTX-011) comes next, once issue #78's fix is merged and verified, and its evidence goes to the owner's release decision.
 
 ## Compiler architecture
 
@@ -101,7 +101,7 @@ rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
 RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh
 ```
 
-This is the one recipe for the official `vertex` command, the executable that is checked and released: linked statically, with an entry point of its own, so that a start in secure-execution mode (a program that gains privilege, by a file capability for one) with a standard descriptor closed ends with a status and not with SIGSEGV ([ADR-0015](docs/decisions/0015-secure-execution-start.md), [ADR-0017](docs/decisions/0017-secure-execution-entry.md)). It puts the file at `target/x86_64-unknown-linux-gnu/release/vertex` and prints its SHA-256, the revision, the toolchain, the C library and the flags that made it. `orchestration/release-build.sh --check FILE` says whether a file is that command; `--test FILE` runs the command's tests against it.
+This is the one recipe for the official `vertex` command, the executable that is checked and released: linked statically, with an entry point of its own, so that a start in secure-execution mode (a program that gains privilege, by a file capability for one) with a standard descriptor closed is no longer ended by SIGSEGV for want of `/dev/null` (run with a file capability only; for what remains, see the limitation statement of [ADR-0012](docs/decisions/0012-closed-standard-streams.md) and issues #98 and #120; [ADR-0015](docs/decisions/0015-secure-execution-start.md), [ADR-0017](docs/decisions/0017-secure-execution-entry.md)). It puts the file at `target/x86_64-unknown-linux-gnu/release/vertex` and prints its SHA-256, the revision, the toolchain, the C library and the flags that made it. `orchestration/release-build.sh --check FILE` says whether a file is linked statically and entered at `vertex_entry`, not what source it came from; `--test FILE` runs the command's tests against it.
 
 For work on the compiler:
 
