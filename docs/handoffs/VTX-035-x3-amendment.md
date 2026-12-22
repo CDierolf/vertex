@@ -38,7 +38,7 @@ All proposed, in ADR-0017:
 - **The manifest of `vertex-xfsz` stays as it is.** The test pins it. Its description does not name the entry, and whether it should is the implementing step's to choose.
 
 ## Exact test commands and observed results
-`orchestration/checks.sh` on `db54b96`, the head of the sixth round: exit 0, every check passed. The seventh changes no code; the report to the coordinator gives its run. Its test runs together: 757 passed, 0 failed, 3 ignored; the test of the sources: 159 passed; doctests: 0 in each of 3 crates. `target` was removed after. The entry is not in that code, so these runs say nothing of it.
+`orchestration/checks.sh` on `01307da`, the head of the seventh round: exit 0, every check passed. The eighth changes no code; the report to the coordinator gives its run. Its test runs together: 757 passed, 0 failed, 3 ignored; the test of the sources: 159 passed; doctests: 0 in each of 3 crates. `target` was removed after. The entry is not in that code, so these runs say nothing of it.
 
 The rest reads text:
 
@@ -84,8 +84,7 @@ For the coordinator:
 1. **A filter that kills a call the entry adds** ends a start by SIGSYS where today's command can give a status. It is of issue #98's kind. It is measured for all three calls in secure-execution mode, and the owner is told. ADR-0015 records only filters that count.
 2. **Two wrong or refused answers together**: a refused `close` of a number below N lets the placeholder land on N, and the entry goes on with `/dev/null` on the lower number. Seen in the entry run alone, not in a start in secure-execution mode.
 3. **A measurement for the implementing step**: `F_SETFL` can be made to fail in secure-execution mode, by a filter installed after the nested namespace is made (ADR-0017, "Validation", 6). The reviewer agent did it on its own builds; the step does it on the recipe's executable.
-4. **At the limits on open files**, the reviewer agent's report gives 72 equal rows for both builds of the pinned text. The evidence folder holds the debug build's only, and the record says so.
-5. **A question of the specification**, left open: what the compiler may do where the operating system answers falsely (ADR-0017, "Where the specification does not decide").
+4. **A question of the specification**, left open: what the compiler may do where the operating system answers falsely (ADR-0017, "Where the specification does not decide"). The coordinator carries it, with the end by SIGSYS of item 1, to an issue and to VTX-011's release evidence, after the merge. Neither is waived.
 
 ## Review findings and resolution
 The coordinator read the draft at `8e6ed4f` and asked for a second round, in which the safety argument rests on the ABI's text and the kernel's source where it had rested on memory or said "not established":
@@ -137,6 +136,15 @@ The coordinator accepted that round at `6381028` and asked for a third, which pu
   - What the compiler may do where an answer is false is a new open question.
 - **What that agent ran** has a mark of its own, [W]: the pinned text as the whole command, in secure-execution mode, under filters too. I read its rows and counted them. The points of "Validation" are asked of the implementing step as before; point 6 says how the filter is installed.
 - **The owner's points** are rewritten for a reader who has not followed the work. There are eight, so the numbers in the rounds above are of the older list.
+
+**Eighth round.** On `01307da` the guardian agent asked for three sentences (comment 7960690367), and the reviewer agent requested changes (the comment after it). All hold, by the rows:
+- **B1, R119-5**: the owner's point 2 said that the command ends with status 2 where `/dev/null` cannot be opened. That was my error. The stand-in comes first, and the command goes on: with no `/dev/null`, 82 of 152 rows with a descriptor closed give 0 or 1. I read every other sentence on this in the record, the pointer in ADR-0011, the harness and `Cargo.toml`: none says it.
+- **B2, R119-6**: point 5 says what kind of file, with what access, and what was measured. The rows also narrow it in two ways that the reports do not name: the file must be readable too, and the replaced link was measured for standard output and error, not input.
+- **B3, R119-8**: "Consequences and risks" says that ADR-0015 does not record the end by SIGSYS, and that it was not chosen with option A.
+- **R119-7**: both builds' 72 rows at the limits are cited.
+- **R119-9**: the `F_GETFD` row says which rows show today's crash as the filter's doing, and that what lands on N may be the placeholder alone. The open question says where nothing is written; that is so too where an open descriptor 2 is reported closed.
+- **Nonblocking**: point 3 says that every other rule stands, and point 6 tells the owner of the open question.
+- Found on the way: point 7 now says that 18 of the runs waited, on a FIFO at `/dev/null` that the command line itself read. nb's stored rows wait in the same 18.
 
 ## Next ready tasks and blockers
 - This record's pull request: a specification guardian's report, a reviewer agent's approval, an exact-head cross-vendor review, and the owner told.
