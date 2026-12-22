@@ -4,9 +4,9 @@
 //! says it is, so a script that skips a step must not pass.
 //!
 //! Each case runs a copy of the script in a tree of its own. In place of
-//! `check_before_cargo.sh`, `cargo`, `rustc`, `cc`, `git` and `readelf` it
-//! finds stand-ins, so nothing is built, nothing is fetched and each of them
-//! can fail. What `--check` finds in a real file is for `release_check.rs`,
+//! `check_before_cargo.sh`, `cargo`, `rustc`, `cc`, `git`, `readelf` and
+//! `sha256sum` it finds stand-ins, so nothing is built, nothing is fetched and
+//! each of them can fail. The last one gives the system's digest otherwise. What `--check` finds in a real file is for `release_check.rs`,
 //! and what the real recipe builds is for `orchestration/checks.sh`.
 //!
 //! The expectations were written by hand, from the script's own header and
@@ -22,11 +22,13 @@ use std::process::Command;
 
 /// Every stand-in: one script, which acts by the name it is started under.
 ///
-/// It notes the call and Cargo's environment, and does what the case says:
+/// It notes the call and the environment of each of Cargo's commands, and
+/// does what the case says:
 /// `$top/case` may set any of the words below. An executable is a file that
 /// holds the word `good`, or another for one that is not entered at
 /// `vertex_entry`. Only `put` touches it, so that an older one stays where
-/// the script leaves it. What a stand-in says itself begins with `stand-in:`.
+/// the script leaves it. `hash` is what gives the digest of standard input,
+/// and `$n` counts the digests asked for. What a stand-in says itself begins with `stand-in:`.
 const STAND_IN: &str = r#"#!/bin/sh
 name=${0##*/}
 top=$(cd "${0%/*}/.." && pwd)
@@ -36,11 +38,12 @@ unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123
 put() { echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
 refuses=0 clean_status=0 build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
-changes='' library=$top/libc.a
+changes='' library=$top/libc.a hash=sha256sum comment_status=0
+comment='  [     0]  GCC: one\n  [     9]  Linker: two\n'
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
 case $name in
-git | readelf) ;;
+git | readelf | sha256sum) ;;
 *) echo "$name $*" >>"$top/calls" ;;
 esac
 case "$name $1" in
@@ -52,7 +55,7 @@ case "$name $1" in
     echo "$name 1.2.3 (stand-in)"
     exit "$version_status"
     ;;
-"cargo "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment" ;;
+"cargo "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$1" ;;
 esac
 case "$name $1" in
 "cargo clean")
@@ -74,7 +77,7 @@ case "$name $1" in
 "cc "*) echo "$library" ;;
 "git rev-parse") echo 0123456789abcdef0123456789abcdef01234567 && exit "$git_status" ;;
 "git status") printf '%b' "$changes" ;;
-"readelf -p") printf '  [     0]  GCC: one\n  [     9]  Linker: two\n' ;;
+"readelf -p") printf "$comment" && exit "$comment_status" ;;
 "readelf -sW") echo '     7: 0000000000001234   311 FUNC    GLOBAL HIDDEN    14 vertex_entry' ;;
 "readelf -hW")
     for last; do :; done
@@ -84,6 +87,12 @@ case "$name $1" in
     echo '  Type:                              DYN (Position-Independent Executable file)'
     echo '  Machine:                           Advanced Micro Devices X86-64'
     echo "  Entry point address:               $start"
+    ;;
+"sha256sum "*)
+    echo asked >>"$top/digests"
+    n=$(wc -l <"$top/digests")
+    PATH=/usr/bin:/bin
+    eval "$hash"
     ;;
 esac
 "#;
@@ -128,9 +137,18 @@ struct Done {
     run: Run,
     top: PathBuf,
     calls: String,
-    /// The environment of the last `cargo` that builds, tests or lints.
-    environment: Vec<String>,
     _scratch: Scratch,
+}
+
+impl Done {
+    /// The environment that `cargo COMMAND` was given.
+    fn environment(&self, command: &str) -> Vec<String> {
+        fs::read_to_string(self.top.join(format!("environment-{command}")))
+            .unwrap_or_else(|error| panic!("cargo {command} was not started: {error}"))
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
 }
 
 /// Runs the script on `arguments`, from a directory that is not the tree's,
@@ -150,7 +168,6 @@ fn done(arguments: &str, stand_ins: &str) -> Done {
     }
     write("case", stand_ins);
     write("calls", "");
-    write("environment", "");
     write("libc.a", &format!("{LIBRARY}\n"));
     write("unnamed.a", "an archive\n");
     write("elsewhere/vertex", "good\n");
@@ -158,7 +175,14 @@ fn done(arguments: &str, stand_ins: &str) -> Done {
     write("stand-in", STAND_IN);
     let mode = fs::Permissions::from_mode(0o755);
     fs::set_permissions(top.join("stand-in"), mode).expect("an executable file");
-    for name in ["bin/cargo", "bin/rustc", "bin/cc", "bin/git", "bin/readelf"] {
+    for name in [
+        "bin/cargo",
+        "bin/rustc",
+        "bin/cc",
+        "bin/git",
+        "bin/readelf",
+        "bin/sha256sum",
+    ] {
         copy_while_none_starts(&top.join("stand-in"), &top.join(name));
     }
     let orchestration = top.join("tree/orchestration");
@@ -202,7 +226,6 @@ fn done(arguments: &str, stand_ins: &str) -> Done {
     Done {
         run,
         calls: read("calls"),
-        environment: read("environment").lines().map(str::to_owned).collect(),
         top,
         _scratch: scratch,
     }
@@ -338,6 +361,12 @@ fn a_build_is_printed_whole_or_refused() {
             format!("{BEFORE}{CC}"),
         ),
         case(
+            "a C library whose digest cannot be computed",
+            "hash='echo stand-in: cannot read >&2; exit 1'",
+            "release build: sha256sum fails on {top}/libc.a\n",
+            format!("{BEFORE}{CC}"),
+        ),
+        case(
             "a Cargo that cannot clean, so that an older library could stay in the executable",
             "clean_status=101",
             "release build: cargo clean failed\n",
@@ -362,6 +391,48 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build(),
         ),
         case(
+            "an executable whose digest cannot be computed",
+            "hash='[ $n -ne 2 ] && sha256sum'",
+            "release build: sha256sum fails on {top}/tree/target/x86_64-unknown-linux-gnu/release/vertex\n",
+            calls_to_build(),
+        ),
+        case(
+            "a sha256sum that fails after it gave a digest",
+            "hash='sha256sum; [ $n -ne 2 ]'",
+            "release build: sha256sum fails on {top}/tree/target/x86_64-unknown-linux-gnu/release/vertex\n",
+            calls_to_build(),
+        ),
+        case(
+            "a sha256sum that gives nothing and no failure",
+            "hash=:",
+            "release build: sha256sum gives no digest of {top}/libc.a\n",
+            format!("{BEFORE}{CC}"),
+        ),
+        case(
+            "a digest that is too short",
+            "hash='sha256sum | cut -c 2-'",
+            "release build: sha256sum gives no digest of {top}/libc.a\n",
+            format!("{BEFORE}{CC}"),
+        ),
+        case(
+            "a digest that is not in hexadecimal",
+            "hash='sha256sum | tr 0-9 g'",
+            "release build: sha256sum gives no digest of {top}/libc.a\n",
+            format!("{BEFORE}{CC}"),
+        ),
+        case(
+            "an executable that names no linker",
+            "comment='  [     0]  another: one\\n'",
+            "release build: {top}/tree/target/x86_64-unknown-linux-gnu/release/vertex does not name its linker\n",
+            calls_to_build(),
+        ),
+        case(
+            "a readelf that fails after it named the linker",
+            "comment_status=1",
+            "release build: readelf fails on {top}/tree/target/x86_64-unknown-linux-gnu/release/vertex\n",
+            calls_to_build(),
+        ),
+        case(
             "a revision that git cannot tell",
             "git_status=128",
             "release build: git cannot tell the revision\n",
@@ -376,8 +447,9 @@ fn a_build_is_printed_whole_or_refused() {
     ]);
 }
 
-/// Requires that Cargo was given exactly this environment, with `flags`.
-fn assert_environment(done: &Done, flags: &str) {
+/// Requires that `cargo COMMAND` was given exactly this environment, with
+/// `flags`.
+fn assert_environment(done: &Done, command: &str, flags: &str) {
     let top = done.top.display();
     let wanted = [
         format!("CARGO_BUILD_BUILD_DIR={top}/tree/target"),
@@ -392,14 +464,19 @@ fn assert_environment(done: &Done, flags: &str) {
         "RUSTUP_TOOLCHAIN=1.2.3".to_owned(),
         "TMPDIR=/tmp".to_owned(),
     ];
-    assert_eq!(done.environment, wanted);
+    assert_eq!(done.environment(command), wanted, "cargo {command}");
 }
 
 #[test]
 fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
-    assert_environment(&done("release", ""), FLAGS);
-    assert_environment(&done("debug", ""), FLAGS);
-    assert_environment(&done("--lint", ""), STATIC);
+    // The clean's too: with the caller's CARGO_TARGET_DIR it would find
+    // nothing to remove, and say that all is well.
+    for profile in ["release", "debug"] {
+        let done = done(profile, "");
+        assert_environment(&done, "clean", FLAGS);
+        assert_environment(&done, "build", FLAGS);
+    }
+    assert_environment(&done("--lint", ""), "clippy", STATIC);
 }
 
 #[test]
@@ -529,6 +606,21 @@ fn the_tests_of_a_file_pass_only_when_every_test_file_started_it() {
             transcript(),
             "release build: {given} changed while it was tested\n",
         ),
+        Case {
+            calls: BEFORE.to_owned(),
+            ..case(
+                "a file whose digest cannot be computed, before or after",
+                "hash='exit 1'",
+                String::new(),
+                "release build: sha256sum fails on {given}\n",
+            )
+        },
+        case(
+            "a file whose digest cannot be computed after the tests",
+            "hash='[ $n -ne 2 ] && sha256sum'",
+            transcript(),
+            "release build: sha256sum fails on {given}\n",
+        ),
         case(
             "a test file that does not say what it started",
             "tests='file help; file usage; said'",
@@ -566,6 +658,7 @@ fn the_tests_of_a_file_pass_only_when_every_test_file_started_it() {
 fn the_tests_are_told_the_file_and_write_in_the_same_target_directory() {
     let done = done("--test vertex", "");
     let top = done.top.display();
+    let environment = done.environment("test");
     for wanted in [
         format!("VERTEX_COMMAND={top}/elsewhere/vertex"),
         format!("CARGO_TARGET_DIR={top}/tree/target"),
@@ -573,11 +666,7 @@ fn the_tests_are_told_the_file_and_write_in_the_same_target_directory() {
         "CARGO_TERM_COLOR=never".to_owned(),
         "CARGO_TERM_QUIET=false".to_owned(),
     ] {
-        assert!(
-            done.environment.contains(&wanted),
-            "{wanted}: {done:?}",
-            done = done.environment
-        );
+        assert!(environment.contains(&wanted), "{wanted}: {environment:?}");
     }
 }
 

@@ -68,8 +68,15 @@ fail() {
     exit 1
 }
 
+# The digest of a file, or a failure: ask for it by `name=$(sha256 FILE) ||
+# exit 1`. In a pipeline, or inside another command's words, a sha256sum that
+# fails would leave a blank, and one blank equals another.
 sha256() {
-    sha256sum <"$1" | cut -d ' ' -f 1
+    digest=$(sha256sum <"$1") || fail "sha256sum fails on $1"
+    digest=${digest%% *}
+    case $digest in *[!0-9a-f]*) digest= ;; esac
+    [ "${#digest}" -eq 64 ] || fail "sha256sum gives no digest of $1"
+    printf '%s\n' "$digest"
 }
 
 # Runs a program with RUSTFLAGS="$1" and only these of the caller's
@@ -159,7 +166,8 @@ c_library() {
     archive=$(readlink -f "$archive")
     banner=$(grep -a -o 'GNU C Library ([^)]*) [a-z]* release version [0-9.]*[0-9]' "$archive" | head -n 1)
     [ -n "$banner" ] || fail "$archive does not name its version"
-    printf 'C library: %s; %s, sha-256 %s\n' "$banner" "$archive" "$(sha256 "$archive")"
+    sum=$(sha256 "$archive") || exit 1
+    printf 'C library: %s; %s, sha-256 %s\n' "$banner" "$archive" "$sum"
 }
 
 revision() {
@@ -190,15 +198,19 @@ build() {
     [ "$profile" = debug ] || set -- "$@" --release
     with_flags "$static $entry" cargo "$@" >&2 || fail "cargo build failed"
     checked=$(check_file "$built") || exit 1
+    sum=$(sha256 "$built") || exit 1
+    comment=$(readelf -p .comment -- "$built") || fail "readelf fails on $built"
+    linker=$(printf '%s\n' "$comment" | sed -n 's/^ *\[ *[0-9a-f]*\]  *\(GCC\|Linker\)/\1/p' | paste -s -d ';' | sed 's/;/; /g')
+    [ -n "$linker" ] || fail "$built does not name its linker"
     revision=$(revision) || exit 1
     toolchain=$(with_flags "" cargo --version) && compiler=$(with_flags "" rustc --version) ||
         fail "cargo or rustc does not say its version"
     printf 'executable: %s\n' "$built"
-    printf 'sha-256: %s\n' "$(sha256 "$built")"
+    printf 'sha-256: %s\n' "$sum"
     printf '%s\n' "$revision"
     printf 'profile: %s\n' "$profile"
     printf 'toolchain: %s; %s\n' "$compiler" "$toolchain"
-    printf 'linker: %s\n' "$(readelf -p .comment -- "$built" | sed -n 's/^ *\[ *[0-9a-f]*\]  *\(GCC\|Linker\)/\1/p' | paste -s -d ';' | sed 's/;/; /g')"
+    printf 'linker: %s\n' "$linker"
     printf '%s\n' "$library"
     printf 'flags: RUSTFLAGS="%s" cargo %s\n' "$static $entry" "$*"
     printf '%s\n' "$checked"
@@ -239,7 +251,7 @@ test_file() {
     checked=$(check_file "$1") || exit 1
     printf '%s\n' "$checked"
     file=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
-    before=$(sha256 "$file")
+    before=$(sha256 "$file") || exit 1
     out=$(VERTEX_COMMAND=$file CARGO_TERM_COLOR=never CARGO_TERM_QUIET=false \
         CARGO_TARGET_DIR=$root/target CARGO_BUILD_BUILD_DIR=$root/target \
         cargo test -p vertex-cli --locked --no-fail-fast 2>&1)
@@ -247,7 +259,8 @@ test_file() {
     printf '%s\n' "$out"
     [ "$status" -eq 0 ] || fail "the tests fail against $file"
     files=$(printf '%s\n' "$out" | started_by "$file") || fail "against $file: $files"
-    [ "$(sha256 "$file")" = "$before" ] || fail "$file changed while it was tested"
+    after=$(sha256 "$file") || exit 1
+    [ "$after" = "$before" ] || fail "$file changed while it was tested"
     printf 'tested: %s, sha-256 %s, %s\n' "$file" "$before" "$files"
 }
 
