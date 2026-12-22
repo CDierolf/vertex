@@ -5,7 +5,7 @@ Primary: Claude (implementer agent)
 Reviewer: none yet
 Branch: `docs/VTX-035-x3-amendment`
 Base SHA: `b1644a4` (`main`)
-Head SHA: the commit that last changes this file
+Head SHA: the branch's head, which the report to the coordinator names
 Status: ADR-0017 drafted, Proposed. Nothing is implemented, and nothing is pushed.
 
 ## Scope and acceptance criteria
