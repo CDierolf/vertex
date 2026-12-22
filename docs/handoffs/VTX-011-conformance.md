@@ -1,0 +1,117 @@
+# Engineering handoff (draft)
+
+Task ID: VTX-011
+Primary: Claude (a Claude agent, for the coordinator)
+Reviewer: none yet
+Branch: feat/VTX-011-conformance, local, not pushed
+Base SHA: b1644a4
+Head SHA: the commit that adds this file, on fc249da
+Status: draft, ahead of the board. VTX-011 is in the backlog and waits for VTX-035.
+
+**Nothing here is conformance evidence.** The runs below are on a debug build of the branch, made with `cargo build`. The board asks for a run on the official executable that VTX-035's recipe builds, named by its SHA-256.
+
+## Scope and acceptance criteria
+What does not depend on the released executable: the fixtures, their expected results from the specification, and the program that runs them on an executable it is given.
+
+Of the board's acceptance this drafts "Factorial exit 120, all required valid/invalid tests, ELF inspection, deterministic rebuild". It does not touch the evidence for the owner's release gate, the limitation statements, or the check that rejects a wrong linkage or entry.
+
+## Specification and ADR references
+- `docs/specification/language-v0.1.md` and `grammar.ebnf`, whole; `tests/conformance/README.md`.
+- ADR-0002 to ADR-0006, ADR-0008 and ADR-0009, and of ADR-0010 the follow-up, C1 to C3, C7, C9, C14 and C15.
+- VTX-011's object on the board as pull request #118 words it at `065698d`.
+- What fixtures may not assume: ADR-0011 "Follow-up", ADR-0012 "Follow-up" 6, ADR-0016 "What V1 does not decide". No fixture sets a limit on file size or on open files, closes a standard stream or starts the command in secure-execution mode, so none assumes an answer. ADR-0010 lets no fixture rely on C6, C17 or C18, and none does.
+
+## Implementation and files changed
+All under `tests/conformance/`, and this file. `examples/` is unchanged; one fixture compiles `examples/factorial.vtx`.
+
+| File | What it is |
+| --- | --- |
+| `FIXTURES.md` | the form of a fixture, what holds for all of them, the README's list with the fixtures that cover each item, and what is not here |
+| `fixtures/` | 453 fixtures: 360 programs (131 accepted, 229 rejected; 42 of the 360 are generated from a rule in the file) and 93 command lines |
+| `run.py`, `runner/` | the runner. Python, standard library only, run with `-I`. It needs Python 3.11 (`hashlib.file_digest`) |
+| `runner/official.py` | the one place for the check of linkage and entry, which says that it is not done |
+| `test_runner.py`, `stand_in.py` | 67 tests of the runner on stand-ins for `vertex`, and of the fixtures as files |
+| `.gitattributes` | keeps git from changing line breaks in `.vtx` files |
+
+Fixtures by directory, each named after its section:
+
+| 2.1 | 2.2 | 2.3 | 2.4 | 3 | 3.1 | 3.2 | 4.1 | 4.2 | 4.3 | 4.4 | 4.5 | 5.1 | 5.2 | 5.3 | 6.1 | 6.2 | 6.2, first error |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 26 | 21 | 42 | 25 | 36 | 18 | 32 | 28 | 34 | 13 | 9 | 2 | 35 | 13 | 8 | 78 | 17 | 16 |
+
+### The order in which it was written
+1. `2015c85`: every fixture with its expected result. No runner existed and no `vertex` had been run.
+2. `17b40be`: the runner. Its tests were written before it; without it 56 of the first 60 failed, and the other four, which only asked for status 2, were made stricter.
+3. The first run on the command. No expected result was changed after it.
+4. `fc249da`: one fixture's source, not its expected result (see "Review findings").
+
+The order of 1 and 3 is this agent's report. The commits show that the fixtures came before the runner, not that nothing was run.
+
+### What was read before the expected results were written
+- The first 140 lines of `compiler/codegen/elf/end_to_end/conformance.rs` and the first 80 of `tools/cli/tests/usage.rs`, for their form. Some expressions in `5.1-evaluation/signed-arithmetic`, `comparisons` and `3-syntax/binary-operators-are-left-associative` are the ones that file uses, and some usage errors are the ones the other lists. The values were worked out again by hand, as `why` in each shows.
+- The "Today" passages of ADR-0010, which say what the command did. The expected results rest on section 6 and on the answers, not on those passages.
+- No source of the compiler was read before the first run.
+
+The positions of errors were marked by hand in the drafts and counted by a script. For each one, the bytes at that position were printed and read.
+
+## Decisions (accepted vs proposed)
+All proposed; a reviewer should question the first three.
+
+1. **Sources with two errors.** Section 6.2 says "Each negative conformance fixture contains exactly one error", and also that the first error of the first failing phase is reported. One error cannot test the second sentence. `6.2-first-error` has 16 fixtures with two, marked `errors: 2`, in a directory that can be taken out whole. They are worth keeping: a compiler made to miss the mismatch in `true + missing` was noticed by one of them and by no other fixture.
+2. **The ELF checks and the two equal builds** are the README's and the board's; the language's specification has neither. The numbers (ET_EXEC, a PT_GNU_STACK that is not executable, 4096-byte alignment) are from `docs/architecture/compiler.md`, so another valid form of executable would fail here.
+3. **The whole of standard error is compared between `check` and `build`** for a rejected source. Section 6.1 says "the same diagnostics"; ADR-0006's validation says "the same standard error".
+4. A line before the first header that is not a header is allowed. A usage or I/O error need not write anything: the specification fixes no such line.
+5. The usage of `--help` must have the words `build`, `check` and `-o`, which is all that "shows the two forms" gives when the wording is not normative.
+6. A skipped fixture makes the status 3, not 0. A file among the fixtures that is not one stops the run with 2.
+
+## Exact test commands and observed results
+All through `orchestration/capped`, in the worktree, on Linux 7.0.0-48 x86-64.
+
+- `orchestration/capped cargo build --locked -p vertex-cli`: `target/debug/vertex`, 9345256 bytes, SHA-256 `ed8e57ce5fee118c3ddb585ff1dbe6ca82fa95cfe5fff93e2fa750a950214e11`.
+- `orchestration/capped python3 -I tests/conformance/run.py target/debug/vertex`, the first run, at `17b40be`: status 0 in 3.8 s, `result: PASSED; 453 of 453 fixtures ran, 453 passed, 0 failed, 0 skipped; official executable: NOT CHECKED (its linkage and entry are VTX-035's to define)`. The same at `fc249da`.
+- `orchestration/capped python3 -I tests/conformance/test_runner.py`: `Ran 67 tests`, `OK`. The runner fails, each time naming the fixture and the reason, on: a wrong status, an accepted invalid source, a missing diagnostic, a wrong line, column, kind and path, a right header that is not the first, an output or a temporary file left behind, a PT_INTERP, a PT_DYNAMIC, a segment both writable and executable, an executable stack, an entry outside the code, a segment past the end of the file, another architecture, two builds that differ, a signal, a time-out, and an empty directory of fixtures.
+- **Is any expected result idle?** Copies of the fixtures with one thing in each made wrong: the status or position (453 of 453 failed), the line (251 of 251), the kind (251 of 251), the program's standard error (145 of 145), the path (22 of 22).
+- **Do the fixtures notice a wrong compiler?** 27 defects planted one at a time in a scratch copy: 26 were noticed. The survivor is under "Known limitations", 2.
+- `orchestration/checks.sh` runs on the commit that adds this file, so its result is in the agent's report and not here. It does not run these fixtures, and neither does CI.
+
+## Skipped tests and why
+Nothing was skipped by the runner. As root, two fixtures are skipped, since root may read and write what they lock. Not covered at all:
+
+- **Status 3**: no source may cause it.
+- **Closed streams, broken pipes and limits**: the brief leaves them to VTX-026, VTX-028 and VTX-035. ADR-0005's "Validation" asks for more: "Each trapping fixture is also run with standard error closed (`2>&-`) and with standard error connected to a pipe whose reader has exited; both must exit 70". That is about the built program and not the command. The runner does not do it. Whether it should is the coordinator's to say.
+- **ADR-0009's "Validation"** also lists a sparse file far beyond the limit, and a build of the densest line at the limit, which needs about 6 GiB. Neither is here.
+- **Encoder unit fixtures** (README): they need the compiler's library.
+
+## Correctness/security review notes
+- The runner runs the executable it is given and every program that builds. It limits the time of each process (60 s) and what it reads from it (64 MiB), and not its memory: run it through `orchestration/capped`.
+- Each fixture has a fresh directory, a fixed environment and `/dev/null` as standard input. One fixture has a symbolic link to `/dev/null`, inside that directory, as an output path; no fixture names a device itself.
+- The hash is taken before the first fixture and after the last, and a difference stops the run with status 2. An executable that is changed and changed back in between is not noticed.
+
+## Known limitations and outstanding questions
+What the specification does not decide, or says in two ways:
+
+1. **A call without arguments at depth 128** (section 3.2). "A source file in which a block or an expression is deeper than 128" is an error, and `f()` has nothing deeper. But "a level is opened by [...] the `(` [...] of an argument list", which `f()` has if an empty list is one. Today's command accepts it, in an expression and as a statement. No fixture tests it.
+2. **A call that gives back no stack** (sections 5.1 and 5.4). The planted defect that survived leaves the stack arguments of a call on the stack until the caller returns. Only a long loop of such calls would show it, by exhausting the stack, and section 5.4 says that no conformance test depends on that. So no fixture was added.
+3. **One error in each negative fixture**: decision 1.
+4. **Which execute bits an output has** (section 6.1; ADR-0010, C15): the runner asks for the owner's.
+
+## Review findings and resolution
+No reviewer has read this. Found by the author:
+
+- `2.2-white-space-and-comments/escape-character` had three errors, not one. Its source was corrected in `fc249da`; its expected position and kind were right and are unchanged. It was found by counting the headers of today's command: every rejected source outside `6.2-first-error` now gives one.
+- The runner ended with a traceback when the system refused to start a built program. Two of its own tests found it before it was committed.
+
+**Differences on today's command: none**, in either run.
+
+## Next ready tasks and blockers
+VTX-011 itself, once VTX-035 has merged:
+
+1. `runner/official.py`: the check of linkage and entry, from VTX-035's recipe, and what the runner's status is when it fails.
+2. The run on the official executable, with its SHA-256, kept as evidence.
+3. The specification guardian's view of decision 1 and of question 1.
+4. The coordinator's answer on ADR-0005's two runs of each trapping fixture.
+5. The limitation statements and the list of issue #98's cases that ADR-0011, ADR-0012 and ADR-0016 give VTX-011 to carry, with the rows named as decided or as undecided.
+6. Whether CI runs the fixtures. That needs paths outside this task's.
+
+## Owner approval if applicable
+None asked here. The release gate is the owner's.
