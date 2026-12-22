@@ -12,6 +12,7 @@ import hashlib
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,7 @@ program-stderr: empty
 """
 TRAPS = ACCEPTED.replace("program: 7", "program: 70").replace(
     "program-stderr: empty", "program-stderr: line vertex: trap: division by zero")
+SEVENTY = ACCEPTED.replace("program: 7", "program: 70")
 REJECTED = """section: 6.2
 why: the @ is the third byte of line 2
 compiler: 1
@@ -114,31 +116,33 @@ class RunnerTest(unittest.TestCase):
         self.add("6.1-command/replaces.case", REPLACES)
         self.add("6.2-diagnostics/path.case", PATH_CASE)
 
-    def run_with(self, defect="none", *options):
+    def run_with(self, defect="none", *options, **start):
         vertex = self.scratch / "vertex"
         vertex.write_text(stand_in.script(defect), encoding="utf-8")
         vertex.chmod(0o755)
-        return self.run_on(vertex, *options)
+        return self.run_on(vertex, *options, **start)
 
-    def run_on(self, vertex, *options):
+    def run_on(self, vertex, *options, **start):
         run = subprocess.run(
             [sys.executable, "-I", str(HERE / "run.py"), "--fixtures", str(self.fixtures), *options, str(vertex)],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120, check=False)
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120, check=False, **start)
         self.output = run.stdout + run.stderr
         self.last = (run.stdout.strip().split("\n") or [""])[-1]
         if os.environ.get("SHOW"):
             print(f"--- {self.id()}, status {run.returncode}\n{self.output}", file=sys.stderr)
         return run.returncode
 
-    def assert_noticed(self, defect, fixture, *words):
-        """The runner fails, for that fixture and for that reason."""
-        self.assertEqual(self.run_with(defect, "--time-limit", "3"), 1, self.output)
+    def assert_noticed(self, defect, fixture, *words, **start):
+        """The runner fails, for that fixture and for that reason. Returns
+        what it said of the fixture."""
+        self.assertEqual(self.run_with(defect, "--time-limit", "3", **start), 1, self.output)
         self.assertIn(f"FAIL  {fixture}\n", self.output)
         failure = self.output.split(f"FAIL  {fixture}\n", 1)[1]
         reasons = failure[:failure.find("\n\n")] if "\n\n" in failure else failure
         for word in words:
             self.assertIn(word, reasons)
         self.assertIn("result: FAILED", self.last)
+        return reasons
 
 
 class RightTest(RunnerTest):
@@ -283,6 +287,80 @@ class BuiltTest(RunnerTest):
 
     def test_two_builds_that_differ(self):
         self.assert_noticed("differs-between-builds", "a/accepted", "two builds")
+
+
+CLOSED = "program with standard error closed"
+BROKEN = "program with a broken pipe as standard error"
+
+
+class TrapTest(RunnerTest):
+    """The two further runs of a program that traps (ADR-0005, Validation)."""
+
+    def setUp(self):
+        super().setUp()
+        self.add("a/trap.expect", TRAPS, b"TRAP\n")
+
+    def assert_runs(self, closed, broken):
+        self.assertIn(f"; traps run again: {closed} with standard error closed, {broken} with a broken pipe; ", self.last)
+
+    def test_right_trap(self):
+        self.assertEqual(self.run_with(), 0, self.output)
+        self.assert_runs(1, 1)
+
+    def test_trap_that_sigpipe_kills(self):
+        """Only a program that starts with SIGPIPE neither ignored nor
+        blocked, and a pipe without a reader, can be killed this way."""
+        said = self.assert_noticed("trap-does-not-block-sigpipe", "a/trap", f"{BROKEN}: ended by SIGPIPE, expected 70")
+        self.assertEqual(said.count("program"), 1, "the ordinary run and the closed one are right")
+        self.assert_runs(1, 1)
+
+    def test_trap_that_sigpipe_kills_under_a_parent_that_ignores_it(self):
+        def ignored():
+            signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+        self.assert_noticed("trap-does-not-block-sigpipe", "a/trap", f"{BROKEN}: ended by SIGPIPE, expected 70",
+                            restore_signals=False, preexec_fn=ignored)
+
+    def test_trap_that_sigpipe_kills_under_a_parent_that_blocks_it(self):
+        def blocked():
+            signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGPIPE})
+        self.assert_noticed("trap-does-not-block-sigpipe", "a/trap", f"{BROKEN}: ended by SIGPIPE, expected 70",
+                            preexec_fn=blocked)
+
+    def test_trap_with_another_status_when_closed(self):
+        """The stand-in's program exits with 71 only where its write gives
+        EBADF, so it did start with descriptor 2 closed."""
+        said = self.assert_noticed("trap-exits-71-when-closed", "a/trap", f"{CLOSED}: exit status 71, expected 70")
+        self.assertEqual(said.count("program"), 1, "the ordinary run and the one with the pipe are right")
+
+    def test_trap_that_turns_to_standard_output(self):
+        message = "standard output has 'vertex: trap: division by zero\\n', expected ''"
+        said = self.assert_noticed("trap-turns-to-standard-output", "a/trap", f"{CLOSED}: {message}")
+        self.assertIn(f"{BROKEN}: {message}", said)
+
+    def test_status_seventy_is_no_trap(self):
+        self.add("a/trap.expect", SEVENTY, b"SEVENTY\n")
+        self.assertEqual(self.run_with(), 0, self.output)
+        self.assert_runs(0, 0)
+
+    def test_the_fixture_says_no_trap_and_the_program_traps(self):
+        self.add("a/trap.expect", SEVENTY, b"TRAP\n")
+        self.assert_noticed("none", "a/trap", "program: standard error has 'vertex: trap: division by zero")
+        self.assert_runs(0, 0)
+
+    def test_the_fixture_says_trap_and_the_program_does_not(self):
+        self.add("a/trap.expect", TRAPS, b"SEVENTY\n")
+        self.assert_noticed("none", "a/trap", "program: standard error has '', expected 'vertex: trap: division by zero")
+        self.assert_runs(1, 1)
+
+    def test_trap_of_a_command_line(self):
+        self.add("a/build.case", REPLACES.replace("text\\n", "TRAP\\n").replace("program: 7\n", "program: 70\n").replace(
+            "program-stderr: empty", "program-stderr: line vertex: trap: division by zero"))
+        self.assertEqual(self.run_with(), 0, self.output)
+        self.assert_runs(2, 2)
+
+    def test_no_run_is_made_without_a_program(self):
+        self.assertEqual(self.run_with("rejects-valid"), 1, self.output)
+        self.assert_runs(0, 0)
 
 
 class CommandTest(RunnerTest):

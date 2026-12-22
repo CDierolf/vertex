@@ -1,6 +1,13 @@
-"""Runs one process with a limit on its time, and says how it ended."""
+"""Runs one process with a limit on its time, and says how it ended.
+
+Every process starts with no signal blocked and with SIGPIPE at its default,
+whatever the runner was given and whatever Python did with it: Python ignores
+SIGPIPE in itself, and a program that inherited that, or a mask, would not
+be killed by a broken pipe whether it guards against one or not.
+"""
 
 import dataclasses
+import enum
 import os
 import selectors
 import signal
@@ -11,6 +18,13 @@ import time
 ENVIRONMENT = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
 # More than any fixture can need; a process that writes more is stopped.
 MOST_OUTPUT = 64 * 1024 * 1024
+
+
+class Stderr(enum.Enum):
+    """What descriptor 2 is when the process starts."""
+    READ = "a pipe that the runner reads"
+    CLOSED = "closed"
+    BROKEN_PIPE = "a pipe whose reading end was closed before the process started"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -34,13 +48,12 @@ class Outcome:
         return f"exit status {self.code}"
 
 
-def run(command, directory, seconds, umask=0o022, stdout=None):
+def run(command, directory, seconds, umask=0o022, stdout=None, stderr=Stderr.READ):
     """Runs `command` in `directory`. Standard input is /dev/null, and
     standard output is read, or is the file `stdout` when one is given."""
     try:
-        process = subprocess.Popen(
-            command, cwd=directory, env=ENVIRONMENT, umask=umask, stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE if stdout is None else stdout, stderr=subprocess.PIPE, start_new_session=True)
+        process = _start(command, stderr, cwd=directory, env=ENVIRONMENT, umask=umask, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE if stdout is None else stdout, start_new_session=True)
     except OSError as reason:
         return Outcome(0, b"", b"", f"it cannot be started: {reason.strerror}")
     written = {"stdout": bytearray(), "stderr": bytearray()}
@@ -58,6 +71,31 @@ def run(command, directory, seconds, umask=0o022, stdout=None):
             stream.close()
     reason = {"": "", "time": f"still running after {seconds:g} s", "size": f"wrote more than {MOST_OUTPUT} bytes"}
     return Outcome(process.returncode, bytes(written["stdout"]), bytes(written["stderr"]), reason[stopped])
+
+
+def _start(command, stderr, **options):
+    """Starts the process with descriptor 2 as `stderr` says."""
+    # A process starts with the runner's own mask, and `restore_signals` puts
+    # SIGPIPE and SIGXFSZ back to their defaults.
+    signal.pthread_sigmask(signal.SIG_SETMASK, ())
+    options["restore_signals"] = True
+    if stderr is Stderr.READ:
+        return subprocess.Popen(command, stderr=subprocess.PIPE, **options)
+    if stderr is Stderr.CLOSED:
+        # Called in the new process, before the program takes its place. The
+        # runner has one thread, as `preexec_fn` asks; and only this start
+        # uses it, since it makes Python copy the whole runner.
+        return subprocess.Popen(command, preexec_fn=_close_stderr, **options)
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        return subprocess.Popen(command, stderr=writer, **options)
+    finally:
+        os.close(writer)
+
+
+def _close_stderr():
+    os.close(2)
 
 
 def _read(process, written, deadline):

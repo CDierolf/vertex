@@ -11,7 +11,10 @@ import re
 from .text import repeated, unescape
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-TRAP_LINE = "line "
+LINE = "line "
+# Section 5.2: "A trap is identified by the pair of status 70 and the message."
+TRAP_STATUS = 70
+TRAP_MESSAGES = (b"vertex: trap: division by zero\n", b"vertex: trap: integer overflow in division\n")
 _LISTS = ("why", "open", "generate", "make", "argument")
 _COMMON = {"section", "why", "open", "needs", "compiler", "compiler-stdout", "error",
            "program", "program-stdout", "program-stderr"}
@@ -37,6 +40,11 @@ class Ran:
     status: int
     stdout: bytes
     stderr: bytes
+
+    @property
+    def traps(self):
+        """Whether the fixture says that the program ends by a trap."""
+        return self.status == TRAP_STATUS and self.stderr in TRAP_MESSAGES
 
 
 @dataclasses.dataclass(frozen=True)
@@ -153,8 +161,8 @@ def _ran(fields, built):
 def _stream(value):
     if value == "empty":
         return b""
-    if value.startswith(TRAP_LINE):
-        return value.removeprefix(TRAP_LINE).encode("utf-8") + b"\n"
+    if value.startswith(LINE):
+        return value.removeprefix(LINE).encode("utf-8") + b"\n"
     raise Malformed(f"neither `empty` nor `line TEXT`: {value!r}")
 
 

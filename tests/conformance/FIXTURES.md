@@ -15,7 +15,7 @@ orchestration/capped python3 -I tests/conformance/run.py PATH-TO-VERTEX
 orchestration/capped python3 -I tests/conformance/test_runner.py
 ```
 
-The first runs the fixtures against the executable it is given, and builds none. Its first line has the SHA-256 of that executable, and its last line says how many fixtures ran, passed, failed and were skipped. The status is 0 only if every fixture ran and passed; `run.py` has the others.
+The first runs the fixtures against the executable it is given, and builds none. Its first line has the SHA-256 of that executable, and its last line says how many fixtures ran, passed, failed and were skipped, and how many further runs of trapping programs were made. The status is 0 only if every fixture ran and passed; `run.py` has the others.
 The last line also says that the check of the official executable, its linkage and its entry, is not done: VTX-035 defines it, and `runner/official.py` is the place for it.
 
 The second tests the runner itself, with the stand-ins of `stand_in.py` in place of a compiler. With `SHOW=1` in the environment it prints what the runner said each time.
@@ -71,6 +71,7 @@ These are checked on each run, and no file repeats them.
 - No line on standard error holds a character of the table of section 6.2 (rule 2 and C5). Only the line feeds that end the lines are there.
 - `build` with status 1 or 2 leaves the directory as it was, without a temporary file (section 6.1, O2). The removal of the temporary file is best effort in the specification; nothing in these directories makes it fail.
 - A built program writes nothing but the message of a trap (sections 5.1 and 5.2) and makes no file.
+- A program that ends by a trap is run twice more: with standard error closed, and with standard error a pipe whose reading end was closed before the program started. Both runs exit with 70, and nothing is written to standard output or to the directory (section 5.2; ADR-0005, "Validation"). The runner takes a fixture for a trapping one when `program` is 70 and `program-stderr` is one of the two messages of section 5.2, so a `main` that returns 70 is not one. Every program starts with SIGPIPE at its default and no signal blocked, so that only the trap's own mask can keep the broken pipe from killing it.
 
 Two checks come from `README.md` and the board and not from the language's specification:
 
@@ -118,5 +119,5 @@ What `README.md` requires, and where it is.
 - **Status 3** (section 6.3): no source that the specification allows makes a compiler fail, so no fixture can ask for it.
 - **Stack exhaustion** (section 5.4): the specification says that no conformance test depends on it.
 - **A call without arguments at depth 128** (section 3.2): the text can be read both ways. See the handoff of VTX-011.
-- **Closed standard streams, limits on files and on open files, and a start in secure-execution mode**: these are tested under VTX-026, VTX-028 and VTX-035. None of the fixtures assumes an answer to what is open there.
+- **Closed standard streams of `vertex` itself, limits on files and on open files, and a start in secure-execution mode**: these are tested under VTX-026, VTX-028 and VTX-035. So a trap that does not block SIGXFSZ is not noticed here. None of the fixtures assumes an answer to what is open there.
 - **Encoder unit fixtures against known instruction bytes** (`README.md`): these need the compiler's library and not its command. They are unit tests of the code generator.

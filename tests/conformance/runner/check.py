@@ -1,24 +1,31 @@
 """Runs one fixture and says everything that is not as it expects."""
 
+import collections
+import dataclasses
 import os
 import re
 import stat
 
 from . import elf, process, tree
 from .fixture import Program
+from .process import Stderr
 from .text import shown, unescaped_characters
 
 HEADER = re.compile(rb"^.+?:[0-9]+:[0-9]+: error\[[^\]]*\]: ", re.MULTILINE)
 OUTPUT = b"out"
 PERMISSIONS = 0o777
+# How a program that traps is run again, and what the report calls it.
+WITHOUT_A_READER = {Stderr.CLOSED: "with standard error closed", Stderr.BROKEN_PIPE: "with a broken pipe as standard error"}
 
 
 class Runner:
-    """An executable to test, and the time each process may take."""
+    """An executable to test, and the time each process may take.
+    `trap_runs` counts the further runs of programs that trap."""
 
     def __init__(self, vertex, seconds):
         self.vertex = os.fsencode(vertex)
         self.seconds = seconds
+        self.trap_runs = collections.Counter()
 
     def problems(self, fixture):
         """What is wrong, each with the step it was seen in; empty if the
@@ -58,9 +65,24 @@ class Runner:
             return said
         with open(path, "rb") as file:
             said += _named("ELF", elf.problems(file.read()))
+        said += _named("program", self._run_program(path, directory, fixture.ran))
+        return said + (self._run_trap_again(path, directory, fixture.ran) if fixture.ran.traps else [])
+
+    def _run_program(self, path, directory, expected, stderr=Stderr.READ):
         before = directory.entries()
-        outcome = process.run([path], directory.path, self.seconds)
-        return said + _named("program", _ran(outcome, fixture.ran) + tree.changes(before, directory.entries()))
+        outcome = process.run([path], directory.path, self.seconds, stderr=stderr)
+        return _ran(outcome, expected) + tree.changes(before, directory.entries())
+
+    def _run_trap_again(self, path, directory, expected):
+        """ADR-0005, "Validation": each trapping fixture is also run with
+        standard error closed and with a pipe whose reader has gone. The
+        status is the same, and the message is lost."""
+        lost = dataclasses.replace(expected, stderr=b"")
+        said = []
+        for stderr, words in WITHOUT_A_READER.items():
+            self.trap_runs[stderr] += 1
+            said += _named(f"program {words}", self._run_program(path, directory, lost, stderr))
+        return said
 
     def _rebuilt(self, name, directory):
         """The same command line again, after the first output is taken away."""

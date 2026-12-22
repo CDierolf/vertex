@@ -3,39 +3,61 @@
 `script(defect)` gives the text of a small program with the command line of
 `vertex`. It knows three things about a source: one that holds `@` is
 rejected there with `invalid-token`, one that holds `TRAP` builds a program
-that writes a trap's message and exits with 70, and every other builds a
-program that exits with 7. With a defect it does one thing wrong, which the
-runner has to notice.
+that traps as section 5.2 of the specification says, one that holds
+`SEVENTY` builds a program that exits with 70 and writes nothing, and every
+other builds a program that exits with 7. With a defect it does one thing
+wrong, which the runner has to notice.
 
 It is no compiler, and nothing here is evidence about one.
 """
 
+import functools
+import signal
 import struct
 
-CODE_RETURNS_7 = bytes.fromhex("bf07000000" "b8e7000000" "0f05")
+def code_exits(status):
+    """exit_group(status)"""
+    return b"\xbf" + struct.pack("<I", status) + bytes.fromhex("b8e7000000" "0f05")
+
+
 TRAP_MESSAGE = b"vertex: trap: division by zero\n"
 BASE = 0x400000
 PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_GNU_STACK = 1, 2, 3, 0x6474E551
 EXECUTE, WRITE, READ = 1, 2, 4
 
 
-def code_traps(address):
-    """write(2, message, length), then exit_group(70); the message follows
-    the code, which starts at `address`."""
-    code = bytes.fromhex("bf02000000" "be") + struct.pack("<I", address + 34)
-    code += b"\xba" + struct.pack("<I", len(TRAP_MESSAGE)) + bytes.fromhex("b801000000" "0f05")
-    code += bytes.fromhex("bf46000000" "b8e7000000" "0f05")
-    assert len(code) == 34
-    return code + TRAP_MESSAGE
+def code_traps(address, *, blocks=True, after_the_write=b""):
+    """The three steps of a trap, in code that starts at `address`:
+    rt_sigprocmask(SIG_BLOCK, {PIPE, XFSZ}, NULL, 8), unless `blocks` is
+    false; write(2, message, length); exit_group(70). `after_the_write` runs
+    before the last, with what `write` gave in RAX. The message and the set
+    follow the code."""
+    signals = struct.pack("<Q", 1 << (signal.SIGPIPE - 1) | 1 << (signal.SIGXFSZ - 1))
+
+    def code(message):
+        block = b"\xbf" + bytes(4) + b"\xbe" + struct.pack("<I", message + len(TRAP_MESSAGE))
+        block += b"\xba" + bytes(4) + bytes.fromhex("41ba08000000" "b80e000000" "0f05")
+        write = bytes.fromhex("bf02000000" "be") + struct.pack("<I", message)
+        write += b"\xba" + struct.pack("<I", len(TRAP_MESSAGE)) + bytes.fromhex("b801000000" "0f05")
+        return (block if blocks else b"") + write + after_the_write + code_exits(70)
+
+    return code(address + len(code(0))) + TRAP_MESSAGE + signals
 
 
-def elf(code=None, *, traps=False, extra=(), load_flags=READ | EXECUTE, stack_flags=READ | WRITE,
+# mov edi, 71 and exit_group, unless RAX is not -9 (EBADF): cmp, jne.
+EXITS_71_WHEN_CLOSED = bytes.fromhex("4883f8f7" "750c") + code_exits(71)
+# write(1, the message again) if RAX is negative: test, jns.
+TURNS_TO_STANDARD_OUTPUT = bytes.fromhex("4885c0" "790c" "bf01000000" "b801000000" "0f05")
+
+
+def elf(code=None, *, extra=(), load_flags=READ | EXECUTE, stack_flags=READ | WRITE,
         machine=62, kind=2, entry=None, file_size=None, stack=True):
     """A small ELF file with one loadable segment that holds the headers and
-    the code. `extra` adds program headers of the given types."""
+    the code, or what `code` gives for the address where it will be. `extra`
+    adds program headers of the given types."""
     types = [PT_LOAD] + ([PT_GNU_STACK] if stack else []) + list(extra)
     start = 64 + 56 * len(types)
-    code = code or (code_traps(BASE + start) if traps else CODE_RETURNS_7)
+    code = code_exits(7) if code is None else code(BASE + start) if callable(code) else code
     size = start + len(code)
     header = b"\x7fELF" + bytes([2, 1, 1, 0]) + bytes(8)
     header += struct.pack("<HHIQQQIHHHHHH", kind, machine, 1, BASE + start if entry is None else entry,
@@ -62,9 +84,17 @@ BUILT = {
     "segment-past-the-end": dict(file_size=8192),
     "entry-outside": dict(entry=BASE + 100000),
     "another-architecture": dict(machine=183),
-    "program-status": dict(code=bytes.fromhex("bf08000000" "b8e7000000" "0f05")),
+    "program-status": dict(code=code_exits(8)),
     "program-signal": dict(code=bytes.fromhex("0f0b")),
     "program-hangs": dict(code=bytes.fromhex("ebfe")),
+}
+
+# The defects of the program that traps. Each does what a trap must in the
+# ordinary run, with standard error open.
+TRAPS = {
+    "trap-does-not-block-sigpipe": dict(blocks=False),
+    "trap-exits-71-when-closed": dict(after_the_write=EXITS_71_WHEN_CLOSED),
+    "trap-turns-to-standard-output": dict(after_the_write=TURNS_TO_STANDARD_OUTPUT),
 }
 
 SCRIPT = '''#!/usr/bin/python3 -I
@@ -72,6 +102,7 @@ import os, signal, sys, time
 DEFECT = {defect!r}
 GOOD = {good!r}
 TRAPS = {traps!r}
+SEVENTY = {seventy!r}
 
 def fail(status, text):
     sys.stderr.buffer.write(text)
@@ -108,7 +139,7 @@ def main(arguments):
     if DEFECT == "diagnostic-with-status-0":
         sys.stderr.buffer.write(path + b":1:1: error[syntax]: but still\\n")
     if build:
-        write_output(arguments[3], TRAPS if b"TRAP" in source else GOOD)
+        write_output(arguments[3], TRAPS if b"TRAP" in source else SEVENTY if b"SEVENTY" in source else GOOD)
     return 0
 
 def rejected(path, source, arguments):
@@ -169,4 +200,5 @@ sys.exit(main([os.fsencode(a) for a in sys.argv[1:]]))
 def script(defect="none"):
     """The text of a stand-in with that one defect, or with none."""
     good = b"no program" * 10 if defect == "not-a-program" else elf(**BUILT.get(defect, {}))
-    return SCRIPT.format(defect=defect, good=good, traps=elf(traps=True))
+    traps = elf(functools.partial(code_traps, **TRAPS.get(defect, {})))
+    return SCRIPT.format(defect=defect, good=good, traps=traps, seventy=elf(code_exits(70)))

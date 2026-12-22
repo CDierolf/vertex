@@ -27,6 +27,7 @@ sys.path.insert(0, str(HERE))
 
 from runner import fixture, official  # noqa: E402  (Python runs with -I, which leaves this directory out)
 from runner.check import Runner  # noqa: E402
+from runner.process import Stderr  # noqa: E402
 
 PASSED, FAILED, REFUSED, INCOMPLETE = 0, 1, 2, 3
 SECONDS = 60.0
@@ -48,11 +49,12 @@ def main():
         print("\n".join(problems), file=sys.stderr)
         print("result: REFUSED; these files are not fixtures, so none was run")
         return REFUSED
-    counts = _run(fixtures, Runner(vertex, options.time_limit))
+    runner = Runner(vertex, options.time_limit)
+    counts = _run(fixtures, runner)
     if _digest(vertex) != digest:
         print("result: REFUSED; the executable changed during the run")
         return REFUSED
-    return _result(counts, len(fixtures), official.verdict(vertex))
+    return _result(counts, len(fixtures), runner.trap_runs, official.verdict(vertex))
 
 
 def _options():
@@ -94,7 +96,7 @@ def _available(need):
     return False
 
 
-def _result(counts, total, executable):
+def _result(counts, total, trap_runs, executable):
     """Prints the last line and gives the exit status."""
     ran = counts["passed"] + counts["failed"]
     if ran == 0:
@@ -106,7 +108,9 @@ def _result(counts, total, executable):
     else:
         status, word = PASSED, "PASSED"
     print(f"result: {word}; {ran} of {total} fixtures ran, {counts['passed']} passed, "
-          f"{counts['failed']} failed, {counts['skipped']} skipped; official executable: {executable}")
+          f"{counts['failed']} failed, {counts['skipped']} skipped; "
+          f"traps run again: {trap_runs[Stderr.CLOSED]} with standard error closed, "
+          f"{trap_runs[Stderr.BROKEN_PIPE]} with a broken pipe; official executable: {executable}")
     return status
 
 
