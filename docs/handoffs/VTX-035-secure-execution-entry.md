@@ -71,6 +71,7 @@ Host: rustc and Cargo 1.100.1, glibc 2.43-2ubuntu2.8 (`/usr/lib/x86_64-linux-gnu
 **Rows that differ from ADR-0015's: none**, once two things are set aside that are not the start's: the SHA-256 of the two programs the runs build, which pull request #115's code generation changed (`2acfb50a…` to `cde57d52…`, and `6d6615df…` to `b656fa4c…`; the ordinary command before and since gives the same pairs), and the directory a run was made in. The debug build's size, above, differs too. `base`, the command before W4, was not run again: it is the same file.
 
 ## Skipped tests and why
+- **A second computation from the specification**: none. This step changes nothing in what a program means, and how a start ends is seen by running it. What stands in: rows that other agents measured before this step, ADR-0015's and those of R119-10, compared with the recipe's executables (5, above), and expectations written before each run.
 - **Starts by a set-user-ID or set-group-ID file, as real root, or under a security module**: not run. ADR-0015's question 8 allows no privileged set-group-ID file on this machine. The mode is untested there; the entry reads only `AT_SECURE`, which the kernel sets for all of them.
 - **CI**: not run by this agent. Its host has another C library (glibc 2.39) and another binutils (2.42). Whether `setcap` is on its image was not looked up; the workflow installs it if it is missing.
 - **Another machine, kernel or C library**: not run.
