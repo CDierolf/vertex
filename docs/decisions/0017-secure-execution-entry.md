@@ -1,16 +1,16 @@
 # ADR-0017 — The entry point of the statically linked command: X3's exception for `unsafe` amended for one `global_asm!`
-Status: Proposed: the amendment of ADR-0011 X3 that ADR-0015's option A needs (question 4). One answer, U1. Nothing is implemented, and only an accepted record binds.
+Status: Proposed; U1 is put forward for acceptance in the pull request that adds this record, #NNN, VTX-035's first step (branch `docs/VTX-035-x3-amendment`), by the first row of `.claude/skills/vertex-rfc/SKILL.md`. U1 is accepted, and in force, once that pull request merges, and not before. It merges only with a specification guardian's report of exactly what changes for a user, a reviewer agent's approval of its exact head, a cross-vendor review of that head, and the owner told, who may overrule it. What acceptance changes outside this record is applied in the same pull request ("What acceptance applies"; "The charter and the harness"). It is the amendment of ADR-0011 X3 that ADR-0015's option A needs (question 4), with one answer, U1. Nothing is implemented, and only an accepted record binds.
 
-Date: 2026-12-22 (proposed)
+Date: 2026-12-22 (proposed, and put forward for acceptance the same day)
 Authors: Claude (Claude Code; implementer agent; task VTX-035, its first step)
-Reviewers: none yet
+Reviewers: none yet. On pull request #NNN, with their heads and comment ids, once they are given: a Claude specification guardian agent's report and a Claude reviewer agent's approval, which are same-vendor agent reviews, not independent ones, and the cross-vendor review.
 Decision authority (owner or delegated agents): the coordinator, under GOVERNANCE.md ("Delegated engineering authority"), by the first row of `.claude/skills/vertex-rfc/SKILL.md`: a specification guardian's report of exactly what changes for a user, a reviewer agent's approval of the record, and the owner told, who may overrule it. X3 is a first-row answer about a security boundary, and this narrows one of its rules (ADR-0011, line 431).
 - That an ADR is enough, and not an RFC, is ADR-0015's question 4, answered by ChatGPT under the owner's delegation. The answer also asks for an exact-head cross-vendor review, and for an acceptance separate from the implementation (ADR-0015, line 356). It covers this amendment only.
 
-Decision evidence (PR and reviewed SHA): none yet. This record rests on ADR-0015 as accepted, which is not on `main` at `b1644a4`: pull request #118 accepts it. So this record is put forward only once #118 has merged.
+Decision evidence (PR and reviewed SHA): pull request #NNN, at the head a reviewer agent approves; none yet. This record rests on ADR-0015 as accepted, which is not on `main` at `b1644a4`: pull request #118 accepts it, and merges before this one.
 Supersedes: none. U1, once accepted, amends ADR-0011 X3 as ADR-0012's W4 amends it: item 2 of its check in words, what item 1 compares, and eighteen sentences ("What X3 then reads"). ADR-0010 is not edited.
 
-**Citations.** Lines of ADR-0010, ADR-0011, ADR-0012, the code and the harness are those of `main` at `b1644a4`. Lines of ADR-0015 are those of `065698d`, the head of #118 when this was written. V-numbers are ADR-0015's measurements. "The prototype" is the entry as first built, and "nb" is the form ADR-0015's condition 4 takes, the prototype with `O_NONBLOCK` (V2a).
+**Citations.** Lines of ADR-0010, ADR-0011, ADR-0012, the code and the harness are those of `main` at `b1644a4`, before this pull request's own changes; its pointer in ADR-0011, after line 733, moves every later line there by one. Lines of ADR-0015 are those of `1499cb1`, the head of #118. V-numbers are ADR-0015's measurements. "The prototype" is the entry as first built, and "nb" is the form ADR-0015's condition 4 takes, the prototype with `O_NONBLOCK` (V2a).
 
 ## Question
 May the crate `vertex-xfsz` hold, besides what X3 allows today, one `global_asm!` item, the entry point of the statically linked command, which the kernel enters before the C library's start; and if so, on what terms and by what argument is it sound?
@@ -24,7 +24,7 @@ May the crate `vertex-xfsz` hold, besides what X3 allows today, one `global_asm!
 ## Requirements
 1. **The narrowest exception that lets the measured entry in.** One item, in one file, whose every byte is pinned.
 2. **Every other rule of X3 stands**, and the test of the sources still guards it.
-3. **Each step of the entry is argued sound, and its failure said**, a failing `fcntl(F_SETFL)` included (ADR-0015, conditions 3 and 4). What is argued is not called measured.
+3. **Each step of the entry is argued sound, and its failure said**, a failing `fcntl(F_SETFL)` included (ADR-0015, condition 3, and lines 263 and 358). What is argued is not called measured.
 4. **Every sentence the amendment makes false is listed**, with what it then reads.
 
 ## Alternatives
@@ -53,7 +53,7 @@ Each against `PILLARS.md`'s order: security and correctness, performance, develo
 **Proposed: (a), as U1.**
 
 ### U1 — X3's exception for the entry
-**Status:** Proposed. First row.
+**Status:** put forward for acceptance in the pull request that adds this record, by the first row. It is accepted, and in force, once that pull request merges, and not before.
 
 X3, as ADR-0012's W4 amends it, also allows this, and nothing more:
 
@@ -317,7 +317,7 @@ W4's argument for the start does not cover the entry (ADR-0015, line 192). This 
 | The end: `rt_sigprocmask` blocks SIGPIPE and SIGXFSZ; one `write` of N's line of 103 bytes to descriptor 2, unless 2 was closed; `exit_group(2)` | The set is one valid word on the stack, and the line is a constant. Blocked, neither signal can end the process before `exit_group` [A] | Status 2, with the line or with nothing [M, V3, both forms]. If the mask were refused, the `write` could end the process by a signal [A]. A `write` that fails or is cut short loses the rest, as C13 and W2 allow [A]. If `exit_group` were refused, `hlt` ends the process by SIGSEGV [A]. None of the three was run |
 | `mov rsp`, `mov rdx`, `jmp _start` | S3 and S4: `_start` finds what the kernel left. The C library's check then finds no descriptor closed [M in effect: no end by a signal in the 1,512 rows of seven environments, nor in the 72 at a limit, V2, V2a and V3, both forms] | Nothing in it can fail |
 
-**A failing `fcntl(F_SETFL)`** (ADR-0015, condition 4 and line 370). No run made the call fail.
+**A failing `fcntl(F_SETFL)`** (ADR-0015, lines 263, 358 and 370). No run made the call fail.
 - **Can it fail?** On the null device, in v7.0, only where a security module or a system-call filter refuses it. With the argument 0 [R, `fcntl.c`]:
   - `EBADF` (lines 592 to 598) needs a number that is not open, or was opened with `O_PATH`. N was just returned, without `O_PATH`, and no other process shares the table of descriptors [R, `execve(2)`].
   - `security_file_fcntl` is asked next, and its error is the call's (lines 600 to 604). Which modules refuse was not read.
@@ -368,17 +368,18 @@ ADR-0011 keeps X3's words of 2026-12-10, and W4's replacements stand in ADR-0012
 - **Against ADR-0015's list** (lines 274 to 281): the eight sentences it names are here, at 274, 316, 318, 352, 476, 737, 758 and 1148. The other ten are new. For item 2 it cites W4's lines 348 and 349, which are 350 and 351 on `main` and stay true. The sentence that becomes false is the next one, 352, the one V7's finding is about.
 - **Other accepted records** state no rule that this makes false: ADR-0012, line 130 ("The one place where `unsafe` is allowed is `vertex-xfsz`, whose text the test pins byte for byte"), ADR-0008, line 38, and ADR-0016, line 156, stay true. What option A, and not U1, makes false in ADR-0012 is on ADR-0015's list (line 273), and is the implementing step's.
 
-**What acceptance applies.** As for W4, ADR-0011's sentences are not edited in place. ADR-0011 gains one item under X3's "Amended since acceptance", after line 733, with the pull request's number and commit filled in:
+**What acceptance applies.** As for W4, ADR-0011's sentences are not edited in place. This pull request adds one item to ADR-0011, under X3's "Amended since acceptance", after line 733; its number and commit are filled in once they are known:
 
 > - in pull request #NNN, merged as `…`: ADR-0017's U1 amends X3, so that the crate `vertex-xfsz` also holds the entry point of the statically linked command (ADR-0015, option A): one `global_asm!`, in the module `linux`, behind `cfg(target_feature = "crt-static")`, counted by its name as an unsafe item. It narrows item 2 of the check, where `global_asm` occurred nowhere. The whole amendment, sentence by sentence, is ADR-0017's "What X3 then reads". Until VTX-035's implementing step merges, the code is as ADR-0012's W4 has it, and the test of the sources checks that.
 
 ### The charter and the harness
 - **No governance file becomes false, so there is no question for the owner here.** `CLAUDE.md`, `CODE_REVIEW.md` and `GOVERNANCE.md` do not hold the word `unsafe`. `AGENTS.md`, line 29, asks to "Document unsafe assumptions", which the safety argument does. `PILLARS.md`, line 17, is weighed under "Alternatives".
-- **Three files of the harness state the rule, and four of their sentences become false or incomplete.** They are not governance: a change under `.claude/` is "a pull request like any other, with a reviewer's verdict" (`.claude/README.md`, line 72). VTX-035's `allowed_paths` do not hold them, so the coordinator makes the change, after acceptance and before the implementing step is briefed, as ADR-0011's "Follow-up" 5 did:
-  - `.claude/skills/vertex-task/SKILL.md`, line 23: "as ADR-0012's W4 amends it" becomes "as ADR-0012's W4 and ADR-0017's U1 amend it", and "holds `ignore_file_size_signal` and, once VTX-026's implementing step merges, the command's start, with no `unsafe` but what X3 lists" becomes "holds `ignore_file_size_signal`, the command's start and, once VTX-035's implementing step merges, the entry point of the statically linked command, with no `unsafe` and no `global_asm!` but what X3 lists";
-  - the same file, line 26: "the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too: …" becomes "the identifier `global_asm` occurs only in the exception, once, and only once VTX-035's implementing step merges; the identifiers `asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too: …";
+- **Three files of the harness state the rule, and four of their sentences become false or incomplete.** They are not governance: a change under `.claude/` is "a pull request like any other, with a reviewer's verdict" (`.claude/README.md`, line 72). This pull request makes the change, in VTX-035's `allowed_paths`:
+  - `.claude/skills/vertex-task/SKILL.md`, line 23: "as ADR-0012's W4 amends it" becomes "as ADR-0012's W4 and ADR-0017's U1 amend it", and "holds `ignore_file_size_signal` and, once VTX-026's implementing step merges, the command's start, with no `unsafe` but what X3 lists" becomes "holds `ignore_file_size_signal`, the command's start and, once VTX-035's implementing step merges, the entry point of the statically linked command, with no `unsafe` and no `global_asm!` but what X3 lists". VTX-026's implementing step merged as `b828fbe`;
+  - the same file, line 26: "the identifiers `asm`, `global_asm`, `naked_asm`, `include` and `macro_export` occur nowhere in Rust sources, as ordinary names too: …" becomes "the identifier `link_section` occurs only in the exception, once; so does `global_asm` once VTX-035's implementing step merges, and until then it occurs nowhere; the identifiers `asm`, `naked_asm`, `include`, `macro_export`, `no_mangle` and `export_name` occur nowhere in Rust sources, as ordinary names too: …". The three names that are new there are W4's, which the test already refuses or counts (`source_rules/rules.rs`, lines 16 to 29);
   - `.claude/skills/vertex-review/SKILL.md`, line 25, and `.claude/agents/vertex-implementer.md`, line 7: "the `unsafe` its X3 lists", "as ADR-0012's W4 amends it", become "the `unsafe` and the one `global_asm!` its X3 lists" and "as ADR-0012's W4 and ADR-0017's U1 amend it".
-- The comments of the root `Cargo.toml` (lines 5 to 8 and 23 to 30) stay true: the crate still "holds no `unsafe` but what X3 lists".
+- **The comments of the root `Cargo.toml`** (lines 5 to 8 and 23 to 30) say nothing false: the crate still "holds no `unsafe` but what X3 lists". But lines 6, 7 and 24 name W4 as the amendment, which is then incomplete, as the reviewer agent of #118 found (comment 7959007992, R118b-2). This pull request adds U1 to both, in comments only.
+- **`tools/cli/xfsz/Cargo.toml` stays as it is.** The test pins it, and its description and its comment name W4 alone. Whether they name the entry is the implementing step's to choose, and it would need that file added to its `allowed_paths`.
 
 ## Rationale
 - **Security and correctness.** The owner chose the entry. What is left to choose is how X3 sees it. (a) lets one name through, once, in the one file that is compared byte for byte, and says in X3's own words that the crate has gained an unsafe item. (b) lets three names move for the same assembly. (c) leaves X3's words whole and its purpose defeated.
@@ -404,7 +405,7 @@ ADR-0011 keeps X3's words of 2026-12-10, and W4's replacements stand in ADR-0012
 6. Overruling it, before the implementing step merges, undoes a pointer in ADR-0011 and the harness's sentences. Option A cannot then be built as decided.
 
 ## Validation
-The implementing step shows, in a pull request of its own after U1 is accepted, tests first (ADR-0015, "Validation" and conditions 1, 2 and 4):
+The implementing step shows, in a pull request of its own after U1 is accepted, tests first (ADR-0015, "Validation", conditions 1, 2 and 4, and the two duties of lines 263 and 358):
 1. **The text.** `tools/cli/xfsz/src/lib.rs` has the SHA-256 above, and the disassembly of `vertex_entry` in the built executable is read against it.
 2. **The test of the sources**, changed as above, with its new probes seen to fail against today's rules, for want of the finding they ask for. And, since a rule is narrowed, **the probes that ADR-0011 lists run again** against the changed test (ADR-0011, line 431 and lines 1045 to 1056).
 3. **The regression test**: a start in secure-execution mode with `/dev` empty and a descriptor closed gives 139 without the entry and W2's status with it.
