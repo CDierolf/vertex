@@ -21,7 +21,8 @@ The record that ADR-0015's condition 3 and question 4 ask for, before any code: 
 - `docs/decisions/0017-secure-execution-entry.md`, new.
 - `docs/decisions/0011-file-size-limit.md`: one item, line 734, under X3's "Amended since acceptance", in the form of pull request #66's. No other line changes.
 - `docs/decisions/0015-secure-execution-start.md`, six lines, none moved: line 281 (item 2's sentence), the lists of the delegated decisions (lines 2, 8 and 343), the source of the two duties for nb (line 365), and the date line, which says so.
-- `orchestration/tasks/board.json`, VTX-035's object only: `status`, `base_sha`, `branch`, and three sentences of its acceptance. `head_sha` is left for the coordinator.
+- `orchestration/tasks/README.md`, one word: VTX-035's state, `in_progress`. The file is not in VTX-035's paths; the coordinator assigned me this word, as its integration.
+- `orchestration/tasks/board.json`, VTX-035's object only: `status`, `base_sha`, `branch`, and three sentences of its acceptance. `head_sha` stays null until the coordinator's record after the merge.
 - `.claude/skills/vertex-task/SKILL.md` (lines 23 and 26), `.claude/skills/vertex-review/SKILL.md` (line 25) and `.claude/agents/vertex-implementer.md` (line 7): the sentences on the `unsafe` exception, as ADR-0017 gives them ("The charter and the harness"). No rule on who reviews, merges or decides changes.
 - `Cargo.toml`, the root's: two comments name U1 beside W4. No line but comments changes.
 - This handoff, new.
@@ -37,7 +38,7 @@ All proposed, in ADR-0017:
 - **The manifest of `vertex-xfsz` stays as it is.** The test pins it. Its description does not name the entry, and whether it should is the implementing step's to choose.
 
 ## Exact test commands and observed results
-`orchestration/checks.sh` on `f93c46b`, which holds every change of the five rounds but this paragraph, one row below and two bold marks in ADR-0017: exit 0, every check passed. Its test runs together: 757 passed, 0 failed, 3 ignored; the test of the sources: 159 passed; doctests: 0 in each of 3 crates. `target` was removed after. The entry is not in that code, so these runs say nothing of it.
+`orchestration/checks.sh` on `279da3a`, the head of the fifth round: exit 0, every check passed. The sixth changes no code; the report to the coordinator gives its run. Its test runs together: 757 passed, 0 failed, 3 ignored; the test of the sources: 159 passed; doctests: 0 in each of 3 crates. `target` was removed after. The entry is not in that code, so these runs say nothing of it.
 
 The rest reads text:
 
@@ -57,6 +58,8 @@ The rest reads text:
 | Third round: the item in ADR-0011, compared with the one ADR-0017 quotes; the root `Cargo.toml` without its comments, compared with that of `6381028` | equal, both |
 | Fourth round: `board.json` read and written again | the same bytes; and every task but VTX-035 is as it was |
 | Fourth and fifth rounds: a script that looks for the new quotations of ADR-0011, 0012 and 0015 in the lines cited, and compares those records with `9559c12` | 19 quotations, all found; ADR-0011 differs in line 734 only, ADR-0015 in its six lines only; the pinned diff is the same bytes as before |
+| Sixth round: `sha256sum -c SHA256SUMS` in `VTX-035/rerun-2026-12-22`, and the two builds' rows compared with the pipes' numbers set aside | all six OK; the 37 rows equal, 23 of which reach `_start` |
+| Sixth round: `objdump` of `_dl_aux_init` and `__libc_check_standard_fds` in `vertex-staticnb-release` | the C library stores the lower four bytes of `AT_SECURE`; an open that lands on another number ends in `hlt` |
 | `/usr/bin/python3 -I orchestration/check_board.py` | "Validated 36 tasks; dependency graph is acyclic." |
 
 The scripts were in the session's scratch folder and are not kept.
@@ -64,7 +67,7 @@ The scripts were in the session's scratch folder and are not kept.
 **Expected first.** Before the searches, but after reading ADR-0015 and most of ADR-0011, I wrote down: about 17 sentences of ADR-0011, each by its place; one row for ADR-0010's requirement 6; no governance file; two or three sentences of the harness; nine system calls in nb. Found then: 18, the one not expected being line 1092 (three more since, and five of ADR-0012: the fourth round, below); that row; none; four sentences in three files; nine.
 
 ## Skipped tests and why
-- I did not compile the pinned text, run the entry, or run the changed test of the sources: the brief rules out a build. The reviewer agent did (fifth round, below), and I ran none of it again.
+- I did not compile the pinned text, run the entry, or run the changed test of the sources: the brief rules out a build. The reviewer agent did, and the coordinator again (fifth and sixth rounds, below).
 
 ## Correctness/security review notes
 Where a reviewer's doubt is best spent:
@@ -76,10 +79,9 @@ Where a reviewer's doubt is best spent:
 
 ## Known limitations and outstanding questions
 For the coordinator:
-1. **Places to fill in**: "#NNN" in ADR-0017 (the status, the reviewers, the evidence and the quoted item) and in ADR-0011, line 734; the reports' comment ids; `head_sha` on the board.
-2. **`orchestration/tasks/README.md`**, the board's reading copy, still gives VTX-035 as `backlog`. It is not in VTX-035's paths, and the board decides where the two differ.
-3. **A filter that kills a call the entry adds** ends a start by SIGSYS where today's command can give a status. It is of issue #98's kind, argued and not run, and ADR-0015 records only filters that count.
-4. **A measurement for the implementing step**: making `F_SETFL` fail in secure-execution mode may be possible after all, with a filter installed under `CAP_SYS_ADMIN` instead of `no_new_privs` (ADR-0017, "Validation", 6). Not tried.
+1. **A filter that kills a call the entry adds** ends a start by SIGSYS where today's command can give a status. It is of issue #98's kind. It is measured for `fcntl(F_SETFL)` and the entry run alone, and argued for a start in secure-execution mode and for the two other calls. ADR-0015 records only filters that count.
+2. **Two wrong or refused answers together**: a refused `close` of a number below N lets the placeholder land on N, and the entry goes on with `/dev/null` on the lower number. Read in the pinned text, not run.
+3. **A measurement for the implementing step**: making `F_SETFL` fail in secure-execution mode may be possible after all, with a filter installed under `CAP_SYS_ADMIN` instead of `no_new_privs` (ADR-0017, "Validation", 6). Not tried.
 
 ## Review findings and resolution
 The coordinator read the draft at `8e6ed4f` and asked for a second round, in which the safety argument rests on the ABI's text and the kernel's source where it had rested on memory or said "not established":
@@ -104,7 +106,19 @@ The coordinator accepted that round at `6381028` and asked for a third, which pu
 - **A35-4** (P4), `rules_start_tests.rs`, line 253.
 - **A35-5** (P4), a symbolic link at `/dev/null` gives the placeholder: "Judgements" and the owner's point 4.
 - **What the agent measured** is recorded as its measurement: what was compiled, under "The pinned text"; the 37 cases of the entry run alone, under a mark of their own, [E], which is said not to be a start in secure-execution mode. Validation 6 names the steps it had called "not run", and asks for the same ones.
-- The evidence folder holds the harness, the disassemblies and the output of the test of the sources, which I read. It does not hold the output of the harness or of the probes: for those the record rests on the agent's report. The report does not give the result of the harness's last case, a filter that kills `F_SETFL`, so the owner's point 5 still says argued.
+- In that round the evidence folder did not hold the output of the harness or of the probes, and the record rested on the agent's report. The sixth round settles that.
+
+**Sixth round.** The coordinator accepted rounds four and five, opened pull request #119 at `279da3a`, and ran the reviewer agent's harness and probes again (`VTX-035/rerun-2026-12-22` in the evidence folder; its SHA-256 list passes). I read that output and compared each [E] of the record with its row:
+- **[E]** now cites the coordinator's output, of a debug and a release build, whose 37 rows are the same but for the numbers of pipes, and each cell names its row.
+- **Corrected, since it said more than is so**:
+  - `fcntl(N, F_GETFD)`, another error than `EBADF`: the record said that N is then left to the C library and W4's start. That holds only where no higher number is closed. Else the entry ends with status 2 and the higher number's line ("F_GETFD(0) answers EPERM though closed, ccu").
+  - A refused `close(M)`: the record said that the placeholder then misses N. The row shows it for an M above N. For an M below N it can land on N, by the pinned text; no row has that case.
+  - The walk: the 500,000 words were made up, not environment strings.
+  - A refused mask: the row shows an end by SIGXFSZ. SIGPIPE is argued.
+- **Added**: `AT_SECURE` with only an upper bit set, which the entry takes as secure and the C library would not. The kernel's field is one bit, so v7.0 gives 0 or 1.
+- **The filter that kills `F_SETFL`** ended the entry run alone by signal 31. The passage on such a filter and the owner's point 5 say so, and what is still argued.
+- **The table of the probes** agrees with the two logs, row by row. The logs also show the entry's own `global_asm` under today's rules in every probe, which the record now says.
+- None of these touches the pinned text or U1's terms.
 
 ## Next ready tasks and blockers
 - This record's pull request: a specification guardian's report, a reviewer agent's approval, an exact-head cross-vendor review, and the owner told.
