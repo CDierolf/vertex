@@ -13,7 +13,7 @@
 # standard input closed, the built command a few microseconds slower at
 # most (one poll, one open, one close more). These runs cannot tell a
 # difference of that size from noise.
-E=/home/christopher/Documents/source/vertex-evidence/VTX-026/try-094
+E=${TRY094:?set TRY094 to the folder of the run}  # the stored run used vertex-evidence/VTX-026/try-094
 S=/tmp/claude-1000/s/405684836971/scratchpad
 C=$S/wt-026code/orchestration/capped
 T=$S/run/lib/timing
