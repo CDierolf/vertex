@@ -69,8 +69,8 @@ def main():
             lines.append(f"  ({part.__name__} could not be read: {error})")
     lines.append(
         "Standing rules: run built code only through orchestration/capped; never "
-        "force-push or push to main; nothing merges except through /vertex-merge, on the other "
-        "vendor's or the owner's approval of that SHA and, for Claude's changes, a reviewer agent's verdict on it."
+        "force-push or push to main; merge only through /vertex-merge, on ChatGPT's or the owner's "
+        "approval of that SHA, never on Claude's own."
     )
     print("\n".join(lines))
     return 0

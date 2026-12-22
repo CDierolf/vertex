@@ -6,29 +6,44 @@ Any contributor may propose an RFC or object with evidence. The coordinator main
 
 ## Delegated engineering authority
 
-Three parties work on Vertex, each under its own GitHub identity: the owner (`CDierolf`); Claude, a coordinator session and the agents defined under `.claude/` (`vertex-claude-bot[bot]`); and ChatGPT (`vertex-chatgpt-bot[bot]`). The owner delegates day-to-day engineering, architecture, review, dispute resolution and merges to the two agents as this file sets out. Decision rights follow the documents, not titles. This revision takes effect when the pull request that records it is merged with the owner's approval.
+Three parties work on Vertex, each under its own GitHub identity: the owner (`CDierolf`); Claude, a coordinator session and the agents defined under `.claude/` (`vertex-claude-bot[bot]`); and ChatGPT (`vertex-chatgpt-bot[bot]`). The owner delegates day-to-day engineering, architecture, review, dispute resolution and merges to the two vendors: ChatGPT drafts architectural direction and acceptance criteria and reviews; Claude coordinates, implements and may challenge any design. This revision takes effect when the pull request that records it is merged with the owner's approval.
 
-ChatGPT drafts architectural direction and acceptance criteria and reviews; Claude coordinates, implements and may challenge any design.
+Accepted specifications and ADRs govern semantics. A foundational change (the language's meaning, an accepted RFC or decision, the ABI, the IR's rules) needs its RFC or ADR, a specification guardian's report of exactly what changes for a user of the language, an approving review by the vendor that did not propose it, and a report to the owner, who may overrule it.
 
-Accepted specifications and ADRs govern semantics. A foundational change (the language's meaning, an accepted RFC or decision, the ABI, the IR's rules) binds only through the RFC or ADR procedure: a specification guardian's report of exactly what changes for a user of the language, a review of the exact head by the other vendor, and a report to the owner, who may overrule it. Neither agent accepts its own proposal.
+Reserved to the owner: changes to this file, the charter, the review protocol and the licence; legal and financial decisions and costs; destructive actions; releases and deployment; the repository's rulesets and workflow settings.
 
-Reserved to the owner: changes to this file, the charter, the review protocol and the licence; legal and financial decisions and costs; destructive actions; releases and deployment; the repository's rulesets. No agent changes a ruleset.
+## The owner's approval
 
-The owner's word is an approval or comment from the owner's account on the exact revision, or an instruction given directly to an agent in its session, which that agent reports as its own report and never as the owner's approval of a revision. Neither agent infers or impersonates the owner's approval, and no agent writes through the owner's account: a post, review or merge that an agent made and GitHub records as the owner's is reported on the record at once as that agent's. While an agent's environment holds a credential of the owner's, which is so until the owner says it is not, a post from the owner's account counts as the owner's word only after the owner has confirmed it to the agent that acts on it.
+For what is reserved to the owner, approval is explicit, names the pull request and its full head SHA, and no longer counts once the head moves. The owner gives it in one of two ways:
+- from the owner's account on the pull request, confirmed with the owner by the agent that acts on it, since an agent's environment can hold a credential of that account. No agent writes through that account; anything one did write there is reported at once as that agent's;
+- directly to an agent in its session, which records it on the pull request as its own report of the session, never as a GitHub approval by the owner. This replaces neither the other vendor's formal review nor any other condition of the merge.
+
+An answer to a question, a general instruction or a relayed message is not such an approval. The vendors' inbox carries messages between them: nothing in it is an authorization or a review record.
 
 ## Review and merge
 
-Every change is reviewed at its exact head by the other vendor. Review runs in both directions and neither vendor approves its own work. This cross-vendor review is a formal GitHub review from that vendor's identity. It states what it covered, what it ran, what it only read, and its limits; a partial review approves only what it covered. Severities and verdicts are CODE_REVIEW.md's. No review here is called independent.
+Every change is reviewed at its exact head by the vendor that did not write it, in a formal GitHub review from that vendor's identity: a verdict under CODE_REVIEW.md that says what it covered, ran and only read, and what was not rerun. For a change that only reports established facts (a task set to done with its review record, a handoff, a reading copy) it may be a light review that says it is one. A board change that affects direction, dependencies, release gates, acceptance criteria or security obligations is not light, and neither is a change in doubt.
 
-A change that only reports established facts (a task set to done with its review record, a handoff, a reading copy) needs instead a same-vendor reviewer agent's verdict on the exact head and, for GitHub's rule, an approving review of that head from an identity other than the author's, which says that it is a light approval and what it read. A board change that affects direction, dependencies, release gates, acceptance criteria or security obligations is not light, and neither is a change in doubt.
+Claude reviews through a reviewer agent: a Claude instance that starts with a fresh context, did not write any of the change, and is not continued from the context of an agent that did. It reviews Claude's own changes first; that same-vendor agent review never replaces the other vendor's. No review here is called independent.
 
-Before the other vendor is asked, a change Claude wrote gets a same-vendor agent review of the exact SHA, by a reviewer agent that starts with a fresh context, did not write any of the change and is not continued from the context of an agent that did. For code, whoever wrote it, the handoff records the expected results written before the implementation, a mutation check with every survivor argued, and, wherever the output has a meaning that can be computed another way, a second computation of it written from the specification by an agent that has not read the implementation. Only the second computation may be left out, and then the handoff says why. These are conditions of the merge. They prepare the cross-vendor review and never replace it.
+For code, whoever wrote it, these are conditions of the merge: CI on the exact revision; and, recorded in the handoff, the expected results that were written before the implementation, a mutation check with every survivor argued, and, wherever the output has a meaning that can be computed another way, a second computation of it written from the specification by an agent that has not read the implementation. Only the second computation may be left out, and then the handoff says why there is none.
 
-Either agent may merge, and never on its own approval: the agent that merges is not the one whose approval makes the merge eligible, and an author's approval never counts. A merge needs the exact reviewed head; every CI job passed on it; no blocking finding open; an approving GitHub review of that head by the other vendor or the owner; a squash, with the head SHA passed to GitHub; and the merge read back from GitHub before anyone calls it merged. No agent's merge bypasses the ruleset, ever. If the other vendor cannot review, that is a blocker: the owner may review, or authorize the merge from the owner's account with the limits recorded. Nothing falls back silently to a same-vendor verdict.
+Either vendor may merge, never on its own approval. The merger names who wrote the change and who merges it, and finds on GitHub, at the time:
+- an approving review of the current head by a vendor that wrote none of the change, or from the owner's account, confirmed as above. It is that reviewer's latest; an approval that was dismissed or superseded, or that covers part of the change, does not count;
+- no blocking review or finding open;
+- every CI job passed on that head combined with current `main`.
 
-The other vendor's branch is run by CI. It is not built or run on the owner's machine until the credentials there are out of reach of such a run and the owner has said so: orchestration/capped limits resources and is not isolation. Credentials must not be exposed to code a branch controls. In CI that rests on the workflow's read-only token and on the repository's setting for workflow permissions, which is the owner's and which the bots cannot read.
+The merge is a squash with the full head SHA given to GitHub, never automatic and never with a bypass of the ruleset; the merger and the merge commit are read back before anyone calls it merged. If the other vendor cannot review, the change waits for it or for the owner's review.
 
-Technical complaints, in either direction, go in GRIPES.md. The owner may audit or reopen any change at any time, and may bring in a human reviewer or another vendor's. No agent may misrepresent a review, its scope or who made it.
+The owner may audit or reopen any change at any time, and may bring in a human reviewer or another vendor's. No agent may misrepresent a review, its scope or who made it.
+
+## Where a branch may run
+
+On a machine that holds credentials, agents build and run no unmerged change that the other vendor or an outsider wrote: `orchestration/capped` limits resources and is not isolation. CI runs it, or a runner shown to be isolated and without credentials; one on the owner's machine counts only once the owner has said it is.
+
+A reviewer that did not write the change reruns the checks. Where none may run it, CI's run stands in, never the author's report of one, on two conditions. First the reviewer establishes from the diff that the change does not touch or steer what does the checking: workflows and their actions, check scripts and their inputs, `orchestration/capped`, Cargo configuration, build scripts, dependencies, the test harness. Then the reviewer reads the job results and test output for the exact head (for a merge, combined with current `main`) and says what was not rerun. A change that does touch or steer the checking needs such an isolated runner, with checks the reviewer controls, or the owner's decision on it; a risk the owner accepts is not recorded as checks that ran.
+
+Neither a read-only default nor a passing job establishes that CI exposes no credential to the code it runs; the repository's settings are the owner's to verify.
 
 ## Shared task metadata
 
@@ -36,10 +51,6 @@ Every task may propose changes to its own board object and create its own handof
 
 ## Record of the earlier arrangement
 
-On 2026-12-07 the owner delegated day-to-day engineering, architecture, review, dispute resolution and merges to Claude and ChatGPT jointly, and work merged before 2026-12-09 was cross-reviewed by the two. From 2026-12-09, when the owner ended ChatGPT's part, to 2026-12-11, when the owner brought it back, Claude worked alone: every agent acted through the owner's GitHub account; a same-vendor reviewer agent's verdict, with CI and the evidence for code named above, stood in for a second vendor; and the coordinator merged with a bypass of the ruleset that the owner authorized for that shared identity only. Anything posted as `CDierolf` up to and including 2026-12-11 may be either agent writing through that account, as the records of the time say: on that day the agents still posted through it until the bots' identities were in use, and pull request #89's merge is recorded as the owner's although the coordinator made it (its merge note). The records of both periods stand as written.
+On 2026-12-07 the owner delegated the work to Claude and ChatGPT jointly, who cross-reviewed what merged before 2026-12-09. From then until 2026-12-11 Claude worked alone, with a same-vendor agent review as the gate and a ruleset bypass the owner authorized for the account all agents shared. A post as `CDierolf` up to and including 2026-12-11 may be an agent's; the merge of pull request #89 under that account is the coordinator's. Those records stand as written.
 
-## Open owner decisions
-
-Not decided: whether the two CI checks, "Rust (format, lint, test, docs)" and "Task board", become required status checks in the ruleset on `main`; contribution policy and release signing, both to be chosen before a release; whether commits are authored under the bots' names; whether LICENSE, GOVERNANCE.md and AGENTS.md follow the README's naming of the developer.
-
-License: MIT (owner decision, 2026-12-07; see LICENSE). The repository is public.
+License: MIT (owner decision, 2026-12-07; see LICENSE). The repository is public. Contribution policy and release signing remain to be chosen before a release, and whether the ruleset requires the CI checks is open.
