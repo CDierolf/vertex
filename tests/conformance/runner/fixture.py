@@ -52,6 +52,7 @@ class Program:
     """A `.expect` file with its source."""
     name: str
     section: str
+    two_errors: bool
     needs: str | None
     status: int
     error: Diagnostic | None
@@ -69,6 +70,7 @@ class Case:
     """A `.case` file: one command line."""
     name: str
     section: str
+    two_errors: bool
     needs: str | None
     status: int
     error: Diagnostic | None
@@ -81,12 +83,15 @@ class Case:
     executable: bytes | None
 
 
-def read_all(directory):
+def read_all(directory, two_errors=False):
     """Every fixture under `directory`, by name, and every reason why a file
-    there is not one."""
+    there is not one. Section 6.2 allows a conformance fixture one error, so
+    a directory has only fixtures with two, whose names then begin with its
+    own, or none."""
     fixtures, problems, sources, used = [], [], set(), set()
+    root = directory.parent if two_errors else directory
     for path in sorted(directory.rglob("*")):
-        name = str(path.relative_to(directory).with_suffix(""))
+        name = str(path.relative_to(root).with_suffix(""))
         if path.is_dir():
             continue
         if path.suffix == ".vtx":
@@ -96,12 +101,17 @@ def read_all(directory):
         try:
             if reader is None:
                 raise Malformed("not a fixture")
-            fixtures.append(reader(name, path))
+            one = reader(name, path)
+            if one.two_errors and not two_errors:
+                raise Malformed("`errors: 2` keeps it out of the conformance fixtures")
+            if two_errors and not one.two_errors:
+                raise Malformed("not marked `errors: 2`")
+            fixtures.append(one)
             used.add(name)
         except (Malformed, ValueError, OSError) as reason:
-            problems.append(f"{path.relative_to(directory)}: {reason}")
+            problems.append(f"{path.relative_to(root)}: {reason}")
     problems += [f"{name}.vtx: a source without an expected result" for name in sorted(sources - used)
-                 if not (directory / f"{name}.expect").exists()]
+                 if not (root / f"{name}.expect").exists()]
     return fixtures, problems
 
 
@@ -141,7 +151,8 @@ def _common(fields):
         if not match:
             raise Malformed(f"not `LINE:COLUMN KIND`: {fields['error']!r}")
         error = Diagnostic(int(match[1]), int(match[2]), match[3])
-    return {"section": fields["section"], "needs": fields.get("needs"), "status": status, "error": error}
+    return {"section": fields["section"], "needs": fields.get("needs"), "status": status, "error": error,
+            "two_errors": "errors" in fields}
 
 
 def _ran(fields, built):

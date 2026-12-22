@@ -6,8 +6,8 @@ Where the specification leaves something open, a fixture asserts nothing about i
 
 These fixtures were drafted ahead of VTX-011, which waits for VTX-035. A run of them is conformance evidence only under VTX-011, on the official executable.
 
-The directories under `fixtures/` are named after the section of the specification that they test.
-`6.2-first-error` stands apart: see "One error in each" below.
+The conformance fixtures are in `fixtures/`, in directories named after the section of the specification that they test.
+`two-errors/` beside it holds a set of its own, which is run and is not conformance: see "One error in each, and the fixtures with two" below.
 
 ## Running them
 ```bash
@@ -15,8 +15,13 @@ orchestration/capped python3 -I tests/conformance/run.py PATH-TO-VERTEX
 orchestration/capped python3 -I tests/conformance/test_runner.py
 ```
 
-The first runs the fixtures against the executable it is given, and builds none. Its first line has the SHA-256 of that executable, and its last line says how many fixtures ran, passed, failed and were skipped, and how many further runs of trapping programs were made. The status is 0 only if every fixture ran and passed; `run.py` has the others.
-The last line also says that the check of the official executable, its linkage and its entry, is not done: VTX-035 defines it, and `runner/official.py` is the place for it.
+The first runs the fixtures against the executable it is given, and builds none. Its first line has the SHA-256 of that executable. Its last three lines are:
+
+- `conformance fixtures: `, with how many of them ran, passed, failed and were skipped, and how many further runs of trapping programs were made. It also says that the check of the official executable, its linkage and its entry, is not done: VTX-035 defines it, and `runner/official.py` is the place for it;
+- `two errors, never counted as conformance: `, with the same four numbers for that set, which are in no other count;
+- `result: `, for the run, with how each set ended.
+
+The status is 0 only if every fixture of both sets ran and passed; `run.py` has the others.
 
 The second tests the runner itself, with the stand-ins of `stand_in.py` in place of a compiler. With `SHOW=1` in the environment it prints what the runner said each time.
 
@@ -49,7 +54,7 @@ Every other backslash stands for itself, so `\u{1b}` and `\x{e2}` are the text a
 | `generate` | the source is not a file but these pieces, in order: `COUNT x TEXT` is the text that many times |
 | `length` | the number of bytes of the source, which the runner compares first |
 | `bytes` | the source in hexadecimal, for a source with bytes that a reader or an editor may not show; the runner compares it first. `none` is an empty file |
-| `errors` | `2` for a source that holds two errors on purpose; every other rejected source holds one |
+| `errors` | `2` for a source that holds two errors on purpose: every fixture of `two-errors/`, and none of `fixtures/` |
 | `output` | `executable`: `build` leaves an executable at the output path and changes nothing else; `none`: it leaves the directory as it was |
 
 ### Keys of a command line (`.case`)
@@ -78,10 +83,14 @@ Two checks come from `README.md` and the board and not from the language's speci
 - the ELF file of each program built, whose form `docs/architecture/compiler.md` describes;
 - two builds of the same source with the same command line, byte for byte the same.
 
-## One error in each
-Section 6.2 says: "Each negative conformance fixture contains exactly one error". Every rejected source here does, except those in `6.2-first-error`, marked `errors: 2`.
-Section 6.2 also says that the first error in source order within the first phase that fails must be reported, and no source with one error can show whether a compiler does that.
-Whether these fixtures fit the first sentence is a question for the specification's guardian. They are in a directory of their own, so that they can be taken out whole.
+## One error in each, and the fixtures with two
+Section 6.2 of the specification says (line 394): "Each negative conformance fixture contains exactly one error". Every rejected source under `fixtures/` does.
+
+It also says (line 383): "The compiler must report the first error in source order within the first phase that fails; it may report more". No source with one error can show whether a compiler does that.
+The fixtures in `two-errors/` test this sentence. Each holds two errors and is marked `errors: 2`, and its form is that of every other program.
+
+Because of line 394 they are not conformance fixtures. They are run each time and counted apart, and **a conformance claim never rests on them**: not on their number, and not on their having passed.
+The runner keeps the two sets apart. It refuses a fixture marked `errors: 2` under `fixtures/`, and one without that mark under `two-errors/`.
 
 ## The required list
 What `README.md` requires, and where it is.
@@ -95,7 +104,7 @@ What `README.md` requires, and where it is.
 | branches | `5.1-evaluation/branches`, `3-syntax/else-if-chain`, `4.3-definite-return/both-branches`, `return-nested-in-every-branch` |
 | nested function calls | `5.1-evaluation/nested-calls`, `calls-inside-long-argument-lists`, `recursion-in-an-argument` |
 | recursive calls | `5.1-evaluation/recursion-in-two-places`, `recursion-between-two-functions`, `locals-survive-a-recursive-call` |
-| more than six parameters | `5.1-evaluation/seven-parameters`, `twelve-parameters-of-both-types`, `calls-inside-long-argument-lists`, `eighth-argument-before-the-ninth` |
+| more than six parameters | `5.1-evaluation/seven-parameters`, `twelve-parameters-of-both-types`, `calls-inside-long-argument-lists`, `long-calls-in-a-row`, `eighth-argument-before-the-ninth` |
 | Bool short-circuit avoiding a trap | `5.1-evaluation/short-circuit-avoids-a-trap`, `truth-tables`, and `and-`, `or-evaluates-the-right-operand` |
 | signed division and remainder | `5.1-evaluation/division-truncates-toward-zero`, `division-of-the-extremes`, `5.2-traps` |
 | i64 overflow wrapping | `5.1-evaluation/arithmetic-wraps` |
@@ -117,7 +126,8 @@ What `README.md` requires, and where it is.
 
 ## What is not here
 - **Status 3** (section 6.3): no source that the specification allows makes a compiler fail, so no fixture can ask for it.
-- **Stack exhaustion** (section 5.4): the specification says that no conformance test depends on it.
-- **A call without arguments at depth 128** (section 3.2): the text can be read both ways. See the handoff of VTX-011.
+- **Stack exhaustion** (section 5.4): the specification says that no conformance test depends on it. So a compiler whose calls give back no stack is not noticed here.
+- **The position of the error when something too deep follows a call without arguments at depth 128** (section 3.2). Such a call is valid, since nothing in it is deeper than 128, and two fixtures of `3.2-nesting` have one. Whether its `(` opens a level is not decided, so where an error after it is reported is not either.
 - **Closed standard streams of `vertex` itself, limits on files and on open files, and a start in secure-execution mode**: these are tested under VTX-026, VTX-028 and VTX-035. So a trap that does not block SIGXFSZ is not noticed here. None of the fixtures assumes an answer to what is open there.
+- **An operating system that answers falsely about a standard descriptor** (section 6.3; issue #120): what the compiler may do then is open. The runner puts no filter on system calls, and no fixture assumes an answer.
 - **Encoder unit fixtures against known instruction bytes** (`README.md`): these need the compiler's library and not its command. They are unit tests of the code generator.

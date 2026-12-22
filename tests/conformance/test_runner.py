@@ -90,8 +90,12 @@ after: unchanged
 """
 
 
+TWO_ERRORS = REJECTED.replace("compiler: 1\n", "errors: 2\ncompiler: 1\n")
+
+
 class RunnerTest(unittest.TestCase):
-    """One directory of fixtures and one stand-in for each test."""
+    """The two directories of fixtures and one stand-in for each test. The
+    fixtures with two errors are one that is right, unless a test says more."""
 
     def setUp(self):
         self._scratch = tempfile.TemporaryDirectory(prefix="vertex-runner-test-")
@@ -99,9 +103,11 @@ class RunnerTest(unittest.TestCase):
         self.scratch = pathlib.Path(self._scratch.name)
         self.fixtures = self.scratch / "fixtures"
         self.fixtures.mkdir()
+        self.two_errors = self.scratch / "two-errors"
+        self.add("first.expect", TWO_ERRORS, b"one\nxx@ @\n", self.two_errors)
 
-    def add(self, name, expected, source=None):
-        path = self.fixtures / name
+    def add(self, name, expected, source=None, directory=None):
+        path = (directory or self.fixtures) / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(expected, encoding="utf-8")
         if source is not None:
@@ -124,10 +130,14 @@ class RunnerTest(unittest.TestCase):
 
     def run_on(self, vertex, *options, **start):
         run = subprocess.run(
-            [sys.executable, "-I", str(HERE / "run.py"), "--fixtures", str(self.fixtures), *options, str(vertex)],
+            [sys.executable, "-I", str(HERE / "run.py"), "--fixtures", str(self.fixtures),
+             "--two-errors", str(self.two_errors), *options, str(vertex)],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120, check=False, **start)
         self.output = run.stdout + run.stderr
-        self.last = (run.stdout.strip().split("\n") or [""])[-1]
+        lines = run.stdout.strip().split("\n")
+        self.last = lines[-1]
+        self.conformance = "".join(line for line in lines if line.startswith("conformance fixtures: "))
+        self.apart = "".join(line for line in lines if line.startswith("two errors, never counted as conformance: "))
         if os.environ.get("SHOW"):
             print(f"--- {self.id()}, status {run.returncode}\n{self.output}", file=sys.stderr)
         return run.returncode
@@ -149,7 +159,9 @@ class RightTest(RunnerTest):
     def test_passes_when_everything_is_right(self):
         self.add_all()
         self.assertEqual(self.run_with(), 0, self.output)
-        self.assertIn("result: PASSED; 7 of 7 fixtures ran, 7 passed, 0 failed, 0 skipped", self.last)
+        self.assertIn(": PASSED; 7 of 7 fixtures ran, 7 passed, 0 failed, 0 skipped; ", self.conformance)
+        self.assertTrue(self.apart.endswith(": PASSED; 1 of 1 fixtures ran, 1 passed, 0 failed, 0 skipped"), self.apart)
+        self.assertEqual(self.last, "result: PASSED; conformance fixtures PASSED, two errors PASSED")
 
     def test_prints_the_hash_of_the_executable_first(self):
         self.add_all()
@@ -157,14 +169,15 @@ class RightTest(RunnerTest):
         digest = hashlib.sha256((self.scratch / "vertex").read_bytes()).hexdigest()
         self.assertTrue(self.output.startswith(f"sha256: {digest} "), self.output)
 
-    def test_says_in_the_last_line_that_the_official_check_is_not_done(self):
+    def test_says_beside_the_conformance_counts_that_the_official_check_is_not_done(self):
         self.add_all()
         self.run_with()
-        self.assertIn("official executable: NOT CHECKED", self.last)
-        self.assertIn("VTX-035", self.last)
+        self.assertIn("official executable: NOT CHECKED", self.conformance)
+        self.assertIn("VTX-035", self.conformance)
 
     def test_accepts_further_lines_and_further_diagnostics(self):
         self.add("a/rejected.expect", REJECTED.replace("2:3 invalid-token", "1:1 syntax"), b"one\nxx@\n")
+        self.add("first.expect", TWO_ERRORS.replace("2:3 invalid-token", "1:1 syntax"), directory=self.two_errors)
         self.assertEqual(self.run_with("second-header-is-right"), 0, self.output)
 
 
@@ -301,7 +314,7 @@ class TrapTest(RunnerTest):
         self.add("a/trap.expect", TRAPS, b"TRAP\n")
 
     def assert_runs(self, closed, broken):
-        self.assertIn(f"; traps run again: {closed} with standard error closed, {broken} with a broken pipe; ", self.last)
+        self.assertIn(f"; traps run again: {closed} with standard error closed, {broken} with a broken pipe; ", self.conformance)
 
     def test_right_trap(self):
         self.assertEqual(self.run_with(), 0, self.output)
@@ -400,7 +413,7 @@ class FixturesTest(RunnerTest):
 
     def test_no_fixture_at_all(self):
         self.assertEqual(self.run_with(), 1, self.output)
-        self.assertIn("result: FAILED; no fixture ran", self.last)
+        self.assertIn(": FAILED, no fixture ran; ", self.conformance)
 
     def test_directory_that_does_not_exist(self):
         self.fixtures.rmdir()
@@ -412,12 +425,13 @@ class FixturesTest(RunnerTest):
         self.add("a/other.case", HELP.replace("argument:", "needs: a blue moon\nargument:"))
         self.assertEqual(self.run_with(), 3, self.output)
         self.assertIn("skip  a/other: needs a blue moon", self.output)
-        self.assertIn("result: INCOMPLETE; 1 of 2 fixtures ran, 1 passed, 0 failed, 1 skipped", self.last)
+        self.assertIn(": INCOMPLETE; 1 of 2 fixtures ran, 1 passed, 0 failed, 1 skipped", self.conformance)
+        self.assertEqual(self.last, "result: INCOMPLETE; conformance fixtures INCOMPLETE, two errors PASSED")
 
     def test_only_skipped_fixtures(self):
         self.add("a/other.case", HELP.replace("argument:", "needs: a blue moon\nargument:"))
         self.assertEqual(self.run_with(), 1, self.output)
-        self.assertIn("result: FAILED; no fixture ran", self.last)
+        self.assertIn(": FAILED, no fixture ran; ", self.conformance)
 
     def test_source_without_an_expected_result(self):
         self.add_all()
@@ -455,6 +469,91 @@ class FixturesTest(RunnerTest):
         self.assertEqual(self.run_with(), 0, self.output)
 
 
+class TwoErrorsTest(RunnerTest):
+    """Section 6.2 allows a conformance fixture one error. Those with two are
+    run, and counted apart."""
+
+    def test_failure_with_two_errors_alone(self):
+        """A compiler that reports the last error is right wherever there is
+        one."""
+        self.add_all()
+        said = self.assert_noticed("reports-the-last-error", "two-errors/first", "check: the first diagnostic is 'first.vtx:2:5: ")
+        self.assertIn("build: ", said)
+        self.assertIn(": PASSED; 7 of 7 fixtures ran, 7 passed, 0 failed, 0 skipped; ", self.conformance)
+        self.assertIn(": FAILED; 1 of 1 fixtures ran, 0 passed, 1 failed, 0 skipped", self.apart)
+        self.assertEqual(self.last, "result: FAILED; conformance fixtures PASSED, two errors FAILED")
+
+    def test_failure_of_a_conformance_fixture_alone(self):
+        self.add_all()
+        self.assert_noticed("program-status", "5.3-exit/seven")
+        self.assertIn(": FAILED; 7 of 7 fixtures ran, 5 passed, 2 failed, 0 skipped; ", self.conformance)
+        self.assertIn(": PASSED; 1 of 1 fixtures ran, 1 passed, 0 failed, 0 skipped", self.apart)
+        self.assertEqual(self.last, "result: FAILED; conformance fixtures FAILED, two errors PASSED")
+
+    def test_two_errors_do_not_stand_in_for_conformance_fixtures(self):
+        self.assertEqual(self.run_with(), 1, self.output)
+        self.assertIn(": FAILED, no fixture ran; 0 of 0 fixtures ran", self.conformance)
+        self.assertEqual(self.last, "result: FAILED; conformance fixtures FAILED, two errors PASSED")
+
+    def test_none_with_two_errors(self):
+        self.add_all()
+        for path in self.two_errors.iterdir():
+            path.unlink()
+        self.assertEqual(self.run_with(), 1, self.output)
+        self.assertIn(": FAILED, no fixture ran; 0 of 0 fixtures ran", self.apart)
+        self.assertEqual(self.last, "result: FAILED; conformance fixtures PASSED, two errors FAILED")
+
+    def test_skipped_fixture_with_two_errors(self):
+        self.add_all()
+        self.add("skipped.expect", "needs: a blue moon\n" + TWO_ERRORS, b"one\nxx@ @\n", self.two_errors)
+        self.assertEqual(self.run_with(), 3, self.output)
+        self.assertIn("skip  two-errors/skipped: needs a blue moon", self.output)
+        self.assertIn(": INCOMPLETE; 1 of 2 fixtures ran, 1 passed, 0 failed, 1 skipped", self.apart)
+        self.assertEqual(self.last, "result: INCOMPLETE; conformance fixtures PASSED, two errors INCOMPLETE")
+
+    def test_failure_outweighs_a_skipped_fixture(self):
+        self.add("a/other.case", HELP.replace("argument:", "needs: a blue moon\nargument:"))
+        self.add("a/accepted.expect", ACCEPTED, b"text\n")
+        self.assertEqual(self.run_with("reports-the-last-error"), 1, self.output)
+        self.assertEqual(self.last, "result: FAILED; conformance fixtures INCOMPLETE, two errors FAILED")
+
+    def assert_refused(self, file, reason):
+        self.assertEqual(self.run_with(), 2, self.output)
+        self.assertIn(f"{file}: {reason}", self.output)
+        self.assertEqual(self.last, "result: REFUSED; these files are not fixtures, so none was run")
+        self.assertNotIn("pass  ", self.output)
+
+    def test_conformance_fixture_with_two_errors(self):
+        self.add_all()
+        self.add("6.2-diagnostics/two.expect", TWO_ERRORS, b"one\nxx@ @\n")
+        self.assert_refused("6.2-diagnostics/two.expect", "`errors: 2` keeps it out of the conformance fixtures")
+
+    def test_rejected_source_without_the_mark(self):
+        self.add_all()
+        self.add("one.expect", REJECTED, b"one\nxx@\n", self.two_errors)
+        self.assert_refused("two-errors/one.expect", "not marked `errors: 2`")
+
+    def test_accepted_source_among_those_with_two_errors(self):
+        self.add_all()
+        self.add("none.expect", ACCEPTED, b"text\n", self.two_errors)
+        self.assert_refused("two-errors/none.expect", "not marked `errors: 2`")
+
+    def test_command_line_among_those_with_two_errors(self):
+        self.add_all()
+        self.add("line.case", PATH_CASE, directory=self.two_errors)
+        self.assert_refused("two-errors/line.case", "not marked `errors: 2`")
+
+    def test_source_without_an_expected_result_among_those_with_two_errors(self):
+        self.add_all()
+        (self.two_errors / "alone.vtx").write_bytes(b"@@\n")
+        self.assert_refused("two-errors/alone.vtx", "a source without an expected result")
+
+    def test_directory_that_does_not_exist(self):
+        self.add_all()
+        self.assertEqual(self.run_with("none", "--two-errors", str(self.scratch / "nothing")), 2, self.output)
+        self.assertIn("not a directory of fixtures", self.output)
+
+
 class ExecutableTest(RunnerTest):
     def test_executable_that_does_not_exist(self):
         self.add_all()
@@ -489,15 +588,17 @@ class TheFixturesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.fixtures, cls.problems = fixture.read_all(HERE / "fixtures")
+        cls.two_errors, cls.problems_of_two = fixture.read_all(HERE / "two-errors", two_errors=True)
         cls.specification = (HERE.parents[1] / "docs/specification/language-v0.1.md").read_text(encoding="utf-8")
 
     def test_every_file_is_a_fixture(self):
-        self.assertEqual(self.problems, [])
+        self.assertEqual(self.problems + self.problems_of_two, [])
         self.assertGreater(len(self.fixtures), 0)
+        self.assertGreater(len(self.two_errors), 0)
 
     def test_every_section_exists(self):
         sections = set(re.findall(r"(?m)^#+ (\d+(?:\.\d+)?)\.? ", self.specification))
-        for one in self.fixtures:
+        for one in self.fixtures + self.two_errors:
             with self.subTest(one.name):
                 self.assertLessEqual(set(one.section.split(", ")), sections)
 
@@ -508,17 +609,16 @@ class TheFixturesTest(unittest.TestCase):
         self.assertEqual({one.error.kind for one in self.fixtures if one.error}, kinds)
 
     def test_every_fixture_the_document_names_exists(self):
-        names = {one.name for one in self.fixtures}
+        names = {one.name for one in self.fixtures + self.two_errors}
         document = (HERE / "FIXTURES.md").read_text(encoding="utf-8")
         named = set(re.findall(r"`(\d[\d.]*-[a-z-]+/[a-z0-9-]+)`", document))
         self.assertGreater(len(named), 20)
         self.assertEqual(named - names, set())
 
-    def test_only_the_order_of_errors_is_tested_with_two(self):
-        for path in (HERE / "fixtures").rglob("*.expect"):
-            with self.subTest(path.name):
-                two = "\nerrors: 2\n" in path.read_text(encoding="utf-8")
-                self.assertEqual(two, path.parent.name == "6.2-first-error")
+    def test_those_with_two_errors_test_the_order_of_errors(self):
+        for one in self.two_errors:
+            with self.subTest(one.name):
+                self.assertIn("6.2", one.section.split(", "))
 
 
 if __name__ == "__main__":

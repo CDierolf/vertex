@@ -6,9 +6,13 @@ It takes the executable it is given and never builds one. The first line has
 the SHA-256 of that executable, so that a report names the bytes that ran.
 What a fixture is and what is compared: `FIXTURES.md`.
 
+It runs two sets, each with a line of counts of its own before the last line:
+the conformance fixtures, and those with two errors, which section 6.2 of the
+specification keeps out of the conformance suite.
+
 Exit status:
-  0  every fixture ran and passed
-  1  a fixture failed, or none ran
+  0  every fixture of both sets ran and passed
+  1  a fixture of either set failed, or none of a set ran
   2  nothing can be said: a wrong command line, a file among the fixtures
      that is not one, or an executable that changed during the run
   3  no fixture failed, but some were skipped; each is counted and named
@@ -30,6 +34,8 @@ from runner.check import Runner  # noqa: E402
 from runner.process import Stderr  # noqa: E402
 
 PASSED, FAILED, REFUSED, INCOMPLETE = 0, 1, 2, 3
+WORDS = {PASSED: "PASSED", FAILED: "FAILED", INCOMPLETE: "INCOMPLETE"}
+GRAVEST = (PASSED, INCOMPLETE, FAILED)  # the last one decides
 SECONDS = 60.0
 
 
@@ -39,29 +45,42 @@ def main():
     if not (vertex.is_file() and os.access(vertex, os.X_OK)):
         print(f"{options.vertex}: not an executable file", file=sys.stderr)
         return REFUSED
-    if not options.fixtures.is_dir():
-        print(f"{options.fixtures}: not a directory of fixtures", file=sys.stderr)
-        return REFUSED
+    for directory in (options.fixtures, options.two_errors):
+        if not directory.is_dir():
+            print(f"{directory}: not a directory of fixtures", file=sys.stderr)
+            return REFUSED
     digest = _digest(vertex)
     print(f"sha256: {digest} {vertex} ({vertex.stat().st_size} bytes)")
     fixtures, problems = fixture.read_all(options.fixtures)
+    two_errors, more_problems = fixture.read_all(options.two_errors, two_errors=True)
+    problems += more_problems
     if problems:
         print("\n".join(problems), file=sys.stderr)
         print("result: REFUSED; these files are not fixtures, so none was run")
         return REFUSED
     runner = Runner(vertex, options.time_limit)
     counts = _run(fixtures, runner)
+    counts_apart = _run(two_errors, Runner(vertex, options.time_limit))
     if _digest(vertex) != digest:
         print("result: REFUSED; the executable changed during the run")
         return REFUSED
-    return _result(counts, len(fixtures), runner.trap_runs, official.verdict(vertex))
+    status = _result("conformance fixtures", counts,
+                     f"; traps run again: {runner.trap_runs[Stderr.CLOSED]} with standard error closed, "
+                     f"{runner.trap_runs[Stderr.BROKEN_PIPE]} with a broken pipe; "
+                     f"official executable: {official.verdict(vertex)}")
+    status_apart = _result("two errors, never counted as conformance", counts_apart)
+    both = max(status, status_apart, key=GRAVEST.index)
+    print(f"result: {WORDS[both]}; conformance fixtures {WORDS[status]}, two errors {WORDS[status_apart]}")
+    return both
 
 
 def _options():
     parser = argparse.ArgumentParser(description="Runs the conformance fixtures against one vertex executable.")
     parser.add_argument("vertex", help="the executable to test")
     parser.add_argument("--fixtures", type=pathlib.Path, default=HERE / "fixtures",
-                        help="the directory of the fixtures (default: the one beside this file)")
+                        help="the directory of the conformance fixtures (default: the one beside this file)")
+    parser.add_argument("--two-errors", type=pathlib.Path, default=HERE / "two-errors",
+                        help="the directory of the fixtures with two errors (default: the one beside this file)")
     parser.add_argument("--time-limit", type=float, default=SECONDS, metavar="SECONDS",
                         help="how long one process may run (default: %(default)g)")
     return parser.parse_args()
@@ -96,21 +115,12 @@ def _available(need):
     return False
 
 
-def _result(counts, total, trap_runs, executable):
-    """Prints the last line and gives the exit status."""
+def _result(name, counts, more=""):
+    """Prints the line of one set and gives its status."""
     ran = counts["passed"] + counts["failed"]
-    if ran == 0:
-        status, word = FAILED, "FAILED; no fixture ran"
-    elif counts["failed"]:
-        status, word = FAILED, "FAILED"
-    elif counts["skipped"]:
-        status, word = INCOMPLETE, "INCOMPLETE"
-    else:
-        status, word = PASSED, "PASSED"
-    print(f"result: {word}; {ran} of {total} fixtures ran, {counts['passed']} passed, "
-          f"{counts['failed']} failed, {counts['skipped']} skipped; "
-          f"traps run again: {trap_runs[Stderr.CLOSED]} with standard error closed, "
-          f"{trap_runs[Stderr.BROKEN_PIPE]} with a broken pipe; official executable: {executable}")
+    status = FAILED if counts["failed"] or not ran else INCOMPLETE if counts["skipped"] else PASSED
+    print(f"{name}: {WORDS[status]}{'' if ran else ', no fixture ran'}; {ran} of {sum(counts.values())} fixtures ran, "
+          f"{counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped{more}")
     return status
 
 

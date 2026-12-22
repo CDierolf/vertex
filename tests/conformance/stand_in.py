@@ -143,7 +143,7 @@ def main(arguments):
     return 0
 
 def rejected(path, source, arguments):
-    before = source[:source.index(b"@")]
+    before = source[:source.rindex(b"@") if DEFECT == "reports-the-last-error" else source.index(b"@")]
     line = before.count(b"\\n") + 1
     column = len(before) - before.rfind(b"\\n")
     if DEFECT == "accepts-invalid":
