@@ -69,7 +69,7 @@ echo $?
 # Expected: 120
 ```
 
-**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the command is `target/debug/vertex`. Three tasks are open before the end-to-end conformance review (VTX-011): a standard stream closed when the compiler starts (VTX-026), a start without `/dev/null` in secure-execution mode (VTX-030), and a trapping program under a file-size limit (VTX-028). VTX-011's evidence then goes to the owner's release decision.
+**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the command is `target/debug/vertex`. One task is open before the end-to-end conformance review (VTX-011): the statically linked command with an entry point of its own, for a start in secure-execution mode without `/dev/null` (VTX-035, issue #78). VTX-011's evidence then goes to the owner's release decision.
 
 ## Compiler architecture
 
