@@ -647,3 +647,130 @@ write answered TRAP                           killed by SIGSYS (159 from a shell
 ### The checks for the request (`accept-checks.py`, "#0166590")
 
 Written and run on the texts of `0166590` before they changed: 75 checks, 14 failed, each a fix owed, and 61 passed, among them the check that the middle mask's bytes in the record are the ones the script computes from the signal numbers, and that the specification does not name a tracer. Committed with the texts, in one commit, as the coordinator asked.
+
+## For the implementing step (VTX-028's third step): the tests before and after, the mutation check, the second computation, and R14
+
+Branch `feat/VTX-028-trap-mask` from `54e2c4c`. `6fa6c0b` adds the tests alone; `0c7b7d2` changes the routine, with the golden listing. Every run went through `orchestration/capped` of the worktree, written `capped`. The full outputs are in `<evidence>/code/`, numbered as below, with what was expected written before each run (`04-mutation-expected.txt`, `06-second-computation-expected.txt`).
+
+### The tests, before and after the change (`01`, `02`, `03`)
+
+`capped cargo test -p vertex-compiler --lib --locked codegen::elf::end_to_end::traps` at `6fa6c0b`, the routine blocking SIGPIPE alone: 15 passed, 3 failed, the three named `regression_…`. Each failed with every program, for both messages; the first, condensed (`err` held 512 bytes of filler before the run; the other two held 0 and 513):
+
+```text
+3 of 3 programs did not exit 70 with err as it was:
+"fn main() -> i64 {\nreturn 1 / 0\n}" by `ulimit -f 1; exec "$0" 2>>err`, err holding 512 bytes before: Run { status: None, signal: Some(25), timed_out: false, stdout: [], stderr: [] }, err holds 512 bytes: 512 of filler, then ""
+"fn main() -> i64 {\nreturn 1 % 0\n}" by […]: Run { status: None, signal: Some(25), […] }, err holds 512 bytes: 512 of filler, then ""
+"fn main() -> i64 {\nreturn (-9223372036854775807 - 1) / -1\n}" by […]: Run { status: None, signal: Some(25), […] }, err holds 512 bytes: 512 of filler, then ""
+```
+
+Every `control_…` test passed there. The golden listing's set typed as `00 10 00 01 00 00 00 00` before the code changed: `capped cargo test … codegen::x86_64::golden`, 4 failed, the four listings that include the routine. At `0c7b7d2`: `capped cargo test … codegen::`, 89 passed, 1 ignored (`measure_generation`, a measurement), the three regressions and every control among them. `codegen::elf::end_to_end` five times more: 48 passed each time.
+
+### The mutation check (`05`)
+
+`docs/handoffs/evidence/VTX-028-mutations.json`, eleven mutations of the changed lines of `runtime.rs`, run in a scratch worktree detached at `0c7b7d2`: `capped /usr/bin/python3 -I orchestration/mutate.py --list VTX-028-mutations.json`, the compiler's unit tests (run A), and the same with `--filter codegen::elf::end_to_end::traps`, the generated program's tests alone (run B).
+
+```text
+mutation                                    A         B
+the set lacks SIGXFSZ, as before the change caught    caught
+the set lacks SIGPIPE                       caught    caught
+SIGXFSZ is 24, SIGXCPU                      caught    caught
+SIGXFSZ is 26, SIGVTALRM                    caught    caught
+SIGPIPE is 12, SIGUSR2                      caught    caught
+SIGPIPE is 14, SIGALRM                      caught    caught
+signal n at bit n, not n - 1                caught    caught
+the two bits joined with and, an empty set  caught    caught
+the set written big-endian                  caught    caught
+the set is every signal, option 3           caught    SURVIVED
+SIGTTOU added to the set, option 4          caught    SURVIVED
+A: 11 caught, 0 survived, 0 not applying or not compiling, of 11 run at 0c7b7d2
+B: 9 caught, 2 survived, 0 not applying or not compiling, of 11 run at 0c7b7d2
+```
+
+As written before the runs.
+
+### The second computation (`07` to `10`)
+
+The command of `0c7b7d2` built (`capped cargo build --locked -p vertex-cli`), and with it `trap` (555 bytes) and `overflow` (630 bytes) from the sources above; `trap-576d2f4` and `overflow-576d2f4` built the same way by `<evidence>/bin/vertex`, the command of `576d2f4` (nothing under `compiler/` differs at `54e2c4c`, `git diff --stat`). `trap-576d2f4` is `<evidence>/bin/trap` (`cmp`), and `overflow-576d2f4` is the `overflow` of R11 (SHA-256 `5a5c8392…`).
+
+```text
+ad43c21b5097d914844d8010903fc864f286f0d99cc4781d54bdf57a9f1c9879  trap
+85ca27e6a0a59cf7dffc8c439be891d3de713cf890e546d13d8f073702fe326d  overflow
+```
+
+- `cmp trap <evidence>/bin/trap-pipe-xfsz`: identical. The option 1 stand-in, made from the bytes on 2026-12-18 by `VTX-028-make-standins.py`, is byte for byte what the compiler now generates. `cmp -l <evidence>/bin/trap trap`: `551 0 1`, one byte.
+- `capped /usr/bin/python3 -I VTX-028-code-runs.py set --old by-zero=trap,old:trap-576d2f4 overflow=overflow,old:overflow-576d2f4`, the set computed from CPython's signal numbers:
+
+  ```text
+  signal.SIGPIPE 13, signal.SIGXFSZ 25: the set 00 10 00 01 00 00 00 00
+  by-zero	555 bytes, R at file offset 330	R+217: 00 10 00 01 00 00 00 00	as computed
+  by-zero	differs from the old output at file offset 550 (R+220): 00 to 01
+  overflow	630 bytes, R at file offset 405	R+217: 00 10 00 01 00 00 00 00	as computed
+  overflow	differs from the old output at file offset 625 (R+220): 00 to 01
+  ```
+
+- `objdump -D -b binary -m i386:x86-64 -M intel --start-address=374 --stop-address=473 trap`, R+44 to R+143, against section 5.2's three steps:
+
+  ```text
+  176: movabs rax,0xe        rt_sigprocmask
+  180: movabs rdi,0x0        SIG_BLOCK
+  18a: lea rsi,[rip+0x92]    # 0x223, R+217, the set
+  191: movabs rdx,0x0        no old set
+  19b: movabs r10,0x8        eight bytes
+  1a5: syscall               step 1
+  1a7: movabs rax,0x1        write
+  1b1: movabs rdi,0x2        standard error
+  1bb: mov rsi,r8            the message
+  1be: mov rdx,r9            its length
+  1c1: syscall               step 2
+  1c3: movabs rax,0xe7       exit_group
+  1cd: movabs rdi,0x46       70
+  1d7: syscall               step 3
+  ```
+
+  `od -A d -t x1 -j 547 -N 8 trap`: `00 10 00 01 00 00 00 00`.
+
+- `capped strace -f -qq -e trace=execve,rt_sigprocmask,write,exit_group prlimit --fsize=0 ./trap 2>e-trap`, the program's lines after its `execve`:
+
+  ```text
+  trap:              rt_sigprocmask(SIG_BLOCK, [PIPE XFSZ], NULL, 8) = 0
+                     write(2, "vertex: trap: division by zero\n", 31) = -1 EFBIG (File too large)
+                     exit_group(70)                  = ?
+  trap-576d2f4:      rt_sigprocmask(SIG_BLOCK, [PIPE], NULL, 8) = 0
+                     write(2, "vertex: trap: division by zero\n", 31) = -1 EFBIG (File too large)
+                     --- SIGXFSZ {si_signo=SIGXFSZ, si_code=SI_USER, ...} ---
+                     +++ killed by SIGXFSZ +++
+  overflow:          rt_sigprocmask(SIG_BLOCK, [PIPE XFSZ], NULL, 8) = 0
+                     write(2, "vertex: trap: integer overflow i"..., 43) = -1 EFBIG (File too large)
+                     exit_group(70)                  = ?
+  overflow-576d2f4:  [PIPE], EFBIG, killed by SIGXFSZ, as trap-576d2f4
+  ```
+
+  From `/bin/sh -c '(ulimit -f 0; exec "./$0" 2>e-$0 </dev/null >/dev/null); echo $?'`: 70 for `trap` and `overflow`, 153 and "File size limit exceeded" for the two outputs of `576d2f4`; every `e-` file 0 bytes. `strace -q` ends `+++ exited with 70 +++` for the first two.
+
+Each as written before the run.
+
+### R14: a spoofed success of `rt_sigprocmask` (`VTX-028-code-runs.py spoofed`, for R111-4) (`11`, `12`)
+
+`capped /usr/bin/python3 -I VTX-028-code-runs.py spoofed <folder> by-zero=trap overflow=overflow`, the programs of `0c7b7d2`; a filter installed in the child just before `execve` answers `rt_sigprocmask` with `SECCOMP_RET_ERRNO`, data 0 or EPERM, and allows every other call:
+
+```text
+by-zero   no filter                                              a pipe, reader gone  exited 70
+by-zero   no filter                                              a file, limit 0      exited 70, the file 0 bytes
+by-zero   rt_sigprocmask answered 0 (SECCOMP_RET_ERRNO, data 0)  a pipe, reader gone  killed by SIGPIPE (141 from a shell)
+by-zero   rt_sigprocmask answered 0 (SECCOMP_RET_ERRNO, data 0)  a file, limit 0      killed by SIGXFSZ (153 from a shell), the file 0 bytes
+by-zero   rt_sigprocmask answered EPERM                          a pipe, reader gone  killed by SIGPIPE (141 from a shell)
+by-zero   rt_sigprocmask answered EPERM                          a file, limit 0      killed by SIGXFSZ (153 from a shell), the file 0 bytes
+overflow  the same six outcomes
+```
+
+`capped strace -f -qq -e trace=execve,rt_sigprocmask,write,exit_group /usr/bin/python3 -I VTX-028-code-runs.py spoofed <folder> by-zero=trap`, the program's lines in the case of the answer 0 and the file under the limit:
+
+```text
+execve(".../trap", [...], ...) = 0
+rt_sigprocmask(SIG_BLOCK, [PIPE XFSZ], NULL, 8) = 0
+write(2, "vertex: trap: division by zero\n", 31) = -1 EFBIG (File too large)
+--- SIGXFSZ {si_signo=SIGXFSZ, si_code=SI_USER, ...} ---
++++ killed by SIGXFSZ +++
+```
+
+The call returned success to the program and blocked nothing: a call answered without being executed, as the last sentence of Y1's third text says. With the answer EPERM the same line ends `= -1 EPERM (Operation not permitted)`, and the outcome is the same. As written before the run. `pgrep` afterwards: no program left running.
