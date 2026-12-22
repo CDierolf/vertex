@@ -211,7 +211,7 @@ A program built by `vertex` that traps writes its message to descriptor 2 and ex
 
 That is section 5.2 and code generation, outside VTX-025's paths. The coordinator has added it to the board as VTX-028, and this record decides nothing about it. No text proposed here reaches section 5.2.
 
-Since this record was written, ADR-0014's Y1, accepted in pull request #111 (`54e2c4c`), amends section 5.2 and ADR-0005 T1: a trap blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, and its status is 70 under a limit on file size as well. The generated trap does so since pull request #115 (`fad7ad5`), VTX-028's third step. The paragraph and the list above describe the trap as it was until then.
+Since this record was written, ADR-0014's Y1, accepted in pull request #111 (`54e2c4c`), amends section 5.2 and ADR-0005 T1: a trap blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, and its status is 70 under a limit on file size as well. The generated trap does so since pull request #115 (`fad7ad5`), VTX-028's third step. Section 5.2's wording changed at #111 (`54e2c4c`) and the generated trap at #115 (`fad7ad5`); the paragraph and the list above describe both as they were before.
 
 ## Requirements
 1. **O2 holds in every case.** The output path names what it named before or the complete executable. It already does, and every option must keep it.
@@ -1079,7 +1079,7 @@ Each is done in a reviewed change before X5 and X6 are put forward.
 - With no limit: no second start. Not observable from outside without a trace, so it is argued in the handoff.
 - **Unit tests, written by hand:** the parsing of `/proc/self/limits` (unlimited, a number, a missing line), and of `SigIgn` and `SigBlk` (bit 24 set and clear in each, and set in one only).
 
-**3. The generated program's trap** is now VTX-028 on the board (added by the coordinator in `de8b690`). Nothing in X3 to X6 reaches section 5.2 or code generation. The trap's own fix would block SIGXFSZ with SIGPIPE in its one `rt_sigprocmask`. That blocking the signal makes the `write` fail with `EFBIG` was not run here, and is VTX-028's to show.
+**3. The generated program's trap** is now VTX-028 on the board (added by the coordinator in `de8b690`). Nothing in X3 to X6 reaches section 5.2 or code generation. The trap's own fix would block SIGXFSZ with SIGPIPE in its one `rt_sigprocmask`. That blocking the signal makes the `write` fail with `EFBIG` was not run here, and is VTX-028's to show. Since pull request #115, merged as `fad7ad5` (VTX-028's third step), the trap blocks SIGXFSZ with SIGPIPE in that call, as ADR-0014's Y1 decides; ADR-0014 shows the `write` failing with `EFBIG` (R3, on a stand-in, and the third step's trace of the output of `vertex build`, under "Validation").
 
 **4. VTX-011** (conformance) waits for this task. No fixture relies on any answer here. X4 adds no text, and X5 leaves the outcome open. VTX-011 carries the limitation statement that matches what is accepted.
 - With X4 accepted, no VTX-011 fixture assumes either reading of ADR-0010's open question for compilers in general: none asserts that a conforming compiler must exit with status 2 under a limit on file size, or that it may be ended instead (the guardian of `192061e`, on L4).
