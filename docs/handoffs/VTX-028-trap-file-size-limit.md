@@ -10,7 +10,18 @@ Reviewer: Claude agents' reviews, same-vendor and not independent ones, and Chat
 Branch: `feat/VTX-028-trap-mask` (the second step's was `docs/VTX-028-accept-y1`, the first step's `docs/VTX-028-adr-0014`).
 Base SHA: `54e2c4c` (`main`, after pull request #111).
 Head SHA: the commit that records the round on `1b9de0d` in this section and corrects ADR-0014. Before it on the branch: `6fa6c0b`, the tests alone, committed before the routine changed, on which the three regressions fail; `0c7b7d2`, the change, with the golden listing in the same commit; `86679b1`, `9340708` and `eeeb2ec`, this section, ADR-0014 and their corrections; `833aea6`, the coordinator's board commit; `6b7efff`, tests only, for the mutation check; `da82f20`, this section's record of that check; `21f5a58`, the move, and `fd552b6`, T67's test; `12aab52`, this section's record of those; `1b9de0d`, the coordinator's board commit; `6eda1e9`, the tests of the round on `1b9de0d`. The coordinator records the head in the board.
-Status: third step, for review. Y1 is accepted (pull request #111) and implemented here: the trap blocks SIGPIPE and SIGXFSZ in its one `rt_sigprocmask`, as section 5.2's step 1 says. Done when the acceptance's code criteria are demonstrated, as below, and the change is reviewed and merged.
+Status: done ("Closing", below). At review: third step, for review. Y1 is accepted (pull request #111) and implemented here: the trap blocks SIGPIPE and SIGXFSZ in its one `rt_sigprocmask`, as section 5.2's step 1 says. Done when the acceptance's code criteria are demonstrated, as below, and the change is reviewed and merged.
+
+## Closing
+VTX-028 is done: the answer, Y1, is accepted in pull request #111 and implemented by pull request #115, as the board's acceptance asks ("done when the answer has been accepted and, where it changes code generation, implemented"). Read with `gh`, read-only, on 2026-12-22. The header above and the sections below describe each step as it stood at its review.
+- **First step**, ADR-0014 as Proposed: pull request #110, merged as `f6abea0` at head `dc8835c`.
+- **Second step**, Y1 accepted with section 5.2's text: pull request #111, merged as `54e2c4c` at head `37ce8ee`.
+- **Third step**, Y1 implemented: pull request #115, merged as `fad7ad5` at head `a65277f`. On it, after this file's last revision (`b28a7a5`): a Claude specification guardian agent found `0318077` routine (comment 7928351516); the reviewer agent of `1b9de0d` approved `0318077` with G1 and G2, both P4 (comment 7928478185), and `ac55170`, `main` at `5660778` merged in, with no findings (comment 7930560339); a fresh Claude reviewer agent approved `a65277f`, `main` at `8c2579c` merged in, with R115-1, P4 (comment 7953157953); and vertex-chatgpt-bot (ChatGPT, cross-vendor) approved `0318077` (review 6450308869) and `a65277f` (review 6462278271). CI on `a65277f` passed (run 51071202087, on its merge into `8c2579c`), and on `main` at `fad7ad5` (run 51087129677).
+- **What is left, and where it goes:**
+  - ADR-0005's pointer to Y1 (ADR-0014's Follow-up 5), with ADR-0011's passage on the trap and R115-1 (ADR-0016's citation of ADR-0014's `O_ASYNC` bullet at line 452, which #115 moves to 454): pull request #117, open when this section was written.
+  - G1, a test that makes two calls under one `should_panic`: declined for #115, and recorded for the next change to `trap_file_size.rs` (the coordinator's disposition in comment 7928478185). G2, the pull request's description, was fixed there.
+  - The limitation for a user of v0.1 is ADR-0014's "If Y1 is accepted and implemented", which VTX-011 carries.
+- **The board**: VTX-028 is done, with its review record.
 
 ## Third step: Y1 implemented
 
