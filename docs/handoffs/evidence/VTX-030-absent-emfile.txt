@@ -1,0 +1,275 @@
+# kernel 7.0.0-48-generic
+# vertex-static 00a3df4d61297bc8165d697e0b5bafc74670a41c48b08b88a999b749ea3a0616
+# vertex-static-release e2a2f0b5936ed904bba99b47ed7c06b26dfdd94af8fb38aef481b31bd9216f3d
+# /dev before the cases: fd stderr stdin stdout 
+Aborted
+== vertex-static, pcc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, pcp, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, pcu, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, ppc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, puc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, ucc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, ucp, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, ucu, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, upc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, uuc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, ppc, limit 2: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, puc, limit 2: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, upc, limit 2: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, uuc, limit 2: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static, cuc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENOENT (No such file or directory)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, pcc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, pcp, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, pcu, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, ppc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, puc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, ucc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, ucp, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, ucu, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, upc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, uuc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = 0
+fcntl(1, F_GETFD)               = 0
+fcntl(2, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EMFILE (Too many open files)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+Aborted
+== vertex-static-release, cuc, limit 1: status 134; standard output 0 bytes, standard error 0 bytes
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+poll([{fd=0, events=0}, {fd=1, events=0}, {fd=2, events=0}], 3, 0) = -1 EINVAL (Invalid argument)
+fcntl(0, F_GETFD)               = -1 EBADF (Bad file descriptor)
+openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 ENOENT (No such file or directory)
+tgkill(PID, PID, SIGABRT) = 0
+--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=PID, si_uid=0} ---
++++ killed by SIGABRT +++
+# /dev after the cases: fd stderr stdin stdout 
