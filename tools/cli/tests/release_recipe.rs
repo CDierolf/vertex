@@ -24,16 +24,18 @@ use std::process::Command;
 ///
 /// It notes the call and Cargo's environment, and does what the case says:
 /// `$top/case` may set any of the words below. An executable is a file that
-/// holds the word `good`, or anything else for one whose entry is not
-/// `vertex_entry`. What a stand-in says itself begins with `stand-in:`.
+/// holds the word `good`, or another for one that is not entered at
+/// `vertex_entry`. Only `put` touches it, so that an older one stays where
+/// the script leaves it. What a stand-in says itself begins with `stand-in:`.
 const STAND_IN: &str = r#"#!/bin/sh
 name=${0##*/}
 top=$(cd "${0%/*}/.." && pwd)
 [ "$name" != check_before_cargo.sh ] || top=${top%/tree}
 file() { echo "     Running tests/$1.rs (target/debug/deps/$1-0123456789abcdef)"; }
 unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123456789abcdef)"; }
+put() { echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
-refuses=0 build='echo good' build_status=0 lint_status=0 version_status=0 git_status=0
+refuses=0 build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
 changes='' library=$top/libc.a
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
@@ -56,9 +58,8 @@ case "$name $1" in
 "cargo build")
     echo "stand-in: builds"
     case " $* " in *" --release "*) profile=release ;; *) profile=debug ;; esac
-    eval "$build" >"$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex"
-    [ -s "$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex" ] ||
-        rm "$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex"
+    built=$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex
+    eval "$build"
     exit "$build_status"
     ;;
 "cargo test") eval "$tests" ;;
@@ -343,7 +344,7 @@ fn a_build_is_printed_whole_or_refused() {
         ),
         case(
             "an executable entered elsewhere",
-            "build='echo wrong'",
+            "build='put wrong'",
             "check: {top}/tree/target/x86_64-unknown-linux-gnu/release/vertex: its entry address is 0x1000, and vertex_entry is at 0x1234\n",
             calls_to_build(),
         ),
@@ -399,8 +400,8 @@ fn the_lint_refuses_warnings_and_a_refused_checkout() {
         err,
         calls,
     };
-    // Clippy's own words go where Cargo puts them: the stand-in's is on
-    // standard output, and it is the only line there.
+    // The script leaves Clippy's output where Clippy puts it: the stand-in's
+    // one line, on standard output.
     let mut cases = [
         case("nothing found", "", 0, "", format!("{BEFORE}{LINT}")),
         case(
