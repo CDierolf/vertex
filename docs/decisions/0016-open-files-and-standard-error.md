@@ -502,7 +502,7 @@ Line numbers are those of `main` at `f6abea0`. They hold at `b828fbe`, since #10
 - by 5 from line 289, when #111 merged as `54e2c4c` ("#111 first, then V1's acceptance", below);
 - by a further 2 from line 405, with V1's texts applied: the clause at 405 and 406, W2 at 408 to 414, O6 at 416, Z4 at 418 and 419, and C12 at 420. C2 stays at 294, section 6.3 at 396, the table's row 2 at 401 and C13 at 404.
 
-ADR-0010's and ADR-0012's lines have not moved: neither #111 nor this acceptance changes either record (`git diff --stat f6abea0 54e2c4c`).
+ADR-0010's and ADR-0012's lines have not moved: neither #111 nor this acceptance changes either record (`git diff --stat f6abea0 54e2c4c`). Since then #113 has moved ADR-0012's lines and rewritten some of those cited here ("ADR-0012's lines after pull request #113", a note of 2026-12-22 at the end of this record).
 
 ### Pull request #111, in either order
 **#111 merged first**, as `54e2c4c` on 2026-12-21, so "#111 first, then V1's acceptance" is the order that holds, and the other is kept below as it was written.
@@ -515,7 +515,7 @@ Pull request #111 (head `d5b4a69`, VTX-028's acceptance of ADR-0014):
 **#111 first, then V1's acceptance.**
 - The specification's lines cited here from line 289 move by 5: C2 294, section 6.3 396, the table's row 2 401, C13 404, W2 406 to 412, O6 414, Z4 416 and 417, C12 418.
 - V1's header texts are the second pair above.
-- ADR-0014's lines cited here are #111's: 193 becomes 210, 272 becomes 294, 300 becomes 328, 314 becomes 343, 358 becomes 452 and 365 becomes 460.
+- ADR-0014's lines cited here are #111's: 193 becomes 210, 272 becomes 294, 300 becomes 328, 314 becomes 343, 358 becomes 452 (454 on `main` since #115) and 365 becomes 460 (462 on `main` since #115).
 - Line 343 is rewritten. It says that "Section 6.3 is not touched, and Y1 narrows nothing that C13 promises", and that "C13 speaks of whether standard error can be written, not of signals sent to the compiler". Both stay true under V1, whose clause is about running out of open files and names no signal; wording B's would have named one.
 
 **V1's acceptance first, then #111.**
@@ -564,7 +564,7 @@ Records are not edited: a sentence that describes the text as it stood when it w
 | ADR-0012, lines 500, 942 and 1032, and W3 | row B, at a limit of one or two open files, among #69's and #79's cases, "Issues #69 and #79 stay open for them" | stale for `dev`, where row B meets C12, as the owner accepted for "the abort at limits 1-2"; true for `absent` | the same |
 | ADR-0012, lines 7, 63, 1053, 1189, 1227 | the record's history | true of their date | nothing |
 | ADR-0014, lines 193, 272, 300, 314 at `f6abea0`, where it was Proposed; 210, 294, 328, 343 on `main` since #111 accepted Y1 and merged | VTX-034 changes section 6.3; shares only the header with Y1; section 6.3 not touched by Y1 | true | nothing; #111 rewrote line 314 as 343 (above) |
-| ADR-0014, line 358 at `f6abea0` (452 on `main` since #111) | "VTX-034 does not change it", the `O_ASYNC` case | true under V1; it would be false under wording L | nothing |
+| ADR-0014, line 358 at `f6abea0` (452 on `main` since #111, 454 since #115) | "VTX-034 does not change it", the `O_ASYNC` case | true under V1; it would be false under wording L | nothing |
 
 ADR-0005, ADR-0006 and ADR-0009 do not cite C12 or C13.
 
@@ -762,3 +762,54 @@ A Claude specification guardian agent's report on pull request #116, comment 792
 
 ### The guardian agent's report on `8fdc5ae`
 A Claude specification guardian agent's report on pull request #116, comment 7930607710: ROUTINE. It found the reading of C2's "0 or 2" recorded as its report on `1d29a65` asked, the specification's changed lines equal to this record's quoted lines byte for byte, `main`'s specification unchanged since `558f1e2`, and no owner decision needed: the fifth point of "Follow-up" item 4 is told with the four, not asked. Its three slips were in VTX-034's handoff, and were corrected there; this record did not change for them.
+
+## ADR-0012's lines after pull request #113 (a note of 2026-12-22)
+Added when VTX-034 was set to done, with one sentence above, at the end of line 505, that points here. The note changes no sentence that stood above, no quoted text and nothing V1 decides, and it decides nothing: it says where the lines of ADR-0012 that this record cites now stand.
+- **The revision of the numbers.** This record's line numbers for ADR-0012 are ADR-0012's at `f6abea0`, as "Everything the change touches" says. ADR-0012 is byte for byte the same at `8c2579c`, where V1 was accepted (blob `3132122`), so the numbers under "The rows" and "Requirements", which name no revision, are the same lines.
+- **What moved them.** Pull request #113 (VTX-026, merged as `03fdc66`) changed ADR-0012 twice: a first correction after #105's merge, on its branch before `main` at `8c2579c` was merged into it (`93377e9`), and a second after that merge, which brought the sentences V1 made stale in line with V1, as "Follow-up" item 5 asks. #113 is the pull request that the last column of "Accepted decisions" calls VTX-026's. So "ADR-0012's lines have not moved" under "Everything the change touches" was true of #111 and of V1's acceptance, and is not true of ADR-0012 since #113. ADR-0010's lines have not moved: no commit on `main` since `f6abea0` changes it.
+- **How the citations were counted.** Every number in this record that names a line of ADR-0012, once each time it is written: 67, on 26 lines of this record (26, 78, 81, 95 to 98, 348, 418, 440, 476, 557 to 565, 596, 615, 674, 685, 734 and 760), naming 35 lines of ADR-0012. Not counted: the lines of `tools/cli/xfsz/src/lib.rs` on lines 96 and 97, ADR-0010's on line 685, and the mentions of ADR-0012 that name no line. Each cited line was found in ADR-0012 on `main` at `358ce3c` by aligning its text at `f6abea0` with that text line by line; a rewritten line, by the closest line in the part that replaced it. The positions agree with those VTX-026's handoff gives ("The second correction, after ADR-0016's V1").
+
+**Moved by #113, text unchanged:** 12 lines, cited 15 times. Each reads on `main` as it read at `f6abea0`.
+
+| ADR-0012 at `f6abea0` | On `main` since #113 | Cited here at |
+| --- | --- | --- |
+| 63 | 64 | 565 |
+| 326 | 327 | 562 and 685 |
+| 461 | 462 | 560 and 685 |
+| 482 | 483 | 97 |
+| 485 | 486 | 96 |
+| 498 | 504 | 96 |
+| 499 | 505 | 97 |
+| 946 | 952 | 562 and 685 |
+| 951 | 957 | 98 |
+| 1053 | 1062 | 565 |
+| 1189 | 1198 | 565 |
+| 1227 | 1236 | 565 |
+
+**Rewritten by #113:** 23 lines, cited 52 times. What this record says of each describes the line as it read at `f6abea0`; the line now stands, rewritten, where the table gives. 22 were rewritten by the second correction, which brought ADR-0012 in line with V1, and 8 of those by the first as well. Line 495 was rewritten by the first correction only, after #105's merge, and not for V1. Whether a sentence of this record that cites a rewritten line is still true of it as it now reads is not examined here.
+
+| ADR-0012 at `f6abea0` | On `main` since #113 | Rewritten by | Cited here at |
+| --- | --- | --- | --- |
+| 7 | 7 | both corrections | 565 |
+| 49 | 49 | the second | 560 and 685 |
+| 297 | 298 | the second | 440 and 557 |
+| 312 | 313 | the second | 563, 615 and 685 |
+| 319 | 320 | the second | 561 |
+| 320 | 321 | the second | 561 (twice) and 685 |
+| 361 | 362 | both corrections | 557 |
+| 459 | 460 | both corrections | 26 and 557 |
+| 495 | 496 | the first only | 95, 348, 596 and 734 |
+| 500 | 506 | the second | 78, 81, 418, 564 and 674 |
+| 514 | 520 | both corrections | 26, 81, 476, 557 and 559 |
+| 942 | 948 | the second | 78, 418, 564 and 674 |
+| 952 | 958 | the second | 559 |
+| 1019 | 1025 | the second | 563, 615 and 685 |
+| 1021 | 1027 | both corrections | 557 |
+| 1025 | 1031 | the second | 558 |
+| 1030 | 1036 | the second | 559 |
+| 1031 | 1040 | the second | 26 and 557 |
+| 1032 | 1041 | the second | 78, 418, 564 and 674 |
+| 1039 | 1048 | both corrections | 559 |
+| 1058 | 1067 | both corrections | 26, 557 and 760 |
+| 1079 | 1088 | both corrections | 559 |
+| 1117 | 1126 | the second | 557 |
