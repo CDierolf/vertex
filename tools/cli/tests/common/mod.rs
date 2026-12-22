@@ -11,14 +11,14 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
-use std::io::PipeWriter;
+use std::io::{PipeWriter, Write};
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt, symlink};
 use std::os::unix::net::UnixListener;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{PoisonError, RwLock};
+use std::sync::{OnceLock, PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Status 1 of section 6.3: the source program was rejected.
@@ -227,9 +227,50 @@ pub fn output_of(command: &mut Command) -> Output {
         .expect("the process is waited for")
 }
 
+/// The environment variable that names the executable these tests start, by
+/// an absolute path, in place of the one Cargo builds with them.
+///
+/// `orchestration/release-build.sh --test` sets it to the statically linked
+/// command that recipe builds (ADR-0015, condition 2).
+pub const COMMAND_VARIABLE: &str = "VERTEX_COMMAND";
+
+/// The `vertex` command that Cargo builds with these tests: linked
+/// dynamically, without the entry point of ADR-0017. No other source names
+/// it (`tests/command_under_test.rs`), so that a run against another
+/// executable starts that one everywhere.
+pub fn ordinary_command() -> &'static Path {
+    Path::new(env!("CARGO_BIN_EXE_vertex"))
+}
+
+/// The executable [`COMMAND_VARIABLE`] names, if it is set. The first call
+/// of a process that finds it set says so in one line on standard error,
+/// past the harness's capture, so that the log of a run shows which file
+/// each test binary started.
+pub fn given_command() -> Option<&'static Path> {
+    static GIVEN: OnceLock<Option<PathBuf>> = OnceLock::new();
+    GIVEN
+        .get_or_init(|| {
+            let given = PathBuf::from(std::env::var_os(COMMAND_VARIABLE)?);
+            assert!(
+                given.is_absolute() && given.is_file(),
+                "{COMMAND_VARIABLE} must be the absolute path of a file: {}",
+                given.display()
+            );
+            let _ = writeln!(std::io::stderr(), "command under test: {}", given.display());
+            Some(given)
+        })
+        .as_deref()
+}
+
+/// The executable of the `vertex` command that these tests start: the one
+/// [`COMMAND_VARIABLE`] names, or else the ordinary one.
+pub fn command_under_test() -> &'static Path {
+    given_command().unwrap_or_else(ordinary_command)
+}
+
 /// The `vertex` command, not yet started.
 pub fn vertex() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_vertex"))
+    Command::new(command_under_test())
 }
 
 /// Runs `vertex` with `arguments` in `directory` and waits for it.
@@ -255,7 +296,7 @@ pub fn shell_in(directory: &Path, script: &str) -> Run {
         Command::new("/bin/sh")
             .arg("-c")
             .arg(script)
-            .env("VERTEX", env!("CARGO_BIN_EXE_vertex"))
+            .env("VERTEX", command_under_test())
             .current_dir(directory)
             .stdin(Stdio::null()),
     );

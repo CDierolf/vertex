@@ -19,7 +19,7 @@
 
 mod common;
 
-use common::{RETURNS_7, Run, Scratch, forking};
+use common::{RETURNS_7, Run, Scratch, command_under_test, forking};
 use std::fs::OpenOptions;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
@@ -47,7 +47,7 @@ fn at_the_limit(directory: &Path, arguments: &str) -> Run {
             .arg(format!(
                 "exec 0<&-; ulimit -n 3; exec \"$VERTEX\" {arguments}"
             ))
-            .env("VERTEX", env!("CARGO_BIN_EXE_vertex"))
+            .env("VERTEX", command_under_test())
             .current_dir(directory)
             .stdin(Stdio::null())
             .stdout(Stdio::from(root_as_a_path()))
