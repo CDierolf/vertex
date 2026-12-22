@@ -6,7 +6,7 @@ Reviewer: Claude reviewer agents and Claude specification guardian agents on pul
 Branch: `docs/VTX-030-adr-0015`
 Base SHA: `f6abea0` (`main`, after pull requests #107, #108 and #110); `main` at `b828fbe` (pull request #105, VTX-026) merged into the branch, then, after the review of pull request #114 (head `e977a05`), `main` at `54e2c4c` (pull request #111, VTX-028); then `main` at `8c2579c` (pull request #116, VTX-034, ADR-0016 accepted), merged as `24a00c9`.
 Head SHA: the commit that adds this handoff; the coordinator reads it from the branch.
-Status: first step, revised after the review of pull request #114. ADR-0015 is Proposed: measurements for the owner's decision on issue #78, options, and one recommendation (A). Nothing is accepted or implemented.
+Status: done; ADR-0015 merged as Proposed in pull request #114 (`358ce3c`) and reads Accepted on 2026-12-22, option A, with the owner's answers and, under the owner's delegation, ChatGPT's recorded in it ("The answers"); nothing is implemented (VTX-035). At review: first step, revised after the review of pull request #114. ADR-0015 is Proposed: measurements for the owner's decision on issue #78, options, and one recommendation (A). Nothing is accepted or implemented.
 
 ## Scope and acceptance criteria
 The board's acceptance of VTX-030 (quoted in part):
