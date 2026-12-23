@@ -66,6 +66,15 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           unshare -r -m true
+      - name: Find setcap
+        # A test of the command starts it in secure-execution mode, by a file
+        # capability set inside such a namespace (issue #78; ADR-0015, V8;
+        # tools/cli/tests/secure_execution.rs). The test fails, by name,
+        # without setcap. The last line fails this step if it is still not
+        # there.
+        run: |
+          command -v setcap || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends libcap2-bin; }
+          command -v setcap
       - name: Test
         run: cargo test --workspace --locked
       - name: Test of the sources
@@ -76,6 +85,14 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       - name: No doctests
         run: orchestration/check_doctests.sh
+      # The official command (ADR-0015, option A), by the one recipe, as
+      # orchestration/checks.sh builds and tests it.
+      - name: Lint of the static build
+        run: orchestration/release-build.sh --lint
+      - name: Release build
+        run: orchestration/release-build.sh
+      - name: Test of the release build
+        run: orchestration/release-build.sh --test target/x86_64-unknown-linux-gnu/release/vertex
 
   board:
     name: Task board

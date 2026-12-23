@@ -3,12 +3,15 @@
 //!
 //! The text is the one ADR-0012 W4 gives for X3 as it amends it, with the `//!`
 //! line the reviewer of `192061e` asked for (I1), so that the crate is
-//! documented. Any change to `tools/cli/xfsz/src/lib.rs` or to its
-//! manifest, a comment or a line feed included, must be made here too, in a
-//! reviewed change: that is what pins them. The manifest is pinned so that
-//! it names no other file for Cargo to compile as the exception.
+//! documented, and with the entry point of the statically linked command,
+//! which ADR-0017 U1 adds to it. Any change to `tools/cli/xfsz/src/lib.rs` or
+//! to its manifest, a comment or a line feed included, must be made here too,
+//! in a reviewed change: that is what pins them. A change to the entry's text
+//! is an amendment of U1 besides. The manifest is pinned so that it names no
+//! other file for Cargo to compile as the exception.
 
-/// The one Rust source of the repository that may hold `unsafe`.
+/// The one Rust source of the repository that may hold `unsafe` and, once,
+/// `global_asm`.
 pub const EXCEPTION: &str = "tools/cli/xfsz/src/lib.rs";
 
 /// Its manifest, the one whose lint table is not `[lints] workspace = true`.
@@ -39,8 +42,10 @@ pub const CALL: [&str; 7] = [
 
 /// [`EXCEPTION`], byte for byte.
 pub const PINNED: &str = r##"//! The one crate of the workspace that may use `unsafe` (ADR-0011 X3, as
-//! amended by ADR-0012): the call that ignores SIGXFSZ, and the start of the
-//! `vertex` command, which runs before the Rust runtime's.
+//! amended by ADR-0012 and ADR-0017): the call that ignores SIGXFSZ, the
+//! start of the `vertex` command, which runs before the Rust runtime's, and
+//! the entry point of the statically linked command, which runs before the
+//! C library's start.
 //!
 //! Before `main`, the Rust runtime asks `poll` which of descriptors 0, 1 and
 //! 2 are closed or opened with `O_PATH`. It opens `/dev/null` once for the
@@ -59,6 +64,12 @@ pub const PINNED: &str = r##"//! The one crate of the workspace that may use `un
 //!   each of the three that is closed or opened with `O_PATH`, lowest first;
 //! - when that cannot be done either, it ends the process with status 2,
 //!   after one line on standard error if standard error is usable.
+//!
+//! The entry, `vertex_entry`, is compiled only with `crt-static`, and runs
+//! only in an executable linked with `-e vertex_entry`. In secure-execution
+//! mode it puts a file on each of descriptors 0, 1 and 2 that is closed,
+//! before the C library's start looks at them (issue #78). In any other it
+//! makes no system call and goes on to that start.
 
 /// Ignores SIGXFSZ, as the Rust runtime ignores SIGPIPE before `main` (ADR-0011).
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -179,7 +190,7 @@ mod start {
 }
 
 /// The foreign calls and the entry in `.init_array`, each behind a safe
-/// function or type.
+/// function or type, and the entry point of the statically linked command.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 #[allow(unsafe_code)]
 mod linux {
@@ -377,6 +388,156 @@ mod linux {
             }
         }
     }
+
+    // The entry point of the statically linked command (ADR-0017; issue
+    // #78). The kernel enters the process here, before the C library's
+    // start. In secure-execution mode that start opens a file of its own on
+    // a closed descriptor 0, 1 or 2, and stops the process at `hlt` when it
+    // cannot. So where `AT_SECURE` is set, each of the three that
+    // `fcntl(F_GETFD)` finds closed gets `/dev/null` here, or else an epoll
+    // descriptor; where neither can be put on it, the process ends with
+    // status 2, after one line where standard error was not closed. Then,
+    // and at once where `AT_SECURE` is not set, it jumps to the C library's
+    // `_start` with the stack pointer and `rdx` as the kernel left them.
+    //
+    // SAFETY: see "The entry's safety argument" (ADR-0017). Only system
+    // calls: no relocation, no thread-local storage and no IFUNC is ready.
+    #[cfg(target_feature = "crt-static")]
+    std::arch::global_asm!(
+        ".pushsection .text.vertex_entry,\"ax\",@progbits",
+        ".globl vertex_entry",
+        ".hidden vertex_entry",
+        ".type vertex_entry,@function",
+        "vertex_entry:",
+        "    mov r12, rdx",
+        "    mov r13, rsp",
+        // argc, argv and its null, envp and its null, then the vector.
+        "    mov rcx, qword ptr [rsp]",
+        "    lea rsi, [rsp + 8*rcx + 16]",
+        ".Lvx_env:",
+        "    mov rax, qword ptr [rsi]",
+        "    add rsi, 8",
+        "    test rax, rax",
+        "    jnz .Lvx_env",
+        ".Lvx_aux:",
+        "    mov rax, qword ptr [rsi]",
+        "    test rax, rax",
+        "    jz .Lvx_go",
+        "    cmp rax, 23",
+        "    je .Lvx_secure",
+        "    add rsi, 16",
+        "    jmp .Lvx_aux",
+        ".Lvx_secure:",
+        "    cmp qword ptr [rsi + 8], 0",
+        "    je .Lvx_go",
+        // r14: bit N set where fcntl(N, F_GETFD) gives EBADF.
+        "    xor ebx, ebx",
+        "    xor r14d, r14d",
+        ".Lvx_ask:",
+        "    mov eax, 72",
+        "    mov edi, ebx",
+        "    mov esi, 1",
+        "    syscall",
+        "    cmp rax, -9",
+        "    jne .Lvx_asked",
+        "    bts r14d, ebx",
+        ".Lvx_asked:",
+        "    inc ebx",
+        "    cmp ebx, 3",
+        "    jb .Lvx_ask",
+        // Each closed one, lowest first, so that each lands on its number.
+        "    xor ebx, ebx",
+        ".Lvx_fill:",
+        "    bt r14d, ebx",
+        "    jnc .Lvx_next",
+        // openat(AT_FDCWD, "/dev/null", O_WRONLY|O_NONBLOCK|O_NOFOLLOW) for
+        // 0, O_RDONLY|O_NONBLOCK|O_NOFOLLOW for 1 and 2: the C library's
+        // modes, and O_NONBLOCK so that a FIFO does not make the open wait.
+        // fcntl(N, F_SETFL, 0) clears it once the file is on N. Its result is
+        // not read: the command reads nothing through 1 or 2 and writes
+        // nothing through 0, so the flag, left set, changes nothing (ADR-0017).
+        "    mov eax, 257",
+        "    mov rdi, -100",
+        "    lea rsi, [rip + .Lvx_null]",
+        "    mov edx, 0x20800",
+        "    test ebx, ebx",
+        "    jnz .Lvx_flags",
+        "    mov edx, 0x20801",
+        ".Lvx_flags:",
+        "    xor r10d, r10d",
+        "    syscall",
+        "    cmp rax, rbx",
+        "    jne .Lvx_other",
+        "    mov eax, 72",
+        "    mov edi, ebx",
+        "    mov esi, 4",
+        "    xor edx, edx",
+        "    syscall",
+        "    jmp .Lvx_next",
+        ".Lvx_other:",
+        "    test rax, rax",
+        "    js .Lvx_place",
+        "    mov rdi, rax",
+        "    mov eax, 3",
+        "    syscall",
+        ".Lvx_place:",
+        // epoll_create1(EPOLL_CLOEXEC), which must land on that number.
+        "    mov eax, 291",
+        "    mov edi, 0x80000",
+        "    syscall",
+        "    cmp rax, rbx",
+        "    je .Lvx_next",
+        "    test rax, rax",
+        "    js .Lvx_end",
+        "    mov rdi, rax",
+        "    mov eax, 3",
+        "    syscall",
+        "    jmp .Lvx_end",
+        ".Lvx_next:",
+        "    inc ebx",
+        "    cmp ebx, 3",
+        "    jb .Lvx_fill",
+        ".Lvx_go:",
+        "    mov rsp, r13",
+        "    mov rdx, r12",
+        "    jmp _start",
+        // The end: SIGPIPE and SIGXFSZ blocked, one line where standard
+        // error was not closed, status 2.
+        ".Lvx_end:",
+        "    mov eax, 0x1001000",
+        "    push rax",
+        "    mov eax, 14",
+        "    xor edi, edi",
+        "    mov rsi, rsp",
+        "    xor edx, edx",
+        "    mov r10d, 8",
+        "    syscall",
+        "    bt r14d, 2",
+        "    jc .Lvx_exit",
+        "    mov eax, 1",
+        "    mov edi, 2",
+        "    lea rsi, [rip + .Lvx_line0]",
+        "    imul rcx, rbx, 103",
+        "    add rsi, rcx",
+        "    mov edx, 103",
+        "    syscall",
+        ".Lvx_exit:",
+        "    mov eax, 231",
+        "    mov edi, 2",
+        "    syscall",
+        "    hlt",
+        ".size vertex_entry, . - vertex_entry",
+        ".popsection",
+        ".pushsection .rodata.vertex_entry,\"a\",@progbits",
+        ".Lvx_null:",
+        "    .asciz \"/dev/null\"",
+        ".Lvx_line0:",
+        "    .ascii \"vertex: cannot start: descriptor 0 is closed, and neither /dev/null nor a placeholder can be put on it\\n\"",
+        ".Lvx_line1:",
+        "    .ascii \"vertex: cannot start: descriptor 1 is closed, and neither /dev/null nor a placeholder can be put on it\\n\"",
+        "    .ascii \"vertex: cannot start: descriptor 2 is closed, and neither /dev/null nor a placeholder can be put on it\\n\"",
+        ".popsection",
+    );
 }
 "##;
 

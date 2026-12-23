@@ -20,7 +20,7 @@
 
 mod common;
 
-use common::{Run, Scratch, forking};
+use common::{Run, Scratch, command_under_test, forking};
 use std::fs::{File, OpenOptions};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
@@ -59,7 +59,7 @@ fn run(directory: &Path, script: &str, input: Stdio, output: Stdio, arguments: &
         Command::new("/bin/sh")
             .arg("-c")
             .arg(format!("{script} exec \"$VERTEX\" {arguments}"))
-            .env("VERTEX", env!("CARGO_BIN_EXE_vertex"))
+            .env("VERTEX", command_under_test())
             .current_dir(directory)
             .stdin(input)
             .stdout(output)

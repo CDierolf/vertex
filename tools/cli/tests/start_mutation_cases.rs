@@ -51,7 +51,7 @@
 
 mod common;
 
-use common::{INVALID_TOKEN, RETURNS_7, Scratch, forking, wait_at_most};
+use common::{INVALID_TOKEN, RETURNS_7, Scratch, command_under_test, forking, wait_at_most};
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -335,7 +335,7 @@ fn in_a_namespace(scratch: &Scratch, script: &str) -> (String, String, Option<i3
     let started = forking(|| {
         Command::new("unshare")
             .args(["-r", "-m", "/bin/sh", "-c", script, "sh"])
-            .arg(env!("CARGO_BIN_EXE_vertex"))
+            .arg(command_under_test())
             .arg(scratch.join("cases"))
             .stdin(Stdio::from(root))
             .stdout(Stdio::from(out))
