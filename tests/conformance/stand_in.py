@@ -143,6 +143,12 @@ GOOD = {good!r}
 TRAPS = {traps!r}
 OVERFLOWS = {overflows!r}
 SEVENTY = {seventy!r}
+BESIDE_THE_USAGE = {{
+    "line-beside-the-usage": b"vertex: this is an old version\\n",
+    "escape-beside-the-usage": b"vertex: \\x1b[2J\\n",
+    "byte-beside-the-usage": b"vertex: \\xff\\n",
+    "header-beside-the-usage": b"ok.vtx:1:1: error[syntax]: x\\n",
+}}
 
 def written(argument):
     # The three rules of section 6.2, for the characters that the tests use.
@@ -178,8 +184,7 @@ def main(arguments):
         usage = "no use" if DEFECT == "empty-usage" else "build <source> -o <output> | check <source>"
         if DEFECT.startswith("usage-lacks "):
             usage = usage.replace(DEFECT.removeprefix("usage-lacks "), "...")
-        if DEFECT == "warns-beside-the-usage":
-            sys.stderr.write("vertex: warning: this is an old version\\n")
+        sys.stderr.buffer.write(BESIDE_THE_USAGE.get(DEFECT, b""))
         print(usage)
         return 0
     build = len(arguments) == 4 and arguments[0] == b"build" and arguments[2] == b"-o"
@@ -206,6 +211,8 @@ def main(arguments):
         open(b"left-behind", "wb").close()
     if DEFECT == "warns":
         sys.stderr.buffer.write(path + b":1:1: warning: an unused variable\\n")
+    if DEFECT == "speaks":
+        sys.stderr.buffer.write(b"vertex: no error found\\n")
     if DEFECT == "diagnostic-with-status-0":
         sys.stderr.buffer.write(path + b":1:1: error[syntax]: but still\\n")
     if build:

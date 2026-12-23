@@ -12,6 +12,8 @@ OVERFLOW = TRAPS.replace("division by zero", "integer overflow in division")
 # An argument with ESC, a line feed, U+202E, a backslash and a byte that is no
 # part of a UTF-8 sequence.
 ODD_ARGUMENT = USAGE_ERROR.replace("argument: frob\n", "argument: frob\\x1b[2J\\n\\xe2\\x80\\xae\\x5cok\\xff\n")
+CHECKS = PATH_CASE.replace("one\\nxx@", "text\\n").replace(
+    "compiler: 1\nerror: 2:3 invalid-token\npath: a.vtx\n", "compiler: 0\n")
 ODD_SOURCE = PATH_CASE.replace("argument: a.vtx", "argument: a\\x1b[2J\\x0ab\\xff.vtx").replace(
     "compiler: 1\nerror: 2:3 invalid-token\npath: a.vtx\n", "compiler: 2\n")
 
@@ -147,13 +149,14 @@ class CountsTest(RunnerTest):
 
 
 class StandardErrorTest(RunnerTest):
-    """What the compiler writes there: nothing with status 0 (section 4.5),
-    and otherwise lines in which a path or an argument is escaped (section
-    6.2, C5)."""
+    """What the compiler writes there. `check` and `build` with status 0:
+    nothing, by the runner's own rule (issue #127). `--help` and `-h`: what
+    they like (ADR-0010, "Follow-up"). And no line of any of them that is not
+    escaped (section 6.2, C5)."""
 
     def test_warning_for_an_accepted_source(self):
         self.add("a/accepted.expect", ACCEPTED, b"text\n")
-        warning = "standard error has 'accepted.vtx:1:1: warning: an unused variable\\n', expected nothing with status 0"
+        warning = "standard error has 'accepted.vtx:1:1: warning: an unused variable\\n', and the runner"
         said = self.assert_noticed("warns", "a/accepted", f"check: {warning}")
         self.assertIn(f"build: {warning}", said)
 
@@ -161,9 +164,31 @@ class StandardErrorTest(RunnerTest):
         self.add("a/replaces.case", REPLACES)
         self.assert_noticed("warns", "a/replaces", "vertex: standard error has 'ok.vtx:1:1: warning: ")
 
-    def test_warning_beside_the_usage(self):
+    def test_line_that_is_no_warning(self):
+        """The runner cannot tell it from one, and says that this is its own
+        rule: the specification does not decide it."""
+        self.add("a/accepted.expect", ACCEPTED, b"text\n")
+        self.add("a/check.case", CHECKS)
+        self.add("a/replaces.case", REPLACES)
+        line = ("standard error has 'vertex: no error found\\n', and the runner lets `check` and `build` write nothing there "
+                "with status 0, since it cannot tell a warning (S6) from another line; the specification does not decide "
+                "about another line (issue #127)")
+        for fixture, step in (("a/accepted", "check"), ("a/accepted", "build"), ("a/check", "vertex"), ("a/replaces", "vertex")):
+            with self.subTest(fixture, step=step):
+                self.assert_noticed("speaks", fixture, f"{step}: {line}")
+
+    def test_line_beside_the_usage(self):
+        for option in ("--help", "-h"):
+            self.add(f"a/{option.strip('-')}.case", HELP.replace("--help", option))
+        self.assertEqual(self.run_with("line-beside-the-usage"), 0, self.output)
+
+    def test_line_beside_the_usage_that_is_not_escaped(self):
         self.add("a/help.case", HELP)
-        self.assert_noticed("warns-beside-the-usage", "a/help", "vertex: standard error has 'vertex: warning: ")
+        for defect, words in (("escape-beside-the-usage", "standard error has U+001B, not escaped"),
+                              ("byte-beside-the-usage", "standard error is not well-formed UTF-8"),
+                              ("header-beside-the-usage", "a diagnostic where none can be: 'ok.vtx:1:1: error[syntax]: x'")):
+            with self.subTest(defect):
+                self.assert_noticed(defect, "a/help", f"vertex: {words}")
 
     def test_arguments_that_are_escaped(self):
         self.add("a/usage.case", ODD_ARGUMENT)

@@ -12,6 +12,8 @@ from .process import Stderr
 from .text import has_raw_line_feed, is_well_formed, shown, unescaped_characters
 
 HEADER = re.compile(rb"^.+?:[0-9]+:[0-9]+: error\[[^\]]*\]: ", re.MULTILINE)
+NOTHING_THERE = ("the runner lets `check` and `build` write nothing there with status 0, since it cannot tell a warning (S6) "
+                 "from another line; the specification does not decide about another line (issue #127)")
 OUTPUT = b"out"
 PERMISSIONS = 0o777
 # How a program that traps is run again, and what the report calls it.
@@ -140,9 +142,11 @@ def _compiler(outcome, fixture, path, arguments, usage=False):
     if not usage and outcome.stdout:
         said.append(f"standard output has {shown(outcome.stdout)}, expected nothing")
     said += _diagnostic(outcome.stderr, fixture.error, path)
-    # Section 4.5 (S6): there are no warnings.
-    if fixture.status == 0 and outcome.stderr:
-        said.append(f"standard error has {shown(outcome.stderr)}, expected nothing with status 0")
+    # The runner's own rule. S6 excludes warnings, and whether `check` and
+    # `build` may write another line the specification does not decide (issue
+    # #127). Of `--help` and `-h` nothing is asked: ADR-0010, "Follow-up".
+    if fixture.status == 0 and not usage and outcome.stderr:
+        said.append(f"standard error has {shown(outcome.stderr)}, and {NOTHING_THERE}")
     return said + _escapes(outcome.stderr, arguments, fixture.source if isinstance(fixture, Program) else b"")
 
 
