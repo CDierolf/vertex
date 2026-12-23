@@ -190,6 +190,12 @@ class MalformedTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.refused({"one.case": expected.encode()}), ([], [f"one.case: {reason}"]))
 
+    def test_source_beside_a_command_line(self):
+        """A command line has no source of its own, so the file belongs to
+        nothing."""
+        self.assertEqual(self.refused({"one.case": HELP.encode(), "one.vtx": b"text\n"})[1],
+                         ["one.vtx: a source without an expected result"])
+
     def test_file_that_is_no_fixture(self):
         fixtures, problems = self.refused({"one.expect": ACCEPTED.encode(), "one.vtx": b"text\n", "notes.txt": b"text\n"})
         self.assertEqual(([one.name for one in fixtures], problems), (["one"], ["notes.txt: not a fixture"]))
@@ -207,6 +213,29 @@ class EscapedCharactersTest(unittest.TestCase):
         listed = {point for low, high in ranges for point in range(int(low, 16), int(high or low, 16) + 1)}
         every = "".join(chr(point) for point in range(0x10000) if not 0xD800 <= point <= 0xDFFF)
         self.assertEqual({ord(one) for one in text.unescaped_characters(every.encode())}, listed - {0x5C, 0x0A})
+
+
+class LineFeedTest(unittest.TestCase):
+    def test_line_feed_of_an_argument(self):
+        """A compiler may write several lines, and end one anywhere. Only
+        both sides of the argument's line feed, at the end of a line and at
+        the start of the next, are that line feed."""
+        for name, written, argument, answer in (
+                ("escaped", b"no `a\\u{a}b`\n", b"a\nb", False),
+                ("as it is", b"no `a\nb`\n", b"a\nb", True),
+                ("not quoted", b"no such file\nusage\n", b"a\nb", False),
+                ("a line that ends as the argument's does", b"no `a\nusage\n", b"a\nb", False),
+                ("a line that begins as the argument's does", b"no\nb\n", b"a\nb", False),
+                ("the second of two", b"no `a\\u{a}b\nc`\n", b"a\nb\nc", True),
+                ("what is beside it escaped", b"a\\u{1b}\n\\u{202e}b\\x{ff}\n", b"a\x1b\n\xe2\x80\xaeb\xff", True),
+                ("what is beside it as it is", b"a\x1b\n\xe2\x80\xaeb\xff\n", b"a\x1b\n\xe2\x80\xaeb\xff", True),
+                ("what is beside it left out", b"a\nb\n", b"a\x1b\n\xe2\x80\xaeb\xff", True),
+                ("what is beside it replaced", b"a\xef\xbf\xbd\nb\n", b"a\xff\nb", True),
+                ("an argument that looks escaped", b"\\u{5c}u{41}\nb\n", b"\\u{41}\nb", True),
+                ("an argument that ends with one", b"no `a\nusage\n", b"a\n", False),
+                ("an argument without one", b"a\nb\n", b"ab", False)):
+            with self.subTest(name):
+                self.assertIs(text.has_raw_line_feed(written, argument), answer)
 
 
 class DirectoryTest(unittest.TestCase):

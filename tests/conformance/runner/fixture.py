@@ -107,7 +107,8 @@ def read_all(directory, two_errors=False):
             if two_errors and not one.two_errors:
                 raise Malformed("not marked `errors: 2`")
             fixtures.append(one)
-            used.add(name)
+            if isinstance(one, Program):
+                used.add(name)
         except (Malformed, ValueError, OSError) as reason:
             problems.append(f"{path.relative_to(root)}: {reason}")
     problems += [f"{name}.vtx: a source without an expected result" for name in sorted(sources - used)

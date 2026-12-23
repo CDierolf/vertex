@@ -1,11 +1,19 @@
 """Tests that nothing wrong is passed: one for each of the defects that a
-runner with one line changed passed (the mutator's report on 6a34823).
+runner with one line changed passed (the mutator's report on 6a34823), and
+for each that the runner itself passed (the reviewer's report on f4b0370).
 
 `test_runner.py` runs them. In each, only one thing is wrong, and a runner
 that does not look there says PASSED.
 """
 
-from runner_tree import ACCEPTED, HELP, REJECTED, REPLACES, RunnerTest
+from runner_tree import ACCEPTED, HELP, PATH_CASE, REJECTED, REPLACES, TRAPS, USAGE_ERROR, RunnerTest
+
+OVERFLOW = TRAPS.replace("division by zero", "integer overflow in division")
+# An argument with ESC, a line feed, U+202E, a backslash and a byte that is no
+# part of a UTF-8 sequence.
+ODD_ARGUMENT = USAGE_ERROR.replace("argument: frob\n", "argument: frob\\x1b[2J\\n\\xe2\\x80\\xae\\x5cok\\xff\n")
+ODD_SOURCE = PATH_CASE.replace("argument: a.vtx", "argument: a\\x1b[2J\\x0ab\\xff.vtx").replace(
+    "compiler: 1\nerror: 2:3 invalid-token\npath: a.vtx\n", "compiler: 2\n")
 
 
 class SecondBuildTest(RunnerTest):
@@ -136,6 +144,76 @@ class CountsTest(RunnerTest):
         self.state("fixtures: 7\ntwo-errors: 2\n")
         self.assertEqual(self.run_with("none", "--fixtures", str(part)), 2, self.output)
         self.assertEqual(self.last, "result: REFUSED; two-errors/ has 1 fixtures, and counts.txt says 2; none was run")
+
+
+class StandardErrorTest(RunnerTest):
+    """What the compiler writes there: nothing with status 0 (section 4.5),
+    and otherwise lines in which a path or an argument is escaped (section
+    6.2, C5)."""
+
+    def test_warning_for_an_accepted_source(self):
+        self.add("a/accepted.expect", ACCEPTED, b"text\n")
+        warning = "standard error has 'accepted.vtx:1:1: warning: an unused variable\\n', expected nothing with status 0"
+        said = self.assert_noticed("warns", "a/accepted", f"check: {warning}")
+        self.assertIn(f"build: {warning}", said)
+
+    def test_warning_for_an_accepted_command_line(self):
+        self.add("a/replaces.case", REPLACES)
+        self.assert_noticed("warns", "a/replaces", "vertex: standard error has 'ok.vtx:1:1: warning: ")
+
+    def test_warning_beside_the_usage(self):
+        self.add("a/help.case", HELP)
+        self.assert_noticed("warns-beside-the-usage", "a/help", "vertex: standard error has 'vertex: warning: ")
+
+    def test_arguments_that_are_escaped(self):
+        self.add("a/usage.case", ODD_ARGUMENT)
+        self.add("a/source.case", ODD_SOURCE)
+        self.assertEqual(self.run_with(), 0, self.output)
+
+    def test_line_feed_of_an_argument_as_it_is(self):
+        """Whether the characters beside it are escaped, or are left out."""
+        self.add("a/usage.case", ODD_ARGUMENT)
+        self.add("a/source.case", ODD_SOURCE)
+        for defect in ("raw-line-feed", "only-the-line-feed"):
+            for fixture in ("a/usage", "a/source"):
+                with self.subTest(defect, fixture=fixture):
+                    self.assert_noticed(defect, fixture, "vertex: standard error has a line feed of an argument, not escaped")
+
+    def test_byte_of_an_argument_as_it_is(self):
+        self.add("a/usage.case", ODD_ARGUMENT)
+        self.add("a/source.case", ODD_SOURCE)
+        for fixture in ("a/usage", "a/source"):
+            with self.subTest(fixture):
+                self.assert_noticed("raw-byte", fixture, "vertex: standard error is not well-formed UTF-8")
+
+    def test_byte_that_no_source_has(self):
+        self.add("a/rejected.expect", REJECTED, b"one\nxx@\n")
+        self.assert_noticed("raw-byte-in-a-message", "a/rejected", "check: standard error is not well-formed UTF-8")
+
+    def test_byte_of_the_source_in_a_message(self):
+        """How a message writes it, the specification does not say: rule 1
+        speaks of paths. So nothing is asserted."""
+        self.add("a/rejected.expect", REJECTED, b"one\n\xffx@\n")
+        self.assertEqual(self.run_with("quotes-the-source-as-it-is"), 0, self.output)
+
+
+class TrapMessageTest(RunnerTest):
+    """The two messages of section 5.2 have the same first 14 bytes."""
+
+    def test_each_is_the_one_expected(self):
+        self.add("a/overflow.expect", OVERFLOW, b"OVERFLOW\n")
+        self.add("a/zero.expect", TRAPS, b"TRAP\n")
+        self.assertEqual(self.run_with(), 0, self.output)
+
+    def test_overflow_where_a_division_by_zero_is_expected(self):
+        self.add("a/zero.expect", TRAPS, b"OVERFLOW\n")
+        self.assert_noticed("none", "a/zero", "program: standard error has 'vertex: trap: integer overflow in division\\n', "
+                                              "expected 'vertex: trap: division by zero\\n'")
+
+    def test_division_by_zero_where_an_overflow_is_expected(self):
+        self.add("a/overflow.expect", OVERFLOW, b"TRAP\n")
+        self.assert_noticed("none", "a/overflow", "program: standard error has 'vertex: trap: division by zero\\n', "
+                                                  "expected 'vertex: trap: integer overflow in division\\n'")
 
 
 class CompilerTest(RunnerTest):

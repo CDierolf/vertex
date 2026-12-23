@@ -84,9 +84,11 @@ These are checked on each run, and no file repeats them.
 
 - `check` never writes a file, and neither command writes to standard output (sections 6.1 and 6.2).
 - With status 1, the first header line on standard error is `PATH:LINE:COLUMN: error[KIND]: ` and a message, with the path, position and kind that the fixture gives. The message, further lines and further diagnostics are not compared (section 6.2, O5).
-- With any other status there is no header line: status 0 says that the source passed the four phases, and a usage or I/O error is not a diagnostic (sections 6.1 to 6.3).
+- With status 0, `vertex` writes nothing at all to standard error. Every fixture with that status asks for it: "v0.1 has no warnings (S6)" (section 4.5), and a source that passes has no diagnostic. Of any other line, one beside the usage for example, the specification does not say outright that there is none; the runner refuses it too.
+- With status 2 there is no header line: a usage or I/O error is not a diagnostic (sections 6.1 to 6.3).
 - `check` and `build` write the same to standard error for the same rejected source (section 6.1, O7).
-- No line on standard error holds a character of the table of section 6.2 (rule 2 and C5). Only the line feeds that end the lines are there.
+- Standard error holds no character of the table of section 6.2 but the backslash and the line feed (rule 2 and C5), and it is well-formed UTF-8 (rule 1 and C5). Where the fixture's own source is not UTF-8, the second is not asked: rule 1 speaks of paths and arguments, and how a message writes such a byte of the source is not said.
+- A line feed in a quoted path or argument is escaped (rule 2 and C5: "so that each is one line"). The specification does not say how many lines a message with status 2 has, so the runner does not count them. It takes a line feed for the argument's where the text before it ends with all that the argument has before its own, and the text after it begins with all that the argument has after it. See "What a pass does not show".
 - `build` with status 1 or 2 leaves the directory as it was, without a temporary file (section 6.1, O2). The removal of the temporary file is best effort in the specification; nothing in these directories makes it fail.
 - A built program writes nothing but the message of a trap (sections 5.1 and 5.2) and makes no file.
 - A program that ends by a trap is run twice more: with standard error closed, and with standard error a pipe whose reading end was closed before the program started. Both runs exit with 70, and nothing is written to standard output or to the directory (section 5.2; ADR-0005, "Validation"). The runner takes a fixture for a trapping one when `program` is 70 and `program-stderr` is one of the two messages of section 5.2, so a `main` that returns 70 is not one. Every program starts with SIGPIPE at its default and no signal blocked, so that only the trap's own mask can keep the broken pipe from killing it.
@@ -136,6 +138,14 @@ What `README.md` requires, and where it is.
 | diagnostic span, nonzero exit, no new output | every rejected source |
 | ELF checks | every program built |
 | deterministic builds | every program built |
+
+## What a pass does not show
+A compiler with one of these faults passes, and nothing in the runner's report says so:
+
+- with status 2, a path or argument that is quoted wrongly in another way: with a character left out or replaced, as `?` or U+FFFD for a byte that is not UTF-8, or with another escape than section 6.2's. A raw line feed is not seen either where only a part of the argument is quoted, or where the argument begins or ends with it. The path of a diagnostic is compared whole, and the wording of the other lines is the compiler's own;
+- an executable that the umask would let others run, and that only its owner may: the runner asks for the owner's execute bit, and for no bit that the umask takes away;
+- a file that `vertex`, or a program it built, writes outside the fixture's directory. The runner looks at that directory only;
+- a process that `vertex` or a program leaves running after its own end, and what that one does. It is noticed, as a step that takes too long, only if it holds standard output or standard error open past the time limit.
 
 ## What is not here
 - **Status 3** (section 6.3): no source that the specification allows makes a compiler fail, so no fixture can ask for it.

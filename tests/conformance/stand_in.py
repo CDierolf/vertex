@@ -2,12 +2,13 @@
 for the runner's own tests.
 
 `script(defect)` gives the text of a small program with the command line of
-`vertex`. It knows three things about a source: one that holds `@` is
-rejected there with `invalid-token`, one that holds `TRAP` builds a program
-that traps as section 5.2 of the specification says, one that holds
-`SEVENTY` builds a program that exits with 70 and writes nothing, and every
-other builds a program that exits with 7. With a defect it does one thing
-wrong, which the runner has to notice.
+`vertex`. It knows four things about a source: one that holds `@` is
+rejected there with `invalid-token`, one that holds `TRAP` or `OVERFLOW`
+builds a program that traps as section 5.2 of the specification says, with
+the one message or the other, one that holds `SEVENTY` builds a program that
+exits with 70 and writes nothing, and every other builds a program that exits
+with 7. With a defect it does one thing wrong, which the runner has to
+notice.
 
 It is no compiler, and nothing here is evidence about one.
 """
@@ -22,27 +23,28 @@ def code_exits(status):
 
 
 TRAP_MESSAGE = b"vertex: trap: division by zero\n"
+OVERFLOW_MESSAGE = b"vertex: trap: integer overflow in division\n"
 BASE = 0x400000
 PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_GNU_STACK = 1, 2, 3, 0x6474E551
 EXECUTE, WRITE, READ = 1, 2, 4
 
 
-def code_traps(address, *, blocks=True, after_the_write=b""):
+def code_traps(address, *, blocks=True, after_the_write=b"", text=TRAP_MESSAGE):
     """The three steps of a trap, in code that starts at `address`:
     rt_sigprocmask(SIG_BLOCK, {PIPE, XFSZ}, NULL, 8), unless `blocks` is
-    false; write(2, message, length); exit_group(70). `after_the_write` runs
+    false; write(2, text, length); exit_group(70). `after_the_write` runs
     before the last, with what `write` gave in RAX. The message and the set
     follow the code."""
     signals = struct.pack("<Q", 1 << (signal.SIGPIPE - 1) | 1 << (signal.SIGXFSZ - 1))
 
     def code(message):
-        block = b"\xbf" + bytes(4) + b"\xbe" + struct.pack("<I", message + len(TRAP_MESSAGE))
+        block = b"\xbf" + bytes(4) + b"\xbe" + struct.pack("<I", message + len(text))
         block += b"\xba" + bytes(4) + bytes.fromhex("41ba08000000" "b80e000000" "0f05")
         write = bytes.fromhex("bf02000000" "be") + struct.pack("<I", message)
-        write += b"\xba" + struct.pack("<I", len(TRAP_MESSAGE)) + bytes.fromhex("b801000000" "0f05")
+        write += b"\xba" + struct.pack("<I", len(text)) + bytes.fromhex("b801000000" "0f05")
         return (block if blocks else b"") + write + after_the_write + code_exits(70)
 
-    return code(address + len(code(0))) + TRAP_MESSAGE + signals
+    return code(address + len(code(0))) + text + signals
 
 
 # mov edi, 71 and exit_group, unless RAX is not -9 (EBADF): cmp, jne.
@@ -139,7 +141,22 @@ import os, signal, sys, time
 DEFECT = {defect!r}
 GOOD = {good!r}
 TRAPS = {traps!r}
+OVERFLOWS = {overflows!r}
 SEVENTY = {seventy!r}
+
+def written(argument):
+    # The three rules of section 6.2, for the characters that the tests use.
+    text = ""
+    for one in argument.decode("utf-8", "surrogateescape"):
+        if "\\udc80" <= one <= "\\udcff":
+            text += one if DEFECT == "raw-byte" else "\\\\x{{%02x}}" % (ord(one) - 0xdc00)
+        elif one == "\\n" and DEFECT in ("raw-line-feed", "only-the-line-feed"):
+            text += one
+        elif one < " " or one in "\\\\\\x7f\\u202e":
+            text += "" if DEFECT == "only-the-line-feed" else "\\\\u{{%x}}" % ord(one)
+        else:
+            text += one
+    return text.encode("utf-8", "surrogateescape")
 
 def fail(status, text):
     sys.stderr.buffer.write(text)
@@ -161,6 +178,8 @@ def main(arguments):
         usage = "no use" if DEFECT == "empty-usage" else "build <source> -o <output> | check <source>"
         if DEFECT.startswith("usage-lacks "):
             usage = usage.replace(DEFECT.removeprefix("usage-lacks "), "...")
+        if DEFECT == "warns-beside-the-usage":
+            sys.stderr.write("vertex: warning: this is an old version\\n")
         print(usage)
         return 0
     build = len(arguments) == 4 and arguments[0] == b"build" and arguments[2] == b"-o"
@@ -168,12 +187,15 @@ def main(arguments):
     if not (build or check) or any(a.startswith(b"-") for a in (arguments[1], arguments[-1])):
         if DEFECT == "reads-on-a-usage-error":
             open(b"left-behind", "wb").close()
-        fail(2, b"usage\\x1b[2J\\n" if DEFECT == "raw-escape" else b"usage\\n")
+        # Two lines, and each quotes what it was given: how many lines there
+        # are, and what they say, is the compiler's own.
+        fail(2, b"usage\\x1b[2J\\n" if DEFECT == "raw-escape" else
+             b"no such command: " + b" ".join(map(written, arguments)) + b"\\nusage: build or check\\n")
     path = arguments[1]
     try:
         source = open(path, "rb").read()
     except OSError:
-        fail(2, b"cannot read the source\\n")
+        fail(2, b"cannot read the source: " + written(path) + b"\\n")
     if build and DEFECT in ON_THE_SOURCE:
         ON_THE_SOURCE[DEFECT](path, source)
     if b"@" in source:
@@ -182,10 +204,13 @@ def main(arguments):
         fail(1, path + b":1:1: error[syntax]: no\\n")
     if DEFECT == "check-writes-a-file" and check:
         open(b"left-behind", "wb").close()
+    if DEFECT == "warns":
+        sys.stderr.buffer.write(path + b":1:1: warning: an unused variable\\n")
     if DEFECT == "diagnostic-with-status-0":
         sys.stderr.buffer.write(path + b":1:1: error[syntax]: but still\\n")
     if build:
-        write_output(arguments[3], TRAPS if b"TRAP" in source else SEVENTY if b"SEVENTY" in source else GOOD)
+        write_output(arguments[3], TRAPS if b"TRAP" in source else OVERFLOWS if b"OVERFLOW" in source
+                     else SEVENTY if b"SEVENTY" in source else GOOD)
     return 0
 
 def rewrites(path, data):
@@ -244,6 +269,10 @@ def rejected(path, source, arguments):
     if DEFECT == "path":
         path_shown = b"./" + path
     message = b"unexpected `@`\\n" if DEFECT != "raw-tab" else b"unexpected\\t`@`\\n"
+    if DEFECT == "quotes-the-source-as-it-is":
+        message = b"unexpected `@` after `" + before[before.rfind(b"\\n") + 1:] + b"`\\n"
+    if DEFECT == "raw-byte-in-a-message":
+        message = b"unexpected `@\\xff`\\n"
     header = b"%s:%d:%d: error[%s]: %s" % (path_shown, line, column, kind, message)
     if DEFECT == "second-header-is-right":
         header = path + b":1:1: error[syntax]: first\\n" + header
@@ -289,7 +318,8 @@ def script(defect="none"):
     """The text of a stand-in with that one defect, or with none."""
     good = b"no program" * 10 if defect == "not-a-program" else elf(**BUILT.get(defect, {}))
     traps = elf(functools.partial(code_traps, **TRAPS.get(defect, {})))
-    return SCRIPT.format(defect=defect, good=good, traps=traps, seventy=elf(code_exits(70)))
+    overflows = elf(functools.partial(code_traps, text=OVERFLOW_MESSAGE))
+    return SCRIPT.format(defect=defect, good=good, traps=traps, overflows=overflows, seventy=elf(code_exits(70)))
 
 
 def recipe(text='check: %s: linked statically, and entered at vertex_entry, 0x401000', status=0, more=""):

@@ -9,7 +9,7 @@ import stat
 from . import elf, process, tree
 from .fixture import Program
 from .process import Stderr
-from .text import shown, unescaped_characters
+from .text import has_raw_line_feed, is_well_formed, shown, unescaped_characters
 
 HEADER = re.compile(rb"^.+?:[0-9]+:[0-9]+: error\[[^\]]*\]: ", re.MULTILINE)
 OUTPUT = b"out"
@@ -44,12 +44,14 @@ class Runner:
         name = fixture.source_name
         directory.write(name, fixture.source)
         before = directory.entries()
-        check = self._vertex(directory, [b"check", name])
-        said = _named("check", _compiler(check, fixture, name) + tree.changes(before, directory.entries()))
-        build = self._vertex(directory, [b"build", name, b"-o", OUTPUT])
+        arguments = [b"check", name]
+        check = self._vertex(directory, arguments)
+        said = _named("check", _compiler(check, fixture, name, arguments) + tree.changes(before, directory.entries()))
+        arguments = [b"build", name, b"-o", OUTPUT]
+        build = self._vertex(directory, arguments)
         after = directory.entries()
         built = [OUTPUT] if fixture.ran else []
-        said += _named("build", _compiler(build, fixture, name) + tree.changes(before, after, built))
+        said += _named("build", _compiler(build, fixture, name, arguments) + tree.changes(before, after, built))
         if fixture.error:
             if check.stderr != build.stderr:
                 said.append("check and build do not write the same on standard error")
@@ -117,7 +119,7 @@ class Runner:
         else:
             outcome = self._vertex(directory, case.arguments, case.umask)
         built = [case.executable] if case.executable is not None else []
-        said = _named("vertex", _compiler(outcome, case, case.path, case.stdout == "usage")
+        said = _named("vertex", _compiler(outcome, case, case.path, case.arguments, case.stdout == "usage")
                       + tree.changes(before, directory.entries(), built))
         if built:
             said += self._built(case, directory, case.executable, case.umask)
@@ -128,7 +130,7 @@ def _named(step, faults):
     return [f"{step}: {fault}" for fault in faults]
 
 
-def _compiler(outcome, fixture, path, usage=False):
+def _compiler(outcome, fixture, path, arguments, usage=False):
     """What is wrong with one run of the compiler, its files aside."""
     said = []
     if outcome.ending() != f"exit status {fixture.status}":
@@ -138,9 +140,24 @@ def _compiler(outcome, fixture, path, usage=False):
     if not usage and outcome.stdout:
         said.append(f"standard output has {shown(outcome.stdout)}, expected nothing")
     said += _diagnostic(outcome.stderr, fixture.error, path)
-    marks = [f"U+{ord(c):04X}" for c in unescaped_characters(outcome.stderr)]
+    # Section 4.5 (S6): there are no warnings.
+    if fixture.status == 0 and outcome.stderr:
+        said.append(f"standard error has {shown(outcome.stderr)}, expected nothing with status 0")
+    return said + _escapes(outcome.stderr, arguments, fixture.source if isinstance(fixture, Program) else b"")
+
+
+def _escapes(stderr, arguments, source):
+    """What is not escaped as section 6.2 says. How a message writes a byte
+    of the source that is not UTF-8 it does not say, so such a source excuses
+    one."""
+    said = []
+    marks = [f"U+{ord(c):04X}" for c in unescaped_characters(stderr)]
     if marks:
         said.append(f"standard error has {', '.join(marks)}, not escaped")
+    if any(has_raw_line_feed(stderr, argument) for argument in arguments):
+        said.append(f"standard error has a line feed of an argument, not escaped: {shown(stderr)}")
+    if is_well_formed(source) and not is_well_formed(stderr):
+        said.append(f"standard error is not well-formed UTF-8: {shown(stderr)}")
     return said
 
 

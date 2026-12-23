@@ -6,6 +6,8 @@ import re
 _ESCAPE = re.compile(r"\\x([0-9a-fA-F]{2})|\\([nrt])")
 _NAMED = {"n": b"\n", "r": b"\r", "t": b"\t"}
 
+# What rules 1 and 2 of section 6.2 of the specification write.
+_WRITTEN = re.compile(rb"\\u\{[0-9a-f]+\}|\\x\{[0-9a-f]{2}\}")
 # The table of section 6.2 of the specification, but for the backslash,
 # which a message may hold.
 _ESCAPED_RANGES = (
@@ -13,6 +15,9 @@ _ESCAPED_RANGES = (
     (0x061C, 0x061C), (0x200E, 0x200F), (0x202A, 0x202E), (0x2066, 0x206F),
     (0x200B, 0x200D), (0x2060, 0x2064), (0xFEFF, 0xFEFF),
 )
+# For `str.translate`: takes those away but for the line feed, and with them the
+# backslash and U+FFFD, which often stands for a byte that is not UTF-8.
+_LEFT_OUT = dict.fromkeys([c for low, high in _ESCAPED_RANGES for c in range(low, high + 1) if c != 0x0A] + [0x5C, 0xFFFD])
 
 
 def unescape(text):
@@ -40,6 +45,37 @@ def unescaped_characters(written):
     the line feeds that end its lines aside."""
     present = set(written.decode("utf-8", errors="replace")) - {"\n"}
     return sorted(c for c in present if any(low <= ord(c) <= high for low, high in _ESCAPED_RANGES))
+
+
+def is_well_formed(data):
+    """Whether the bytes are UTF-8."""
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def has_raw_line_feed(written, argument):
+    """Whether what the compiler wrote quotes the argument with one of its
+    line feeds as it is. How many lines a compiler writes is its own affair,
+    so a line feed is the argument's only where the line before it ends with
+    all that the argument has before its own, and the next begins with all
+    that it has after it; the characters to be escaped are left out of the
+    comparison, however they are written. One that the argument begins or ends
+    with is not told from the end of a line, nor is one in an argument that is
+    quoted in part."""
+    if b"\n" not in argument:
+        return False
+    lines = _plain(_WRITTEN.sub(b"", written))
+    parts = _plain(argument).split("\n")
+    return any(before and after and f"{before}\n{after}" in lines for before, after in zip(parts, parts[1:]))
+
+
+def _plain(data):
+    """The characters that every compiler writes as they are, and the line
+    feeds."""
+    return data.decode("utf-8", errors="ignore").translate(_LEFT_OUT)
 
 
 def shown(data, most=300):
