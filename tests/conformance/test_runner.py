@@ -19,6 +19,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.dont_write_bytecode = True
@@ -729,5 +730,42 @@ class TheFixturesTest(unittest.TestCase):
                 self.assertIn("6.2", one.section.split(", "))
 
 
+PROCESSES = 4
+
+
+def every_test(suite):
+    """The names of a suite's tests, as the command line takes them."""
+    for one in suite:
+        if isinstance(one, unittest.TestSuite):
+            yield from every_test(one)
+        else:
+            yield one.id().removeprefix("__main__.")
+
+
+def run_side_by_side(names):
+    """Runs the tests in PROCESSES processes, and returns the exit status: 0
+    only when every process passed and together they ran as many tests as
+    there are names, and there are some. The tests share nothing, and mostly
+    wait for the processes they start. No process is started without a name:
+    it would run this function again."""
+    started = time.monotonic()
+    shares = [names[first::PROCESSES] for first in range(PROCESSES)]
+    parts = [subprocess.Popen([sys.executable, "-I", __file__, *share], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+             for share in shares if share]
+    outputs = [part.communicate()[0] for part in parts]
+    ran = sum(int(count) for output in outputs for count in re.findall(r"^Ran (\d+) tests? in ", output, re.MULTILINE))
+    passed = 0 < ran == len(names) and all(part.returncode == 0 for part in parts)
+    for output in outputs:
+        last = output.rstrip().rsplit("\n", 1)[-1]
+        if not passed or last != "OK":
+            print(output)
+    print(f"Ran {ran} tests of {len(names)} in {time.monotonic() - started:.1f} s, in {len(parts)} processes")
+    print("OK" if passed else "FAILED")
+    return 0 if passed else 1
+
+
 if __name__ == "__main__":
-    unittest.main()
+    if len(sys.argv) > 1:
+        unittest.main()
+    sys.exit(run_side_by_side(list(every_test(unittest.defaultTestLoader.loadTestsFromModule(sys.modules["__main__"])))))
