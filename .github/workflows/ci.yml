@@ -93,6 +93,16 @@ jobs:
         run: orchestration/release-build.sh
       - name: Test of the release build
         run: orchestration/release-build.sh --test target/x86_64-unknown-linux-gnu/release/vertex
+      # Conformance (VTX-011), on the file the recipe built and on no other, as
+      # orchestration/checks.sh runs it: the tests of the runner on stand-ins,
+      # then on that file and on the ordinary build that "Test" left, and then
+      # every fixture. The runner's last line names the file by its SHA-256.
+      - name: Test of the conformance runner
+        run: python3 -I tests/conformance/test_runner.py
+      - name: Test of what is conformance
+        run: python3 -I tests/conformance/test_official.py target/x86_64-unknown-linux-gnu/release/vertex target/debug/vertex
+      - name: Conformance
+        run: python3 -I tests/conformance/run.py target/x86_64-unknown-linux-gnu/release/vertex
 
   board:
     name: Task board

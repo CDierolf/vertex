@@ -69,6 +69,19 @@ built=$(sed -n 's/^executable: //p' "$log/out")
 check "test of the release build" orchestration/capped orchestration/release-build.sh --test "$built"
 counts '^tested: '
 
+# Conformance (VTX-011), on the file the recipe built and on no other: the
+# runner asks the recipe what it is, and says NOT CONFORMANCE, status 4, of an
+# ordinary build. Its own tests come first, on stand-ins, and then on that
+# file and on the ordinary build, which the check "test" left there. When the
+# recipe failed there is no file to name, and the last two fail too. None of
+# these needs VERTEX_COMMAND: "the last check" above is the one before these.
+check "test of the conformance runner" orchestration/capped python3 -I tests/conformance/test_runner.py
+counts '^Ran '
+check "test of what is conformance" orchestration/capped python3 -I tests/conformance/test_official.py "$built" target/debug/vertex
+counts '^Ran '
+check "conformance"   orchestration/capped python3 -I tests/conformance/run.py "$built"
+counts '^(conformance fixtures|two errors, never counted as conformance|result): '
+
 changes=$(git status --porcelain | wc -l | tr -d ' ')
 if [ "$changes" -eq 0 ]; then
     printf 'revision %s\n' "$(git rev-parse HEAD)"

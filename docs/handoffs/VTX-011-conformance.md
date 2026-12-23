@@ -118,7 +118,7 @@ The language's own limits, all decided: Linux on x86-64 only; blocks and express
 - What fixtures may not assume: ADR-0011 "Follow-up", ADR-0012 "Follow-up" 6, ADR-0016 "What V1 does not decide", issue #120. No fixture sets a limit on file size or on open files, closes a standard stream of the command, puts a filter on system calls or starts the command in secure-execution mode, so none assumes an answer. The runner closes standard error only for a built program that traps, which section 5.2 decides. ADR-0010 lets no fixture rely on C6, C17 or C18, and none does.
 
 ## Implementation and files changed
-Under `tests/conformance/`, and this file. `examples/` is unchanged; one fixture compiles `examples/factorial.vtx`.
+Under `tests/conformance/`, this file, and in the last commit the three files of "The checks and CI". `examples/` is unchanged; one fixture compiles `examples/factorial.vtx`.
 
 | File | What it is |
 | --- | --- |
@@ -137,6 +137,16 @@ The conformance fixtures by directory, each named after its section:
 | 2.1 | 2.2 | 2.3 | 2.4 | 3 | 3.1 | 3.2 | 4.1 | 4.2 | 4.3 | 4.4 | 4.5 | 5.1 | 5.2 | 5.3 | 6.1 | 6.2 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 26 | 21 | 42 | 25 | 36 | 18 | 34 | 28 | 34 | 13 | 9 | 2 | 36 | 13 | 8 | 78 | 17 |
+
+### The checks and CI
+The last commit, on its own, since its paths are not yet in the board's `allowed_paths` for VTX-011. The coordinator's brief says that they join it in the board's next change, and that this commit waits for that.
+
+- `orchestration/checks.sh` and the job `rust` of `.github/workflows/ci.yml` each gain three checks after everything that was there: the runner's tests on stand-ins; the runner's tests on real executables, the official one and the ordinary build; and all fixtures on the file that the recipe has just built. No line of either file is moved, changed or removed (ADR-0011, X3, with pull request #66's amendment).
+- When the recipe fails, `checks.sh` has no file to name, and the last two fail as well.
+- `.claude/skills/vertex-checks/SKILL.md` gains rows for these three, and for the three that VTX-035 added to `checks.sh` and its table did not have.
+- They take about 10 s of `checks.sh`; the conformance run is 2 s of it.
+- Two comments of `checks.sh` say "the last check" of the test of the release build, which is no longer the last. They were left, since nothing there was to be changed, and the new comment says which check they mean.
+- **The CI steps have not run**: nothing was pushed. They need Python 3.11 or newer; Ubuntu 24.04 is documented to have 3.12, and here they ran on 3.14 only.
 
 ### The order in which it was written
 1. `2015c85`: every fixture with its expected result. No runner existed and no `vertex` had been run.
