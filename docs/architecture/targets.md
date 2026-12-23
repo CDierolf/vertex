@@ -18,7 +18,7 @@ Axes: **CPU**, the instruction set. **ABI**, calling convention and data layout.
 
 ### 1a. Specification and decisions
 
-Every record cited here is accepted, with one exception: ADR-0001 (S16) is still Proposed, the owner's answer to the RFC's Owner decision 9 (accept it for v0.1 as it stands) awaiting its own reviewed change. ADR-0012, which S14 and S15 cite, is accepted answer by answer: W1 in pull request #71; W2 and W4 in pull request #75, merged as `84e305b`, which applied W2's text to spec §6.3 and by W4 amended ADR-0011 X3; W3 is "not an answer", with no status (ADR-0012 l.3–5).
+Every record cited here is accepted. ADR-0001 (S16) is accepted for v0.1 as it stands, by the owner's answer to the RFC's Owner decision 9. ADR-0012, which S14 and S15 cite, is accepted answer by answer: W1 in pull request #71; W2 and W4 in pull request #75, merged as `84e305b`, which applied W2's text to spec §6.3 and by W4 amended ADR-0011 X3; W3 is "not an answer", with no status (ADR-0012 l.3–5).
 
 | # | Where | What it assumes | Axis |
 | --- | --- | --- | --- |
@@ -32,12 +32,12 @@ Every record cited here is accepted, with one exception: ADR-0001 (S16) is still
 | S8 | spec §6.1 l.299 (C9); ADR-0010 C18 | FIFOs, sockets, devices, symbolic links, `stat`/`lstat` | HOST |
 | S9 | spec §6.2 l.327–330; ADR-0006 amendment l.74 | "On Linux, the only target of this version, a path is a sequence of bytes". The ADR says another target needs its own sentence | HOST |
 | S10 | spec §6.1 l.288 (C1) | `-o` is the only option, so a target cannot be named on the command line | (target implicit) |
-| S11 | whole specification | It never names the CPU or the format of what `build` writes. Only l.327 and S1 and S3 imply Linux; x86-64 and ELF are fixed by `compiler.md` and by ADR-0001, which is still Proposed | gap |
+| S11 | whole specification | It never names the CPU or the format of what `build` writes. Only l.327 and S1 and S3 imply Linux; x86-64 and ELF are fixed by `compiler.md` and by ADR-0001 | gap |
 | S12 | spec §6.3 l.411–412 (Z4); ADR-0009 l.15–19, l.117 | Every program that passes the four phases must be encodable. The bound of 63.5 bytes of code per byte of source was proven for x86-64's 32-bit fields only | CPU |
 | S13 | ADR-0008 l.18–27 | The nesting limit's stack margin was measured on an x86-64 host with a 2 MiB thread default | HOST |
 | S14 | ADR-0011 X3, as ADR-0012 W4 and ADR-0017 U1 amend it; X4 | SIGXFSZ is ignored by the command only on Linux x86-64, and W4's start (S15) is compiled only there; elsewhere the function does nothing and the start does not exist. The official command, linked statically, also has an entry point of its own (ADR-0017): x86-64 assembly for a static-pie ELF executable on Linux, compiled only there | HOST |
 | S15 | ADR-0012 (W1–W4; "Where `/dev/null` cannot be opened", l.175); spec §6.3 l.401–407 (W2) | Descriptors 0–2, `/dev/null`, and the Rust runtime's behaviour before `main` on Unix. W2's text in spec §6.3 also names a descriptor open only to name a file (`O_PATH`), paths such as `/dev/stdin`, `/dev/fd/1` and `/proc/self/fd/2`, a library named by `LD_PRELOAD`, and the C library the compiler's executable is linked with, its dynamic loader included. W4's start runs before the Rust runtime's, called by the C library from `.init_array`, on Linux x86-64 only (S14) | HOST |
-| S16 | ADR-0001 l.3 (Proposed, not accepted) | Direct x86-64 and ELF output on Linux, with no external tool | CPU, FMT, OS |
+| S16 | ADR-0001 l.3 | Direct x86-64 and ELF output on Linux, with no external tool | CPU, FMT, OS |
 | S17 | ADR-0005 l.35 | "No libc and no external runtime in the generated program." Written for v0.1's one target; every OS layer but Linux's goes through the platform's system library (section 5), so the first target on another OS needs it amended, as the owner chose (the RFC, Owner decision 7(b)) | OS |
 
 ### 1b. Architecture and project documents
