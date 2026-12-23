@@ -40,5 +40,5 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-017 | Platform and self-host planning | VTX-016 | Claude / Claude reviewer agent | backlog |
 | VTX-033 | Harness fast path: dependency-aware planning of up to three non-overlapping tasks, durable claims and bounded rework, and an advisory merge-gate check (issue #100) | None | Claude / Claude reviewer agent | backlog |
 | VTX-034 | A limit on open files and standard error's state: the owner's ruling on issue #102 recorded, with section 6.3's text | VTX-025 | Claude / Claude reviewer agent | done |
-| VTX-035 | Issue #78 fixed by ADR-0015's option A: ADR-0011 X3 amended first, then the statically linked command with an entry point of its own and its release recipe | VTX-026, VTX-030, VTX-034 | Claude / Claude reviewer agent | in_progress |
+| VTX-035 | Issue #78 fixed by ADR-0015's option A: ADR-0011 X3 amended first, then the statically linked command with an entry point of its own and its release recipe | VTX-026, VTX-030, VTX-034 | Claude / Claude reviewer agent | done |
 | VTX-036 | The v0.1 release artifact: the signed executable, its licence materials and its C library named and tracked | VTX-011, VTX-035 | Claude / Claude reviewer agent | backlog |
