@@ -136,11 +136,14 @@ check_file() {
     # nothing, and neither is a sed that names no library.
     case $segments in *" INTERP "*) finding "it names a program interpreter (PT_INTERP)" ;; esac
     libraries=$(printf '%s\n' "$dynamic" | sed -n 's/^.*(NEEDED).*\[\(.*\)\]$/\1/p')
-    while IFS= read -r library; do
-        [ -z "$library" ] || finding "it needs a shared library: $library"
-    done <<END
-$libraries
-END
+    # Split at line breaks by the shell itself: a here-document needs a file
+    # in some shells, and where none can be made the loop would not run.
+    set -f
+    IFS='
+'
+    for library in $libraries; do finding "it needs a shared library: $library"; done
+    unset IFS
+    set +f
     case $dynamic in *"(NEEDED)"*) [ -n "$libraries" ] || finding "it needs a shared library" ;; esac
     # Number, value, size, type, binding, visibility, section, name.
     entries=$(printf '%s\n' "$symbols" | awk '$4 == "FUNC" && $8 == "vertex_entry" { print $2 }')
@@ -178,9 +181,12 @@ revision() {
         printf 'revision: %s\n' "$head"
     else
         count=0
-        while IFS= read -r _; do count=$((count + 1)); done <<END
-$changes
-END
+        set -f
+        IFS='
+'
+        for _ in $changes; do count=$((count + 1)); done
+        unset IFS
+        set +f
         printf 'revision: %s with %s uncommitted or untracked file(s): NOT the revision alone\n' \
             "$head" "$count"
     fi

@@ -165,6 +165,12 @@ pid=$!
 /// in `/proc`, then closes the writer of `f`, so that the command reads an
 /// empty source. Prints the flags, the status and the first line of
 /// standard error.
+///
+/// `/dev/stdin` opens `f` again, after the start has made that descriptor,
+/// and an open of a FIFO for reading waits for a writer. So the writer stays
+/// until the command has `f` twice. Closed before that, as it once was, it
+/// left the command waiting for ever on a busy machine. A command that
+/// never opens its source is killed, and the test fails and does not hang.
 const HELD_RUN: &str = r#"printf 'namespace\tno /dev/null\n'
 printf 'go\n' > held/go
 i=0
@@ -173,6 +179,12 @@ while [ "$(readlink /proc/$pid/fd/1 2>> held/waited)" != 'anon_inode:[eventpoll]
     sleep 0.01
 done
 flags=$(sed -n 's/^flags:[[:space:]]*//p' /proc/$pid/fdinfo/1)
+i=0
+while [ -L /proc/$pid/fd/0 ] && [ "$(readlink /proc/$pid/fd/* 2>> held/waited | grep -c '/held/f$')" -lt 2 ]; do
+    i=$((i + 1))
+    [ $i -lt 6000 ] || { echo 'the command did not open its source in time' >&2; kill -KILL $pid; break; }
+    sleep 0.01
+done
 exec 4>&-
 wait $pid
 status=$?
