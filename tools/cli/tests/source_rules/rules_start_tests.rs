@@ -5,7 +5,9 @@
 //! `rules_tests`, one refusal to a test. Each was written before the rules
 //! changed and seen to fail against them (VTX-026's handoff). Where the
 //! rules already refused a case for another reason, the case asks for the
-//! new rule's own finding.
+//! new rule's own finding. ADR-0017 U1 adds the entry to the exception, and
+//! with it eight lines above what is counted here and one `global_asm`, whose
+//! own cases are in `rules_entry_tests`.
 
 use super::Finding;
 use super::lexer::{Kind, lex};
@@ -24,7 +26,7 @@ fn lines_in_the_pin(name: &str) -> Vec<usize> {
 }
 
 /// Each finding as it is printed: `place: what`.
-fn printed(findings: &[Finding]) -> Vec<String> {
+pub(super) fn printed(findings: &[Finding]) -> Vec<String> {
     findings.iter().map(ToString::to_string).collect()
 }
 
@@ -37,18 +39,18 @@ fn said(findings: &[Finding]) -> Vec<&str> {
 }
 
 /// The number of the line that follows `text` and one empty line.
-fn after(text: &str) -> usize {
+pub(super) fn after(text: &str) -> usize {
     text.lines().count() + 2
 }
 
 /// The names of the rules that refuse `compiler/lib.rs` with `code` added.
-fn refusing_in_lib(code: &str) -> Vec<&'static str> {
+pub(super) fn refusing_in_lib(code: &str) -> Vec<&'static str> {
     refusing(&repository(&[("compiler/lib.rs", Some(&in_lib(code)))]))
 }
 
 /// What item 2's rule on `unsafe` finds in the repository with `path`
 /// holding `text`, as printed.
-fn counted(path: &str, text: &str) -> Vec<String> {
+pub(super) fn counted(path: &str, text: &str) -> Vec<String> {
     printed(&rules::unsafe_only_in_the_exception(&repository(&[(
         path,
         Some(text),
@@ -64,13 +66,15 @@ fn entry(section: &str, name: &str) -> String {
 
 #[test]
 fn the_pinned_exception_holds_what_the_amended_x3_counts() {
-    // ADR-0012 W4, "The counts, as the test counts them".
+    // ADR-0012 W4, "The counts, as the test counts them", each eight lines
+    // lower since ADR-0017 U1, and the entry's `global_asm`.
     assert_eq!(
         lines_in_the_pin("unsafe"),
-        [181, 201, 219, 234, 267, 294, 307, 323, 331]
+        [189, 209, 227, 242, 275, 302, 315, 331, 339]
     );
-    assert_eq!(lines_in_the_pin("unsafe_code"), [144]);
-    assert_eq!(lines_in_the_pin("link_section"), [201]);
+    assert_eq!(lines_in_the_pin("unsafe_code"), [152]);
+    assert_eq!(lines_in_the_pin("link_section"), [209]);
+    assert_eq!(lines_in_the_pin("global_asm"), [363]);
     assert_eq!(lines_in_the_pin("no_mangle"), [0_usize; 0]);
     assert_eq!(lines_in_the_pin("export_name"), [0_usize; 0]);
 }
@@ -250,7 +254,7 @@ fn a_second_link_section_in_the_exception_is_refused() {
     assert_eq!(
         counted(EXCEPTION, &second),
         [
-            format!("{EXCEPTION}:201: item 2: `link_section`, 2 time(s) here, 1 allowed"),
+            format!("{EXCEPTION}:209: item 2: `link_section`, 2 time(s) here, 1 allowed"),
             format!(
                 "{EXCEPTION}:{}: item 2: `link_section`, 2 time(s) here, 1 allowed",
                 after(PINNED)

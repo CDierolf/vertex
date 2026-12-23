@@ -131,8 +131,6 @@ fn unsafe_and_unsafe_code_outside_the_exception_are_refused() {
 #[test]
 fn the_listed_identifiers_are_refused_in_any_position() {
     for code in [
-        "core::arch::global_asm!(\"\");",
-        "pub use core::arch::global_asm as probe_ga;",
         "use std::include as probe_inc;",
         "r#include!(\"x.txt\");",
         "#[macro_export]\nmacro_rules! m { () => {} }",
@@ -144,6 +142,18 @@ fn the_listed_identifiers_are_refused_in_any_position() {
         assert_eq!(
             refusing(&repository(&[("compiler/lib.rs", Some(&in_lib(code)))])),
             ["item 2, identifiers"],
+            "{code}"
+        );
+    }
+    // `global_asm` is counted, since the exception holds it once (ADR-0017
+    // U1): anywhere else it is refused by the count.
+    for code in [
+        "core::arch::global_asm!(\"\");",
+        "pub use core::arch::global_asm as probe_ga;",
+    ] {
+        assert_eq!(
+            refusing(&repository(&[("compiler/lib.rs", Some(&in_lib(code)))])),
+            ["item 2, unsafe"],
             "{code}"
         );
     }
