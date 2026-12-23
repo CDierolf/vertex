@@ -19,7 +19,8 @@ Exit status:
   0  every fixture of both sets ran and passed, on the official executable
   1  a fixture of either set failed, or none of a set ran
   2  nothing can be said: a wrong command line, a file among the fixtures
-     that is not one, or an executable that changed during the run
+     that is not one, more or fewer fixtures of the repository's than
+     `counts.txt` states, or an executable that changed during the run
   3  no fixture failed, but some were skipped; each is counted and named
   4  every fixture ran and passed, and that is not conformance: the
      executable is not the official one or could not be checked, or the
@@ -44,7 +45,7 @@ from runner.process import Stderr  # noqa: E402
 PASSED, FAILED, REFUSED, INCOMPLETE, NOT_CONFORMANCE = 0, 1, 2, 3, 4
 WORDS = {PASSED: "PASSED", FAILED: "FAILED", INCOMPLETE: "INCOMPLETE", NOT_CONFORMANCE: "NOT CONFORMANCE"}
 GRAVEST = (PASSED, NOT_CONFORMANCE, INCOMPLETE, FAILED)  # the last one decides
-FIXTURES, TWO_ERRORS = HERE / "fixtures", HERE / "two-errors"
+FIXTURES, TWO_ERRORS, COUNTS = HERE / "fixtures", HERE / "two-errors", HERE / "counts.txt"
 SECONDS = 60.0
 
 
@@ -66,6 +67,10 @@ def main():
     if problems:
         print("\n".join(problems), file=sys.stderr)
         print("result: REFUSED; these files are not fixtures, so none was run")
+        return REFUSED
+    miscounts = _miscounts((FIXTURES, options.fixtures, fixtures), (TWO_ERRORS, options.two_errors, two_errors))
+    if miscounts:
+        print(f"result: REFUSED; {'; '.join(miscounts)}; none was run")
         return REFUSED
     executable = official.verdict(vertex, options.time_limit)
     runner = Runner(vertex, options.time_limit)
@@ -94,6 +99,18 @@ def _options():
     parser.add_argument("--time-limit", type=float, default=SECONDS, metavar="SECONDS",
                         help="how long one process may run (default: %(default)g)")
     return parser.parse_args()
+
+
+def _miscounts(*sets):
+    """Each of the repository's own sets that has another number of fixtures
+    than `counts.txt` states. A fixture that is lost fails nothing, so only
+    its number can tell. Another directory is no conformance in any case."""
+    try:
+        stated = fixture.stated_counts(COUNTS)
+    except (fixture.Malformed, ValueError, OSError) as reason:
+        return [f"{COUNTS.name}: {reason}"]
+    return [f"{own.name}/ has {len(found)} fixtures, and {COUNTS.name} says {stated[own.name]}"
+            for own, given, found in sets if given.resolve() == own and len(found) != stated[own.name]]
 
 
 def _run(fixtures, runner):

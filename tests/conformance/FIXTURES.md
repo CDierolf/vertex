@@ -25,7 +25,9 @@ The runner runs the fixtures against the executable it is given, and builds none
 On any other executable, such as a `cargo build` during development, the same fixtures run, and each failure is reported just the same. When all of them pass, the run says `NOT CONFORMANCE`, with what the recipe found, and its status is 4. The same holds when the recipe could not be run or did not answer plainly, and when `--fixtures` or `--two-errors` names another directory.
 `run.py` has the other statuses. An executable that changes during the run is refused, with status 2.
 
-The runner cannot tell from which revision the executable was built, nor whether a fixture was changed or taken away: a report names the revision of both.
+**How many fixtures there are** stands in `counts.txt`, and nowhere else. When one of the repository's two sets has more or fewer, the run is refused with both numbers and status 2, and no fixture runs. So whoever adds or removes a fixture changes that file with it, and one that is lost, or that lies in the other set, is noticed.
+
+The runner cannot tell from which revision the executable was built, nor whether a fixture was changed: a report names the revision of both.
 
 ## Testing the runner
 ```bash
@@ -33,7 +35,7 @@ orchestration/capped python3 -I tests/conformance/test_runner.py
 orchestration/capped python3 -I tests/conformance/test_official.py OFFICIAL ORDINARY
 ```
 
-The first tests the runner with the stand-ins of `stand_in.py` in place of a compiler and of the recipe. With `SHOW=1` in the environment it prints what the runner said each time.
+The first tests the runner with the stand-ins of `stand_in.py` in place of a compiler and of the recipe. With `SHOW=1` in the environment it prints what the runner said each time. It also runs the tests of `test_wrong_passes.py`, where only one thing is wrong each time, and those of `test_parts.py`, which give the runner's parts their input directly.
 The second tests that it tells the official executable from others that pass the same fixtures: an ordinary build, and the official one stripped or entered elsewhere.
 
 ## The two kinds of fixture
@@ -138,7 +140,7 @@ What `README.md` requires, and where it is.
 ## What is not here
 - **Status 3** (section 6.3): no source that the specification allows makes a compiler fail, so no fixture can ask for it.
 - **Stack exhaustion** (section 5.4): the specification says that no conformance test depends on it. So a compiler whose calls give back no stack is not noticed here.
-- **The position of the error when something too deep follows a call without arguments at depth 128** (section 3.2). Such a call is valid, since nothing in it is deeper than 128, and two fixtures of `3.2-nesting` have one. Whether its `(` opens a level is not decided, so where an error after it is reported is not either.
+- **The position of the error when something too deep follows a call without arguments at depth 128** (section 3.2; issue #123). The call itself is valid: a file is an error when a block or an expression is deeper than 128 (ADR-0008, N3, with the depth that N1 gives), and an empty argument list holds neither. Two fixtures of `3.2-nesting` have one. What is not decided is only where an error after it is reported, since the sentence on that position names the `(` of an argument list and says nothing of an empty one.
 - **Closed standard streams of `vertex` itself, limits on files and on open files, and a start in secure-execution mode**: these are tested under VTX-026, VTX-028 and VTX-035. So a trap that does not block SIGXFSZ is not noticed here. None of the fixtures assumes an answer to what is open there.
 - **An operating system that answers falsely about a standard descriptor** (section 6.3; issue #120): what the compiler may do then is open. The runner puts no filter on system calls, and no fixture assumes an answer.
 - **Encoder unit fixtures against known instruction bytes** (`README.md`): these need the compiler's library and not its command. They are unit tests of the code generator.

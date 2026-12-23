@@ -62,7 +62,7 @@ class Program:
     @property
     def source_name(self):
         """The name under which the source is compiled."""
-        return self.name.rsplit("/", 1)[1].encode() + b".vtx"
+        return self.name.rpartition("/")[2].encode() + b".vtx"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -113,6 +113,15 @@ def read_all(directory, two_errors=False):
     problems += [f"{name}.vtx: a source without an expected result" for name in sorted(sources - used)
                  if not (root / f"{name}.expect").exists()]
     return fixtures, problems
+
+
+def stated_counts(path):
+    """How many fixtures each set of the repository has, by the name of its
+    directory: what `counts.txt` says, which is the one place that does."""
+    lines = re.fullmatch(r"fixtures: ([0-9]+)\ntwo-errors: ([0-9]+)\n", path.read_text(encoding="utf-8"))
+    if not lines:
+        raise Malformed("not the two lines `fixtures: NUMBER` and `two-errors: NUMBER`")
+    return {"fixtures": int(lines[1]), "two-errors": int(lines[2])}
 
 
 def _fields(path, known):

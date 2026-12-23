@@ -40,6 +40,8 @@ class RealExecutablesTest(unittest.TestCase):
         (conformance / "two-errors").mkdir()
         for kind in ("expect", "vtx"):
             shutil.copy(HERE / f"two-errors/first-of-two-syntax-errors.{kind}", conformance / "two-errors")
+        (conformance / "counts.txt").write_text(
+            f"fixtures: {len(list((conformance / 'fixtures').rglob('*.expect')))}\ntwo-errors: 1\n", encoding="utf-8")
         self.runner = shutil.copy(HERE / "run.py", conformance)
         (self.scratch / "tree/orchestration").mkdir()
         shutil.copy(ROOT / "orchestration/release-build.sh", self.scratch / "tree/orchestration")

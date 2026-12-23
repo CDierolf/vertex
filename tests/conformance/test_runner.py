@@ -26,6 +26,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import stand_in  # noqa: E402  (found only after the line above, since Python runs with -I)
+import test_parts  # noqa: E402
+import test_wrong_passes  # noqa: E402
 from runner import fixture  # noqa: E402
 from runner_tree import (ACCEPTED, HELP, PATH_CASE, REJECTED, REPLACES, SEVENTY, TRAPS, TWO_ERRORS,  # noqa: E402
                          USAGE_ERROR, RunnerTest)
@@ -487,6 +489,44 @@ class OfficialTest(RunnerTest):
         self.set_recipe(stand_in.recipe(more="exit 1"))
         self.assert_not_conformance("; executable: NOT CHECKED: ", "exit status 1")
 
+    def test_recipe_that_says_more_before_its_yes(self):
+        self.set_recipe("#!/bin/sh\necho 'it was hard to tell'\n"
+                        "printf 'check: %s: linked statically, and entered at vertex_entry, 0x401000\\n' \"$2\"\n")
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "it was hard to tell")
+
+    def test_recipe_that_says_more_after_its_yes(self):
+        self.set_recipe(stand_in.recipe(more="echo 'but it has no symbols'"))
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "but it has no symbols")
+
+    def test_recipe_that_says_the_linkage_is_another(self):
+        self.set_recipe(stand_in.recipe("check: %s: linked dynamically, and entered at vertex_entry, 0x401000"))
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "linked dynamically")
+
+    def test_recipe_that_says_the_entry_is_another(self):
+        self.set_recipe(stand_in.recipe("check: %s: linked statically, and entered at _start, 0x401000"))
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "entered at _start")
+
+    def test_recipe_that_answers_for_a_file_whose_name_the_pattern_would_match(self):
+        """Asked about `v.x`, it answers about `vyx` beside it."""
+        self.set_recipe("#!/bin/sh\nprintf 'check: %s/vyx: linked statically, and entered at vertex_entry, 0x401000\\n' "
+                        "\"$(dirname \"$2\")\"\n")
+        vertex = self.scratch / "v.x"
+        vertex.write_text(stand_in.script(), encoding="utf-8")
+        vertex.chmod(0o755)
+        self.assertEqual(self.run_on(vertex), 4, self.output)
+        self.assertIn("; executable: NOT CHECKED: ", self.conformance)
+
+    def test_findings_that_are_not_the_recipe_s_plain_no(self):
+        """Each is no yes either way; the report must not give as a finding
+        of the recipe what it did not find."""
+        finding = "check: %s: its entry address is 0"
+        for name, recipe in (("with another status", stand_in.recipe(finding, 1, "exit 2")),
+                             ("with words on standard output", stand_in.recipe(finding, 1, "echo and so on")),
+                             ("beside a line on something else", stand_in.recipe(finding, 1, "echo 'readelf: no' >&2"))):
+            with self.subTest(name):
+                self.set_recipe(recipe)
+                self.assert_not_conformance("; executable: NOT CHECKED: ", "its entry address is 0")
+
     def test_the_real_recipe_on_what_is_no_executable_file_of_the_system(self):
         self.set_recipe((HERE.parents[1] / "orchestration/release-build.sh").read_text(encoding="utf-8"))
         self.assert_not_conformance("; executable: NOT THE OFFICIAL ONE: not a 64-bit ELF executable for x86-64")
@@ -523,6 +563,14 @@ class OfficialTest(RunnerTest):
         self.assertEqual(self.last, "result: INCOMPLETE; conformance fixtures INCOMPLETE, two errors PASSED")
 
 
+    def test_skipped_fixture_with_two_errors_on_another_executable(self):
+        """What was not run outweighs what the executable is."""
+        self.set_recipe(stand_in.recipe("check: %s: its entry address is 0", 1))
+        self.add("skipped.expect", "needs: a blue moon\n" + TWO_ERRORS, b"one\nxx@ @\n", self.two_errors)
+        self.assertEqual(self.run_with(), 3, self.output)
+        self.assertEqual(self.last, "result: INCOMPLETE; conformance fixtures NOT CONFORMANCE, two errors INCOMPLETE")
+
+
 class ExecutableTest(RunnerTest):
     def test_executable_that_does_not_exist(self):
         self.add_all()
@@ -535,6 +583,32 @@ class ExecutableTest(RunnerTest):
         vertex.write_text("text", encoding="utf-8")
         self.assertEqual(self.run_on(vertex), 2, self.output)
         self.assertIn("not an executable file", self.output)
+
+    def test_link_to_the_executable(self):
+        """The report and the question to the recipe name the file, not the
+        link, which may point elsewhere the next day."""
+        self.add_all()
+        vertex = self.scratch / "vertex"
+        link = self.scratch / "link"
+        link.symlink_to(vertex)
+        self.assertEqual(self.run_with(), 0, self.output)
+        direct = self.output
+        self.assertEqual(self.run_on(link), 0, self.output)
+        self.assertEqual(self.output, direct)
+        self.assertIn(f" {vertex.resolve()} (", direct.split("\n", 1)[0])
+
+    def test_start_that_does_not_depend_on_the_caller(self):
+        """The stand-in works only in the environment and with the standard
+        input that the runner promises."""
+        self.add_all()
+        self.assertEqual(self.run_with("wants-its-own-environment", env=os.environ | {"VERTEX_OTHER": "1"}), 0, self.output)
+        with open(__file__, "rb") as other:
+            self.assertEqual(self.run_with("wants-dev-null", stdin=other), 0, self.output)
+
+    def test_time_limit_when_none_is_given(self):
+        run = subprocess.run([sys.executable, "-I", str(HERE / "run.py"), "--help"], stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True, timeout=60, check=False)
+        self.assertRegex(run.stdout, r"how long one process may run \(default:\s+60\)")
 
     def test_no_argument(self):
         run = subprocess.run([sys.executable, "-I", str(HERE / "run.py")], capture_output=True, text=True, timeout=60, check=False)
@@ -566,6 +640,10 @@ class TheFixturesTest(unittest.TestCase):
         self.assertGreater(len(self.fixtures), 0)
         self.assertGreater(len(self.two_errors), 0)
 
+    def test_there_are_as_many_as_counts_txt_says(self):
+        self.assertEqual(fixture.stated_counts(HERE / "counts.txt"),
+                         {"fixtures": len(self.fixtures), "two-errors": len(self.two_errors)})
+
     def test_every_section_exists(self):
         sections = set(re.findall(r"(?m)^#+ (\d+(?:\.\d+)?)\.? ", self.specification))
         for one in self.fixtures + self.two_errors:
@@ -592,6 +670,7 @@ class TheFixturesTest(unittest.TestCase):
 
 
 PROCESSES = 4
+MODULES = (sys.modules["__main__"], test_parts, test_wrong_passes)
 
 
 def every_test(suite):
@@ -629,4 +708,5 @@ def run_side_by_side(names):
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         unittest.main()
-    sys.exit(run_side_by_side(list(every_test(unittest.defaultTestLoader.loadTestsFromModule(sys.modules["__main__"])))))
+    load = unittest.defaultTestLoader.loadTestsFromModule
+    sys.exit(run_side_by_side([name for module in MODULES for name in every_test(load(module))]))

@@ -1,0 +1,159 @@
+"""Tests that nothing wrong is passed: one for each of the defects that a
+runner with one line changed passed (the mutator's report on 6a34823).
+
+`test_runner.py` runs them. In each, only one thing is wrong, and a runner
+that does not look there says PASSED.
+"""
+
+from runner_tree import ACCEPTED, HELP, REJECTED, REPLACES, RunnerTest
+
+
+class SecondBuildTest(RunnerTest):
+    """The first build, and what it built, are right in all of these."""
+
+    def setUp(self):
+        super().setUp()
+        self.add("a/accepted.expect", ACCEPTED, b"text\n")
+
+    def test_second_build_that_fails_after_writing_the_same(self):
+        self.assert_noticed("second-build-fails", "a/accepted",
+                            "second build: exit status 1, and the first gave an output")
+
+    def test_second_build_that_writes_nothing(self):
+        self.assert_noticed("second-build-writes-nothing", "a/accepted",
+                            "second build: exit status 0, and the first gave an output")
+
+    def test_builds_that_differ_after_the_first_pages(self):
+        self.assert_noticed("differs-late-between-builds", "a/accepted", "two builds of the same source differ")
+
+
+class ProgramTest(RunnerTest):
+    """The program exits with 7 and writes nothing, as the fixture says."""
+
+    def setUp(self):
+        super().setUp()
+        self.add("a/accepted.expect", ACCEPTED, b"text\n")
+
+    def test_program_that_leaves_a_file(self):
+        self.assert_noticed("program-writes-a-file", "a/accepted", "program: 'left-behind': new, a regular file")
+
+    def test_program_that_closes_its_streams_and_does_not_end(self):
+        self.assert_noticed("program-closes-its-streams-and-waits", "a/accepted",
+                            "program: still running after 2 s, expected 7", seconds=2)
+
+    def test_program_whose_child_keeps_its_streams_open(self):
+        self.assert_noticed("program-leaves-a-child", "a/accepted",
+                            "program: still running after 2 s, expected 7", seconds=2)
+
+
+class SourceTest(RunnerTest):
+    """`build` does what it has to, and something to the source beside it."""
+
+    def assert_seen(self, defect, *words):
+        self.add("a/accepted.expect", ACCEPTED, b"text\n")
+        self.assert_noticed(defect, "a/accepted", *(f"build: 'accepted.vtx': {some}" for some in words))
+
+    def test_source_with_other_text(self):
+        self.assert_seen("changes-the-source", "it held 5 bytes, ")
+
+    def test_source_written_again_with_the_same_text(self):
+        self.assert_seen("writes-the-source-again", "it held 5 bytes, ")
+
+    def test_source_replaced_by_a_copy(self):
+        self.assert_seen("replaces-the-source", "another file under the same name")
+
+    def test_source_with_another_mode(self):
+        self.assert_seen("changes-the-mode-of-the-source", "its mode was 0644, is 0600")
+
+    def test_source_that_is_gone(self):
+        """A rejected one, since there is no second build that would miss it."""
+        self.add("a/rejected.expect", REJECTED, b"one\nxx@\n")
+        self.assert_noticed("removes-the-source", "a/rejected", "build: 'rejected.vtx': gone")
+
+    def test_file_left_in_a_subdirectory(self):
+        self.add("a/replaces.case", REPLACES.replace("make: file target", "make: directory sub\nmake: file target"))
+        self.assert_noticed("writes-into-a-subdirectory", "a/replaces", "vertex: 'sub/left-behind': new, a regular file")
+
+
+class CountsTest(RunnerTest):
+    """A fixture that is lost, or in the other set, fails nothing. The
+    repository says in `counts.txt` how many there are. There are 7 here, and
+    1 with two errors."""
+
+    def setUp(self):
+        super().setUp()
+        self.add_all()
+
+    def assert_refused(self, reason):
+        self.assertEqual(self.run_with(), 2, self.output)
+        self.assertEqual(self.last, f"result: REFUSED; {reason}; none was run")
+        self.assertNotIn("pass  ", self.output)
+
+    def test_lost_conformance_fixture(self):
+        self.state("fixtures: 8\ntwo-errors: 1\n")
+        self.assert_refused("fixtures/ has 7 fixtures, and counts.txt says 8")
+
+    def test_conformance_fixture_that_is_not_counted_yet(self):
+        self.state("fixtures: 6\ntwo-errors: 1\n")
+        self.assert_refused("fixtures/ has 7 fixtures, and counts.txt says 6")
+
+    def test_lost_fixture_with_two_errors(self):
+        self.state("fixtures: 7\ntwo-errors: 2\n")
+        self.assert_refused("two-errors/ has 1 fixtures, and counts.txt says 2")
+
+    def test_fixture_in_the_other_set(self):
+        self.state("fixtures: 6\ntwo-errors: 2\n")
+        self.assert_refused("fixtures/ has 7 fixtures, and counts.txt says 6; two-errors/ has 1 fixtures, and counts.txt says 2")
+
+    def test_counts_that_cannot_be_read(self):
+        form = "counts.txt: not the two lines `fixtures: NUMBER` and `two-errors: NUMBER`"
+        for name, text in (("nothing", ""), ("one line", "fixtures: 7\n"), ("another order", "two-errors: 1\nfixtures: 7\n"),
+                           ("no number", "fixtures: seven\ntwo-errors: 1\n"), ("a third line", "fixtures: 7\ntwo-errors: 1\nmore: 1\n")):
+            with self.subTest(name):
+                self.state(text)
+                self.assert_refused(form)
+        self.counts.unlink()
+        self.assertEqual(self.run_with(), 2, self.output)
+        self.assertRegex(self.last, "^result: REFUSED; counts.txt: .*No such file or directory.*; none was run$")
+
+    def test_other_directories_are_not_counted(self):
+        """They are no conformance in any case, whatever they hold."""
+        part = self.scratch / "part"
+        self.add("seven.expect", ACCEPTED, b"text\n", part)
+        self.assertEqual(self.run_with("none", "--fixtures", str(part)), 4, self.output)
+        self.assertIn("; 1 of 1 fixtures ran, 1 passed, 0 failed, 0 skipped; ", self.conformance)
+
+    def test_the_repository_s_directory_under_another_name_is_counted(self):
+        self.state("fixtures: 8\ntwo-errors: 1\n")
+        link = self.scratch / "link"
+        link.symlink_to(self.fixtures)
+        self.assertEqual(self.run_with("none", "--fixtures", str(link)), 2, self.output)
+        self.assertEqual(self.last, "result: REFUSED; fixtures/ has 7 fixtures, and counts.txt says 8; none was run")
+
+    def test_the_other_set_is_counted_when_one_is_given(self):
+        part = self.scratch / "part"
+        self.add("seven.expect", ACCEPTED, b"text\n", part)
+        self.state("fixtures: 7\ntwo-errors: 2\n")
+        self.assertEqual(self.run_with("none", "--fixtures", str(part)), 2, self.output)
+        self.assertEqual(self.last, "result: REFUSED; two-errors/ has 1 fixtures, and counts.txt says 2; none was run")
+
+
+class CompilerTest(RunnerTest):
+    def test_kind_that_only_begins_as_the_right_one(self):
+        self.add("a/rejected.expect", REJECTED, b"one\nxx@\n")
+        self.assert_noticed("longer-kind", "a/rejected", "rejected.vtx:2:3: error[invalid-tokens]")
+
+    def test_more_output_than_any_fixture_can_need(self):
+        """The diagnostic comes first, and is right."""
+        self.add("a/rejected.expect", REJECTED, b"one\nxx@\n")
+        self.assert_noticed("writes-too-much", "a/rejected", "check: wrote more than 67108864 bytes, expected 1", seconds=20)
+
+    def test_usage_that_lacks_one_word(self):
+        self.add("a/help.case", HELP)
+        for word in ("build", "check", "-o"):
+            with self.subTest(word):
+                self.assert_noticed(f"usage-lacks {word}", "a/help", "the usage on standard output does not show the two forms")
+
+    def test_mode_that_only_the_usual_umask_allows(self):
+        self.add("a/replaces.case", REPLACES)
+        self.assert_noticed("always-the-same-mode", "a/replaces", "build: 'out': its mode is 0755 under the umask 077")

@@ -49,6 +49,39 @@ def code_traps(address, *, blocks=True, after_the_write=b""):
 EXITS_71_WHEN_CLOSED = bytes.fromhex("4883f8f7" "750c") + code_exits(71)
 # write(1, the message again) if RAX is negative: test, jns.
 TURNS_TO_STANDARD_OUTPUT = bytes.fromhex("4885c0" "790c" "bf01000000" "b801000000" "0f05")
+OPEN, CLOSE, PAUSE, NANOSLEEP, ALARM, FORK = 2, 3, 34, 35, 37, 57
+
+
+def call(number, *arguments):
+    """A system call with up to three arguments: mov edi, esi and edx, mov
+    eax, syscall."""
+    moves = (code + struct.pack("<I", value) for code, value in zip((b"\xbf", b"\xbe", b"\xba"), arguments))
+    return b"".join(moves) + b"\xb8" + struct.pack("<I", number) + b"\x0f\x05"
+
+
+def before_exit(address, steps, data):
+    """Code that starts at `address`, does `steps` with the address of
+    `data`, which follows it, and exits with 7."""
+    code = steps(address + len(steps(0)) + len(code_exits(7)))
+    return code + code_exits(7) + data
+
+
+def code_writes_a_file(address):
+    """open("left-behind", O_WRONLY | O_CREAT, 0644)"""
+    return before_exit(address, lambda name: call(OPEN, name, 0o101, 0o644), b"left-behind\0")
+
+
+def code_closes_its_streams_and_waits(address):
+    """Closes standard output and standard error, and sleeps for 5 s."""
+    return before_exit(address, lambda time: call(CLOSE, 1) + call(CLOSE, 2) + call(NANOSLEEP, time, 0),
+                       struct.pack("<QQ", 5, 0))
+
+
+def code_leaves_a_child(address):
+    """fork; the child keeps the streams open for 10 s, until its alarm ends
+    it, and the parent does not wait for it: test eax, eax and jnz."""
+    child = call(ALARM, 10) + call(PAUSE)
+    return before_exit(address, lambda _: call(FORK) + b"\x85\xc0\x75" + bytes([len(child)]) + child, b"")
 
 
 def elf(code=None, *, extra=(), load_flags=READ | EXECUTE, stack_flags=READ | WRITE,
@@ -88,6 +121,9 @@ BUILT = {
     "program-status": dict(code=code_exits(8)),
     "program-signal": dict(code=bytes.fromhex("0f0b")),
     "program-hangs": dict(code=bytes.fromhex("ebfe")),
+    "program-writes-a-file": dict(code=code_writes_a_file),
+    "program-closes-its-streams-and-waits": dict(code=code_closes_its_streams_and_waits),
+    "program-leaves-a-child": dict(code=code_leaves_a_child),
 }
 
 # The defects of the program that traps. Each does what a trap must in the
@@ -117,8 +153,15 @@ def main(arguments):
         os.kill(os.getpid(), signal.SIGSEGV)
     if DEFECT == "writes-to-standard-output":
         print("hello")
+    if DEFECT == "wants-its-own-environment" and dict(os.environ) != {{"PATH": "/usr/bin:/bin", "LC_ALL": "C"}}:
+        fail(2, b"another environment\\n")
+    if DEFECT == "wants-dev-null" and os.fstat(0).st_rdev != os.stat("/dev/null").st_rdev:
+        fail(2, b"another standard input\\n")
     if arguments in ([b"--help"], [b"-h"]):
-        print("no use" if DEFECT == "empty-usage" else "build <source> -o <output> | check <source>")
+        usage = "no use" if DEFECT == "empty-usage" else "build <source> -o <output> | check <source>"
+        if DEFECT.startswith("usage-lacks "):
+            usage = usage.replace(DEFECT.removeprefix("usage-lacks "), "...")
+        print(usage)
         return 0
     build = len(arguments) == 4 and arguments[0] == b"build" and arguments[2] == b"-o"
     check = len(arguments) == 2 and arguments[0] == b"check"
@@ -131,6 +174,8 @@ def main(arguments):
         source = open(path, "rb").read()
     except OSError:
         fail(2, b"cannot read the source\\n")
+    if build and DEFECT in ON_THE_SOURCE:
+        ON_THE_SOURCE[DEFECT](path, source)
     if b"@" in source:
         return rejected(path, source, arguments)
     if DEFECT == "rejects-valid":
@@ -142,6 +187,36 @@ def main(arguments):
     if build:
         write_output(arguments[3], TRAPS if b"TRAP" in source else SEVENTY if b"SEVENTY" in source else GOOD)
     return 0
+
+def rewrites(path, data):
+    with open(path, "wb") as file:
+        file.write(data)
+
+def replaces(path, source):
+    # Another file with the same bytes, mode and times. The old one is still
+    # there when the new one is made, so its inode cannot be the same.
+    status = os.stat(path)
+    rewrites(b"new", source)
+    os.chmod(b"new", status.st_mode)
+    os.utime(b"new", ns=(status.st_atime_ns, status.st_mtime_ns))
+    os.rename(b"new", path)
+
+ON_THE_SOURCE = {{
+    "writes-the-source-again": rewrites,
+    "changes-the-source": lambda path, source: rewrites(path, source + b"more\\n"),
+    "replaces-the-source": replaces,
+    "changes-the-mode-of-the-source": lambda path, _: os.chmod(path, 0o600),
+    "removes-the-source": lambda path, _: os.unlink(path),
+    "writes-into-a-subdirectory": lambda *_: rewrites(b"sub/left-behind", b""),
+}}
+
+def is_second_build():
+    # Whether an output was written in this directory before. The mark is
+    # beside this file, where no fixture runs.
+    mark = "%s.%s" % (__file__, os.path.basename(os.getcwd()))
+    seen = os.path.exists(mark)
+    open(mark, "wb").close()
+    return seen
 
 def rejected(path, source, arguments):
     before = source[:source.rindex(b"@") if DEFECT == "reports-the-last-error" else source.index(b"@")]
@@ -165,19 +240,27 @@ def rejected(path, source, arguments):
         path_shown, note = path, b""
     column += DEFECT == "column"
     line += DEFECT == "line"
-    kind = b"syntax" if DEFECT == "kind" else b"invalid-token"
+    kind = b"syntax" if DEFECT == "kind" else b"invalid-tokens" if DEFECT == "longer-kind" else b"invalid-token"
     if DEFECT == "path":
         path_shown = b"./" + path
     message = b"unexpected `@`\\n" if DEFECT != "raw-tab" else b"unexpected\\t`@`\\n"
     header = b"%s:%d:%d: error[%s]: %s" % (path_shown, line, column, kind, message)
     if DEFECT == "second-header-is-right":
         header = path + b":1:1: error[syntax]: first\\n" + header
+    if DEFECT == "writes-too-much":
+        # With the header it is over the limit, and by less than a pipe holds.
+        note = b"x" * (64 * 1024 * 1024)
     status = 2 if DEFECT == "status" else 1
     fail(status, header + note)
 
 def write_output(path, data):
+    again = DEFECT.startswith("second-build-") and is_second_build()
+    if again and DEFECT == "second-build-writes-nothing":
+        return
     if DEFECT == "differs-between-builds":
         data += os.urandom(8)
+    if DEFECT == "differs-late-between-builds":
+        data += bytes(8192) + os.urandom(8)
     if DEFECT == "writes-in-place":
         with open(path, "wb") as file:
             file.write(data)
@@ -188,11 +271,15 @@ def write_output(path, data):
         file.write(data)
     if DEFECT == "ignores-the-umask":
         os.chmod(temporary, 0o777)
+    if DEFECT == "always-the-same-mode":
+        os.chmod(temporary, 0o755)
     if DEFECT == "not-executable":
         os.chmod(temporary, 0o644)
     if DEFECT == "second-file":
         open(path + b".map", "wb").close()
     os.rename(temporary, path)
+    if again and DEFECT == "second-build-fails":
+        sys.exit(1)
 
 sys.exit(main([os.fsencode(a) for a in sys.argv[1:]]))
 '''

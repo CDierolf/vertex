@@ -81,11 +81,17 @@ after: unchanged
 TWO_ERRORS = REJECTED.replace("compiler: 1\n", "errors: 2\ncompiler: 1\n")
 
 
+def counts_of(*directories):
+    """A `counts.txt` that states what these directories hold."""
+    return "".join(f"{one.name}: {sum(path.suffix in ('.expect', '.case') for path in one.rglob('*'))}\n" for one in directories)
+
+
 class RunnerTest(unittest.TestCase):
     """A tree with the runner, its two directories of fixtures and the
     recipe, and one stand-in for each test. The fixtures with two errors are
-    one that is right, and the recipe calls the stand-in the official
-    executable, unless a test says more."""
+    one that is right, the recipe calls the stand-in the official
+    executable, and `counts.txt` states as many fixtures as there are when
+    the runner starts, unless a test says more."""
 
     def setUp(self):
         self._scratch = tempfile.TemporaryDirectory(prefix="vertex-runner-test-")
@@ -100,11 +106,18 @@ class RunnerTest(unittest.TestCase):
         self.recipe = self.scratch / "tree/orchestration/release-build.sh"
         self.recipe.parent.mkdir()
         self.set_recipe(stand_in.recipe())
+        self.counts = self.conformance_directory / "counts.txt"
+        self.counts_are_right = True
         self.add("first.expect", TWO_ERRORS, b"one\nxx@ @\n", self.two_errors)
 
     def set_recipe(self, text):
         self.recipe.write_text(text, encoding="utf-8")
         self.recipe.chmod(0o755)
+
+    def state(self, text):
+        """What `counts.txt` holds from now on, right or not."""
+        self.counts.write_text(text, encoding="utf-8")
+        self.counts_are_right = False
 
     def add(self, name, expected, source=None, directory=None):
         path = (directory or self.fixtures) / name
@@ -129,9 +142,11 @@ class RunnerTest(unittest.TestCase):
         return self.run_on(vertex, *options, **start)
 
     def run_on(self, vertex, *options, **start):
+        if self.counts_are_right:
+            self.counts.write_text(counts_of(self.fixtures, self.two_errors), encoding="utf-8")
         run = subprocess.run(
             [sys.executable, "-I", str(self.conformance_directory / "run.py"), *options, str(vertex)],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120, check=False, **start)
+            capture_output=True, text=True, timeout=120, check=False, **{"stdin": subprocess.DEVNULL, **start})
         self.output = run.stdout + run.stderr
         lines = run.stdout.strip().split("\n")
         self.last = lines[-1]
