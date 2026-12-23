@@ -151,9 +151,10 @@ def _compiler(outcome, fixture, path, arguments, usage=False):
 
 
 def _escapes(stderr, arguments, source):
-    """What is not escaped as section 6.2 says. How a message writes a byte
-    of the source that is not UTF-8 it does not say, so such a source excuses
-    one."""
+    """What is not escaped as section 6.2 says, and what is not UTF-8. The
+    second is the runner's own rule but for paths and arguments: of a message
+    the section does not say it. A message may quote a byte of a source that
+    is not UTF-8, so such a source excuses one."""
     said = []
     marks = [f"U+{ord(c):04X}" for c in unescaped_characters(stderr)]
     if marks:

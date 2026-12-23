@@ -59,12 +59,13 @@ def is_well_formed(data):
 def has_raw_line_feed(written, argument):
     """Whether what the compiler wrote quotes the argument with one of its
     line feeds as it is. How many lines a compiler writes is its own affair,
-    so a line feed is the argument's only where the line before it ends with
-    all that the argument has before its own, and the next begins with all
-    that it has after it; the characters to be escaped are left out of the
-    comparison, however they are written. One that the argument begins or ends
-    with is not told from the end of a line, nor is one in an argument that is
-    quoted in part."""
+    so a line feed is the argument's only where the text before it ends with
+    the argument's line before its own, and the text after it begins with the
+    argument's line after it. The characters to be escaped, raw or as rules 1
+    and 2 write them, the backslash and U+FFFD are left out of the comparison.
+    One that the argument begins or ends with is not told from the end of a
+    line; and one is missed in an argument that is quoted in part, or that has
+    another character spelled wrongly on those lines."""
     if b"\n" not in argument:
         return False
     lines = _plain(_WRITTEN.sub(b"", written))
