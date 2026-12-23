@@ -1,0 +1,9 @@
+section: 2.1, 6.2
+why: 2 + 16777215 = 16777217 bytes. A file over the limit has that one error and no other (Z3), so not `missing-main`, which is also at 1:1.
+length: 16777217
+generate: 1 x //
+generate: 16777215 x a
+compiler: 1
+error: 1:1 source-too-large
+compiler-stdout: empty
+output: none

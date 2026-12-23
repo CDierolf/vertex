@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: Two functions with the same name are an error.
+compiler: 1
+error: 2:4 duplicate-declaration
+compiler-stdout: empty
+output: none

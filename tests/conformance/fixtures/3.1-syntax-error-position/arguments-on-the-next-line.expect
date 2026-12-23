@@ -1,0 +1,6 @@
+section: 3.1, 2.4
+why: A terminator follows `f`, which begins a statement, so the error is at `f`.
+compiler: 1
+error: 3:5 syntax
+compiler-stdout: empty
+output: none

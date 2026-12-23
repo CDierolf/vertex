@@ -1,0 +1,6 @@
+section: 4.2
+why: The first argument is right, the second and third are wrong: the second is reported.
+compiler: 1
+error: 3:17 type-mismatch
+compiler-stdout: empty
+output: none

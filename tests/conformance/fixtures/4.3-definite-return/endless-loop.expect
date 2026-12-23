@@ -1,0 +1,6 @@
+section: 4.3
+why: The specification's own example: `while true { return 1 }` as a whole body is rejected.
+compiler: 1
+error: 3:1 missing-return
+compiler-stdout: empty
+output: none

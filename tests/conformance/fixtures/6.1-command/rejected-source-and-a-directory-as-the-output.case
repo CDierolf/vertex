@@ -1,0 +1,13 @@
+section: 6.1, 6.3
+why: What the output path names is looked at just before the rename (C9), so the rejected source comes first.
+make: file bad.vtx fn main() -> i64 { return @ }\n
+make: directory out
+argument: build
+argument: bad.vtx
+argument: -o
+argument: out
+compiler: 1
+error: 1:27 invalid-token
+path: bad.vtx
+compiler-stdout: empty
+after: unchanged

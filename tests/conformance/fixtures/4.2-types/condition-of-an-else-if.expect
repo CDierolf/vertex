@@ -1,0 +1,6 @@
+section: 4.2
+why: The condition of an `else if` is a condition of an `if`.
+compiler: 1
+error: 2:35 type-mismatch
+compiler-stdout: empty
+output: none

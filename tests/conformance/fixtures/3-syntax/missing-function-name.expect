@@ -1,0 +1,6 @@
+section: 3.1
+why: `(` stands where an identifier is required.
+compiler: 1
+error: 1:4 syntax
+compiler-stdout: empty
+output: none

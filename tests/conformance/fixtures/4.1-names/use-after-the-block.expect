@@ -1,0 +1,6 @@
+section: 4.1
+why: A binding is in scope to the end of its block.
+compiler: 1
+error: 5:12 unknown-name
+compiler-stdout: empty
+output: none

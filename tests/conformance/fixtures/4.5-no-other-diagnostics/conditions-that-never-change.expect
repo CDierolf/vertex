@@ -1,0 +1,8 @@
+section: 4.5, 4.3
+why: Conditions that are always true or false are not reported. main returns 6.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 6
+program-stdout: empty
+program-stderr: empty

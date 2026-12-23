@@ -1,0 +1,8 @@
+section: 2.4, 3
+why: The condition is (true && (1 < 2)) || !true, which is true; -3 + 10 = 7.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 7
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,10 @@
+section: 6.2
+why: U+2028 and U+2029 are escaped. Their neighbour U+2027 (E2 80 A7) is not in the table. The file has no `main`: 1:1.
+make: file \xe2\x80\xa7\xe2\x80\xa8\xe2\x80\xa9.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: \xe2\x80\xa7\xe2\x80\xa8\xe2\x80\xa9.vtx
+compiler: 1
+error: 1:1 missing-main
+path: \xe2\x80\xa7\u{2028}\u{2029}.vtx
+compiler-stdout: empty
+after: unchanged

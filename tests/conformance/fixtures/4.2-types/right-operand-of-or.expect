@@ -1,0 +1,6 @@
+section: 4.2
+why: `||` takes Bool. The right operand is checked although it would never be evaluated.
+compiler: 1
+error: 2:16 type-mismatch
+compiler-stdout: empty
+output: none

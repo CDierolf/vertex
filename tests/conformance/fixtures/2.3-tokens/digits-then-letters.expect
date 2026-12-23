@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: `123abc` is one invalid token, at its first byte.
+compiler: 1
+error: 2:12 invalid-token
+compiler-stdout: empty
+output: none

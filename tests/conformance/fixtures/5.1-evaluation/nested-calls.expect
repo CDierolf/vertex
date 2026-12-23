@@ -1,0 +1,8 @@
+section: 5.1
+why: README "nested function calls". sub(9, 4) = 5, sub(5, 2) = 3, sub(8, 3) = 5, sub(3, 5) = -2, sub(5, -2) = 7.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 7
+program-stdout: empty
+program-stderr: empty

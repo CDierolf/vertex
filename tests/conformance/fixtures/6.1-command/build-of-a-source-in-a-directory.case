@@ -1,0 +1,14 @@
+section: 6.1
+why: The source path may have a directory part; the output is where its own path says.
+make: directory d
+make: file d/ok.vtx fn main() -> i64 { return 7 }\n
+argument: build
+argument: d/ok.vtx
+argument: -o
+argument: out
+compiler: 0
+compiler-stdout: empty
+after: executable out
+program: 7
+program-stdout: empty
+program-stderr: empty

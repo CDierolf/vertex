@@ -1,0 +1,8 @@
+section: 5.1
+why: README "i64 overflow wrapping": +, -, * and unary - are modulo 2^64. max + 1 = min; min - 1 = max; -min = min; max * 2 = 2^64 - 2, which is -2; min * -1 = min; 2^32 * 2^32 = 2^64, which is 0; 3037000500^2 = 9223372037000250000, less 2^64 is -9223372036709301616; min + min = -2^64, which is 0.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 100
+program-stdout: empty
+program-stderr: empty

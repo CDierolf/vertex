@@ -1,0 +1,14 @@
+section: 6.1
+why: The output path may have a directory part. Only the output is new.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: directory d
+argument: build
+argument: ok.vtx
+argument: -o
+argument: d/out
+compiler: 0
+compiler-stdout: empty
+after: executable d/out
+program: 7
+program-stdout: empty
+program-stderr: empty

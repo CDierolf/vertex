@@ -1,0 +1,8 @@
+section: 5.1
+why: README "more than six parameters". Each parameter must have the value of its own argument; then 107.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 107
+program-stdout: empty
+program-stderr: empty

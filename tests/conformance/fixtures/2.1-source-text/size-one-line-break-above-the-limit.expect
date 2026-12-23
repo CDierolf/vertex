@@ -1,0 +1,11 @@
+section: 2.1, 6.2
+why: The file of the fixture at the limit with one line break more: line breaks count. 30 + 2 + 16777184 + 1 = 16777217.
+length: 16777217
+generate: 1 x fn main() -> i64 { return 9 }\n
+generate: 1 x //
+generate: 16777184 x a
+generate: 1 x \n
+compiler: 1
+error: 1:1 source-too-large
+compiler-stdout: empty
+output: none

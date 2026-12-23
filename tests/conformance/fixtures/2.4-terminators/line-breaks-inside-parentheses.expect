@@ -1,0 +1,8 @@
+section: 2.4
+why: Inside parentheses a line break is whitespace, in a parameter list as well as in an expression and an argument list, so a line there may begin with an operator or a comma. 1 + 2*3 = 7.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 7
+program-stdout: empty
+program-stderr: empty

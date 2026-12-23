@@ -1,0 +1,6 @@
+section: 4.3
+why: A dead statement is type-checked.
+compiler: 1
+error: 3:18 type-mismatch
+compiler-stdout: empty
+output: none

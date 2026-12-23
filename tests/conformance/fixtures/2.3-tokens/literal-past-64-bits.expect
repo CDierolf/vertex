@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: 18446744073709551617 is 2^64 + 1. A compiler that reads it modulo 2^64 would see 1.
+compiler: 1
+error: 2:12 integer-out-of-range
+compiler-stdout: empty
+output: none

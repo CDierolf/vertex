@@ -1,0 +1,6 @@
+fn f(a: i64) -> i64 { return a }
+fn main() -> i64 {
+    f
+    (1)
+    return 0
+}

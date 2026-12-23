@@ -1,0 +1,8 @@
+section: 2.3
+why: An identifier may begin with `_`, hold digits after the first character, and is case-sensitive; `__` is not the single `_`. 1*16 + 1*8 + 0*4 + 1*2 + 0 = 26.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 26
+program-stdout: empty
+program-stderr: empty

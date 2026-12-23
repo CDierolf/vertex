@@ -1,0 +1,13 @@
+section: 3.2
+why: Arguments side by side add no depth (N2): only the 127 calls inside each other count. The sum of 127 ones and 0 is 127.
+generate: 1 x fn add(a: i64, b: i64) -> i64 { return a + b }\nfn main() -> i64 {\n    return\x20
+generate: 127 x add(1,\x20
+generate: 1 x 0
+generate: 127 x )
+generate: 1 x \n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 127
+program-stdout: empty
+program-stderr: empty

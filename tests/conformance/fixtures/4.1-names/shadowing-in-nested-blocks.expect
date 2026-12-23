@@ -1,0 +1,8 @@
+section: 4.1
+why: README "local shadowing". An initialiser sees the enclosing binding (S3): the inner x is 11, the innermost 22. seen = 11 + 22 + 11 = 44, and the outer x is still 1: 45.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 45
+program-stdout: empty
+program-stderr: empty

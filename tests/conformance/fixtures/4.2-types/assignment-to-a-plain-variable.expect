@@ -1,0 +1,6 @@
+section: 4.2, 6.2
+why: README "immutable assignment". Only a `let mut` variable is assignable.
+compiler: 1
+error: 3:5 immutable-assignment
+compiler-stdout: empty
+output: none

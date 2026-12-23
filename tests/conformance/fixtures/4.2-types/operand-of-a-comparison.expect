@@ -1,0 +1,6 @@
+section: 4.2
+why: `<` takes i64, not Bool.
+compiler: 1
+error: 2:12 type-mismatch
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 3, 3.1
+why: `let` stands where the terminator of the first statement is required. `    let a = 1 ` is 14 bytes.
+compiler: 1
+error: 2:15 syntax
+compiler-stdout: empty
+output: none

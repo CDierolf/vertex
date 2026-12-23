@@ -1,0 +1,8 @@
+section: 5.2
+why: The compiler never evaluates operands (T3): a division by zero that is not executed does nothing. main returns 8.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 8
+program-stdout: empty
+program-stderr: empty

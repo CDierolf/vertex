@@ -1,0 +1,7 @@
+section: 6.2, 4.1
+why: The mismatch in the first f comes before the name of the second.
+errors: 2
+compiler: 1
+error: 1:24 type-mismatch
+compiler-stdout: empty
+output: none

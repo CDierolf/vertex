@@ -1,0 +1,8 @@
+section: 5.1
+why: README "loops with mutable locals". 1 + 2 + ... + 10 = 55.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 55
+program-stdout: empty
+program-stderr: empty

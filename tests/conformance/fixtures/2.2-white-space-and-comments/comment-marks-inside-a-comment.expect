@@ -1,0 +1,8 @@
+section: 2.2
+why: Nothing inside a comment starts or ends another one. main returns 5.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 5
+program-stdout: empty
+program-stderr: empty

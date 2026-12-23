@@ -1,0 +1,6 @@
+section: 2.3, 2.1
+why: Section 2.3: `café` is the identifier `caf` followed by an invalid token at `é`. `    let caf` is 11 bytes.
+compiler: 1
+error: 2:12 invalid-token
+compiler-stdout: empty
+output: none

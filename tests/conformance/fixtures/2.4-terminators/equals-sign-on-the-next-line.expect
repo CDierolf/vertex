@@ -1,0 +1,6 @@
+section: 2.4, 3.1
+why: A terminator is inserted after `x`, where `:` or `=` is required.
+compiler: 1
+error: 2:10 syntax
+compiler-stdout: empty
+output: none

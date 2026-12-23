@@ -1,0 +1,8 @@
+section: 5.3
+why: README "negative return low-byte semantics". The specification's own example: -1 gives 255.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 255
+program-stdout: empty
+program-stderr: empty

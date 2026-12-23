@@ -1,0 +1,13 @@
+section: 3.2
+why: Each `else` block holds the next `if`, so 127 of them reach depth 128. The innermost returns 5.
+generate: 1 x fn main() -> i64 {\n
+generate: 127 x if false { } else {\x20
+generate: 1 x return 5
+generate: 127 x \x20}
+generate: 1 x \n    return 6\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 5
+program-stdout: empty
+program-stderr: empty

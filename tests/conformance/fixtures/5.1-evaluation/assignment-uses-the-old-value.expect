@@ -1,0 +1,8 @@
+section: 5.1
+why: An assignment evaluates its value and then stores it: x = 3*3 + 3 = 12, then x = 12 - 12/2 = 6.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 6
+program-stdout: empty
+program-stderr: empty

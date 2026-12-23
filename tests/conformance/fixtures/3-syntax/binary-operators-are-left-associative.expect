@@ -1,0 +1,8 @@
+section: 3
+why: (20-6)-4 = 10, not 18. (100/10)/5 = 2, not 50. (100/10)*5 = 50, not 2. (17%10)%4 = 3, not 1. (2*7)%4 = 2, not 6. (7-2)+1 = 6, not 4. No test fails, so main returns 100.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 100
+program-stdout: empty
+program-stderr: empty

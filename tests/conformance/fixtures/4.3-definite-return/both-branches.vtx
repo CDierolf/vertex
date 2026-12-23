@@ -1,0 +1,8 @@
+fn big(n: i64) -> i64 {
+    if n < 10 {
+        return 1
+    } else {
+        return 2
+    }
+}
+fn main() -> i64 { return big(9) * 10 + big(10) }

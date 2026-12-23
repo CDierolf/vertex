@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: A variable cannot be called.
+compiler: 1
+error: 3:12 not-a-function
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 4.2
+why: The condition `n - 1` has type i64 and starts at `n`.
+compiler: 1
+error: 3:11 type-mismatch
+compiler-stdout: empty
+output: none

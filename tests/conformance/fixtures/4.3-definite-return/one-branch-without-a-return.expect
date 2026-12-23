@@ -1,0 +1,6 @@
+section: 4.3
+why: Both blocks must definitely return, and the `else` block does not.
+compiler: 1
+error: 4:1 missing-return
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 4.2, 6.2
+why: README "wrong arity". The callee is reported.
+compiler: 1
+error: 3:16 wrong-arity
+compiler-stdout: empty
+output: none

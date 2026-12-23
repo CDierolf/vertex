@@ -1,0 +1,14 @@
+section: 3.2
+why: The k-th `(` opens depth k + 1, so inside 127 parentheses `f()` is an expression of depth 128. Its argument list is empty, so no block and no expression is deeper than 128, and only such a one makes the file an error. f gives 9.
+open: where the error is reported when something too deep follows such a call. No fixture has that.
+generate: 1 x fn f() -> i64 { return 9 }\nfn main() -> i64 {\n    return\x20
+generate: 127 x (
+generate: 1 x f()
+generate: 127 x )
+generate: 1 x \n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 9
+program-stdout: empty
+program-stderr: empty

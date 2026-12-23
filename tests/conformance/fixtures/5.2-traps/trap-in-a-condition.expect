@@ -1,0 +1,8 @@
+section: 5.2, 5.1
+why: The condition of a `while` is evaluated before each iteration: 6 / n for n = 2, 1, 0, and the last traps.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 70
+program-stdout: empty
+program-stderr: line vertex: trap: division by zero

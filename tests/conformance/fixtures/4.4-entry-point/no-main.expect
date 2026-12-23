@@ -1,0 +1,6 @@
+section: 4.4, 6.2
+why: README "absent main". The position is 1:1, whatever stands there: here a line break.
+compiler: 1
+error: 1:1 missing-main
+compiler-stdout: empty
+output: none

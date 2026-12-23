@@ -1,0 +1,8 @@
+section: 5.1
+why: a == (a / b) * b + a % b for every a from -5 to 5 and b from -3 to 3 but 0: 11 * 6 = 66 pairs.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 66
+program-stdout: empty
+program-stderr: empty

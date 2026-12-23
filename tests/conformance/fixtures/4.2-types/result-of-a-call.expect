@@ -1,0 +1,6 @@
+section: 4.2
+why: The call has the return type of the function, Bool, and starts at its callee.
+compiler: 1
+error: 2:31 type-mismatch
+compiler-stdout: empty
+output: none

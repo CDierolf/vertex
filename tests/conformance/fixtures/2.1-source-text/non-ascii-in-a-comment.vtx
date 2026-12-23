@@ -1,0 +1,4 @@
+// é, 日本語, 🙂
+fn main() -> i64 {
+    return 7 // naïve
+}

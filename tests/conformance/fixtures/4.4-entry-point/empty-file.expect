@@ -1,0 +1,7 @@
+section: 4.4, 3
+why: A program may have no functions by the grammar, so a file of 0 bytes passes the first three phases and lacks a `main`.
+bytes: none
+compiler: 1
+error: 1:1 missing-main
+compiler-stdout: empty
+output: none

@@ -1,0 +1,8 @@
+section: 6.2
+why: Decoding is the first phase, over the whole file: FF on line 3 is reported and not the `@` on line 1.
+errors: 2
+bytes: 40 20 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 0a 20 20 20 20 72 65 74 75 72 6e 20 31 0a 7d 20 2f 2f 20 ff 0a
+compiler: 1
+error: 3:6 invalid-token
+compiler-stdout: empty
+output: none

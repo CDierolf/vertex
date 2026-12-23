@@ -1,0 +1,10 @@
+section: 6.1, 6.2, 6.3
+why: The output cannot be written, and the path is escaped where the compiler quotes it (C5): the runner looks there for a control character, for the path's line feed and for its byte that is not UTF-8.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+argument: build
+argument: ok.vtx
+argument: -o
+argument: missing\x1b[2J\x0ab\xff/out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

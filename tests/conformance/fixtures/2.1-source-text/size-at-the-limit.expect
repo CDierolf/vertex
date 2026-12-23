@@ -1,0 +1,12 @@
+section: 2.1
+why: 30 + 2 + 16777184 = 16777216 bytes, the most a source file may hold (Z1). main returns 9.
+length: 16777216
+generate: 1 x fn main() -> i64 { return 9 }\n
+generate: 1 x //
+generate: 16777184 x a
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 9
+program-stdout: empty
+program-stderr: empty

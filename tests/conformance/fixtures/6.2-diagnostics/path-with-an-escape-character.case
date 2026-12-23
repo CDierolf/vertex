@@ -1,0 +1,10 @@
+section: 6.2
+why: The specification's own example: U+001B is written `\u{1b}`. The file has no `main`: 1:1.
+make: file \x1b[2J.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: \x1b[2J.vtx
+compiler: 1
+error: 1:1 missing-main
+path: \u{1b}[2J.vtx
+compiler-stdout: empty
+after: unchanged

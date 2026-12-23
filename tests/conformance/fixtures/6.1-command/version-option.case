@@ -1,0 +1,8 @@
+section: 6.1, 6.3
+why: Only `--help` and `-h` are allowed beside the two forms (C2, C4).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: --version
+compiler: 2
+compiler-stdout: empty
+after: unchanged

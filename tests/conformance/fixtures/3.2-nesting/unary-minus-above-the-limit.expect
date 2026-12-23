@@ -1,0 +1,9 @@
+section: 3.2
+why: The k-th `-` opens depth k + 1, so the 128th, at column 11 + 128 = 139, opens 129.
+generate: 1 x fn main() -> i64 {\n    return\x20
+generate: 128 x -
+generate: 1 x 1\n}\n
+compiler: 1
+error: 2:139 syntax
+compiler-stdout: empty
+output: none

@@ -1,0 +1,8 @@
+section: 4.1
+why: A block inside the body is a scope of its own, so it may shadow a parameter. 3 + 4 = 7.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 7
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: A name that is not in scope as an assignment target is an unknown name: an assignment declares nothing.
+compiler: 1
+error: 2:5 unknown-name
+compiler-stdout: empty
+output: none

@@ -1,0 +1,16 @@
+fn twelve(
+    a: Bool, b: i64, c: i64, d: Bool, e: i64, f: i64,
+    g: i64, h: Bool, i: i64, j: i64, k: Bool, l: i64
+) -> i64 {
+    let mut flags = 0
+    if a { flags = flags + 1 }
+    if d { flags = flags + 2 }
+    if h { flags = flags + 4 }
+    if k { flags = flags + 8 }
+    if l != 17 { return 1 }
+    if g != 11 { return 2 }
+    return b + c + e + f + g + i + j + l + flags
+}
+fn main() -> i64 {
+    return twelve(true, 3, 5, false, 7, 9, 11, true, 13, 15, false, 17)
+}

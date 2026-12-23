@@ -1,0 +1,8 @@
+section: 5.1, 5.2
+why: Both operands trap, and the left one is evaluated first: division by zero.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 70
+program-stdout: empty
+program-stderr: line vertex: trap: division by zero

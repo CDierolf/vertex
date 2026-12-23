@@ -1,0 +1,6 @@
+section: 4.1
+why: There are no overloads: different parameters do not make two functions of one name.
+compiler: 1
+error: 3:4 duplicate-declaration
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 3.1
+why: Only a call may stand as a statement (D4): the first token of `1 + 2` stands where a statement is required.
+compiler: 1
+error: 2:5 syntax
+compiler-stdout: empty
+output: none

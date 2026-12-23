@@ -1,0 +1,8 @@
+section: 5.1
+why: README "recursive calls". fib(11) = 89.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 89
+program-stdout: empty
+program-stderr: empty

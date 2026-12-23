@@ -1,0 +1,8 @@
+section: 5.2
+why: The divisor counts down 2, 1, 0: 9 % 2 and 9 % 1 are fine and 9 % 0 traps.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 70
+program-stdout: empty
+program-stderr: line vertex: trap: division by zero

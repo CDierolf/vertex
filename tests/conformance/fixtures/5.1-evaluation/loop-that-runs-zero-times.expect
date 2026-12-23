@@ -1,0 +1,8 @@
+section: 5.1
+why: The condition comes before each iteration, the first included. main returns 2.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 2
+program-stdout: empty
+program-stderr: empty

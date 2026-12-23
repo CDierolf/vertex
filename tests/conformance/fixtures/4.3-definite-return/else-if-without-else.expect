@@ -1,0 +1,6 @@
+section: 4.3
+why: The last `if` of the chain has no `else`.
+compiler: 1
+error: 7:1 missing-return
+compiler-stdout: empty
+output: none

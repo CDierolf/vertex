@@ -1,0 +1,8 @@
+section: 2.3
+why: Tokens are formed by longest match, so none of these names is a reserved word. 1 + 2 + ... + 12 = 78.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 78
+program-stdout: empty
+program-stderr: empty

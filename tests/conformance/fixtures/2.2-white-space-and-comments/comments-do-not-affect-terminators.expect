@@ -1,0 +1,8 @@
+section: 2.2, 2.4
+why: A comment is not a token: a statement before one still ends at the line break, and one that ends in an operator still goes on. y = 1 + 2 = 3.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 3
+program-stdout: empty
+program-stderr: empty

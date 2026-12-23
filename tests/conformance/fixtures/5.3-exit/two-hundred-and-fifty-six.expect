@@ -1,0 +1,8 @@
+section: 5.3
+why: 256 modulo 256 is 0.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 0
+program-stdout: empty
+program-stderr: empty

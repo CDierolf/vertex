@@ -1,0 +1,7 @@
+section: 6.2, 4.3
+why: A missing return is at the closing brace of f, which comes before the unknown name in main.
+errors: 2
+compiler: 1
+error: 1:17 missing-return
+compiler-stdout: empty
+output: none

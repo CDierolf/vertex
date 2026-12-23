@@ -1,0 +1,6 @@
+section: 2.4, 3.1
+why: The parenthesis depth after `2` is one, so no terminator is inserted, and `}` stands where `)` or an operator is required.
+compiler: 1
+error: 3:1 syntax
+compiler-stdout: empty
+output: none

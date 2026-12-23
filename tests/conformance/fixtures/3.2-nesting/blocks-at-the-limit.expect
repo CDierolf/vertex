@@ -1,0 +1,13 @@
+section: 3.2
+why: As above with 127 nested blocks: the innermost has depth 128, and so has the 5 in it.
+generate: 1 x fn main() -> i64 {\n
+generate: 127 x if true {\x20
+generate: 1 x return 5
+generate: 127 x \x20}
+generate: 1 x \n    return 6\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 5
+program-stdout: empty
+program-stderr: empty

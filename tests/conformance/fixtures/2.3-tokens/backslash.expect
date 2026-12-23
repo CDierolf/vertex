@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: `\` begins no token of section 2.3, so it is an invalid token one code point long. `    return 1 ` is 13 bytes.
+compiler: 1
+error: 2:14 invalid-token
+compiler-stdout: empty
+output: none

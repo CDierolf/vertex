@@ -1,0 +1,8 @@
+section: 5.3
+why: 257 modulo 256 is 1.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 1
+program-stdout: empty
+program-stderr: empty

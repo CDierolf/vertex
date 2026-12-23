@@ -1,0 +1,8 @@
+section: 3
+why: `*` binds tighter than `+`: 2 + (3 * 4) = 14.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 14
+program-stdout: empty
+program-stderr: empty

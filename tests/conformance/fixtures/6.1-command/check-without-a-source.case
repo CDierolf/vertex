@@ -1,0 +1,8 @@
+section: 6.1, 6.3
+why: `check` takes a source (C4).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: check
+compiler: 2
+compiler-stdout: empty
+after: unchanged

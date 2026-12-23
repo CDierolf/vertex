@@ -1,0 +1,11 @@
+section: 3.2
+why: A `(` before the 63 pairs shifts them by one level: the depth inside is 1 + 1 + 126 = 128, so the last `+` opens 129 for its operands. 12 + 63*5 = 327 bytes and `1 ` come before it: column 330.
+generate: 1 x fn main() -> i64 {\n    return (
+generate: 63 x 1 + (
+generate: 1 x 1 + 1
+generate: 63 x )
+generate: 1 x )\n}\n
+compiler: 1
+error: 2:330 syntax
+compiler-stdout: empty
+output: none

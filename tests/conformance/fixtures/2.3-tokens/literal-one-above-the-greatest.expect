@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: 9223372036854775808 is greater than 9223372036854775807.
+compiler: 1
+error: 2:12 integer-out-of-range
+compiler-stdout: empty
+output: none

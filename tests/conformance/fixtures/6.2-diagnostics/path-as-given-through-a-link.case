@@ -1,0 +1,11 @@
+section: 6.2
+why: The path given is the link's, not that of the file it leads to. The file has no `main`: 1:1.
+make: file bad.vtx fn f() -> i64 { return 0 }\n
+make: symlink link.vtx bad.vtx
+argument: check
+argument: link.vtx
+compiler: 1
+error: 1:1 missing-main
+path: link.vtx
+compiler-stdout: empty
+after: unchanged

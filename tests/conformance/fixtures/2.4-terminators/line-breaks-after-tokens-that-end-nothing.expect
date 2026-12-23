@@ -1,0 +1,8 @@
+section: 2.4
+why: `fn`, `->`, `let`, `mut`, `:`, `=`, `while`, `if`, `else` and braces are not in the list of rule 1, so no terminator follows them. x goes 1, 2, 4, 8 and the loop ends at 8.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 8
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,5 @@
+fn main() -> i64 {
+    let x = 2
+    let y = 9
+    return x * y
+}

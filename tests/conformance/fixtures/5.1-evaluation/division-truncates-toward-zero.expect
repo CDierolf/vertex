@@ -1,0 +1,8 @@
+section: 5.1
+why: README "signed division/remainder". `/` truncates toward zero and `%` has the sign of the dividend.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 100
+program-stdout: empty
+program-stderr: empty

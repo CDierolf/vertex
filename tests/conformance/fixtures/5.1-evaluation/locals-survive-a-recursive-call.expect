@@ -1,0 +1,8 @@
+section: 5.1
+why: Each call is a new activation with variables of its own: 20 + 19 + ... + 1 = 210.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 210
+program-stdout: empty
+program-stderr: empty

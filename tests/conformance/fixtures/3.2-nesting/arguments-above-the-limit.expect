@@ -1,0 +1,11 @@
+section: 3.2
+why: The k-th `(` opens depth k + 1 and is at column 13 + 2(k - 1): the 128th, at 13 + 254 = 267, opens 129.
+generate: 1 x fn f(a: i64) -> i64 { return a + 1 }\nfn main() -> i64 {\n    return\x20
+generate: 128 x f(
+generate: 1 x 0
+generate: 128 x )
+generate: 1 x \n}\n
+compiler: 1
+error: 3:267 syntax
+compiler-stdout: empty
+output: none

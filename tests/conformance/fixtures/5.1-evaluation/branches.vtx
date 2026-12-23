@@ -1,0 +1,15 @@
+fn main() -> i64 {
+    let mut a = 252
+    let mut b = 105
+    while b != 0 {
+        let rest = a % b
+        a = b
+        b = rest
+    }
+    if a == 21 && b != 0 {
+        a = 0
+    } else {
+        a = a + 100
+    }
+    return a
+}

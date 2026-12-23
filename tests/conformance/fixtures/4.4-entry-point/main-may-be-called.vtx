@@ -1,0 +1,5 @@
+fn again() -> i64 { return main() }
+fn main() -> i64 {
+    if false { return again() }
+    return 7
+}

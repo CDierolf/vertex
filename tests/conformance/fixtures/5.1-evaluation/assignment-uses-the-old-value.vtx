@@ -1,0 +1,6 @@
+fn main() -> i64 {
+    let mut x = 3
+    x = x * x + x
+    x = x - x / 2
+    return x
+}

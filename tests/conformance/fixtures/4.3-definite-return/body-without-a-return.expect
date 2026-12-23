@@ -1,0 +1,6 @@
+section: 4.3, 6.2
+why: The function's closing brace is reported, not the last statement.
+compiler: 1
+error: 3:1 missing-return
+compiler-stdout: empty
+output: none

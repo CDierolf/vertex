@@ -1,0 +1,6 @@
+section: 3, 3.1
+why: Argument lists have no trailing comma: `)` stands where an expression is required.
+compiler: 1
+error: 2:31 syntax
+compiler-stdout: empty
+output: none

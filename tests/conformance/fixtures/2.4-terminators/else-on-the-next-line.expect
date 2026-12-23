@@ -1,0 +1,8 @@
+section: 2.4
+why: `}` then `else` on the next line is valid, and so is `else` then `{` on the next line. 1 is not 2 and not 3, so the last block runs: 9.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 9
+program-stdout: empty
+program-stderr: empty

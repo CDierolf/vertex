@@ -1,0 +1,13 @@
+fn main() -> i64 {
+    let for = 1
+    let break = 2
+    let struct = 3
+    let match = 4
+    let bool = 5
+    let int = 6
+    let I64 = 7
+    let BOOL = 8
+    let True = 9
+    let Fn = 10
+    return for + break + struct + match + bool + int + I64 + BOOL + True + Fn
+}

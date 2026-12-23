@@ -1,0 +1,13 @@
+section: 3.2
+why: As above with 127 parentheses: the 1 has depth 128.
+generate: 1 x fn main() -> i64 {\n    return\x20
+generate: 127 x (
+generate: 1 x 1
+generate: 127 x )
+generate: 1 x \n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 1
+program-stdout: empty
+program-stderr: empty

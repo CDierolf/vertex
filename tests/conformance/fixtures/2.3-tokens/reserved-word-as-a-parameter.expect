@@ -1,0 +1,6 @@
+section: 2.3, 3.1
+why: `true` is reserved, so it is not a parameter's name.
+compiler: 1
+error: 1:6 syntax
+compiler-stdout: empty
+output: none
