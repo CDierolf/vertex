@@ -69,7 +69,7 @@ echo $?
 # Expected: 120
 ```
 
-**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the command is `target/debug/vertex`. One task is open before the end-to-end conformance review (VTX-011): the statically linked command with an entry point of its own, for a start in secure-execution mode without `/dev/null` (VTX-035, issue #78). VTX-011's evidence then goes to the owner's release decision.
+**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the official command is `target/x86_64-unknown-linux-gnu/release/vertex`, which `orchestration/release-build.sh` builds. The end-to-end conformance review (VTX-011) comes next, once issue #78's fix is merged and verified, and its evidence goes to the owner's release decision.
 
 ## Compiler architecture
 
@@ -91,19 +91,29 @@ See the [compiler architecture](docs/architecture/compiler.md) and [v0.1 specifi
 
 ## Building and testing the bootstrap
 
-Prerequisites: Git and Rustup. CI targets Linux x86-64 and pins Rust 1.100.1.
+Prerequisites: Git, Rustup and a C toolchain with the C library's static archive, `libc.a` (Debian and Ubuntu: `gcc`, `binutils` and `libc6-dev`). CI targets Linux x86-64 and pins Rust 1.100.1. Some tests of the command make a user namespace of their own, without root: they need `unshare` (`util-linux`), `setcap` (`libcap2-bin`) and a system that allows unprivileged user namespaces, and they fail, by name, where one is missing.
 
 ```sh
 git clone https://github.com/CDierolf/vertex.git
 cd vertex
 
 rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh
+```
+
+This is the one recipe for the official `vertex` command, the executable that is checked and released: linked statically, with an entry point of its own, so that a start in secure-execution mode (a program that gains privilege, by a file capability for one) with a standard descriptor closed is no longer ended by SIGSEGV for want of `/dev/null` (run with a file capability only; for what remains, see the limitation statement of [ADR-0012](docs/decisions/0012-closed-standard-streams.md) and issues #98 and #120; [ADR-0015](docs/decisions/0015-secure-execution-start.md), [ADR-0017](docs/decisions/0017-secure-execution-entry.md)). It puts the file at `target/x86_64-unknown-linux-gnu/release/vertex` and prints its SHA-256, the revision, the toolchain, the C library and the flags that made it. `orchestration/release-build.sh --check FILE` says whether a file is linked statically and entered at `vertex_entry`, not what source it came from; `--test FILE` runs the command's tests against it.
+
+For work on the compiler:
+
+```sh
 cargo +1.100.1 build --workspace --locked
 cargo +1.100.1 test --workspace --locked
 cargo +1.100.1 fmt --all --check
 cargo +1.100.1 clippy --workspace --all-targets --locked -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo +1.100.1 doc --workspace --no-deps --locked
 ```
+
+A plain `cargo build` gives `target/debug/vertex`, the ordinary command: linked dynamically and without that entry point, so it is not the official one, and nothing in the file says so. The tests start it unless `VERTEX_COMMAND` names another. `orchestration/checks.sh` runs all of the above, and the official command's build and tests, with limits.
 
 Python 3 is needed to validate the engineering task board:
 
