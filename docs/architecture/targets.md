@@ -18,7 +18,7 @@ Axes: **CPU**, the instruction set. **ABI**, calling convention and data layout.
 
 ### 1a. Specification and decisions
 
-Every record cited here is accepted. ADR-0001 (S16) is accepted for v0.1 as it stands, by the owner's answer to the RFC's Owner decision 9. ADR-0012, which S14 and S15 cite, is accepted answer by answer: W1 in pull request #71; W2 and W4 in pull request #75, merged as `84e305b`, which applied W2's text to spec §6.3 and by W4 amended ADR-0011 X3; W3 is "not an answer", with no status (ADR-0012 l.3–5).
+Every record cited here is accepted. ADR-0001 (S16) is accepted for v0.1 as it stands, as its status line says; the owner had answered yes to the RFC's Owner decision 9. ADR-0012, which S14 and S15 cite, is accepted answer by answer: W1 in pull request #71; W2 and W4 in pull request #75, merged as `84e305b`, which applied W2's text to spec §6.3 and by W4 amended ADR-0011 X3; W3 is "not an answer", with no status (ADR-0012 l.3–5).
 
 | # | Where | What it assumes | Axis |
 | --- | --- | --- | --- |
