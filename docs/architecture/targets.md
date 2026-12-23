@@ -12,7 +12,7 @@ A † marks a statement about a platform, format or ABI from the author's knowle
 
 ## 1. Measurement: where the compiler assumes Linux or x86-64 today
 
-Method: every non-test source under `compiler/` and `tools/cli/src/`, the gates of the tests that execute programs, the specification and the decisions were read, then searched for OS, CPU, format and host words. Revision `5f8702b`. The second revision added S17, C12, K10 and H2, checked at `fb54c5c`, whose code and decisions are those of `5f8702b`. Where `main` has since moved a cited line or changed what a cited record accepts (S12, S14, S15, H1 and the paragraph opening §1a), the entry was re-read at `0b6a5fa`, which merges `main` at `576d2f4`; no file under `compiler/` or `tools/cli/` changed there.
+Method: every non-test source under `compiler/` and `tools/cli/src/`, the gates of the tests that execute programs, the specification and the decisions were read, then searched for OS, CPU, format and host words. Revision `5f8702b`. The second revision added S17, C12, K10 and H2, checked at `fb54c5c`, whose code and decisions are those of `5f8702b`. Where `main` has since moved a cited line or changed what a cited record accepts (S12, S14, S15, H1 and the paragraph opening §1a), the entry was re-read at `0b6a5fa`, which merges `main` at `576d2f4`; no file under `compiler/` or `tools/cli/` changed there. S14 and K2 were re-read at `ab179fa`, which has the official command's entry point.
 
 Axes: **CPU**, the instruction set. **ABI**, calling convention and data layout. **FMT**, the executable format. **OS**, the system interface of the *target*. **HOST**, the operating system the compiler itself runs on; a target never depends on it. **EVID**, where tests run.
 

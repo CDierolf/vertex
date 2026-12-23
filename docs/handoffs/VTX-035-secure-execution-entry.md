@@ -2,7 +2,7 @@
 
 Task ID: VTX-035, its second step: the entry point of the statically linked command, the release recipe and the checks (issue #78)
 Primary: Claude (implementer agent)
-Reviewer: none yet
+Reviewer: Claude reviewer agents (same-vendor agent reviews, not independent) and ChatGPT (cross-vendor); the board's `review` field for VTX-035 has the record
 Branch: `feat/VTX-035-secure-execution-entry`
 Base SHA: `fdd121e` (`main`, with ADR-0017 accepted)
 Head SHA: the branch's head, which the report to the coordinator names
@@ -86,8 +86,8 @@ Host: rustc and Cargo 1.100.1, glibc 2.43-2ubuntu2.8 (`/usr/lib/x86_64-linux-gnu
 - **A plain `cargo build` still gives a command that crashes** in issue #78's case, and nothing in that file says so.
 - The end by SIGSYS where a sandbox kills a call the entry adds is on issue #98, and what the compiler may do where the system answers falsely is issue #120. Neither is waived.
 - At open-file limits 1 and 2 the static command can end with 134 where the loader gave 127, as question 1 of ADR-0015 listed.
-- **`docs/architecture/targets.md` needs a task.** Its lines 38 and 39 (S14 and S15) and 100 describe the start without the entry, and S14 cites a line of ADR-0011 that has moved. The file is not in this task's paths.
-- **Two more texts outside these paths need the same**, found by the guardian agent of `f54ad5a`: ADR-0016, line 590, which VTX-011 carries, says the abort at a limit on open files comes "with two or three standard descriptors closed", and the official command also gives it with one closed (ADR-0015, line 152); and `.claude/skills/vertex-checks/SKILL.md`, lines 10 to 22, lists nine checks where there are twelve.
+- **`docs/architecture/targets.md`**: its lines 38 (S14) and 100 (K2) described the start without the entry, and S14 cited a line of ADR-0011 that had moved. The follow-up after the merge corrects both. Line 39 (S15) still describes the start of W4 only, and is left for that file's next task.
+- **Two more texts**, found by the guardian agent of `f54ad5a`. ADR-0016, line 590, which VTX-011 carries, said the abort at a limit on open files comes "with two or three standard descriptors closed", and the official command also gives it with one closed (ADR-0015, line 152): the follow-up corrects it, with the date. `.claude/skills/vertex-checks/SKILL.md`, lines 10 to 22, lists nine checks where there are twelve: VTX-011, which adds more, brings that list up to date.
 
 ## Review findings and resolution
 R119-10 (comment 7961056916) is answered in ADR-0017, point 5 of "What the owner is told", with the wording the guardian agent suggested for `/dev/full` (comment 7961005511). The specification guardian agent's report on `f54ad5a` (pull request #121): routine, no decision needed, four corrections of text (B1 to B4) and two suggestions, all taken in the commit after it. ADR-0017's sentences that still say "Proposed", and ADR-0012's that say the owner decided none of those cases or that VTX-030 is measuring, are left as dated records; their status lines and the notes beside them say what came after.
