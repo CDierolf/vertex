@@ -282,7 +282,7 @@ def rejected(path, source, arguments):
         path_shown, note = written(path), b""
     column += DEFECT == "column"
     line += DEFECT == "line"
-    kind = b"syntax" if DEFECT == "kind" else b"invalid-tokens" if DEFECT == "longer-kind" else b"invalid-token"
+    kind = b"syntax" if DEFECT == "kind" else b"invalid-tokens" if DEFECT.startswith("longer-kind") else b"invalid-token"
     if DEFECT == "path":
         path_shown = b"./" + path
     message = b"unexpected `@`\\n" if DEFECT != "raw-tab" else b"unexpected\\t`@`\\n"
@@ -290,6 +290,8 @@ def rejected(path, source, arguments):
         message = b"unexpected `@` after `" + before[before.rfind(b"\\n") + 1:] + b"`\\n"
     if DEFECT == "raw-byte-in-a-message":
         message = b"unexpected `@\\xff`\\n"
+    if DEFECT == "longer-kind-before-a-header":
+        message = b"x:1:1: error[syntax]: unexpected `@`\\n"
     header = b"%s:%d:%d: error[%s]: %s" % (path_shown, line, column, kind, message)
     if DEFECT == "second-header-is-right":
         header = path + b":1:1: error[syntax]: first\\n" + header

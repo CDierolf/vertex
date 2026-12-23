@@ -273,8 +273,11 @@ class TrapMessageTest(RunnerTest):
 
 class CompilerTest(RunnerTest):
     def test_kind_that_only_begins_as_the_right_one(self):
+        """No header, and a line that is one only by what its message has."""
         self.add("a/rejected.expect", REJECTED, b"one\nxx@\n")
-        self.assert_noticed("longer-kind", "a/rejected", "rejected.vtx:2:3: error[invalid-tokens]")
+        for defect in ("longer-kind", "longer-kind-before-a-header"):
+            with self.subTest(defect):
+                self.assert_noticed(defect, "a/rejected", "rejected.vtx:2:3: error[invalid-tokens]")
 
     def test_more_output_than_any_fixture_can_need(self):
         """The diagnostic comes first, and is right."""
