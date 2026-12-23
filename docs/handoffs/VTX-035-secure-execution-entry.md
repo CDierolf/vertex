@@ -2,11 +2,11 @@
 
 Task ID: VTX-035, its second step: the entry point of the statically linked command, the release recipe and the checks (issue #78)
 Primary: Claude (implementer agent)
-Reviewer: none yet
+Reviewer: Claude reviewer agents (same-vendor agent reviews, not independent) and ChatGPT (cross-vendor); the board's `review` field for VTX-035 has the record
 Branch: `feat/VTX-035-secure-execution-entry`
 Base SHA: `fdd121e` (`main`, with ADR-0017 accepted)
 Head SHA: the branch's head, which the report to the coordinator names
-Status: ready for review. The coordinator pushes the branch; this agent pushed nothing.
+Status: merged in pull request #121 as `ab179fa` at head `e57f35f`; issue #78 verified on `main` (its comment 7997157511). The follow-up below came after.
 
 ## Scope and acceptance criteria
 What the board's acceptance asks after the amendment of X3 (the first step: `docs/handoffs/VTX-035-x3-amendment.md`), and what shows each:
@@ -86,8 +86,8 @@ Host: rustc and Cargo 1.100.1, glibc 2.43-2ubuntu2.8 (`/usr/lib/x86_64-linux-gnu
 - **A plain `cargo build` still gives a command that crashes** in issue #78's case, and nothing in that file says so.
 - The end by SIGSYS where a sandbox kills a call the entry adds is on issue #98, and what the compiler may do where the system answers falsely is issue #120. Neither is waived.
 - At open-file limits 1 and 2 the static command can end with 134 where the loader gave 127, as question 1 of ADR-0015 listed.
-- **`docs/architecture/targets.md` needs a task.** Its lines 38 and 39 (S14 and S15) and 100 describe the start without the entry, and S14 cites a line of ADR-0011 that has moved. The file is not in this task's paths.
-- **Two more texts outside these paths need the same**, found by the guardian agent of `f54ad5a`: ADR-0016, line 590, which VTX-011 carries, says the abort at a limit on open files comes "with two or three standard descriptors closed", and the official command also gives it with one closed (ADR-0015, line 152); and `.claude/skills/vertex-checks/SKILL.md`, lines 10 to 22, lists nine checks where there are twelve.
+- **`docs/architecture/targets.md`**: its lines 38 (S14) and 100 (K2) described the start without the entry, and S14 cited a line of ADR-0011 that had moved. The follow-up after the merge corrects both. Line 39 (S15) still describes the start of W4 only, and is left for that file's next task.
+- **Two more texts**, found by the guardian agent of `f54ad5a`. ADR-0016, line 590, which VTX-011 carries, said the abort at a limit on open files comes "with two or three standard descriptors closed", and the official command also gives it with one closed (ADR-0015, line 152): the follow-up corrects it, with the date. `.claude/skills/vertex-checks/SKILL.md`, lines 10 to 22, lists nine checks where there are twelve: VTX-011, which adds more, brings that list up to date.
 
 ## Review findings and resolution
 R119-10 (comment 7961056916) is answered in ADR-0017, point 5 of "What the owner is told", with the wording the guardian agent suggested for `/dev/full` (comment 7961005511). The specification guardian agent's report on `f54ad5a` (pull request #121): routine, no decision needed, four corrections of text (B1 to B4) and two suggestions, all taken in the commit after it. ADR-0017's sentences that still say "Proposed", and ADR-0012's that say the owner decided none of those cases or that VTX-030 is measuring, are left as dated records; their status lines and the notes beside them say what came after.
@@ -103,6 +103,18 @@ ChatGPT's review of `b98df01` (review 6468865750): changes requested.
 - **R121-GPT-1 (P2): accepted, fixed.** `sha256sum | cut` gives the status of `cut`, so a digest that could not be computed was a blank: printed as the file's in a build, and equal to another blank in `--test`, which then passed. Reproduced by the coordinator with the stand-ins: exit 0 and `sha-256 ,` in the line that says the file was tested. Now a `sha256sum` that fails, or gives anything but 64 hexadecimal digits, ends the run with status 1 before anything is printed of the build.
 - The `linker:` line had the same fault, found by reading the script's other pipelines: a `readelf` that failed left it blank. It is refused too.
 - Ten cases were added first, and each was seen to differ on the old script.
+
+The reviewer agent's report on `e57f35f` (comment 7968844671): approved, with one suggestion.
+- **R121-4 (P3): accepted, fixed after the merge.** In `--check`, a `grep` that failed read as "no program interpreter", and a `sed` that failed as "no shared library", so a wrong file could be taken when exactly that call failed. The shell looks now. `release_check.rs` holds it: three files, each one property away from the command, with each call of `grep`, `sed`, `awk` and `readelf` made to fail in turn, before and after its work. It was seen to fail on the old script (the fourth `grep`). Seven defects planted in the new lines are each caught. The count of changed files needs no tool any more.
+
+**Two races in a test, after CI's failure on the follow-up** (pull request #124 at `14a3b4c`, run 51371549423): `the_placeholder_is_close_on_exec` of `start_mutation_cases.rs`, of VTX-026, hung for its 300 seconds. Either race hangs it so, CI's log cannot say which it was, and the test now prints what its script said when its time runs out.
+
+The first: the test closed the writer of a FIFO once the command's start had made the placeholder; the command opens that FIFO again after it, as `/dev/stdin`, and an open for reading waits for a writer. With the command starved of the processor, the old script hung in 5 of 84 runs. The writer now stays until the command has the FIFO open twice. The second (R124-4, found by the reviewer agent on `76115f0`): the shell opens `/dev/null` for its background job, and nothing waited for that before `/dev` was replaced; if the mount came first the job died, and the script waited for a reader of `go`. With that open delayed it hung in every run. The job now says that it is ready first. The command was right in both: nothing in it changed.
+
+The reviewer agent's report on `14a3b4c` (pull request #124): approved, with three suggestions, all three taken.
+- **R124-1 (P3): fixed.** The race above, which it found and reproduced by delaying the command's open of its source.
+- **R124-2 (P3): fixed.** At a limit of 0 open files the official command is ended by SIGABRT with any one of the three standard descriptors closed. ADR-0016's corrected statement says so now. Measured again: 134 in all seven such starts, and 2 with nothing closed; the ordinary command gives 127 in all eight.
+- **R124-3 (P3): fixed.** In a shell that keeps a here-document in a file, where no file could be made, `--check` took a file that needs a shared library, and `revision` counted 0 changed files. The recipe has no here-document any more. On a read-only file system, with `dash`, `bash --posix`, `busybox sh` and `bash --posix` in its 5.0 mode: every wrong file refused and the official one taken; the old script took both files that need a library, in the last of the four.
 
 **The mutation check of `42cae13`** (`mutator-VTX-035-42cae13.md`, in the coordinator's evidence): 124 mutants, 53 caught, 71 not. Every point was right. The tests above were added for it, with the expected results written by hand first (`imp035/round2/EXPECTED.txt`). One of those was wrong, in a control: in secure-execution mode the ordinary command ends by SIGSEGV at a low limit too, since the loader looks at 0 to 2 before it opens a library. The loader's 127, and its SIGPIPE and SIGXFSZ, are what the same file gives outside the mode, and both are controls now. The same mutants were run again, all 116 of the recipe, the entry and the tests (`round2/recipe-run.txt`, `entry-run.txt`, `tests-run.txt`; those of `rules.rs` were caught before, and its tests are unchanged): 103 caught, 13 argued below, none open. Of the 71 that had survived, 58 are caught now: 34 of the recipe's 35, 19 of the entry's 31, and all 5 of the tests'. With `rules.rs`'s, 111 of 124.
 
@@ -125,7 +137,7 @@ ChatGPT's review of `b98df01` (review 6468865750): changes requested.
 **The added tests' time, and their steadiness**: ten runs in a row of the changed files, on Cargo's command and again on the recipe's executable, with 40 busy shells beside them on 22 processors (load 43): 20 runs, none failed (`round2/steady.txt`). `orchestration/checks.sh` takes 29.0 seconds where it took 27.5 at `ebbafc6`, both with everything built.
 
 ## Next ready tasks and blockers
-VTX-011, once this merges and issue #78 is verified; VTX-036, the release. No blocker known to this agent.
+VTX-011, on the official executable; VTX-036, the release. No blocker known to this agent.
 
 ## Owner approval if applicable
 None is asked by this step. ADR-0015's answers to question 2, and to the rest of questions 5 and 6, stay the owner's to adopt with the release.

@@ -12,7 +12,8 @@
 
 mod common;
 
-use common::{Run, Scratch, command_under_test, given_command, output_of};
+use common::{Run, Scratch, command_under_test, copy_while_none_starts, given_command, output_of};
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -262,6 +263,80 @@ fn a_file_linked_dynamically_is_refused() {
         &scratch.write("b", library.bytes()),
         &["it needs a shared library: libc.so.6"],
     );
+}
+
+/// Requires that a file one property away from the command is refused where
+/// any one call of `tool` fails: `silently`, or after it did its work. Gives
+/// how many calls the check makes of it.
+fn assert_refused_when_a_call_fails(file: &Path, tool: &str) -> usize {
+    let scratch = Scratch::new();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration/release-build.sh");
+    let calls = scratch.write("calls", b"");
+    let stand_in = scratch.write(
+        "stand-in",
+        format!(
+            "#!/bin/sh\necho call >>\"$CALLS\"\nn=$(wc -l <\"$CALLS\")\n\
+             [ \"$n\" = \"$FAILS\" ] && [ \"$HOW\" = silently ] && exit 2\n\
+             PATH=/usr/bin:/bin {tool} \"$@\"\nstatus=$?\n\
+             [ \"$n\" != \"$FAILS\" ] || exit 2\nexit \"$status\"\n"
+        ),
+    );
+    std::fs::set_permissions(&stand_in, PermissionsExt::from_mode(0o755)).expect("executable");
+    copy_while_none_starts(&stand_in, &scratch.join(tool));
+    let path = format!("{}:/usr/bin:/bin", scratch.path().display());
+    let run = |fails: usize, how: &str| {
+        std::fs::write(&calls, "").expect("the count of the calls");
+        let run = Run::of(output_of(
+            Command::new(&script)
+                .arg("--check")
+                .arg(file)
+                .env("PATH", &path)
+                .env("CALLS", &calls)
+                .env("FAILS", fails.to_string())
+                .env("HOW", how),
+        ));
+        assert_eq!(
+            run.status,
+            Some(1),
+            "call {fails} of {tool}, {how}: {run:?}"
+        );
+        assert!(run.stdout.is_empty(), "call {fails} of {tool}: {run:?}");
+        std::fs::read_to_string(&calls)
+            .expect("the calls")
+            .lines()
+            .count()
+    };
+    let made = run(0, "silently");
+    for fails in 1..=made {
+        run(fails, "silently");
+        run(fails, "after its work");
+    }
+    made
+}
+
+#[test]
+fn a_tool_that_fails_once_does_not_make_a_wrong_file_right() {
+    // A `grep` that fails is not a `grep` that finds nothing (R121-4).
+    let scratch = Scratch::new();
+    let interpreter = Elf {
+        interpreter: true,
+        ..Elf::default()
+    };
+    let library = Elf {
+        library: true,
+        ..Elf::default()
+    };
+    let elsewhere = Elf {
+        entry: 0x220,
+        ..Elf::default()
+    };
+    for (name, wrong) in [("a", interpreter), ("b", library), ("c", elsewhere)] {
+        let file = scratch.write(name, wrong.bytes());
+        for tool in ["grep", "sed", "awk", "readelf"] {
+            let made = assert_refused_when_a_call_fails(&file, tool);
+            assert!(made > 0, "the check of {name} makes no call of {tool}");
+        }
+    }
 }
 
 #[test]
