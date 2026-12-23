@@ -19,7 +19,7 @@ Status: ready for review. This agent pushed nothing.
 | Evidence for the owner's release gate, with the limitations and their records | the next section |
 
 ## Evidence for the owner's release gate
-**In one sentence:** the official `vertex` command, built by the one recipe from this branch, did what the specification says in all 440 conformance fixtures, and v0.1 would ship with the limitations listed below, of which some still need the owner's word.
+**In one sentence:** the official `vertex` command, built by the one recipe from this branch, passed all 440 conformance fixtures, two of which rest on an open reading of the specification, and v0.1 would ship with the limitations listed below, of which some still need the owner's word.
 
 This is the work of Claude agents and same-vendor agent reviews. No independent party has reviewed it.
 
@@ -39,7 +39,7 @@ It is byte for byte the file on which VTX-035 made its measurements, and on whic
 ### What ran on it, and what passed
 | What | Result |
 | --- | --- |
-| Conformance fixtures, all of them | 440 ran, 440 passed, 0 failed, 0 skipped. No difference from the specification was found |
+| Conformance fixtures, all of them | 440 ran, 440 passed, 0 failed, 0 skipped. No difference from the specification was found. Two of them, a call without arguments at depth 128, rest on a reading that the text does not settle ("Known limitations", 1): without them it is 438 of 438 |
 | The 19 programs that trap, run again with standard error closed, and with a pipe nobody reads | 19 and 19, all with status 70 |
 | Fixtures with two errors, a set of its own that is never counted as conformance | 16 ran, 16 passed |
 | `examples/factorial.vtx` | builds, and the program exits with 120 |
@@ -56,47 +56,100 @@ It is byte for byte the file on which VTX-035 made its measurements, and on whic
 - Any other machine, kernel or processor.
 - A start by a set-user-ID or set-group-ID file, by the real root, or under a security module. The secure-execution tests use a file capability in a user namespace.
 - An operating system whose table of open files is really full. What is said of it rests on errors that were injected.
+- A file system other than `tmpfs`, for the fixtures' own files. The records' measurements were made on `tmpfs` too.
 - Status 3, an internal error of the compiler: no source may cause it.
 - What a program does when it exhausts its stack: the specification says that no conformance test depends on it (section 5.4).
 - The fixtures against planted defects of the compiler were run before the merge of ab179fa, on ordinary builds ("Exact test commands"). They test the fixtures and not the executable.
+- A second computation of the fixtures' expected results by another agent, for all of them ("Second computation").
 
-### What the owner is asked before v0.1 is released
-None of this is decided or waived here.
-1. **Issue #98's whole list**, in the table below: the owner's own answer of 2026-12-21 was "At the release gate". The decision of 2026-12-11 covers its first case only.
-2. **What is left of issues #69 and #79**, below, and with it ADR-0016's two points: whether these ends still count under the owner's decision not to release with issue #69's defect (ADR-0012, W3): (a) the abort at a limit of 1 or 2 open files where `/dev/null` cannot be opened; (b) the abort where the system's table of open files is full.
-3. **Issue #120** and the end by SIGSYS, both open.
+### What must reach the owner before v0.1 is released
+Nothing here is answered, and none of it is waived. "Ship it" means that v0.1 is released with the case named as a limitation. A policy is a filter on system calls, as a sandbox sets one.
+
+**What the command does.** Each is in the tables below.
+
+1. **Issue #98: a policy can end this command where the command before the fixes of issues #69 and #78 ran.** The owner's answer of 2026-12-21 was to have the whole list "At the release gate". Its first case, a policy on `close`, is carried by the owner's decision of 2026-12-11. Four are not: a refused second open of `/dev/null`, a killed second `dup`, a refused second `poll`, and a killed call of the entry point in secure-execution mode. *For each: ship it, or fix it first?*
+2. **Issues #69 and #79: the ends that the fix does not reach.** The owner does not release with the defect of issue #69 (ADR-0012, W3). *For each of these: does it count under that decision and block the release, or ship it?*
+   - (a) 134 at a limit of 1 or 2 open files, where there is no `/dev/null` and a descriptor below the limit is closed: 0, or at a limit of 2 also 1 (ADR-0016's row 12 in `absent`);
+   - (b) 134 where the system's table of open files is full (the `ENFILE` form, ADR-0016);
+   - (c) 134 where `/dev/null` cannot be opened and a policy refuses `fcntl`, or makes `poll` fail with `EINVAL` or `ENOMEM`;
+   - (d) 159 where `/dev/null` cannot be opened and a policy kills `epoll_create1`, `fcntl` or an `open` with `O_CLOEXEC`.
+3. **Issue #95: a policy that refuses `poll` with an error such as `EPERM` ends every start with 134**, with nothing closed too. *Ship it, or fix it first?*
+4. **Issue #96: the one line that says why the command cannot start is written in eight pieces**, and another writer can come between them. *Ship it, or fix it first?*
+5. **Issue #120: the specification does not say what a compiler may do where the operating system answers falsely about a standard descriptor.** *Ship with that open, or decide the text first?*
+6. **A signal that the command's own write raises can end it**, where another process has asked the system to send one when that output changes. ADR-0014 records it as open ("Beyond the question", line 454), and it has no issue. *Ship it, or decide first whether section 6.3 covers it?*
+
+ADR-0012 says of the ends that its fix leaves, issues #95 and #96 among them, that "the owner has decided none of those below" (line 947). Issue #94 is among them too, and is not asked: the official command has no loader and does not end so.
+
+**The release itself.** These belong to VTX-036 or to GOVERNANCE.md. They are listed and not argued here.
+
+| | The question | The options | Record |
+| --- | --- | --- | --- |
+| 7 | The rule for the C library that is fixed in the file | adopt ChatGPT's answer to question 2, by name; or make another rule | ADR-0015, condition 5 (line 259): "the owner's rule to make, as part of the release decision"; VTX-036 |
+| 8 | Licence handling | adopt ChatGPT's answer to the rest of question 5, by name; or another | ADR-0015, "Decision authority"; VTX-036 |
+| 9 | Signing | adopt ChatGPT's answer to the rest of question 6, by name; or another | the same; GOVERNANCE.md, line 29 |
+| 10 | The contribution policy, which "remain[s] to be chosen before a release" | choose one; or amend that line | GOVERNANCE.md, line 29 |
+| 11 | Whether v0.1 promises compatibility | no; or yes, and the spelling of `i64` and `Bool` is settled first | specification, section 4.2, line 160 |
+| 12 | The release workflow, with the repository settings it needs, and the release | approve the workflow's pull request, or not; authorise the release, or not | VTX-036; ADR-0015, "What this record does not decide" |
+
+**Answered by the owner on 2026-12-17, and not carried out yet** (RFC-0004, which is Proposed and binds nothing until it is accepted):
+- ADR-0001, on which v0.1's x86-64 and ELF output rests, is to be accepted for v0.1 as it stands (Owner decision 9). It still says Proposed.
+- A release that calls a target "supported" needs an evidence record for it, and Linux on x86-64 is called "Tier 1 (provisional)" until there are a second build host and the harness's own records (Owner decisions 1 and 2). The evidence here is of one build host.
 
 ### Every limitation v0.1 would ship with
-"134", "137", "139" and "159" are what a shell reports when SIGABRT, SIGKILL, SIGSEGV or SIGSYS ends the command. "Unusable" is a standard descriptor that is closed, or open only as a path. The table is the short form. The statements themselves, as the records word them for this command, are under "The limitation for a user of v0.1": in ADR-0011 "If X3 and X4 are accepted and X4 is implemented", in ADR-0012 "The command once W4 is implemented and verified" with "What remains", in ADR-0014 "If Y1 is accepted and implemented", and in ADR-0016 the one for V1 accepted. ADR-0012 says of its own that it "is not complete" until each of its open cases is fixed or decided by the owner.
+"134", "137", "139" and "159" are what a shell reports when SIGABRT, SIGKILL, SIGSEGV or SIGSYS ends the command. "Unusable" is a standard descriptor that is closed, or open only as a path. The tables are the short form. The records' own statements follow them, word for word.
 
-**Issue #69, which the owner does not release with.** Its case is fixed: where `/dev/null` cannot be opened and a standard descriptor is closed, the command gives a status and does not abort. The fix is ADR-0012's W4, merged as `b828fbe` in pull request #105 and verified on `main` (issue #69, comment 7920584141, CI job 156922314048). On the official executable above, the tests that hold it pass: both of `start_namespace.rs`, both of `start_limit.rs`, and all of `start_mutation_cases.rs`. The issue is open for what the fix does not reach, the second line of this table.
+**Issue #69, which the owner does not release with.** Its case is fixed: where `/dev/null` cannot be opened and a standard descriptor is closed, the command gives a status and does not abort. The fix is ADR-0012's W4, merged as `b828fbe` in pull request #105 and verified on `main` (issue #69, comment 7920584141, CI job 156922314048). On the official executable above, the tests that hold it pass: both of `start_namespace.rs`, both of `start_limit.rs`, and all of `start_mutation_cases.rs`. The issue is open for what the fix does not reach: question 2, and the second line of this table.
 
 | Limitation, for a user of the official command | Record | State |
 | --- | --- | --- |
-| Under a limit on file size (`ulimit -f`), the command ignores SIGXFSZ: a write past the limit is reported as a failed write, status 2, and the old output stays. A temporary file `.vertex-….tmp` can remain if its removal fails or a signal ends `build` | ADR-0011, X3 and X4, "The limitation for a user of v0.1" | decided; its tests pass on the official executable |
-| Where `/dev/null` cannot be opened and a standard descriptor is unusable, the command still ends with 134 under a system-call policy that refuses `fcntl` or makes `poll` fail with `EINVAL` or `ENOMEM`, and at a limit of 1 or 2 open files; and with 159 under a policy that kills `epoll_create1`, `fcntl` or an `open` with `O_CLOEXEC` | ADR-0012, "What remains"; issues #69, #79 | **open**, for the owner (2, above) |
-| A path such as `/dev/stdin` that names a descriptor closed at the start reads as an empty source, or as whatever file `/dev/null` is there | ADR-0012, W2 | decided: section 6.3 allows it |
-| A policy that refuses `poll` with an error such as `EPERM` ends every start with 134 | ADR-0012, "What remains"; issue #95 | **open** |
-| Where the start can put nothing on a descriptor, its one line on standard error is written in eight pieces, which another writer can come between | ADR-0012, "What remains"; issue #96 | **open**, not run |
-| A program that traps exits with 70 and writes its message as far as it can: under a limit on file size, only the part before the limit. It waits as long as its write waits. A signal it does not block, or a policy on its system calls, can still end it another way | ADR-0014, Y1, "The limitation for a user of v0.1" | decided: section 5.2 |
-| Where the command runs out of open files, its status can depend on whether standard error was usable, and is never 0 or 1 for work not finished. It gives 2 with a message where it can write one, and ends with 134 where the limit leaves its runtime no descriptor | ADR-0016, V1 | decided, row by row below |
+| Under a limit on file size (`ulimit -f`), the command ignores SIGXFSZ, one that another process sends included, and a write past the limit fails. `build`, `--help` and `-h` give 2 when the executable or the usage cannot be written, and the output path names what it named before. When only standard error is limited, the status is the usual one and what does not fit is lost. A temporary file `.vertex-….tmp` can remain if its removal fails or a signal ends `build` | ADR-0011, X3 and X4; statement below | decided; its tests pass on the official executable. A SIGXFSZ sent before the command has begun to ignore it was argued and not run |
+| Where `/dev/null` cannot be opened, the command still ends with 134: with a standard descriptor unusable, under a policy that refuses `fcntl`; with one closed, under a policy that makes `poll` fail with `EINVAL` or `ENOMEM`, or at a limit of 1 or 2 open files. With one unusable, it ends with 159 under a policy that kills `epoll_create1`, `fcntl` or an `open` with `O_CLOEXEC` | ADR-0012, "What remains"; issues #69, #79 | **open**: question 2. With standard error alone unusable, the ends under a policy depart from C13. With descriptor 0 or 1 unusable, the text does not decide (ADR-0011's open question). The ends at a limit are in the table of ADR-0016's rows |
+| Where `/dev/null` is the null device, a source path that names a descriptor closed at the start, such as `/dev/stdin`, is read as an empty source, status 1, and an output path that is a link to one is refused, status 2. Where `/dev/null` names another file, the command reads and writes that file in the same way. Where `/dev/null` cannot be opened, such a path gives 2, and so does `--help` with standard output closed. Where nothing can be put on the descriptor, the command does nothing, gives 2, and writes one line if it can | ADR-0012, W2; statement below | decided: section 6.3 allows it |
+| Where a path names a closed descriptor and `/dev/null` is a FIFO, the command waits. At its start it opens and closes the FIFO once more than the command did before the fix, which ended a reader early in 1 of 340 runs. An open of `/dev/null` on a file system that another process serves may wait too; not run | ADR-0012, "What is not fixed" and "Not established"; ADR-0017, "Judgements" | **open**: what a compiler does with a source that blocks is a silence of section 6 |
+| A policy that refuses `poll` with an error other than `EINVAL`, `ENOMEM` or `EAGAIN` ends every start with 134 | ADR-0012, "What remains"; issue #95 | **open**: question 3 |
+| Where the start can put nothing on a descriptor, its one line is written in eight pieces, which another writer can come between, and a failing write can cut | ADR-0012, "What remains"; issue #96 | **open**, not run: question 4 |
+| Where another process has asked the system to signal the command when what it writes to changes (`O_ASYNC` with `F_SETOWN`, for example on the other end of a pipe), the command's own write to standard error can end it. SIGIO, SIGUSR1 and SIGKILL did so in place of status 1 | ADR-0014, "Beyond the question", line 454 | **open**: question 6 |
+| Any other signal that ends the command, or a program that does not trap, leaves none of the specified statuses. A command that writes from a background job to a terminal with `stty tostop` set stops until it is brought to the foreground | ADR-0014, "Beyond the question", lines 455 and 456 | **open**: section 5.2 says so of a trap; sections 5.3 and 6.3 do not speak of it. That C13 covers the stop is that record's reading, not a decision |
+| A program that traps exits with 70 and writes its message as far as it can: under a limit on file size, only the part before the limit. It waits as long as its write waits. A signal it does not block, or a policy on its system calls, can still end it another way | ADR-0014, Y1; statement below | decided: section 5.2 |
+| Where core dumps are allowed, a signal that ends a trap can leave a core file | ADR-0014, "Beyond the question", line 457 | **open**: the text does not say whether it may. No core file was looked for |
+| Where the command runs out of open files, its status can depend on whether standard error was usable, and is never 0 or 1 for work not finished. It gives 2 with a message where it can write one, and ends with 134 where the limit leaves its runtime no descriptor | ADR-0016, V1; statement below | decided, but for the rows named below |
 | **Issue #78**: in secure-execution mode, without `/dev/null` and with a standard descriptor closed, the command ended with 139 | ADR-0015, option A; ADR-0017 | **fixed in the official command and verified** (issue #78, comment 7997157511; closed). A plain `cargo build` still has the defect, and nothing in that file says so |
-| In that mode, where `/dev/null` is an ordinary file, the command can read it as its source, or `build` can replace a link that leads to the descriptor | ADR-0017, "What the owner is told", point 5 | recorded; ADR-0017 lists it among what the owner was told |
-| In that mode, a policy that kills a call the entry adds (`fcntl(F_SETFL)`, an open with `O_NONBLOCK`, `epoll_create1`) ends the command with 159 | ADR-0017, point 6; issue #98 | **open** |
-| What the compiler may do where the operating system answers falsely about a standard descriptor. This command then gives 2, perhaps with a line that names the wrong descriptor, or with none | ADR-0017, "Where the specification does not decide"; **issue #120** | **open**: the specification does not say. No fixture assumes an answer |
-| The C library is fixed in the file: its security fixes reach a user only by a new release. A library named by `LD_PRELOAD` is not loaded | ADR-0015, V5 and the answer to question 2 | known cost of option A; how it is tracked is VTX-036's |
+| In that mode, with an ordinary file at `/dev/null` and a descriptor closed, the command can read that file as its source, `build` can replace a link that leads to the descriptor, and `build -o /dev/stdin` can replace the link `/dev/stdin` itself, with status 0 | ADR-0017, "What the owner is told", point 5 | recorded; ADR-0017 lists it among what the owner was told |
+| In that mode, a symbolic link at `/dev/null` is not followed, and a path that names the closed descriptor gives 2 | ADR-0015, "Where the specification does not decide"; ADR-0017, point 5 | **open**: section 6.3's "the file that the name `/dev/null` leads to" can be read as the file the link names |
+| In that mode, a policy that kills a call the entry point adds (`fcntl(F_SETFL)`, an open with `O_NONBLOCK`, `epoll_create1`) ends the command with 159 | ADR-0017, point 6; issue #98 | **open**: question 1 |
+| What the compiler may do where the operating system answers falsely about a standard descriptor. This command then gives 2, perhaps with a line that names the wrong descriptor, or with none | ADR-0017, "Where the specification does not decide"; issue #120 | **open**: question 5. No fixture assumes an answer |
+| The C library is fixed in the file, so its security fixes reach a user only by a new release. `dlopen` is in the file; that nothing reaches it was not shown | ADR-0015, V5 and condition 5 | a known cost of option A. The rule for it is **the owner's to make**, as part of the release decision: question 7 |
+| A library named by `LD_PRELOAD` or `LD_AUDIT` is not loaded | ADR-0015, V5 and "Where the specification does not decide" | a known cost of option A; whether a compiler must allow one, the text does not say |
+| Only the policies named in this handoff were measured. One that kills or refuses another call the command makes can end it in another way | ADR-0012, "Not established" | not measured |
 
-The language's own limits, all decided: Linux on x86-64 only; blocks and expressions at most 128 deep (ADR-0008); a source file of at most 16 MiB (ADR-0009), whose densest form needs about 6 GiB of memory to build; a program that exhausts its stack is not defined (section 5.4); a trap's message names no place in the source (section 5.2); the memory, time, threads and files the compiler needs are not specified, but for "not status 0 or 1" when they run out (section 6.3, C12).
+**The language's own limits that are decided:**
+- Linux is the only target of this version (section 6.2, line 332). That the output is x86-64 and ELF rests on `docs/architecture/compiler.md` and on ADR-0001, which is still Proposed (above).
+- Blocks and expressions are at most 128 deep (ADR-0008). A chain of 128 binary operators of one precedence level is too deep.
+- A source file has at most 16 MiB (ADR-0009). To compile one at the limit can take 6 to 9 GiB of memory.
+- What a program does when it exhausts its stack is not defined (section 5.4).
+- A trap's message names no place in the source (section 5.2).
+- The promise that the output path names the old file or the complete new one does not cover a system crash or a power failure, nor another process that changes the directory between the compiler's look and its rename (section 6.1).
+- The memory, time, threads, processes and open files the compiler needs are not specified, but for this: work it cannot finish for want of them never ends with 0 or 1 (section 6.3, C12). Out of memory, this command aborts.
 
-**Issue #98: a system-call policy ends the command where the command before the fix of #69 ran.** Measured with `strace` on the official executable, every combination of descriptors 0 to 2 open or closed, `--help` and `check`: 96 starts, all as the records say, the expected statuses written first. Rows with a descriptor open only as a path are the records' own. Three letters say for descriptors 0, 1 and 2: `u` usable, `c` closed, `p` open only as a path.
+**What the specification leaves open, and a user of v0.1 can meet:**
+- `--help` and `-h` when memory, time, threads or processes run out: whether C2 or C12 governs. It is decided for open files only (ADR-0016, "What V1 does not decide", line 497).
+- Whether the statuses of section 6.3 reach a compiler that a signal ends, where neither C12 nor C13 decides it (ADR-0011's open question; ADR-0012, "What is not fixed").
+- With what access `/dev/null` is put on a descriptor (ADR-0015, "Where the specification does not decide").
+- Whether the `(` of an empty argument list opens a level of nesting ("Known limitations", 1).
+- The spelling of the type names, before any release that promises compatibility (question 11).
+- The rows above whose state is **open**.
+
+Whether an end before any of the compiler's own code is the compiler's is open too (ADR-0012, W2). It was the question of the loader's 127 and of issue #78's 139. No start of the official command that was measured ends so.
+
+**Issue #98: a system-call policy ends the command where the command before the fixes of #69 and #78 ran.** Measured with `strace` on the official executable, every combination of descriptors 0 to 2 open or closed, `--help` and `check`: 96 starts, all as the records say, the expected statuses written first. Rows with a descriptor open only as a path, a `close` refused at a limit, and the last line are the records' own. Three letters say for descriptors 0, 1 and 2: `u` usable, `c` closed, `p` open only as a path.
 
 | The policy | What happens | Departure from the specification | State |
 | --- | --- | --- | --- |
 | kills or refuses the `close` that the start adds | 159 if killed, with any descriptor closed; if refused, 2, 1 or 134, at a limit on open files | from C13 in 38 of the 128 rows measured where standard error is unusable; the other 90 conform since ADR-0016 | v0.1 carries it by the owner's decision of 2026-12-11 |
-| refuses the second open of `/dev/null` | 134 with any descriptor unusable | from C13 in `uuc` and `uup`, whose pair `uuu` gives 0. In `cuc` its pair `cuu` gives 134 too, so C13 adds nothing, and whether it departs at all is ADR-0011's open question | recorded, not carried: **for the owner** |
-| kills the second `dup` | 137 with two or three unusable; with all three the command before the fix ends so too | from C13 in 16 rows, two unusable and standard error one of them | recorded, not carried: **for the owner** |
-| refuses the second `poll` | 134 on every start, `uuu` included | from section 6.3 in `uuu`; from C13 in `uuc` and `uup`, read as issue #95's; `cuc` as above | recorded, not carried: **for the owner** |
-| kills a call of the entry, in secure-execution mode | 159 (the table above) | not said by any record to be one or not | **open**, not waived |
+| refuses the second open of `/dev/null` | 134 with any descriptor unusable | from C13 in `uuc` and `uup`, whose pair `uuu` gives 0. In `cuc` its pair `cuu` gives 134 too, so C13 adds nothing, and whether it departs at all is ADR-0011's open question | recorded, not carried: question 1 |
+| kills the second `dup` | 137 with two or three unusable; with all three the command before the fix ends so too | from C13 in 16 rows, two unusable and standard error one of them | recorded, not carried: question 1 |
+| refuses the second `poll` | 134 on every start, `uuu` included | from section 6.3 in `uuu`; from C13 in `uuc` and `uup`, read as issue #95's; `cuc` as above | recorded, not carried: question 1 |
+| kills a call of the entry, in secure-execution mode | 159 (the table above) | not said by any record to be one or not | **open**, not waived: question 1 |
 
 **ADR-0016's rows** (its "How V1 reads every row"), a limit on open files with standard error usable or not:
 
@@ -106,10 +159,34 @@ The language's own limits, all decided: Linux on x86-64 only; blocks and express
 | 3 and 6 | decided for C13, which does not compare them. Whether the loader's 127 is the compiler's status is issue #94's, **undecided**; the official command has no loader and gives 2 or 134 there |
 | 9 and 10 | no limit on open files: V1 changes nothing. They are issue #98's first and second case |
 | 12, with `/dev` in place | decided: it meets C12 |
-| 12, without `/dev/null` | **undecided**: the owner's, point (a) above |
-| The abort at a full system table | decided that it conforms; whether it still counts under W3 is **undecided**: the owner's, point (b) above |
+| 12, without `/dev/null` | **undecided**: question 2 (a). The end has two causes there, the limit and the missing file |
+| The rows in which the official command gives 134 for the loader's 127, which row 12 does not list | decided: the limit is the only cause, without `/dev/null` as with it, and they meet C12 (ADR-0015, V5) |
+| The abort at a full system table | decided that it conforms; whether it still counts under W3 is **undecided**: question 2 (b) |
 
-**One sentence of ADR-0016's statement is not true of the official command.** It says the abort at limits of 1 and 2 comes "with two or three standard descriptors closed". The official command also gives 134 with one closed: at limit 1, descriptor 1 or 2; at limit 2, descriptor 2. The ordinary command gives the loader's 127 there. ADR-0012's "What remains" and ADR-0015 (V5) have it right, and VTX-035's handoff named the sentence. The record is not in this task's paths.
+**Which starts give 134 at those limits.** In the official command it takes one closed descriptor: at a limit of 1, descriptor 1 or 2 closed, alone or with others; at a limit of 2, descriptor 2 closed. All eight combinations were run at limits 1 to 4 (`20-limits-official.log`), and the coordinator measured limits 1 to 3 again with the same result. ADR-0016's statement said "two or three standard descriptors", which is so of an ordinary build, until its correction of 2026-12-23.
+
+### The records' statements, word for word
+Each is under "The limitation for a user of v0.1" in its record, in the variant that was accepted.
+
+**ADR-0011**, "If X3 and X4 are accepted and X4 is implemented":
+
+> Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`), the `vertex` command of v0.1 ignores the signal SIGXFSZ, so a write past the limit fails and is reported as any other failed write. `build` and `vertex --help` or `-h` exit with status 2 when the executable or the usage cannot be written within the limit. The output path names what it named before, the temporary file of `build` is removed, and a usage cut off by the limit leaves in the file the bytes that fitted. When only standard error is limited, the command exits with its usual status and what does not fit is lost. A SIGXFSZ sent to the command by another process is ignored as well. As after any failure (O2), a temporary file named `.vertex-<process>-<16 hexadecimal digits>.tmp` can remain in the output's directory if its removal fails, or if a signal ends `build` at any time while the file exists.
+
+**ADR-0012**, "The command once W4 is implemented and verified". Its list "What remains" is in the tables above. The record says that the statement "is not complete" for the cases of issue #98 that are recorded and not carried, until each is fixed or decided by the owner.
+
+> If descriptor 0, 1 or 2 is closed when the `vertex` command starts, or is open only as a path (`O_PATH`), and `/dev/null` can be opened for each such descriptor, the command does what it did before this fix in the configurations measured, with no system-call policy or library that replaces `close` and under the policies W4 lists, and can do otherwise where one acts on a `close` the fix's start makes, or on the count of a call the start repeats, an open of `/dev/null`, a `dup` or a `poll` (below): the Rust runtime opens `/dev/null` on a closed descriptor, unless a file is already open there, and leaves a descriptor open only as a path as it is, so that a path that names it names the file it was opened on. Where `/dev/null` is the null device, a source path that names a closed descriptor, such as `/dev/stdin`, `/dev/fd/0` or `/proc/self/fd/0`, or a link to one, is read as an empty source, so `check` and `build` exit with status 1 and the diagnostic `missing-main` at 1:1; an output path that is a link to it names `/dev/null`, a device, so `build` exits with status 2 and keeps the link; `vertex --help` or `-h` with standard output closed exits with status 0 (C2 allows 0 or 2). Where `/dev/null` names another file, the command reads and writes that file in the same way. Under a policy that refuses the second `poll(2)` with `EPERM`, the command does otherwise on every start, with all three descriptors usable too, and not only where one is closed or open only as a path: it is ended by SIGABRT where before this fix it ran (below).
+>
+> Where it cannot, as in an environment without `/dev/null`, or under a limit of three open files with standard input closed and standard output open only as a path, the command puts on each such descriptor, before the runtime looks, a placeholder of its own that can be neither read nor written: a source path that names it gives status 2 ("Permission denied"), an output path that is a link to it gives status 2 and is kept ("it is not a regular file"), and `--help` with standard output so gives status 2 ("Invalid argument"). Where the system refuses the placeholder too, the command reads nothing, creates nothing and exits with status 2 after one line on standard error, "vertex: cannot start: …"; what it cannot write of that line is lost. With standard error closed, the status of a command line is what it would otherwise be (C13), except in that last case, where it is 2, and where running out of open files, at the limit on them or because the system's table of open files is full, keeps the command from finishing its work with standard error closed, with it usable, or both: there the two need not agree, and the specification leaves the status of a run so stopped open but for 0 and 1 (V1), as at a limit of three open files, where with standard error usable the loader ends the process with 127 (issue #94); for a path that names standard error, it is the status for what that path names. The specification allows all this (W2). The command does not do this, and is ended by SIGABRT as before, where a policy refuses `fcntl` or makes `poll` fail, or the limit on open files is 1 or 2; those cases follow.
+>
+> In secure-execution mode, which by the manual pages a set-user-ID or set-group-ID program, a program file that confers capabilities on a process whose user ID is not root, real and effective user or group IDs that differ, or a Linux Security Module can bring about, among other reasons, the official command, linked statically with an entry point of its own (ADR-0015, option A; ADR-0017), first puts `/dev/null` on each of the three that is closed, for writing only on 0 and for reading only on 1 and 2, without waiting for a FIFO there and without following a symbolic link; where it cannot, the placeholder above; and where it cannot put that either, it exits with status 2 after the same kind of line. Given the null device, `check /dev/stdin` with standard input closed reports `missing-main` with status 1, and `--help` with standard output closed exits with status 2; given the placeholder, both exit with status 2. Where `/dev/null` names an ordinary file, the command can read it as its source, or replace a link that leads to the descriptor (ADR-0017, point 5 of "What the owner is told"). All this was run with a file capability only. A command linked dynamically, as a plain `cargo build` gives it, has no such entry: there the C library puts `/dev/full` on a closed 0 and `/dev/null` on a closed 1 or 2 itself first, so that `check /dev/stdin` reports `source-too-large`, and the command is ended where it cannot (issue #78). A file that the C library's loader puts on the descriptor when `LD_DEBUG_OUTPUT` tells it to, or that code the environment adds to the process puts there, such as a library named by `LD_PRELOAD`, is left, and a path that names the descriptor names it. The official command has no loader and loads no preloaded library, so what this statement says of either is of a command linked dynamically. The specification allows these too (W2).
+
+**ADR-0014**, "If Y1 is accepted and implemented":
+
+> A program built by `vertex` v0.1 that traps exits with status 70 and writes its message to standard error as far as it can. Under a limit on file size (`ulimit -f`, `RLIMIT_FSIZE`) with standard error a regular file, the status is still 70; at most the part of the message before the limit is written, and none of it when the write would start at or past the limit. A trap waits as long as its write to standard error waits: on a full pipe whose reader has stalled, and, written from a background job to its terminal with `stty tostop` set, stopped until the job is brought to the foreground. The status is not guaranteed when a signal ends the program that was not blocked when it came, the trap blocking only SIGPIPE and SIGXFSZ and those only from its first system call on: for example one that another process, the terminal or the kernel sends (an interrupt typed at the terminal, the out-of-memory killer, SIGXCPU at a limit on processor time, a timer set before the program started), or one that its write raises because a process asked the system to signal the program when what it writes to changes (`O_ASYNC` with `F_SETOWN`, for example on the other end of a pipe). Nor is it guaranteed when a filter on system calls keeps one of the trap's calls from being executed, or ends or signals the process at one of them.
+
+**ADR-0016**, for V1 accepted, as corrected on 2026-12-23:
+
+> Where `vertex` runs out of open files, at its limit on them (`ulimit -n`, `RLIMIT_NOFILE`) or because the system's table of open files is full (`ENFILE`), its status can depend on whether standard error was usable when it started, since a descriptor that is closed, or open only as a path, leaves room for another number of open files. Where running out of open files keeps it from finishing its work, `--help` and `-h` included, the specification leaves its status open, except that it is never 0 or 1. This command gives 2 with a message where it can write one, and is ended by SIGABRT where the limit leaves its runtime no descriptor: in some starts at limits of 1 and 2 with one or more standard descriptors closed, and under a filter that refuses a `close` (issue #98). What it does at a full system table was not measured.
 
 ## Specification and ADR references
 - `docs/specification/language-v0.1.md` and `grammar.ebnf`, whole; `tests/conformance/README.md`.
@@ -118,7 +195,7 @@ The language's own limits, all decided: Linux on x86-64 only; blocks and express
 - What fixtures may not assume: ADR-0011 "Follow-up", ADR-0012 "Follow-up" 6, ADR-0016 "What V1 does not decide", issue #120. No fixture sets a limit on file size or on open files, closes a standard stream of the command, puts a filter on system calls or starts the command in secure-execution mode, so none assumes an answer. The runner closes standard error only for a built program that traps, which section 5.2 decides. ADR-0010 lets no fixture rely on C6, C17 or C18, and none does.
 
 ## Implementation and files changed
-Under `tests/conformance/`, this file, and in the last commit the three files of "The checks and CI". `examples/` is unchanged; one fixture compiles `examples/factorial.vtx`.
+Under `tests/conformance/`, this file, and the three files of "The checks and CI". `examples/` is unchanged; one fixture compiles `examples/factorial.vtx`.
 
 | File | What it is |
 | --- | --- |
@@ -139,13 +216,13 @@ The conformance fixtures by directory, each named after its section:
 | 26 | 21 | 42 | 25 | 36 | 18 | 34 | 28 | 34 | 13 | 9 | 2 | 36 | 13 | 8 | 78 | 17 |
 
 ### The checks and CI
-The last commit, on its own, since its paths are not yet in the board's `allowed_paths` for VTX-011. The coordinator's brief says that they join it in the board's next change, and that this commit waits for that.
+Commits of their own, `6a34823` and `2a0a500`. Their three paths are in the board's `allowed_paths` for VTX-011.
 
-- `orchestration/checks.sh` and the job `rust` of `.github/workflows/ci.yml` each gain three checks after everything that was there: the runner's tests on stand-ins; the runner's tests on real executables, the official one and the ordinary build; and all fixtures on the file that the recipe has just built. No line of either file is moved, changed or removed (ADR-0011, X3, with pull request #66's amendment).
+- `orchestration/checks.sh` and the job `rust` of `.github/workflows/ci.yml` each gain three checks after everything that was there: the runner's tests on stand-ins; the runner's tests on real executables, the official one and the ordinary build; and all fixtures on the file that the recipe has just built. No step of either file is moved, changed or removed (ADR-0011, X3, with pull request #66's amendment). One comment of `checks.sh` is corrected.
 - When the recipe fails, `checks.sh` has no file to name, and the last two fail as well.
 - `.claude/skills/vertex-checks/SKILL.md` gains rows for these three, and for the three that VTX-035 added to `checks.sh` and its table did not have.
 - They take about 10 s of `checks.sh`; the conformance run is 2 s of it.
-- Two comments of `checks.sh` say "the last check" of the test of the release build, which is no longer the last. They were left, since nothing there was to be changed, and the new comment says which check they mean.
+- That comment said that "only the last check" sets `VERTEX_COMMAND`. These lines made it untrue, so it names the test of the release build now. The other comment that says "the last check fails too" is still true, and stays.
 - **The CI steps have not run**: nothing was pushed. They need Python 3.11 or newer; Ubuntu 24.04 is documented to have 3.12, and here they ran on 3.14 only.
 
 ### The order in which it was written
@@ -163,9 +240,19 @@ The order of 1 and 3 is this agent's report. The commits show that the fixtures 
 ### What was read before the expected results were written
 - The first 140 lines of `compiler/codegen/elf/end_to_end/conformance.rs` and the first 80 of `tools/cli/tests/usage.rs`, for their form. Some expressions in `5.1-evaluation/signed-arithmetic`, `comparisons` and `3-syntax/binary-operators-are-left-associative` are the ones that file uses, and some usage errors are the ones the other lists. The values were worked out again by hand, as `why` in each shows.
 - The "Today" passages of ADR-0010, which say what the command did. The expected results rest on section 6 and on the answers, not on those passages.
-- No source of the compiler was read before the first run.
+- No source of the compiler was read before the first run. After it, parts were read, to plant defects: files of the lexer, the parser, the checker, code generation and the command's output.
 
 The positions of errors were marked by hand in the drafts and counted by a script. For each one, the bytes at that position were printed and read.
+
+### Second computation
+GOVERNANCE.md ("Review and merge", line 17) asks for a second computation, written from the specification by an agent that has not read the implementation, or for the reason why there is none. **There is none for the whole set.** What there is:
+
+- **By this author, before a run:** the expected results of 437 of the 440 conformance fixtures, and of the 16 with two errors. They were worked out by hand from the specification and committed in `2015c85` before any `vertex` was run. One of the sources was corrected after the first run, in `fc249da`, with its expected result unchanged. Of the code, the heads of two test files had been read (above).
+- **By this author, not blind:** the other three, in `adc6db2`: the two calls without arguments at depth 128, and the values after several long calls. They too were worked out from the specification and committed before the first run on them. But this author had by then read parts of the compiler, the parser's file for calls among them.
+- **By another agent, in part:** the Claude specification guardian agent that read `6a34823` reports about 350 of the 440 compared with the specification and no mismatch. It derived 37 without seeing the expected results, those of sections 4 and 5 from the sources first, and the rest with the results in sight. It ran nothing, did not check about 90, and does not say what it had read of the compiler.
+- **Of the compiler, in earlier tasks:** VTX-009's 155 programs and VTX-010's comparisons are in their handoffs. They were not run again here.
+
+**Why there is none for the whole set:** no brief of this task asked for one, and none was made. It is not that it cannot be made: an agent that has read neither the compiler nor the `.expect` files could work out all 440 from the sources and the command lines alone. Whether to have that done is the coordinator's. Until then a mistake that this author and the guardian agent share, both Claude agents, would not show.
 
 ## Decisions (accepted vs proposed)
 All proposed; a reviewer should question the first four.
@@ -222,13 +309,31 @@ Nothing was skipped by the runner. As root, two fixtures are skipped, since root
 ## Known limitations and outstanding questions
 Those of v0.1 are in the evidence. Of the fixtures, what the specification does not decide, or says in two ways:
 
-1. **Where the error is reported when something too deep follows a call without arguments at depth 128** (section 3.2, line 131). That such a call is valid was this draft's question, and line 130 answers it: only "a block or an expression" deeper than 128 is an error, and `f()` has none. The guardian agent and this author read it so, and two fixtures of `3.2-nesting` test it. Not decided is whether the `(` of an empty argument list opens a level, and with it which token takes the program beyond the limit when a deeper one follows. No fixture asserts it, and `open` says so. To settle it would take an ADR.
+1. **A call without arguments at depth 128: an open reading, not a defect** (section 3.2).
+   - **The fixtures** that accept one are `3.2-nesting/call-without-arguments-at-the-limit` and `3.2-nesting/call-statement-without-arguments-at-the-limit`. The command accepts both.
+   - **For them:** line 130 is the sentence that makes a file an error, and it asks for "a block or an expression" deeper than 128. `f()` has neither inside it. Lines 131 and 132 say only where an error is reported. This author reads it so, and so did the guardian agents of `d5a25b6` and of `6a34823`.
+   - **Against them:** line 131 names the `(` "of an argument list" among the tokens that open a level, without an exception for an empty one, and line 120 lets a program nest to 128 at most. Read so, `f()` at depth 128 opens level 129. No accepted record chooses, and ADR-0008's N1 to N4 have the same two sentences.
+   - **Also open, by the same words:** where the error is reported when something too deep follows such a call. No fixture asserts it.
+   - **Do the two belong among the conformance fixtures? Not as the text stands, in this author's view.** The rule of this set is that nothing is asserted where the specification does not decide, and these would call a compiler wrong that takes line 131 at its word.
+   - **Recommended:** settle the text by an ADR of the first row, with the four words the guardian agent of `d5a25b6` proposed, "that has an argument", after "argument list" in line 131. The two then stay as they are, and the position is settled as well. Until then, run them and count them apart, as `two-errors/` is. They are still among the 440: moving them is the coordinator's to say.
 2. **A call that gives back no stack** (sections 5.1 and 5.4). The planted defect that survived leaves the stack arguments of a call on the stack until the caller returns. Only a long loop of such calls would show it, by exhausting the stack, and "no conformance test depends on it" (line 282). So no fixture has one. `5.1-evaluation/long-calls-in-a-row` asserts the values after five such calls, and does not notice this defect. Two of the compiler's own tests aim at it, and are not conformance evidence: `compiler/codegen/x86_64/golden.rs`, line 366, pins the `add rsp, 16` after a call with one stack argument and its padding, and `compiler/codegen/elf/end_to_end/conformance.rs`, line 393, runs four million calls with a stack argument in one activation. They were read, and not run on this defect.
 3. **One error in each negative fixture**: decision 3.
 4. **Which execute bits an output has** (section 6.1; ADR-0010, C15): the runner asks for the owner's.
 
 ## Review findings and resolution
-No reviewer has read this. A specification guardian agent (a Claude agent, same vendor) answered the draft's three questions on `d5a25b6`: decision 3, and "Known limitations" 1 and 2 have its answers. Found by the author:
+No reviewer agent has read this. A specification guardian agent (a Claude agent, same vendor) answered the draft's three questions on `d5a25b6`: decision 3, and "Known limitations" 1 and 2 have its answers.
+
+A specification guardian agent read the evidence at `6a34823` and reported OWNER DECISION NEEDED, for the release only, with eight corrections. Each was checked against its record and is made:
+- issues #95 and #96, and the ends under a policy, are asked (questions 2 to 4);
+- ADR-0011's statement is whole, and ADR-0012's words on another file at `/dev/null` are its own;
+- the C library's rule is the owner's (question 7);
+- the language's limits are divided into decided and open;
+- the end by the command's own write is in the table (question 6);
+- "Second computation" says what there is and what there is not.
+
+**A second pass over the records**, from ADR-0011, 0012 and 0014 to 0017 to the tables, found more that no row said: the wait on a FIFO; a signal and a program that does not trap, the stop under `tostop`, and core files; a symbolic link at `/dev/null` and the link `/dev/stdin` itself in secure-execution mode; that the text does not say whether a preloaded library must be allowed; and the rows that ADR-0015 decides and row 12 of ADR-0016 does not list. It also found two mistakes of this file. It gave about 6 GiB as the memory that a source at the limit needs. That is the source that makes the most code; ADR-0009 says 6 to 9 GiB, since another needs more. And it said that a descriptor open only as a path is enough for the 134 at a limit of 1 or 2 open files, where ADR-0012 asks for a closed one.
+
+Found by the author before that:
 
 - `2.2-white-space-and-comments/escape-character` had three errors, not one. Its source was corrected in `fc249da`; its expected position and kind were right and are unchanged. It was found by counting the headers of today's command: every rejected source outside `two-errors/` now gives one.
 - The runner ended with a traceback when the system refused to start a built program. Two of its own tests found it before it was committed.
@@ -236,10 +341,11 @@ No reviewer has read this. A specification guardian agent (a Claude agent, same 
 - Until `be069ab`, a run on a part of the fixtures would have read as passed. Decision 2 closes it.
 
 ## Next ready tasks and blockers
-1. The owner's answers to the three points of "What the owner is asked before v0.1 is released".
+1. The owner's answers to the questions of "What must reach the owner before v0.1 is released".
 2. VTX-036, the release. Its file is run here if its SHA-256 is another.
-3. ADR-0016's sentence on "two or three standard descriptors closed" needs a correction, in a task that may change that record.
-4. Whether to propose the ADR that amends O5, so that `two-errors/` can join the suite, and one for the position of "Known limitations" 1. Neither blocks v0.1's conformance.
+3. The ADR on line 131 of the specification ("Known limitations", 1), or the coordinator's word to count the two fixtures apart.
+4. Whether to propose the ADR that amends O5, so that `two-errors/` can join the suite. It does not block v0.1's conformance.
+5. ADR-0001's acceptance for v0.1, which the owner has answered and no change has made.
 
 ## Owner approval if applicable
 None is given or claimed here. The release gate is the owner's.
