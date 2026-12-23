@@ -6,7 +6,7 @@ Reviewer: none yet
 Branch: `feat/VTX-035-secure-execution-entry`
 Base SHA: `fdd121e` (`main`, with ADR-0017 accepted)
 Head SHA: the branch's head, which the report to the coordinator names
-Status: ready for review. The coordinator pushes the branch; this agent pushed nothing.
+Status: merged in pull request #121 as `ab179fa` at head `e57f35f`; issue #78 verified on `main` (its comment 7997157511). The follow-up below came after.
 
 ## Scope and acceptance criteria
 What the board's acceptance asks after the amendment of X3 (the first step: `docs/handoffs/VTX-035-x3-amendment.md`), and what shows each:
@@ -104,6 +104,9 @@ ChatGPT's review of `b98df01` (review 6468865750): changes requested.
 - The `linker:` line had the same fault, found by reading the script's other pipelines: a `readelf` that failed left it blank. It is refused too.
 - Ten cases were added first, and each was seen to differ on the old script.
 
+The reviewer agent's report on `e57f35f` (comment 7968844671): approved, with one suggestion.
+- **R121-4 (P3): accepted, fixed after the merge.** In `--check`, a `grep` that failed read as "no program interpreter", and a `sed` that failed as "no shared library", so a wrong file could be taken when exactly that call failed. The shell looks now. `release_check.rs` holds it: three files, each one property away from the command, with each call of `grep`, `sed`, `awk` and `readelf` made to fail in turn, before and after its work. It was seen to fail on the old script (the fourth `grep`). Seven defects planted in the new lines are each caught. The count of changed files needs no tool any more.
+
 **The mutation check of `42cae13`** (`mutator-VTX-035-42cae13.md`, in the coordinator's evidence): 124 mutants, 53 caught, 71 not. Every point was right. The tests above were added for it, with the expected results written by hand first (`imp035/round2/EXPECTED.txt`). One of those was wrong, in a control: in secure-execution mode the ordinary command ends by SIGSEGV at a low limit too, since the loader looks at 0 to 2 before it opens a library. The loader's 127, and its SIGPIPE and SIGXFSZ, are what the same file gives outside the mode, and both are controls now. The same mutants were run again, all 116 of the recipe, the entry and the tests (`round2/recipe-run.txt`, `entry-run.txt`, `tests-run.txt`; those of `rules.rs` were caught before, and its tests are unchanged): 103 caught, 13 argued below, none open. Of the 71 that had survived, 58 are caught now: 34 of the recipe's 35, 19 of the entry's 31, and all 5 of the tests'. With `rules.rs`'s, 111 of 124.
 
 | Survivor (line of `xfsz/src/lib.rs`, or of the recipe) | Why it stays |
@@ -125,7 +128,7 @@ ChatGPT's review of `b98df01` (review 6468865750): changes requested.
 **The added tests' time, and their steadiness**: ten runs in a row of the changed files, on Cargo's command and again on the recipe's executable, with 40 busy shells beside them on 22 processors (load 43): 20 runs, none failed (`round2/steady.txt`). `orchestration/checks.sh` takes 29.0 seconds where it took 27.5 at `ebbafc6`, both with everything built.
 
 ## Next ready tasks and blockers
-VTX-011, once this merges and issue #78 is verified; VTX-036, the release. No blocker known to this agent.
+VTX-011, on the official executable; VTX-036, the release. No blocker known to this agent.
 
 ## Owner approval if applicable
 None is asked by this step. ADR-0015's answers to question 2, and to the rest of questions 5 and 6, stay the owner's to adopt with the release.
