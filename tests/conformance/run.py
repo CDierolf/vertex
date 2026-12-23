@@ -6,16 +6,24 @@ It takes the executable it is given and never builds one. The first line has
 the SHA-256 of that executable, so that a report names the bytes that ran.
 What a fixture is and what is compared: `FIXTURES.md`.
 
+Conformance is passed on the official executable and with this repository's
+fixtures only. The recipe that builds that executable says whether the one
+given is it. On another, such as a `cargo build` during development, the
+fixtures run just the same, and the run says NOT CONFORMANCE.
+
 It runs two sets, each with a line of counts of its own before the last line:
 the conformance fixtures, and those with two errors, which section 6.2 of the
 specification keeps out of the conformance suite.
 
 Exit status:
-  0  every fixture of both sets ran and passed
+  0  every fixture of both sets ran and passed, on the official executable
   1  a fixture of either set failed, or none of a set ran
   2  nothing can be said: a wrong command line, a file among the fixtures
      that is not one, or an executable that changed during the run
   3  no fixture failed, but some were skipped; each is counted and named
+  4  every fixture ran and passed, and that is not conformance: the
+     executable is not the official one or could not be checked, or the
+     fixtures are not the repository's
 """
 
 import argparse
@@ -33,9 +41,10 @@ from runner import fixture, official  # noqa: E402  (Python runs with -I, which 
 from runner.check import Runner  # noqa: E402
 from runner.process import Stderr  # noqa: E402
 
-PASSED, FAILED, REFUSED, INCOMPLETE = 0, 1, 2, 3
-WORDS = {PASSED: "PASSED", FAILED: "FAILED", INCOMPLETE: "INCOMPLETE"}
-GRAVEST = (PASSED, INCOMPLETE, FAILED)  # the last one decides
+PASSED, FAILED, REFUSED, INCOMPLETE, NOT_CONFORMANCE = 0, 1, 2, 3, 4
+WORDS = {PASSED: "PASSED", FAILED: "FAILED", INCOMPLETE: "INCOMPLETE", NOT_CONFORMANCE: "NOT CONFORMANCE"}
+GRAVEST = (PASSED, NOT_CONFORMANCE, INCOMPLETE, FAILED)  # the last one decides
+FIXTURES, TWO_ERRORS = HERE / "fixtures", HERE / "two-errors"
 SECONDS = 60.0
 
 
@@ -58,28 +67,29 @@ def main():
         print("\n".join(problems), file=sys.stderr)
         print("result: REFUSED; these files are not fixtures, so none was run")
         return REFUSED
+    executable = official.verdict(vertex, options.time_limit)
     runner = Runner(vertex, options.time_limit)
     counts = _run(fixtures, runner)
     counts_apart = _run(two_errors, Runner(vertex, options.time_limit))
     if _digest(vertex) != digest:
         print("result: REFUSED; the executable changed during the run")
         return REFUSED
-    status = _result("conformance fixtures", counts,
-                     f"; traps run again: {runner.trap_runs[Stderr.CLOSED]} with standard error closed, "
-                     f"{runner.trap_runs[Stderr.BROKEN_PIPE]} with a broken pipe; "
-                     f"official executable: {official.verdict(vertex)}")
+    ours = options.fixtures.resolve() == FIXTURES and options.two_errors.resolve() == TWO_ERRORS
+    notes = [f"traps run again: {runner.trap_runs[Stderr.CLOSED]} with standard error closed, "
+             f"{runner.trap_runs[Stderr.BROKEN_PIPE]} with a broken pipe", f"executable: {executable.words}"]
+    if not ours:
+        notes.append("fixtures: NOT THE REPOSITORY'S")
+    status = _result("conformance fixtures", counts, notes, PASSED if executable.official and ours else NOT_CONFORMANCE)
     status_apart = _result("two errors, never counted as conformance", counts_apart)
-    both = max(status, status_apart, key=GRAVEST.index)
-    print(f"result: {WORDS[both]}; conformance fixtures {WORDS[status]}, two errors {WORDS[status_apart]}")
-    return both
+    return _end(status, status_apart, digest)
 
 
 def _options():
     parser = argparse.ArgumentParser(description="Runs the conformance fixtures against one vertex executable.")
     parser.add_argument("vertex", help="the executable to test")
-    parser.add_argument("--fixtures", type=pathlib.Path, default=HERE / "fixtures",
+    parser.add_argument("--fixtures", type=pathlib.Path, default=FIXTURES,
                         help="the directory of the conformance fixtures (default: the one beside this file)")
-    parser.add_argument("--two-errors", type=pathlib.Path, default=HERE / "two-errors",
+    parser.add_argument("--two-errors", type=pathlib.Path, default=TWO_ERRORS,
                         help="the directory of the fixtures with two errors (default: the one beside this file)")
     parser.add_argument("--time-limit", type=float, default=SECONDS, metavar="SECONDS",
                         help="how long one process may run (default: %(default)g)")
@@ -115,12 +125,22 @@ def _available(need):
     return False
 
 
-def _result(name, counts, more=""):
-    """Prints the line of one set and gives its status."""
+def _result(name, counts, notes=(), at_best=PASSED):
+    """Prints the line of one set and gives its status, which is `at_best`
+    when every fixture ran and passed."""
     ran = counts["passed"] + counts["failed"]
-    status = FAILED if counts["failed"] or not ran else INCOMPLETE if counts["skipped"] else PASSED
-    print(f"{name}: {WORDS[status]}{'' if ran else ', no fixture ran'}; {ran} of {sum(counts.values())} fixtures ran, "
-          f"{counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped{more}")
+    status = FAILED if counts["failed"] or not ran else INCOMPLETE if counts["skipped"] else at_best
+    print("; ".join([f"{name}: {WORDS[status]}{'' if ran else ', no fixture ran'}",
+                     f"{ran} of {sum(counts.values())} fixtures ran, {counts['passed']} passed, "
+                     f"{counts['failed']} failed, {counts['skipped']} skipped", *notes]))
+    return status
+
+
+def _end(conformance, two_errors, digest):
+    """Prints the last line, for the run, and gives its status."""
+    status = max(conformance, two_errors, key=GRAVEST.index)
+    where = f"; on the official executable, sha-256 {digest}" if status == PASSED else ""
+    print(f"result: {WORDS[status]}; conformance fixtures {WORDS[conformance]}, two errors {WORDS[two_errors]}{where}")
     return status
 
 

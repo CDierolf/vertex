@@ -4,26 +4,37 @@ Each fixture is one small program or one command line, with its whole expected r
 The expected results come from `docs/specification/language-v0.1.md` and `docs/specification/grammar.ebnf` alone, worked out by hand; `why` in each file says how.
 Where the specification leaves something open, a fixture asserts nothing about it, and says so under `open` where a reader could expect it to.
 
-These fixtures were drafted ahead of VTX-011, which waits for VTX-035. A run of them is conformance evidence only under VTX-011, on the official executable.
+A run of them is conformance evidence only on the official executable, which `orchestration/release-build.sh` builds (ADR-0015, option A), and with all of them.
 
 The conformance fixtures are in `fixtures/`, in directories named after the section of the specification that they test.
 `two-errors/` beside it holds a set of its own, which is run and is not conformance: see "One error in each, and the fixtures with two" below.
 
 ## Running them
 ```bash
-orchestration/capped python3 -I tests/conformance/run.py PATH-TO-VERTEX
-orchestration/capped python3 -I tests/conformance/test_runner.py
+orchestration/capped orchestration/release-build.sh
+orchestration/capped python3 -I tests/conformance/run.py target/x86_64-unknown-linux-gnu/release/vertex
 ```
 
-The first runs the fixtures against the executable it is given, and builds none. Its first line has the SHA-256 of that executable. Its last three lines are:
+The runner runs the fixtures against the executable it is given, and builds none. Its first line has the SHA-256 of that executable. Its last three lines are:
 
-- `conformance fixtures: `, with how many of them ran, passed, failed and were skipped, and how many further runs of trapping programs were made. It also says that the check of the official executable, its linkage and its entry, is not done: VTX-035 defines it, and `runner/official.py` is the place for it;
+- `conformance fixtures: `, with how many of them ran, passed, failed and were skipped, and how many further runs of trapping programs were made. It also says what the executable is, by the recipe's own check of its linkage and its entry (`orchestration/release-build.sh --check`);
 - `two errors, never counted as conformance: `, with the same four numbers for that set, which are in no other count;
-- `result: `, for the run, with how each set ended.
+- `result: `, for the run, with how each set ended, and the SHA-256 again when all of it passed.
 
-The status is 0 only if every fixture of both sets ran and passed; `run.py` has the others.
+**Conformance is passed on the official executable and on no other.** The status is 0, and the last line says `result: PASSED`, only if every fixture of both sets ran and passed, the recipe's check called the file the official one, and the fixtures are those beside the runner.
+On any other executable, such as a `cargo build` during development, the same fixtures run, and each failure is reported just the same. When all of them pass, the run says `NOT CONFORMANCE`, with what the recipe found, and its status is 4. The same holds when the recipe could not be run or did not answer plainly, and when `--fixtures` or `--two-errors` names another directory.
+`run.py` has the other statuses. An executable that changes during the run is refused, with status 2.
 
-The second tests the runner itself, with the stand-ins of `stand_in.py` in place of a compiler. With `SHOW=1` in the environment it prints what the runner said each time.
+The runner cannot tell from which revision the executable was built, nor whether a fixture was changed or taken away: a report names the revision of both.
+
+## Testing the runner
+```bash
+orchestration/capped python3 -I tests/conformance/test_runner.py
+orchestration/capped python3 -I tests/conformance/test_official.py OFFICIAL ORDINARY
+```
+
+The first tests the runner with the stand-ins of `stand_in.py` in place of a compiler and of the recipe. With `SHOW=1` in the environment it prints what the runner said each time.
+The second tests that it tells the official executable from others that pass the same fixtures: an ordinary build, and the official one stripped or entered elsewhere.
 
 ## The two kinds of fixture
 **A program**: `NAME.expect`, with its source in `NAME.vtx` beside it. The runner checks, builds, rebuilds and runs it.

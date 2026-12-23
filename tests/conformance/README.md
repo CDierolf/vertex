@@ -13,6 +13,6 @@ vertex build examples/factorial.vtx -o /tmp/vertex-factorial
 test "$status" -eq 120
 ```
 
-These are acceptance requirements, not results. No compiler has been supplied.
+These are acceptance requirements, not results. The results are in `docs/handoffs/VTX-011-conformance.md`.
 
-The fixtures drafted from this list, their form and which item each one covers: `FIXTURES.md`.
+The fixtures written from this list, their form, which item each one covers, and how to run them: `FIXTURES.md`.

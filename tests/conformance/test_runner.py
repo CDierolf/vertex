@@ -4,14 +4,17 @@ fails on each thing it exists to notice.
     orchestration/capped python3 -I tests/conformance/test_runner.py
 
 The executables under test are the stand-ins of `stand_in.py`, never a
-compiler. Each test runs `run.py` as a user would and reads its status and
-what it printed.
+compiler. Each test runs a copy of `run.py` as a user would, in a tree of its
+own with fixtures of its own and a stand-in for the recipe that knows the
+official executable, and reads its status and what it printed.
+`test_official.py` does the same with real executables and the real recipe.
 """
 
 import hashlib
 import os
 import pathlib
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -94,17 +97,29 @@ TWO_ERRORS = REJECTED.replace("compiler: 1\n", "errors: 2\ncompiler: 1\n")
 
 
 class RunnerTest(unittest.TestCase):
-    """The two directories of fixtures and one stand-in for each test. The
-    fixtures with two errors are one that is right, unless a test says more."""
+    """A tree with the runner, its two directories of fixtures and the
+    recipe, and one stand-in for each test. The fixtures with two errors are
+    one that is right, and the recipe calls the stand-in the official
+    executable, unless a test says more."""
 
     def setUp(self):
         self._scratch = tempfile.TemporaryDirectory(prefix="vertex-runner-test-")
         self.addCleanup(self._scratch.cleanup)
         self.scratch = pathlib.Path(self._scratch.name)
-        self.fixtures = self.scratch / "fixtures"
+        self.conformance_directory = self.scratch / "tree/tests/conformance"
+        shutil.copytree(HERE / "runner", self.conformance_directory / "runner", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(HERE / "run.py", self.conformance_directory)
+        self.fixtures = self.conformance_directory / "fixtures"
         self.fixtures.mkdir()
-        self.two_errors = self.scratch / "two-errors"
+        self.two_errors = self.conformance_directory / "two-errors"
+        self.recipe = self.scratch / "tree/orchestration/release-build.sh"
+        self.recipe.parent.mkdir()
+        self.set_recipe(stand_in.recipe())
         self.add("first.expect", TWO_ERRORS, b"one\nxx@ @\n", self.two_errors)
+
+    def set_recipe(self, text):
+        self.recipe.write_text(text, encoding="utf-8")
+        self.recipe.chmod(0o755)
 
     def add(self, name, expected, source=None, directory=None):
         path = (directory or self.fixtures) / name
@@ -130,8 +145,7 @@ class RunnerTest(unittest.TestCase):
 
     def run_on(self, vertex, *options, **start):
         run = subprocess.run(
-            [sys.executable, "-I", str(HERE / "run.py"), "--fixtures", str(self.fixtures),
-             "--two-errors", str(self.two_errors), *options, str(vertex)],
+            [sys.executable, "-I", str(self.conformance_directory / "run.py"), *options, str(vertex)],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120, check=False, **start)
         self.output = run.stdout + run.stderr
         lines = run.stdout.strip().split("\n")
@@ -142,10 +156,10 @@ class RunnerTest(unittest.TestCase):
             print(f"--- {self.id()}, status {run.returncode}\n{self.output}", file=sys.stderr)
         return run.returncode
 
-    def assert_noticed(self, defect, fixture, *words, **start):
+    def assert_noticed(self, defect, fixture, *words, seconds=3, **start):
         """The runner fails, for that fixture and for that reason. Returns
         what it said of the fixture."""
-        self.assertEqual(self.run_with(defect, "--time-limit", "3", **start), 1, self.output)
+        self.assertEqual(self.run_with(defect, "--time-limit", str(seconds), **start), 1, self.output)
         self.assertIn(f"FAIL  {fixture}\n", self.output)
         failure = self.output.split(f"FAIL  {fixture}\n", 1)[1]
         reasons = failure[:failure.find("\n\n")] if "\n\n" in failure else failure
@@ -161,19 +175,15 @@ class RightTest(RunnerTest):
         self.assertEqual(self.run_with(), 0, self.output)
         self.assertIn(": PASSED; 7 of 7 fixtures ran, 7 passed, 0 failed, 0 skipped; ", self.conformance)
         self.assertTrue(self.apart.endswith(": PASSED; 1 of 1 fixtures ran, 1 passed, 0 failed, 0 skipped"), self.apart)
-        self.assertEqual(self.last, "result: PASSED; conformance fixtures PASSED, two errors PASSED")
+        digest = hashlib.sha256((self.scratch / "vertex").read_bytes()).hexdigest()
+        self.assertEqual(self.last, "result: PASSED; conformance fixtures PASSED, two errors PASSED; "
+                                    f"on the official executable, sha-256 {digest}")
 
     def test_prints_the_hash_of_the_executable_first(self):
         self.add_all()
         self.run_with()
         digest = hashlib.sha256((self.scratch / "vertex").read_bytes()).hexdigest()
         self.assertTrue(self.output.startswith(f"sha256: {digest} "), self.output)
-
-    def test_says_beside_the_conformance_counts_that_the_official_check_is_not_done(self):
-        self.add_all()
-        self.run_with()
-        self.assertIn("official executable: NOT CHECKED", self.conformance)
-        self.assertIn("VTX-035", self.conformance)
 
     def test_accepts_further_lines_and_further_diagnostics(self):
         self.add("a/rejected.expect", REJECTED.replace("2:3 invalid-token", "1:1 syntax"), b"one\nxx@\n")
@@ -232,7 +242,7 @@ class DiagnosticTest(RunnerTest):
         self.assert_noticed("signal", "a/rejected", "SIGSEGV")
 
     def test_time_limit(self):
-        self.assert_noticed("hangs", "a/rejected", "still running after 3 s")
+        self.assert_noticed("hangs", "a/rejected", "still running after 0.2 s", seconds=0.2)
 
 
 class BuiltTest(RunnerTest):
@@ -554,6 +564,103 @@ class TwoErrorsTest(RunnerTest):
         self.assertIn("not a directory of fixtures", self.output)
 
 
+class OfficialTest(RunnerTest):
+    """Conformance is passed on the official executable and on no other. The
+    stand-in for `vertex` is right in all of these, and every fixture passes."""
+
+    def setUp(self):
+        super().setUp()
+        self.add_all()
+
+    def assert_not_conformance(self, *words, options=()):
+        self.assertEqual(self.run_with("none", *options), 4, self.output)
+        self.assertIn(": NOT CONFORMANCE; 7 of 7 fixtures ran, 7 passed, 0 failed, 0 skipped; ", self.conformance)
+        for word in words:
+            self.assertIn(word, self.conformance)
+        self.assertEqual(self.last, "result: NOT CONFORMANCE; conformance fixtures NOT CONFORMANCE, two errors PASSED")
+
+    def test_the_official_executable(self):
+        self.assertEqual(self.run_with(), 0, self.output)
+        self.assertTrue(self.conformance.endswith("; executable: the official one"), self.conformance)
+
+    def test_executable_that_the_recipe_refuses(self):
+        self.set_recipe(stand_in.recipe("check: %s: it names a program interpreter (PT_INTERP)", 1,
+                                        "printf 'check: %s: it needs a shared library: libc.so.6\\n' \"$2\" >&2"))
+        self.assert_not_conformance("; executable: NOT THE OFFICIAL ONE: it names a program interpreter (PT_INTERP); "
+                                    "it needs a shared library: libc.so.6")
+
+    def test_recipe_whose_check_fails_to_run(self):
+        self.set_recipe("#!/bin/sh\necho 'release build: readelf is needed (binutils)' >&2\nexit 1\n")
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "exit status 1", "readelf is needed")
+
+    def test_recipe_that_is_not_there(self):
+        self.recipe.unlink()
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "it cannot be started: No such file or directory")
+
+    def test_recipe_that_may_not_be_run(self):
+        self.recipe.chmod(0o644)
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "it cannot be started: Permission denied")
+
+    def test_recipe_that_refuses_the_question(self):
+        self.set_recipe("#!/bin/sh\nexit 64\n")
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "exit status 64")
+
+    def test_recipe_that_a_signal_ends_after_its_answer(self):
+        self.set_recipe(stand_in.recipe(more="kill -KILL $$"))
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "ended by SIGKILL")
+
+    def test_recipe_that_ends_with_0_and_says_nothing(self):
+        self.set_recipe("#!/bin/sh\nexit 0\n")
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "exit status 0")
+
+    def test_recipe_that_answers_for_another_file(self):
+        self.set_recipe(stand_in.recipe("check: /another%.0s: linked statically, and entered at vertex_entry, 0x401000"))
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "/another")
+
+    def test_recipe_that_says_yes_and_a_fault_beside_it(self):
+        self.set_recipe(stand_in.recipe(more="echo 'check: something: is wrong' >&2"))
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "something: is wrong")
+
+    def test_recipe_that_says_yes_and_ends_with_1(self):
+        self.set_recipe(stand_in.recipe(more="exit 1"))
+        self.assert_not_conformance("; executable: NOT CHECKED: ", "exit status 1")
+
+    def test_the_real_recipe_on_what_is_no_executable_file_of_the_system(self):
+        self.set_recipe((HERE.parents[1] / "orchestration/release-build.sh").read_text(encoding="utf-8"))
+        self.assert_not_conformance("; executable: NOT THE OFFICIAL ONE: not a 64-bit ELF executable for x86-64")
+
+    def test_other_fixtures_than_the_repository_s(self):
+        """A run of a part of the fixtures passes that part, and says so."""
+        part = self.scratch / "part"
+        shutil.copytree(self.fixtures, part)
+        self.assert_not_conformance("; executable: the official one; fixtures: NOT THE REPOSITORY'S",
+                                    options=("--fixtures", str(part)))
+
+    def test_other_fixtures_with_two_errors_than_the_repository_s(self):
+        part = self.scratch / "part"
+        shutil.copytree(self.two_errors, part)
+        self.assert_not_conformance("; fixtures: NOT THE REPOSITORY'S", options=("--two-errors", str(part)))
+
+    def test_failure_outweighs_another_executable(self):
+        self.set_recipe(stand_in.recipe("check: %s: its entry address is 0", 1))
+        self.assertEqual(self.run_with("program-status"), 1, self.output)
+        self.assertIn(": FAILED; 7 of 7 fixtures ran, 5 passed, 2 failed, 0 skipped; ", self.conformance)
+        self.assertIn("NOT THE OFFICIAL ONE: its entry address is 0", self.conformance)
+        self.assertEqual(self.last, "result: FAILED; conformance fixtures FAILED, two errors PASSED")
+
+    def test_failure_with_two_errors_on_another_executable(self):
+        self.set_recipe(stand_in.recipe("check: %s: its entry address is 0", 1))
+        self.assertEqual(self.run_with("reports-the-last-error"), 1, self.output)
+        self.assertEqual(self.last, "result: FAILED; conformance fixtures NOT CONFORMANCE, two errors FAILED")
+
+    def test_skipped_fixture_on_another_executable(self):
+        self.set_recipe(stand_in.recipe("check: %s: its entry address is 0", 1))
+        self.add("a/other.case", HELP.replace("argument:", "needs: a blue moon\nargument:"))
+        self.assertEqual(self.run_with(), 3, self.output)
+        self.assertIn("NOT THE OFFICIAL ONE: its entry address is 0", self.conformance)
+        self.assertEqual(self.last, "result: INCOMPLETE; conformance fixtures INCOMPLETE, two errors PASSED")
+
+
 class ExecutableTest(RunnerTest):
     def test_executable_that_does_not_exist(self):
         self.add_all()
@@ -579,7 +686,8 @@ class ExecutableTest(RunnerTest):
         vertex.write_text(text, encoding="utf-8")
         vertex.chmod(0o755)
         self.assertEqual(self.run_on(vertex), 2, self.output)
-        self.assertIn("changed", self.last)
+        self.assertEqual(self.last, "result: REFUSED; the executable changed during the run")
+        self.assertNotIn("PASSED", self.output)
 
 
 class TheFixturesTest(unittest.TestCase):

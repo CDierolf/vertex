@@ -1,4 +1,5 @@
-"""Stand-ins for `vertex`, for the runner's own tests.
+"""Stand-ins for `vertex`, and for the recipe that builds the official one,
+for the runner's own tests.
 
 `script(defect)` gives the text of a small program with the command line of
 `vertex`. It knows three things about a source: one that holds `@` is
@@ -202,3 +203,15 @@ def script(defect="none"):
     good = b"no program" * 10 if defect == "not-a-program" else elf(**BUILT.get(defect, {}))
     traps = elf(functools.partial(code_traps, **TRAPS.get(defect, {})))
     return SCRIPT.format(defect=defect, good=good, traps=traps, seventy=elf(code_exits(70)))
+
+
+def recipe(text='check: %s: linked statically, and entered at vertex_entry, 0x401000', status=0, more=""):
+    """A stand-in for `orchestration/release-build.sh --check FILE`: it says
+    `text` of the file, on standard output with status 0 and on standard
+    error otherwise, does `more`, and ends with `status`."""
+    return f"""#!/bin/sh
+[ "$#" -eq 2 ] && [ "$1" = --check ] || exit 64
+printf '{text}\\n' "$2"{'' if status == 0 else ' >&2'}
+{more}
+exit {status}
+"""
