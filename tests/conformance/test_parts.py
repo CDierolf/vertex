@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 import run
-from runner import elf, fixture, text, tree
+from runner import check, elf, fixture, text, tree
 from runner_tree import ACCEPTED, HELP, PATH_CASE, REJECTED, TWO_ERRORS
 
 SPECIFICATION = pathlib.Path(__file__).resolve().parents[2] / "docs/specification/language-v0.1.md"
@@ -213,6 +213,34 @@ class EscapedCharactersTest(unittest.TestCase):
         listed = {point for low, high in ranges for point in range(int(low, 16), int(high or low, 16) + 1)}
         every = "".join(chr(point) for point in range(0x10000) if not 0xD800 <= point <= 0xDFFF)
         self.assertEqual({ord(one) for one in text.unescaped_characters(every.encode())}, listed - {0x5C, 0x0A})
+
+
+class KindsTest(unittest.TestCase):
+    def test_every_kind_of_the_table_of_section_6_2(self):
+        specification = SPECIFICATION.read_text(encoding="utf-8")
+        table = specification.split("| Kind | Reported for | Position |\n| --- | --- | --- |\n", 1)[1].split("\n\n", 1)[0]
+        kinds = re.findall(r"^\| `([a-z-]+)` \|", table, re.MULTILINE)
+        self.assertEqual((len(kinds), len(table.split("\n"))), (14, 14))
+        self.assertEqual([kind.decode() for kind in check.KINDS], kinds)
+
+
+class RawByteTest(unittest.TestCase):
+    def test_byte_of_an_argument(self):
+        """One of a well-formed sequence is none, on either side."""
+        for name, written, argument, answer in (
+                ("escaped", b"no `a\\x{ff}`\n", b"a\xff", False),
+                ("as it is", b"no `a\xff`\n", b"a\xff", True),
+                ("the least one", b"no `a\x80`\n", b"a\x80", True),
+                ("the second of two", b"no `\\x{ff}\xfe`\n", b"\xff\xfe", True),
+                ("a sequence cut off", b"no `\xe2\x82`\n", b"\xe2\x82", True),
+                ("the last byte of one", b"no `\\x{e2}\x82`\n", b"\xe2\x82", True),
+                ("an encoded surrogate", b"no `\xed\xa0\x80`\n", b"\xed\xa0\x80", True),
+                ("another byte", b"\xe9chec `a\\x{ff}`\n", b"a\xff", False),
+                ("in a character that is written", "\u00e9 `\\x{c3}`\n".encode(), b"\xc3", False),
+                ("in a character of the argument", b"\xc3 `\xc3\xa9`\n", b"\xc3\xa9", False),
+                ("an argument that is UTF-8", b"\xff `ab`\n", b"ab", False)):
+            with self.subTest(name):
+                self.assertIs(text.has_raw_byte(written, argument), answer)
 
 
 class LineFeedTest(unittest.TestCase):

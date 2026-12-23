@@ -178,14 +178,18 @@ class StandardErrorTest(RunnerTest):
                 self.assert_noticed("speaks", fixture, f"{step}: {line}")
 
     def test_line_beside_the_usage(self):
+        """Of its text only rule 2 of section 6.2 is asked, so a byte that is
+        no argument's may stand there. The last line has the form of a header
+        and no kind of the table."""
         for option in ("--help", "-h"):
             self.add(f"a/{option.strip('-')}.case", HELP.replace("--help", option))
-        self.assertEqual(self.run_with("line-beside-the-usage"), 0, self.output)
+        for defect in ("line-beside-the-usage", "byte-beside-the-usage", "form-beside-the-usage"):
+            with self.subTest(defect):
+                self.assertEqual(self.run_with(defect), 0, self.output)
 
     def test_line_beside_the_usage_that_is_not_escaped(self):
         self.add("a/help.case", HELP)
         for defect, words in (("escape-beside-the-usage", "standard error has U+001B, not escaped"),
-                              ("byte-beside-the-usage", "standard error is not well-formed UTF-8"),
                               ("header-beside-the-usage", "a diagnostic where none can be: 'ok.vtx:1:1: error[syntax]: x'")):
             with self.subTest(defect):
                 self.assert_noticed(defect, "a/help", f"vertex: {words}")
@@ -209,17 +213,43 @@ class StandardErrorTest(RunnerTest):
         self.add("a/source.case", ODD_SOURCE)
         for fixture in ("a/usage", "a/source"):
             with self.subTest(fixture):
-                self.assert_noticed("raw-byte", fixture, "vertex: standard error is not well-formed UTF-8")
+                self.assert_noticed("raw-byte", fixture, "vertex: standard error has a byte of an argument, not escaped")
 
-    def test_byte_that_no_source_has(self):
+    def test_byte_of_the_compilers_own_words(self):
+        """Rule 1 is for the arguments. For the rest of such a line C5 has
+        rule 2 alone."""
+        self.add("a/usage.case", ODD_ARGUMENT)
+        self.add("a/source.case", ODD_SOURCE)
+        self.assertEqual(self.run_with("byte-of-its-own"), 0, self.output)
+
+    def test_byte_in_the_message_of_a_rejected_source(self):
+        """How a message writes it, the specification does not say: rule 1 is
+        for paths, and only rule 2 is for messages too. So nothing is
+        asserted, whether the source has the byte or not, and with a path that
+        has it as well."""
+        self.add("a/none.expect", REJECTED, b"one\nxx@\n")
+        self.add("a/source.expect", REJECTED, b"one\n\xffx@\n")
+        self.add("a/path.case", PATH_CASE.replace("nxx@", "n\\xffx@").replace(" a.vtx", " a\\xff.vtx").replace(
+            "path: a\\xff.vtx", "path: a\\x{ff}.vtx"))
+        for defect in ("raw-byte-in-a-message", "quotes-the-source-as-it-is"):
+            with self.subTest(defect):
+                self.assertEqual(self.run_with(defect), 0, self.output)
+
+    def test_line_with_the_form_of_a_header(self):
+        """`error[syntax-of-usage]`, where no source has an error: that is no
+        kind of the table, so the line is no diagnostic, and its form is the
+        compiler's own (C5). With a kind of the table it is taken for one."""
+        self.add("a/usage.case", USAGE_ERROR)
+        self.add("a/source.case", ODD_SOURCE)
+        self.assertEqual(self.run_with("form-of-its-own"), 0, self.output)
+        for fixture in ("a/usage", "a/source"):
+            with self.subTest(fixture):
+                self.assert_noticed("diagnostic-with-status-2", fixture,
+                                    "vertex: a diagnostic where none can be: 'ok.vtx:1:1: error[syntax]: ")
+
+    def test_line_with_the_form_of_a_header_before_the_first(self):
         self.add("a/rejected.expect", REJECTED, b"one\nxx@\n")
-        self.assert_noticed("raw-byte-in-a-message", "a/rejected", "check: standard error is not well-formed UTF-8")
-
-    def test_byte_of_the_source_in_a_message(self):
-        """How a message writes it, the specification does not say: rule 1
-        speaks of paths. So nothing is asserted."""
-        self.add("a/rejected.expect", REJECTED, b"one\n\xffx@\n")
-        self.assertEqual(self.run_with("quotes-the-source-as-it-is"), 0, self.output)
+        self.assertEqual(self.run_with("form-of-a-header-first"), 0, self.output)
 
 
 class TrapMessageTest(RunnerTest):

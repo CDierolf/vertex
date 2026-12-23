@@ -148,6 +148,14 @@ BESIDE_THE_USAGE = {{
     "escape-beside-the-usage": b"vertex: \\x1b[2J\\n",
     "byte-beside-the-usage": b"vertex: \\xff\\n",
     "header-beside-the-usage": b"ok.vtx:1:1: error[syntax]: x\\n",
+    "form-beside-the-usage": b"ok.vtx:1:1: error[usage-syntax]: x\\n",
+}}
+# What a compiler may begin its own lines with on status 2, and at the end one
+# that it may not.
+BEFORE_ITS_OWN_LINES = {{
+    "byte-of-its-own": b"\\xe9chec: ",
+    "form-of-its-own": b"vertex:1:1: error[syntax-of-usage]: ",
+    "diagnostic-with-status-2": b"ok.vtx:1:1: error[syntax]: ",
 }}
 
 def written(argument):
@@ -165,6 +173,8 @@ def written(argument):
     return text.encode("utf-8", "surrogateescape")
 
 def fail(status, text):
+    if status == 2:
+        text = BEFORE_ITS_OWN_LINES.get(DEFECT, b"") + text
     sys.stderr.buffer.write(text)
     sys.stderr.flush()
     sys.exit(status)
@@ -267,9 +277,9 @@ def rejected(path, source, arguments):
     if DEFECT == "nothing-written":
         return 1
     if DEFECT == "build-says-something-else" and arguments[0] == b"build":
-        path_shown, note = path, b"and more\\n"
+        path_shown, note = written(path), b"and more\\n"
     else:
-        path_shown, note = path, b""
+        path_shown, note = written(path), b""
     column += DEFECT == "column"
     line += DEFECT == "line"
     kind = b"syntax" if DEFECT == "kind" else b"invalid-tokens" if DEFECT == "longer-kind" else b"invalid-token"
@@ -283,6 +293,8 @@ def rejected(path, source, arguments):
     header = b"%s:%d:%d: error[%s]: %s" % (path_shown, line, column, kind, message)
     if DEFECT == "second-header-is-right":
         header = path + b":1:1: error[syntax]: first\\n" + header
+    if DEFECT == "form-of-a-header-first":
+        header = path + b":1:1: error[note]: first\\n" + header
     if DEFECT == "writes-too-much":
         # With the header it is over the limit, and by less than a pipe holds.
         note = b"x" * (64 * 1024 * 1024)

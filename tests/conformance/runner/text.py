@@ -47,13 +47,18 @@ def unescaped_characters(written):
     return sorted(c for c in present if any(low <= ord(c) <= high for low, high in _ESCAPED_RANGES))
 
 
-def is_well_formed(data):
-    """Whether the bytes are UTF-8."""
-    try:
-        data.decode("utf-8")
-    except UnicodeDecodeError:
-        return False
-    return True
+def has_raw_byte(written, argument):
+    """Whether what the compiler wrote has, as it is, one of the argument's
+    bytes that rule 1 of section 6.2 escapes: those that are not part of a
+    well-formed UTF-8 sequence, here or there."""
+    escaped = _malformed(argument)
+    return bool(escaped) and not escaped.isdisjoint(_malformed(written))
+
+
+def _malformed(data):
+    """The bytes that are not part of a well-formed UTF-8 sequence, each as
+    the lone surrogate that Python decodes it to."""
+    return {c for c in set(data.decode("utf-8", errors="surrogateescape")) if "\udc80" <= c <= "\udcff"}
 
 
 def has_raw_line_feed(written, argument):

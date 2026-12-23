@@ -9,9 +9,15 @@ import stat
 from . import elf, process, tree
 from .fixture import Program
 from .process import Stderr
-from .text import has_raw_line_feed, is_well_formed, shown, unescaped_characters
+from .text import has_raw_byte, has_raw_line_feed, shown, unescaped_characters
 
-HEADER = re.compile(rb"^.+?:[0-9]+:[0-9]+: error\[[^\]]*\]: ", re.MULTILINE)
+# The kinds of the table of section 6.2, in its order.
+KINDS = (b"source-too-large", b"invalid-token", b"integer-out-of-range", b"syntax", b"unknown-name", b"not-a-function",
+         b"not-a-value", b"wrong-arity", b"duplicate-declaration", b"immutable-assignment", b"type-mismatch",
+         b"missing-return", b"main-signature", b"missing-main")
+# A line of this form is taken for the header of a diagnostic. With a word that
+# is no kind it is not: the form of the other lines is the compiler's own (C5).
+HEADER = re.compile(rb"^.+?:[0-9]+:[0-9]+: error\[(?:" + b"|".join(KINDS) + rb")\]: ", re.MULTILINE)
 NOTHING_THERE = ("the runner lets `check` and `build` write nothing there with status 0, since it cannot tell a warning (S6) "
                  "from another line; the specification does not decide about another line (issue #127)")
 OUTPUT = b"out"
@@ -147,22 +153,23 @@ def _compiler(outcome, fixture, path, arguments, usage=False):
     # #127). Of `--help` and `-h` nothing is asked: ADR-0010, "Follow-up".
     if fixture.status == 0 and not usage and outcome.stderr:
         said.append(f"standard error has {shown(outcome.stderr)}, and {NOTHING_THERE}")
-    return said + _escapes(outcome.stderr, arguments, fixture.source if isinstance(fixture, Program) else b"")
+    return said + _escapes(outcome.stderr, arguments, fixture.error)
 
 
-def _escapes(stderr, arguments, source):
-    """What is not escaped as section 6.2 says, and what is not UTF-8. The
-    second is the runner's own rule but for paths and arguments: of a message
-    the section does not say it. A message may quote a byte of a source that
-    is not UTF-8, so such a source excuses one."""
+def _escapes(stderr, arguments, error):
+    """What is not escaped as section 6.2 says. Rule 2 is for every line, so
+    a character of the table, and a line feed of an argument, may stand in
+    none. Rule 1 is for paths and arguments alone. The message for an error of
+    the source is neither, and may have the same byte from the source, so with
+    one no byte is looked for: `_diagnostic` has compared the path."""
     said = []
     marks = [f"U+{ord(c):04X}" for c in unescaped_characters(stderr)]
     if marks:
         said.append(f"standard error has {', '.join(marks)}, not escaped")
     if any(has_raw_line_feed(stderr, argument) for argument in arguments):
         said.append(f"standard error has a line feed of an argument, not escaped: {shown(stderr)}")
-    if is_well_formed(source) and not is_well_formed(stderr):
-        said.append(f"standard error is not well-formed UTF-8: {shown(stderr)}")
+    if error is None and any(has_raw_byte(stderr, argument) for argument in arguments):
+        said.append(f"standard error has a byte of an argument, not escaped: {shown(stderr)}")
     return said
 
 
@@ -174,7 +181,7 @@ def _diagnostic(stderr, error, path):
         return [f"a diagnostic where none can be: {shown(line)}"] if header else []
     expected = b"%s:%d:%d: error[%s]: " % (path, error.line, error.column, error.kind.encode())
     if not header:
-        return [f"no diagnostic on standard error, expected {shown(expected)}"]
+        return [f"no diagnostic on standard error, which has {shown(stderr)}, expected {shown(expected)}"]
     if not line.startswith(expected):
         return [f"the first diagnostic is {shown(line)}, expected {shown(expected)}"]
     return []
