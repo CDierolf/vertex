@@ -669,6 +669,14 @@ class TheFixturesTest(unittest.TestCase):
                 self.assertIn("6.2", one.section.split(", "))
 
 
+class FilesTest(unittest.TestCase):
+    def test_every_file_of_tests_is_run(self):
+        """One that MODULES leaves out would fail nothing. The tests on real
+        executables are a run of their own."""
+        files = {path.stem for path in HERE.glob("test_*.py")} - {"test_runner", "test_official"}
+        self.assertEqual({module.__name__ for module in MODULES} - {"__main__"}, files)
+
+
 PROCESSES = 4
 MODULES = (sys.modules["__main__"], test_parts, test_wrong_passes)
 
