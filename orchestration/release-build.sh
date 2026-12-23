@@ -132,15 +132,16 @@ check_file() {
     fi
     segments=$(readelf -lW -- "$file") && dynamic=$(readelf -dW -- "$file") &&
         symbols=$(readelf -sW -- "$file") || fail "readelf fails on $file"
-    if printf '%s\n' "$segments" | grep -Eq '^ *INTERP '; then
-        finding "it names a program interpreter (PT_INTERP)"
-    fi
+    # The shell looks, and no tool: a grep that fails is not one that finds
+    # nothing, and neither is a sed that names no library.
+    case $segments in *" INTERP "*) finding "it names a program interpreter (PT_INTERP)" ;; esac
     libraries=$(printf '%s\n' "$dynamic" | sed -n 's/^.*(NEEDED).*\[\(.*\)\]$/\1/p')
     while IFS= read -r library; do
         [ -z "$library" ] || finding "it needs a shared library: $library"
     done <<END
 $libraries
 END
+    case $dynamic in *"(NEEDED)"*) [ -n "$libraries" ] || finding "it needs a shared library" ;; esac
     # Number, value, size, type, binding, visibility, section, name.
     entries=$(printf '%s\n' "$symbols" | awk '$4 == "FUNC" && $8 == "vertex_entry" { print $2 }')
     count=$(printf '%s' "$entries" | grep -c .)
@@ -176,8 +177,12 @@ revision() {
     if [ -z "$changes" ]; then
         printf 'revision: %s\n' "$head"
     else
+        count=0
+        while IFS= read -r _; do count=$((count + 1)); done <<END
+$changes
+END
         printf 'revision: %s with %s uncommitted or untracked file(s): NOT the revision alone\n' \
-            "$head" "$(printf '%s\n' "$changes" | wc -l | tr -d ' ')"
+            "$head" "$count"
     fi
 }
 
