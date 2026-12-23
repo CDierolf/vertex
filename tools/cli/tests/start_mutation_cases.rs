@@ -55,6 +55,7 @@ use common::{INVALID_TOKEN, RETURNS_7, Scratch, command_under_test, forking, wai
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -153,11 +154,14 @@ printf 'namespace\twrite-only\n'
 /// Before [`WITHOUT_DEV_NULL`], since the shell opens `/dev/null` for a job
 /// it starts in the background: a job that waits for a line on the FIFO
 /// `go`, then runs `check /dev/stdin` with standard output closed and
-/// standard input the FIFO `f`, whose writer the shell holds.
-const HELD_START: &str = r#"mkdir held && cp ok.vtx held && : > held/e && mkfifo held/f held/go || exit 3
+/// standard input the FIFO `f`, whose writer the shell holds. The shell waits
+/// for the job's line on `ready`: a job whose `/dev/null` went before it was
+/// open would end, and leave the shell waiting for a reader of `go`.
+const HELD_START: &str = r#"mkdir held && cp ok.vtx held && : > held/e && mkfifo held/f held/go held/ready || exit 3
 exec 4<>held/f
-(cd held && exec sh -c 'read line < go; exec 0<f 1>&- 2>e 4>&- 5>&- 9<&-; exec "$0" check /dev/stdin' "$vertex") &
+(cd held && exec sh -c 'echo > ready; read line < go; exec 0<f 1>&- 2>e 4>&- 5>&- 9<&-; exec "$0" check /dev/stdin' "$vertex") &
 pid=$!
+read line < held/ready
 "#;
 
 /// After [`WITHOUT_DEV_NULL`]: lets the job of [`HELD_START`] go, waits for
@@ -333,6 +337,20 @@ fn scratch() -> Scratch {
     scratch
 }
 
+/// A file whose text a panic's output is to hold: what the script said
+/// before it was killed for its time.
+struct ShownInAPanic(PathBuf);
+
+impl Drop for ShownInAPanic {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let text = fs::read(&self.0).unwrap_or_default();
+            let text = String::from_utf8_lossy(&text);
+            let _ = writeln!(std::io::stderr(), "the script's standard error:\n{text}");
+        }
+    }
+}
+
 /// Runs `script` in `unshare -r -m`, with the root directory open only as a
 /// path on its standard input, and gives its standard output, standard
 /// error and status.
@@ -355,6 +373,7 @@ fn in_a_namespace(scratch: &Scratch, script: &str) -> (String, String, Option<i3
             .spawn()
     });
     let mut child = started.unwrap_or_else(|error| panic!("unshare could not be started: {error}"));
+    let _shown = ShownInAPanic(scratch.join("namespace.err"));
     let status = wait_at_most(&mut child, Duration::from_secs(300), "unshare -r -m");
     let read = |name: &str| fs::read_to_string(scratch.join(name)).expect("written by the shell");
     (read("namespace.out"), read("namespace.err"), status)
