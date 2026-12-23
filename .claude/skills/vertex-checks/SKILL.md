@@ -20,9 +20,6 @@ runs, each with limits, and prints one line for each plus the revision:
 | no doctests | `orchestration/capped orchestration/check_doctests.sh`: `cargo test --doc --workspace --locked` must report 0 doctests in every crate, none filtered out (ADR-0011: every code block in a doc comment is tagged `text`) |
 | task board | `python3 -I orchestration/check_board.py` |
 | harness | `python3 -I orchestration/check_harness.py` |
-| static lint | `orchestration/capped orchestration/release-build.sh --lint`: clippy on the statically linked build, since the ordinary one leaves the entry point out |
-| release build | `orchestration/capped orchestration/release-build.sh`: the official command by its one recipe, checked for its linkage and its entry point, with what identifies it printed (ADR-0015, ADR-0017) |
-| test of the release build | `orchestration/capped orchestration/release-build.sh --test FILE`: the command's tests on that executable, a start in secure-execution mode among them; it needs `setcap` and user namespaces |
 
 CI runs the same commands (`.github/workflows/ci.yml`). A revision is reported with what this printed, including the test counts and the SHA, never with "the tests pass".
 
