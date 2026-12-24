@@ -5,14 +5,14 @@ Primary: Claude (implementer agent)
 Reviewer: none yet of the change that accepts RFC-0004. The reviews of the RFC as Proposed are listed in its header and answered in the tables at the end; none is independent.
 Branch: `docs/VTX-031-accept-rfc-0004`. The RFC merged as Proposed from `docs/VTX-031-target-independence`, in pull request #92, as `d5f14ce`.
 Base SHA: `50e46b99d7c9d94887d6653f38ed7b7ca2fd3f66`, `main` with pull request #126. The task's first base was `4b95dda`, and the documents were first written on `5f8702b`.
-Head SHA: the commit that holds this text, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it).
+Head SHA: the commit that holds this text, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it). Before it: `d8848985680ea916ea36e047b5a5b11d5558caae`, the first round of this step.
 
 Status: Accepted, in pull request #PULL_REQUEST: in force when that pull request merges, and not before. That needs, at the exact final head, a specification guardian's report, ChatGPT's formal GitHub review, a reviewer agent's posted approving verdict and the report to the owner (GOVERNANCE.md, "Delegated engineering authority"). None of them exists when this is written.
 
-This step puts RFC-0004 forward for acceptance. It is documents only, one commit on `50e46b9`:
-- **RFC-0004**: its status and who accepts it, the sentences on its number, l.33's reading, ADR-0001 as accepted, six moved line numbers and the count of assumptions. Eleven lines change.
+This step puts RFC-0004 forward for acceptance. It is documents only, two commits on `50e46b9`. The second, on `d8848985`, answers the points of the coordinator's reading of the first:
+- **RFC-0004**: its status and who accepts it, the sentences on its number, l.33's reading, ADR-0001 as accepted, six moved line numbers, the count of assumptions, the opening of the shared table, what R2 waits for, and what is owed said as owed. Fourteen lines change.
 - **`targets.md`**: its status, every moved line number, what ADR-0014 to ADR-0017 added, and one new entry, H3.
-- **RFC-0001 to RFC-0003**: the sentences on numbers alone. They stay Proposed.
+- **RFC-0001 to RFC-0003**: the sentences on numbers, and in RFC-0003 the opening of the shared table (l.78). They stay Proposed.
 
 No decision, boundary or answer of the owner changes. What was done for each carried point is under "Next ready tasks and blockers".
 
@@ -45,7 +45,7 @@ The eleventh revision, `1d27b09` and `c070e87`, two commits on `107d49d`, number
 
 Left as they were then, for the change that accepts the RFC. This step makes the edits, except as said:
 - #93's files, which no commit of this task edits. `docs/rfcs/0001-memory-model.md` l.7, `docs/rfcs/0002-types-aggregates-errors-generics.md` l.7 and `docs/rfcs/0003-v0.2-roadmap.md` l.6 say "VTX-031's RFC is unnumbered". `docs/handoffs/VTX-012-memory-type-rfcs.md` l.178 names the old path, in a `git show` of `6eedd3c`, as history, and stays.
-- The shared table's row "RFC numbers" (this RFC's l.150, RFC-0003's l.94) still says "VTX-031's is unnumbered", and its opening (l.134, RFC-0003's l.78) calls this RFC "VTX-031's target-independence RFC". Changing either there would have broken the table's byte-identity with RFC-0003. This step changes the row in both files. The opening stays.
+- The shared table's row "RFC numbers" (this RFC's l.150, RFC-0003's l.94) still says "VTX-031's is unnumbered", and its opening (l.134, RFC-0003's l.78) calls this RFC "VTX-031's target-independence RFC". Changing either there would have broken the table's byte-identity with RFC-0003. This step changes the row and the opening in both files.
 - RFC l.177, and "Known limitations" below, still said the RFC's number is given to other tasks in the shared table.
 
 The tenth revision, `d671c49`, one commit on `17f9532`, answered R92-90 of the same reviewer agent's same-vendor agent review of `17f9532` (pull request #92, comment 7914057892). The RFC's l.5 now lists the reviews of `a0c6ee2` and `17f9532`, and the guardian's report on `34818d1` with #93's `14399e2`. Nothing else in the RFC or `targets.md` changed.
@@ -104,8 +104,8 @@ Sizes in bytes, before the eighth revision (`34818d1`), after its commits (`aedc
 
 | File | `34818d1` | `aedccda` | `beef858` | `78c5586` | `d671c49` | `c070e87` | `704004d` | `50e46b9` | Now |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `docs/architecture/targets.md` | 38,124 | 38,124 | 38,106 | 38,106 | 38,106 | 38,111 | 38,111 | 38,228 | 40,324 |
-| `docs/rfcs/0004-target-independence.md` | 44,178 | 46,582 | 49,996 | 50,527 | 50,796 | 50,861 | 51,184 | 51,184 | 52,650 |
+| `docs/architecture/targets.md` | 38,124 | 38,124 | 38,106 | 38,106 | 38,106 | 38,111 | 38,111 | 38,228 | 40,976 |
+| `docs/rfcs/0004-target-independence.md` | 44,178 | 46,582 | 49,996 | 50,527 | 50,796 | 50,861 | 51,184 | 51,184 | 52,914 |
 
 The RFC was `docs/rfcs/target-independence.md` until the eleventh revision.
 
@@ -197,23 +197,27 @@ They are accepted with the RFC, when the pull request that accepts it merges. Th
    - The l.33 point quotes the wording comment 7914475689 proposes, and l.33 itself was unchanged, as the coordinator asked.
 10. This step's:
    - **The count is 59, of which 21 are about the compiler's own host.** It was 58 and 20. It counts the numbered rows of `targets.md` section 1, except I1, which is a note: 17 S, 5 D, 2 F, 12 C, 10 E, 10 K and 3 H. Host only are S5, S7 to S9, S13 to S15, F1, F2, C12, K2 to K10, H2 and H3. An entry is one matter with every place that states it. So ADR-0017's S1 to S9 join S15, V1 joins S2 and Y1 stays in S1 and C4, and none is a new entry. The release recipe is a matter no entry had, so it is H3. Counting S1 to S9 one by one would have given 68 and 30. The count stands in `targets.md` (table and section 6), RFC l.17 and here.
-   - **"All of it is proposed" stays in the shared table's opening** (RFC-0004 l.134, RFC-0003 l.78). On acceptance it is no longer true of what is VTX-031's. The two tables must be the same bytes, and RFC-0003's l.78 is not a line this step may change. RFC l.7 says how to read it. A sentence true of both would be: "Each row is accepted with the RFC whose decision it states: VTX-031's with RFC-0004, VTX-012's with RFC-0001 to RFC-0003."
+   - **The shared table's opening** (RFC-0004 l.134, RFC-0003 l.78) said "All of it is proposed", which acceptance would make untrue. It now says that each part has the status of the RFC it comes from and binds only once that RFC is accepted, and that what both sides say, or give to another task, binds each side only by its own RFC. So RFC-0004's acceptance binds nothing on VTX-012's side. It is true before and after RFC-0001 to RFC-0003 are accepted. The coordinator widened this task's paths by that one paragraph of RFC-0003. "VTX-031's target-independence RFC" stays, since it stays true; "the two drafts" became "the two tasks' RFCs".
    - **The RFC says what accepting it does not accept**: RFC-0001 to RFC-0003, which it and `targets.md` cite. What is cited of them binds only once they are accepted.
    - **Item 9 of the RFC's "Owner decision"** says "was still Proposed when this was put to the owner". Its recommendation and the owner's answer are word for word as they were.
-   - **Seen and left**, since none is a carried point and each is outside a change of status and citations: RFC l.109, where R2 still waits for "R1, VTX-028 (same paths)", though VTX-028 is done; `targets.md` l.185, which writes of ADR-0005 l.34 "is amended to this list" where RFC l.66 has it later; and S11's "Only l.332 and S1 and S3 imply Linux", where S4's l.281 also names Linux, as the usual case.
+   - **What is owed is written as owed.** Both documents were read for a change that the RFC only owes and that is written as made. Five places were found and changed, none in what it decides: `targets.md` section 4 item 1 and l.135, on ADR-0005 l.34; RFC l.66, that RFC-0002 "amends" ADR-0005 l.34, where it lists an amendment for v0.2's step 4; RFC l.72, on `PROJECT.md` l.8; and RFC l.185, whose list of what is owed left out ADR-0005 l.34 and now points to where it is.
+   - **What each R step waits for** was checked against the board at `50e46b9`: R0 for VTX-011, which is not done; R1 for R0; R3 for R1; R4 for R2 and R3. R2 waited for VTX-028 too, which is done, and now waits for R1 alone.
+   - **S11** said that only l.332, S1 and S3 imply Linux. The whole specification was searched for Linux and for names of systems, calls, signals, limits, flags and paths. It names Linux on two lines, l.281 and l.332. S11 now gives both, and the names that only point to Linux. `O_ASYNC` (l.264) is left out of its list, since I am not sure that POSIX lacks it.
+   - **Seen and left**, outside this task's paths or the same in both files: the shared table's row on FFI, "Neither draft decides it", and RFC-0003 l.7, "the table shared with VTX-031's draft". RFC-0004 is no draft once accepted. Both can be reworded with VTX-012's acceptance, the row in both files at once.
 
 ## Exact test commands and observed results
 **This step.** The scripts and their outputs are in `/tmp/claude-1000/s/630872455659/scratchpad/acc031/`, not committed. Each is run with `python3 -I <script> <worktree>`.
 
 Written before any file was edited:
-- `EXPECTED.md`, the list of changes: each line, the words it has and the words it should have. `expect_accept.py` holds the list and checks it: 78 changes, and 14 things that must hold before and after. On `50e46b9` all 78 fail and all 14 hold. Of the 68 changes that replace words, all 68 old wordings stand on the line named, so they fail for that reason.
+- `EXPECTED.md`, the list of changes: each line, the words it has and the words it should have. `expect_accept.py` holds the list and checks it, with 14 things that must hold before and after. In the first round it had 78 changes (kept as `expect_accept_r1.py`): on `50e46b9` all 78 failed and all 14 held. Of the 68 changes that replace words, all 68 old wordings stood on the line named, so they failed for that reason.
+- For the second round it was extended before any edit to 102 changes: 24 new, and the first round's on S11 corrected, since its wording is what the second round replaces. On `d8848985` those 25 failed and the other 77 passed. The 14 old wordings of the second round stood on the lines named.
 - `anchors.py`, every citation of a line in RFC-0004 and `targets.md`, against words expected on the first and the last line it names, chosen by reading the sources. On `50e46b9`, 39 of 174 fail.
 
-Now, all 78 changes pass and the 14 still hold; all 182 citations pass. `expect-head.txt` and `anchors-head.txt` are the outputs.
+Now, all 102 changes pass and the 14 still hold; all 193 citations pass. Outputs: `expect-base.txt`, `expect-r2-d8848985.txt` and `expect-head.txt`; `anchors-base.txt` and `anchors-head.txt`.
 
 - The script that finds which file a citation means was corrected twice after the edit: it did not know `.sh` files, and it took a record named alone in brackets for the file. Its result on `50e46b9` is the same as before the correction.
 - `second.py`, written after the edit, finds the new line numbers another way, by following each cited line from `576d2f4` to `50e46b9`: 38 moved and are cited where they went, 132 are where they were, none differs. The text of the other four (RFC l.66's C12, S1, C4, C7) changed itself; those were read by hand.
-- The shared table is the same bytes in RFC-0003 and RFC-0004: 5,515 bytes, 20 lines, sha256 `aae185bcc2d2f2337144cd5185a93b220aa0f26fc29460aa8e12bcd68ace8334`. Only its row "RFC numbers" differs from the base's.
+- The shared table is the same bytes in RFC-0003 and RFC-0004: 5,847 bytes, 20 lines, sha256 `7b8e065b0ffdbff8a42ca90a58ad31db215c9a580eaed9235ad63a5b3af60e4c`. Only its opening and its row "RFC numbers" differ from the base's.
 - `orchestration/check_board.py` and `orchestration/check_harness.py` pass. `orchestration/checks.sh` was not run by the implementer; the coordinator runs it.
 
 **The revisions merged in #92.** Checks of the text, written before the text was changed, kept in the session's scratchpad and not committed. Each is run with `/usr/bin/python3 -I <script> <worktree>`.
@@ -302,7 +306,7 @@ Other checks of those revisions:
 None was skipped by choice. The task builds nothing, so it has no tests of its own. "Expectations written before the implementation" applies only as the scripts of checks described in the section above.
 
 ## Correctness/security review notes
-- Every statement about a platform, a format or an ABI that comes from the author's knowledge is marked † and was not checked in this repository. This step adds one: that `epoll_create1` is a call of Linux alone (K2).
+- Every statement about a platform, a format or an ABI that comes from the author's knowledge is marked † and was not checked in this repository. This step adds these, on which names POSIX has: it lacks `epoll_create1` (K2) and `rt_sigprocmask`, `exit_group`, `O_PATH`, `LD_PRELOAD` and `/proc/self/fd/2` (S11), and it has `RLIMIT_NOFILE` and `ENFILE` (S11). The first draft of K2 called `epoll_create1` Linux's alone, which the coordinator found false: illumos has it.
 - Found while measuring, and reported, not fixed: the specification never names the CPU or the format `build` writes (S11); ADR-0001 was Proposed while v0.1 rested on it (S16), which pull request #126 changed; frames up to 2 GiB have no stack probe (C11), which v0.2's step 3 closes.
 
 ## Known limitations and outstanding questions
@@ -311,7 +315,7 @@ None was skipped by choice. The task builds nothing, so it has no tests of its o
 - Whether spec §6.3 l.420 already gives a status to a `build` whose signing tool is missing is left to the change that l.66 lists (decision 4 above).
 - No measurement of compile time or memory was needed or made.
 - Not checked in this step:
-  - the reviews and comments on GitHub: those of #92 after `2cd6e8a`, in RFC l.5, are as `d5f14ce`'s message gives them, and #126's as `50e46b9`'s does;
+  - GitHub itself. The coordinator checked on GitHub that comments 7914300579, 7928482626, 7928716896, 7957413706, 7959521466, 7928691593 and 7914475689 and reviews 6465084183 (the approval of `ba228cb` as Proposed only) and 6309782835 exist, are what RFC l.5 says, and name those heads;
   - the issues' texts and the † claims;
   - what the owner saw or meant beyond the coordinator's reports;
   - ADR-0017's own evidence for its S1 to S9, which `targets.md` cites and does not repeat;
@@ -327,6 +331,7 @@ Each finding was verified against the text before it was changed.
 | R92-M2, citations moved by #117; S1 on SIGXFSZ; S14's "Until VTX-026's implementing step merges"; S14, S15 and K2 to be read again after VTX-035 | True, but S14's two points, which #124 had answered | `targets.md` S1, S3, S4, l.135, l.193; S14, S15 and K2 |
 | Guardian, on pull request #119 at `485db14`: S15 lacks what the entry point assumes, ADR-0017's S1 to S9 | True: S15 named W4's start alone | `targets.md` S15 |
 | R126-2, what #126 makes stale is not in the repository | True: RFC l.185, l.195 and this handoff spoke of ADR-0001 as owed or Proposed, and `targets.md` l.121 counted a Proposed record | RFC l.185, l.195; `targets.md` l.122; the owed list below |
+| The coordinator's reading of `d8848985`, six points: K2's false claim on `epoll_create1`; "All of it is proposed"; R2 waiting for VTX-028; amendments that are owed written as made; S11 without S4; RFC l.7 not to grow | True for each. l.7 is shorter than on `d8848985` | `targets.md` K2, S11, l.135, section 4 item 1; RFC l.7, l.66, l.72, l.109, l.134, l.185; RFC-0003 l.78; decision 10 above |
 | R92-70, decision 13's reading wider than comment 7856168873 | True at `34818d1`: l.199 read "Governance" as the recommendation's words, and l.7 read it as "the recommended answer". `aedccda` put in the comment's own reading. The owner's answer of comment 7913374112 has since replaced that reading | RFC l.7 and l.199, as the next row says |
 | Owner decision 13, the owner's choice (comment 7913374112; #93, comment 7913373460) | True: the question as put and the answer, "Rule on main at acceptance", are quoted whole in #93's comment; #92's replaces the coordinator's reading with it | RFC l.7, l.181 and l.199; `targets.md` l.3; this handoff throughout; decision 1 above |
 | R92-71, the pull request's description untrue of the head | Not this revision's: the description is the coordinator's | the coordinator |
@@ -364,7 +369,7 @@ Earlier findings:
 What acceptance still needed (the list "Acceptance still needs" of earlier revisions, and what was carried to it since), and what was done:
 - **The review GOVERNANCE.md requires on `main` at that time (decision 13).** Read again at `50e46b9`, where pull request #90 (`cc4eae2`) has changed it. RFC l.7 now says it as GOVERNANCE.md does: a specification guardian's report, both vendors' approval of the exact final head, and the report to the owner. The reviews themselves are still to come.
 - **l.33's reading marked as this RFC's own** (comment 7914475689, point 3): done, in the words this list had.
-- **This RFC accepted no later than RFC-0001 to RFC-0003** (the same comment, point 5): kept. They are Proposed here, and only their sentences on numbers change.
+- **This RFC accepted no later than RFC-0001 to RFC-0003** (the same comment, point 5): kept. They are Proposed here, and the shared table says that RFC-0004's acceptance binds nothing on their side.
 - **The sentences on numbers:** done. RFC-0003 l.94 and RFC-0004 l.150, the same way; RFC-0004 l.177; RFC-0001 l.7, RFC-0002 l.7 and RFC-0003 l.6.
 - **ADR-0001, accepted by #126:** done, RFC l.185 and l.195.
 - **The moved citations** (C92-1, R92-M1, R92-M2): done, and every other citation checked.
@@ -381,18 +386,18 @@ It also names l.33's reading, by the coordinator's disposition under comment 791
 Before the merge, the coordinator's: this pull request's number, in RFC l.2, `targets.md` l.3 and this handoff; and the board and its README.
 
 Owed, each by a reviewed change of its own:
-- ADR-0001's status line, whose "Its direction for targets after v0.1 is RFC-0004's to carry, which is Proposed." goes stale when this merges. It should read: "Its direction for targets after v0.1 is carried by RFC-0004, accepted in pull request #PULL_REQUEST.";
-- the shared table's opening, in both files at once (decision 10), with VTX-012's acceptance at the latest;
 - `PROJECT.md` l.8 (7(a));
 - `ROADMAP.md` (3, 4);
 - ADR-0005 l.35, later, with the first target on another OS (7(b));
+- ADR-0005 l.34, later, with the first target that has one of the exceptions of `targets.md` section 4 item 1; for where memory runs out, RFC-0002 lists it for v0.2's step 4;
 - spec §6.3's status for a missing signing tool, with the first target whose platform requires a signature.
 
 ADR-0001's acceptance (9) was owed too, and pull request #126 made it. Decision 5's figure comes back to the owner before anything is bought.
 
-After acceptance, checked against the board and the RFC at `50e46b9`:
+After acceptance, checked against the board at `50e46b9`:
+- ADR-0001's status line, by the small pull request that records VTX-031 as done. It says "Its direction for targets after v0.1 is RFC-0004's to carry, which is Proposed." It should say: "Its direction for targets after v0.1 is carried by RFC-0004, accepted in pull request #PULL_REQUEST.";
 - R0, which waits for VTX-011, still in the backlog; then R1;
-- then R2, which now waits for R1 alone, since VTX-028, which edited the same trap routine, is done (`fad7ad5`, #115); and R3;
+- then R2 and R3, which wait for R1 alone. VTX-028, which edited the trap routine that R2 moves, is done (`fad7ad5`, #115);
 - then R4. R2, R3 and R4 come before v0.2's step 4.
 
 R1 needs `compiler/codegen/mod.rs`, which `compiler/lib.rs` l.30–32 reserves to the coordinator, and R1 and R4 edit `docs/architecture/compiler.md`. Also the coordinator's: tasks for R0 to R4 on the board; the FFI task, from the shared table's row; and VTX-013's entry amended as that table says. VTX-013 and VTX-032 depend on VTX-031; VTX-013 waits for VTX-011, VTX-012 and VTX-027 too, and VTX-032 for VTX-013 and VTX-016. RFC-0001 to RFC-0003 (VTX-012) can be put forward once this has merged.

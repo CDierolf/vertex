@@ -32,7 +32,7 @@ Every record cited here is accepted. ADR-0001 (S16) is accepted for v0.1 as it s
 | S8 | spec §6.1 l.304 (C9); ADR-0010 C18 | FIFOs, sockets, devices, symbolic links, `stat`/`lstat` | HOST |
 | S9 | spec §6.2 l.332–335; ADR-0006 amendment l.74 | "On Linux, the only target of this version, a path is a sequence of bytes". The ADR says another target needs its own sentence | HOST |
 | S10 | spec §6.1 l.293 (C1) | `-o` is the only option, so a target cannot be named on the command line | (target implicit) |
-| S11 | whole specification | It never names the CPU or the format of what `build` writes. Only l.332 and S1 and S3 imply Linux; x86-64 and ELF are fixed by `compiler.md` and by ADR-0001 | gap |
+| S11 | whole specification | It never names the CPU or the format of what `build` writes. It names Linux at l.281 (S4) and l.332 (S9). Elsewhere it points to Linux by names that POSIX does not have†, such as `rt_sigprocmask` (l.254, S1) and `exit_group` (l.256, S1; l.275, S3) for the program, and, in W2's text (S15), `O_PATH` (l.408), `LD_PRELOAD` (l.409) and `/proc/self/fd/2` (l.410) for the compiler. Y1's text also speaks of the out-of-memory killer (l.264) and of a filter on system calls (l.265). V1's `RLIMIT_NOFILE` and `ENFILE` (l.405, S2) are POSIX's†. x86-64 and ELF are fixed by `compiler.md` and by ADR-0001 | gap |
 | S12 | spec §6.3 l.418–419 (Z4); ADR-0009 l.15–19, l.117 | Every program that passes the four phases must be encodable. The bound of 63.5 bytes of code per byte of source was proven for x86-64's 32-bit fields only | CPU |
 | S13 | ADR-0008 l.18–27 | The nesting limit's stack margin was measured on an x86-64 host with a 2 MiB thread default | HOST |
 | S14 | ADR-0011 X3, as ADR-0012 W4 and ADR-0017 U1 amend it; X4 | SIGXFSZ is ignored by the command only on Linux x86-64, and W4's start (S15) is compiled only there; elsewhere the function does nothing and the start does not exist. The official command, linked statically (ADR-0015, option A), also has an entry point of its own (ADR-0017): x86-64 assembly for a static-pie ELF executable on Linux, compiled only there | HOST |
@@ -97,7 +97,7 @@ The lexer, the AST, the checker, `types`, lowering (`compiler/ir/lower/`), the v
 | # | Where | What it assumes | Axis |
 | --- | --- | --- | --- |
 | K1 | `src/pipeline.rs` l.10, l.85–90 | `build` calls `codegen::elf::executable` and takes no target | target implicit |
-| K2 | `src/main.rs` l.7; `xfsz/src/lib.rs` | SIGXFSZ is 25 and ignored, on Linux x86-64 only; the start is compiled only there, and the entry point only there and in the static build (S14, S15). Where `/dev/null` cannot be opened, the start fills a descriptor with one of `epoll_create1`, a call of Linux alone† | HOST |
+| K2 | `src/main.rs` l.7; `xfsz/src/lib.rs` | SIGXFSZ is 25 and ignored, on Linux x86-64 only; the start is compiled only there, and the entry point only there and in the static build (S14, S15). Where `/dev/null` cannot be opened, the start fills a descriptor with one from `epoll_create1`, a call that POSIX does not have† | HOST |
 | K3 | `src/arguments.rs` l.19, l.53, l.73, l.83 | `OsStrExt::as_bytes`, which is Unix-only: the command does not compile on a non-Unix host | HOST |
 | K4 | `src/source.rs` l.19, l.26–41 | Device and inode through `MetadataExt` (S7) | HOST |
 | K5 | `src/output.rs` l.53, l.146–158, l.177–184 | `FileTypeExt`, `mode(0o777)`, FIFO, socket, device (S6, S8) | HOST |
@@ -132,7 +132,7 @@ The lexer, the AST, the checker, `types`, lowering (`compiler/ir/lower/`), the v
 ### Already portable, and worth keeping
 
 - The IR defines traps as meaning, not mechanism (`ir/mod.rs` l.43–47), and leaves each backend to check its own encoding limits (l.65–67).
-- ADR-0005 requires the same behaviour on the later Wasm backend (l.34), and chose `i64 minimum % -1 = 0` to match it (l.74). Section 4's exceptions amend l.34 (the RFC, the list of later text).
+- ADR-0005 requires the same behaviour on the later Wasm backend (l.34), and chose `i64 minimum % -1 = 0` to match it (l.74). Section 4's exceptions need l.34 amended, which is owed (the RFC, "Specification text needed later").
 - The generated code holds no absolute address. Calls and jumps are rel32, and data is reached by RIP-relative `lea` (`instructions.rs` l.122; `runtime.rs` l.74, l.81, l.96). `Code` can be "placed at any address" (`generate/mod.rs` l.20), so a position-independent executable needs no relocation for v0.1's code.
 - Every field is written explicitly little-endian (`compiler.md` l.21; `elf/mod.rs` l.140–150), never by host struct layout.
 - The IR interpreter (`ir/lower/interpreter.rs`) is a target-free oracle for differential tests (`end_to_end/differential.rs`). The alignment check (`generate/mod.rs` l.81–88) is an executable ABI test other conventions can reuse.
@@ -182,7 +182,7 @@ Each boundary is an interface a later task implements against: what crosses it, 
 
 ## 4. Portable observable semantics
 
-1. A program behaves the same on every supported target: its results, traps, exit status and the bytes it writes. The exceptions are a closed list of target-dependent behaviours, each named in the specification: the stack depth at which exhaustion happens, memory and resource limits, and the capabilities a target lacks. ADR-0005 l.34 asks for the same behaviour on the Wasm backend with no exception, and is amended to this list (the RFC). How stack exhaustion ends is stated by the table the RFC shares with VTX-012's RFC-0003.
+1. A program behaves the same on every supported target: its results, traps, exit status and the bytes it writes. The exceptions are a closed list of target-dependent behaviours, each named in the specification: the stack depth at which exhaustion happens, memory and resource limits, and the capabilities a target lacks. ADR-0005 l.34 asks for the same behaviour on the Wasm backend with no exception. Amending it to this list is owed, by a reviewed change of its own, with the first target that has one of these exceptions (the RFC, "Specification text needed later"); until then ADR-0005 stands as it is. How stack exhaustion ends is stated by the table the RFC shares with VTX-012's RFC-0003.
 2. A capability a target lacks is refused at compile time when the program uses it, naming the target, or, where that cannot be known, is an explicit runtime error. It is never emulated in silence. Which of the two applies is VTX-013's decision.
 3. Language types have the same range and meaning everywhere: `i64` holds 64-bit values on `wasm32` too. Their size, alignment and layout in memory are the compiler's, per target, and not observable (VTX-012's RFC-0002, A6), except for a type declared C-compatible at an FFI or library boundary, which has the target's C layout. A type whose range is a target fact (a pointer, say) would be a distinct named type; v0.2 has none, since lengths and indices are `i64`.
 4. Every candidate target is little-endian†. Big-endian targets are declined until there is demand, so a byte-level view the language later offers is little-endian.
