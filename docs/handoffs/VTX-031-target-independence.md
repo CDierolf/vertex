@@ -7,7 +7,7 @@ Branch: `docs/VTX-031-accept-rfc-0004`. The RFC merged as Proposed from `docs/VT
 Base SHA: `50e46b99d7c9d94887d6653f38ed7b7ca2fd3f66`, `main` with pull request #126. The task's first base was `4b95dda`, and the documents were first written on `5f8702b`.
 Head SHA: the commit that holds this text, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it). Before it: `d8848985680ea916ea36e047b5a5b11d5558caae`, the first round of this step.
 
-Status: Accepted, in pull request #PULL_REQUEST: in force when that pull request merges, and not before. That needs, at the exact final head, a specification guardian's report, ChatGPT's formal GitHub review, a reviewer agent's posted approving verdict and the report to the owner (GOVERNANCE.md, "Delegated engineering authority"). None of them exists when this is written.
+Status: Accepted, in pull request #128: in force when that pull request merges, and not before. That needs, at the exact final head, a specification guardian's report, ChatGPT's formal GitHub review, a reviewer agent's posted approving verdict and the report to the owner (GOVERNANCE.md, "Delegated engineering authority"). None of them exists when this is written.
 
 This step puts RFC-0004 forward for acceptance. It is documents only, two commits on `50e46b9`. The second, on `d8848985`, answers the points of the coordinator's reading of the first:
 - **RFC-0004**: its status and who accepts it, the sentences on its number, l.33's reading, ADR-0001 as accepted, six moved line numbers, the count of assumptions, the opening of the shared table, what R2 waits for, and what is owed said as owed. Fourteen lines change.
@@ -395,7 +395,7 @@ Owed, each by a reviewed change of its own:
 ADR-0001's acceptance (9) was owed too, and pull request #126 made it. Decision 5's figure comes back to the owner before anything is bought.
 
 After acceptance, checked against the board at `50e46b9`:
-- ADR-0001's status line, by the small pull request that records VTX-031 as done. It says "Its direction for targets after v0.1 is RFC-0004's to carry, which is Proposed." It should say: "Its direction for targets after v0.1 is carried by RFC-0004, accepted in pull request #PULL_REQUEST.";
+- ADR-0001's status line, by the small pull request that records VTX-031 as done. It says "Its direction for targets after v0.1 is RFC-0004's to carry, which is Proposed." It should say: "Its direction for targets after v0.1 is carried by RFC-0004, accepted in pull request #128.";
 - R0, which waits for VTX-011, still in the backlog; then R1;
 - then R2 and R3, which wait for R1 alone. VTX-028, which edited the trap routine that R2 moves, is done (`fad7ad5`, #115);
 - then R4. R2, R3 and R4 come before v0.2's step 4.

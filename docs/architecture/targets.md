@@ -1,6 +1,6 @@
 # Targets: what is shared, what belongs to a CPU, an ABI, a format and an operating system
 
-Status: Accepted, with `docs/rfcs/0004-target-independence.md` (VTX-031), in pull request #PULL_REQUEST: in force when that pull request merges, and not before. The owner's answers to its Owner decisions 1 to 13, as the coordinator reports them in the RFC, accept no text. Linux x86-64 stays the one supported target, and nothing here changes v0.1. What is cited here of VTX-012's RFC-0001 to RFC-0003 binds only once they are accepted.
+Status: Accepted, with `docs/rfcs/0004-target-independence.md` (VTX-031), in pull request #128: in force when that pull request merges, and not before. The owner's answers to its Owner decisions 1 to 13, as the coordinator reports them in the RFC, accept no text. Linux x86-64 stays the one supported target, and nothing here changes v0.1. What is cited here of VTX-012's RFC-0001 to RFC-0003 binds only once they are accepted.
 
 ## Recommendation
 
