@@ -4,7 +4,7 @@ Task: VTX-012
 Author: Claude (Claude Code; implementer agent for VTX-012)
 Reviews: those RFC-0001's header lists, of the three RFCs together; none of this revision.
 Acceptance: the first row of `.claude/skills/vertex-rfc/SKILL.md`. The aggregate alternatives' "Classes with reference semantics" row rests on RFC-0003's Owner decision 4, which the owner answered on 2026-12-17 as recommended, to a question that carried a summary, and later that the reference type "comes later through an RFC that adds it as a new kind of type by amendment", as the coordinator reports the sessions (RFC-0003, "Owner decision"); the answer accepts no text, and no section of this RFC waits for an owner's answer. This RFC's owner matters, its Owner decisions 6 to 8, 13 and 15, are reported.
-Number: 0002, provisional; the coordinator assigns numbers at merge (VTX-031's RFC is unnumbered).
+Number: 0002, as merged in pull request #93. VTX-031's RFC is RFC-0004.
 Builds on: RFC-0001, whose rules M1 to M12 hold for every type here and whose verification V and protocol P test this RFC too. Companion: RFC-0003 (the order of v0.2's steps, for the owner, the table shared with VTX-031, the owner's list). This RFC holds the one list of amendments of accepted text for both. Syntax is illustrative until specification text fixes it.
 
 ## Summary
@@ -198,7 +198,7 @@ The one list for RFC-0001 and RFC-0002, kept here because most rows are this RFC
 ## Implementation dependencies
 RFC-0001's rules hold for every type here, as A1 to A3, E4 and G2 say; shared code reads each instantiation's layout and destruction from descriptors (G5).
 
-Order of implementation: RFC-0003. What belongs to other tasks: RFC-0003, "What this leaves to other tasks", the table shared with VTX-031's draft, kept there only. Strings, modules and interfaces need RFCs of their own.
+Order of implementation: RFC-0003. What belongs to other tasks: RFC-0003, "What this leaves to other tasks", the table shared with VTX-031's RFC, kept there only. Strings, modules and interfaces need RFCs of their own.
 
 ## Conformance tests
 - **Structs**: construction, field read and assignment, passing and returning by value (through the convention above), declared equality; unknown, missing and duplicate fields; assignment through an immutable root, and an `inout` argument rooted at a `let` variable or an `owned` parameter (`immutable-assignment`); fields one per line and separated by `;`; `first(p, bump(inout p))` returning 1; `two(inout p, inout p)` rejected; `p = swap(p)` with `struct Q { x: i64; y: i64 }` returning 21 from `p.x * 10 + p.y`, and with two `Array[i64]` fields and `q` taken `owned`, the fields exchanged and V1 reporting no leak or double free.
