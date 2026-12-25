@@ -538,7 +538,7 @@
       "status": "in_progress",
       "base_sha": "50e46b9",
       "branch": "docs/VTX-031-accept-rfc-0004",
-      "head_sha": "249afc6",
+      "head_sha": "8b3d653",
       "review": null,
       "blocker": null
     },
