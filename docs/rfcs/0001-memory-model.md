@@ -184,13 +184,13 @@ Recommended: A as baseline, E as direction. The semantics decide: with M1 to M4,
 | Cleanup order, exceptional exits, cycles, weak references, finalisation, resurrection | Order and exits **taken** (M5, M10). No value contains itself (argued above). Weak references and finalisation **declined**: no identity to refer to weakly; destruction is deterministic. Resurrection prevented: a destructor owns its value and nothing else refers to it. |
 | Native and WebAssembly semantics compatible; target limits explicit | **Taken**: "Target dependence". |
 
-How stack exhaustion ends is the shared table's row of that name (RFC-0003), in both drafts.
+How stack exhaustion ends is the shared table's row of that name (RFC-0003), in both tasks' RFCs.
 
 ## Compatibility and migration
 v0.1 programs keep their meaning. The ones that become invalid, the invalid ones whose first error changes, and every amendment of accepted text, this RFC's among them, are listed once, in RFC-0002, "Amendments, and the v0.1 programs they affect", each row naming the rule that makes it. v0.1 promises no compatibility (L9; ROADMAP.md). Counted sharing, regions or per-actor heaps later are invisible (M8); a reference type later: "Value types, and a reference type later".
 
 ## Implementation dependencies
-RFC-0002; RFC-0003 lists what each step needs decided first. What belongs to other tasks is RFC-0003's "What this leaves to other tasks", the table shared with VTX-031's draft, kept there only.
+RFC-0002; RFC-0003 lists what each step needs decided first. What belongs to other tasks is RFC-0003's "What this leaves to other tasks", the table shared with VTX-031's RFC, kept there only.
 
 ## Conformance tests
 

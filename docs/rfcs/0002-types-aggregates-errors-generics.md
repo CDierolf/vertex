@@ -198,7 +198,7 @@ The one list for RFC-0001 and RFC-0002, kept here because most rows are this RFC
 ## Implementation dependencies
 RFC-0001's rules hold for every type here, as A1 to A3, E4 and G2 say; shared code reads each instantiation's layout and destruction from descriptors (G5).
 
-Order of implementation: RFC-0003. What belongs to other tasks: RFC-0003, "What this leaves to other tasks", the table shared with VTX-031's draft, kept there only. Strings, modules and interfaces need RFCs of their own.
+Order of implementation: RFC-0003. What belongs to other tasks: RFC-0003, "What this leaves to other tasks", the table shared with VTX-031's RFC, kept there only. Strings, modules and interfaces need RFCs of their own.
 
 ## Conformance tests
 - **Structs**: construction, field read and assignment, passing and returning by value (through the convention above), declared equality; unknown, missing and duplicate fields; assignment through an immutable root, and an `inout` argument rooted at a `let` variable or an `owned` parameter (`immutable-assignment`); fields one per line and separated by `;`; `first(p, bump(inout p))` returning 1; `two(inout p, inout p)` rejected; `p = swap(p)` with `struct Q { x: i64; y: i64 }` returning 21 from `p.x * 10 + p.y`, and with two `Array[i64]` fields and `q` taken `owned`, the fields exchanged and V1 reporting no leak or double free.
