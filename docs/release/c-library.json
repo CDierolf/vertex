@@ -6,6 +6,7 @@
     "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/glibc/{version}/{file}"
   ],
   "osv": "https://api.osv.dev/v1/query",
+  "keep": "The version that the newest release links stays in this list until a newer release is out, also when Ubuntu offers another one: the daily look for fixes asks about that version, by this file on main. Without its entry the look can say nothing of the release that people have.",
   "versions": [
     {
       "version": "2.39-0ubuntu8.14",

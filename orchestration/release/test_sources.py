@@ -118,7 +118,8 @@ class TheRecord(unittest.TestCase):
         cls.record = json.loads(RECORD.read_text(encoding="utf-8"))
 
     def test_the_release_and_the_development_host(self):
-        self.assertEqual([one["version"] for one in self.record["versions"]], ["2.39-0ubuntu8.14", "2.43-2ubuntu2.9"])
+        self.assertIn("the newest release links stays in this list until a newer release is out", self.record["keep"])
+        self.assertEqual([one["version"] for one in self.record["versions"]], ["2.39-0ubuntu8.14", "2.43-2ubuntu2.9"], self.record["keep"])
         self.assertEqual((self.record["package"], self.record["source"]), ("libc6-dev", "glibc"))
 
     def test_the_source_files_of_each_version(self):
