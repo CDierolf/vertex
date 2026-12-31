@@ -4,9 +4,9 @@ Task ID: VTX-033
 Primary: Claude (vertex-implementer agent; since 2026-12-31 a session in the implementer's role)
 Reviewer: a Claude reviewer agent, same-vendor agent review, then ChatGPT's formal GitHub review of the same head (`GOVERNANCE.md`, "Review and merge"). Neither has seen this head.
 Branch: `feat/VTX-033-fastpath`, pull request #103
-Base SHA: `b8ce4aad342f21a6038f2b4a90e5e231c8bffaf4`; `main` at `50e46b99d7c9d94887d6653f38ed7b7ca2fd3f66` is merged in by `bb5036a`
+Base SHA: `b8ce4aad342f21a6038f2b4a90e5e231c8bffaf4`; `main` at `50e46b99d7c9d94887d6653f38ed7b7ca2fd3f66` is merged in by `bb5036a`, and at `5ad30dd441ea48c29c5a6ba00df998f90cb80065` by `ff867d9`
 Head SHA: the commit that adds this revision of the file, named in the report to the coordinator, since this file cannot hold its own SHA. The program is `d5d1dd7`'s, the tests are `18e65d0`'s and the manual is `d56c446`'s.
-Status: answers every finding of both reviews at `ba5471d` and of the prober's report at `853b3dd`. Still to come, in this order: `main` as it is after #125, the prober's second run, both reviews ("What is still open")
+Status: answers every finding of both reviews at `ba5471d` and of the prober's report at `853b3dd`. Still to come, in this order: CI and the prober's second run on this head, both reviews ("What is still open")
 
 ## Who wrote what
 Claude wrote the change, except these parts, which are ChatGPT's. The branch starts from ChatGPT's archive, committed byte for byte in `df81878`, and `git blame -s -w -M -C -C -C` still gives that commit:
@@ -92,6 +92,9 @@ Commits:
 29. `d5d1dd7`: that fix, by the function that decides for paths, and the docstring of `Store.claim`.
 30. `d56c446`: the manual names those tests and states the key's rule.
 31. `18e65d0`: one more case for `--slots`, a plan that reads a store.
+32. `1471a02`: this handoff, on 27 to 31.
+33. `ff867d9`: `main` at `5ad30dd` merged in, with VTX-011 (#125) and VTX-031 done (#132). No conflict. After it: `fastpath.py`, the tests and FASTPATH.md are byte for byte those of `1471a02`; `check_board.py`, vertex-merge, vertex-review, the vertex-reviewer agent and `GOVERNANCE.md`, from which the board rules and the gate's lines come, are the same on `main` before and after; and blame still gives the lines named under "Who wrote what".
+34. This commit: this handoff, and the task's board object.
 
 ### What was read, kept, changed and dropped
 I read all of the archive before running any of it: `fastpath.py` (641 lines), `tests/test_fastpath.py` (391 lines, 26 tests), `FASTPATH.md`, `QA.md`, `tests-log.txt` and `integration.patch`. The checksums matched `SHA256SUMS.txt`. Its 26 tests pass on this repository. Then a probe of mine, run under `capped`, confirmed ten defects:
@@ -413,11 +416,10 @@ These are the places where the documents did not decide, and the choice made for
 **From `main` since those reviews.** #90 gave vertex-merge a ninth line and a second review. The gate and the rounds follow it (decisions 16 to 18).
 
 ## What is still open
-1. **`main` after #125.** It is merged in once, when #125 is on it. After that: the base line above, this task's board object and its row in `orchestration/tasks/README.md`, whether vertex-merge's nine lines or `check_board.py` changed, and whether blame still gives the lines named under "Who wrote what".
-2. **CI on the final head:** the jobs of #103, and the suite and the 150 defects in the probe, since #103's own jobs do not run `orchestration/tests/`.
-3. **The prober's second run**, on that head and through CI. Its result goes under "Second computation". Whether that closes R103-1 is the reviewer's to say.
-4. **Both reviews of that head:** the Claude reviewer agent's, with the approval of ChatGPT's parts in its posted verdict, and then ChatGPT's formal one. The pull request has to name those parts.
-5. **The owner's word**, if the suite is ever to run on the owner's machine before the merge. Nothing here waits for it.
+1. **CI on the final head:** the jobs of #103, and the suite and the 150 defects in the probe, since #103's own jobs do not run `orchestration/tests/`.
+2. **The prober's second run**, on that head and through CI. Its result goes under "Second computation". Whether that closes R103-1 is the reviewer's to say.
+3. **Both reviews of that head:** the Claude reviewer agent's, with the approval of ChatGPT's parts in its posted verdict, and then ChatGPT's formal one. The pull request has to name those parts.
+4. **The owner's word**, if the suite is ever to run on the owner's machine before the merge. Nothing here waits for it.
 
 ## Next ready tasks and blockers
 - The integration PR, for the owner: `checks.sh`, CI and the coordinator's skills.
