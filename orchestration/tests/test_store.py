@@ -893,6 +893,27 @@ class TheClockIsReadUnderTheLock(StoreTest):
         self.assertEqual(self.store.claims()[0]["lease_until"], 1010)
 
 
+class Watched:
+    """A store's connection, with an action just before its SELECT of a given number."""
+
+    def __init__(self, db, number, action):
+        self.db, self.left, self.action = db, number, action
+
+    def execute(self, sql, *parameters):
+        if sql.startswith("SELECT"):
+            self.left -= 1
+            if self.left == 0:
+                self.action()
+        return self.db.execute(sql, *parameters)
+
+    @property
+    def in_transaction(self):
+        return self.db.in_transaction
+
+    def close(self):
+        self.db.close()
+
+
 class Stats(StoreTest):
     def test_rounds_per_task(self):
         a = self.claim("A")
@@ -904,6 +925,49 @@ class Stats(StoreTest):
         self.assertEqual(stats["claims_by_status"], {"rework": 2})
         self.assertEqual(stats["failed_rounds"], {"A": {"tests": 1, "review": 0},
                                                   "B": {"tests": 0, "review": 1}})
+
+    # Review R103-6, written before the fix: nothing held the four SELECTs together. A first
+    # claim that failed a round just before the last of them was a KeyError.
+    def test_the_counts_are_of_one_moment(self):
+        nothing = {"claims_by_status": {}, "events_by_kind": {}, "failed_rounds": {}}
+        one_round = {"claims_by_status": {"rework": 1},
+                     "events_by_kind": {"claimed": 1, "tests_failed": 1},
+                     "failed_rounds": {"A": {"tests": 1, "review": 0}}}
+        for number in (1, 2, 3, 4):
+            path = Path(self.tmp.name) / f"{number}.sqlite"
+            with self.subTest(before_select=number), \
+                    fastpath.Store(path) as reader, fastpath.Store(path) as writer:
+                writer.db.execute("PRAGMA busy_timeout=0")
+                tried = []
+
+                def write():
+                    tried.append(number)
+                    try:
+                        token = writer.claim(self.board, "A", "implementer", head=HEAD, base=BASE,
+                                             now=1000)
+                        writer.transition("A", token, HEAD, "tests_failed", "a1", now=1001)
+                    except sqlite3.OperationalError:
+                        pass  # the reads have begun, and its commit would have to wait for them
+
+                reader.db = Watched(reader.db, number, write)
+                self.assertIn(reader.stats(), (nothing, one_round))
+                self.assertEqual(tried, [number])
+
+    def test_reading_the_counts_takes_no_write_lock(self):
+        self.claim()
+        other = sqlite3.connect(self.path, timeout=0, isolation_level=None)
+        self.addCleanup(other.close)
+        taken = []
+
+        def take_the_write_lock():
+            other.execute("BEGIN IMMEDIATE")  # an error, at once, if the reader had it
+            other.execute("ROLLBACK")
+            taken.append(True)
+
+        self.store.db = Watched(self.store.db, 2, take_the_write_lock)
+        self.store.stats()
+        self.assertEqual(taken, [True])
+        self.assertFalse(self.store.db.in_transaction)
 
 
 if __name__ == "__main__":

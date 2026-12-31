@@ -288,7 +288,10 @@ class TheGate(unittest.TestCase):
                 ("a reviewer the owner brought in", ["claude", "chatgpt"],
                  [formal("guest", **guest)]),
                 ("a stranger's request for changes decides nothing", ["claude"],
-                 [formal(), formal("stranger", "CHANGES_REQUESTED")])):
+                 [formal(), formal("stranger", "CHANGES_REQUESTED")]),
+                ("nor do those of strangers with a name like a known one", ["claude"],
+                 [formal(), *(formal(login, "CHANGES_REQUESTED") for login in (
+                     "vertex-chatgpt", "vertex-chatgpt-bot-2[bot]", "my-CDierolf", "[bot]"))])):
             with self.subTest(case=name):
                 self.assertEqual(self.line_9(authors, *reviews), [])
 
@@ -321,7 +324,7 @@ class TheGate(unittest.TestCase):
                 ("a guest's who wrote some of it", ["claude"],
                  [formal("guest", **{**guest, "wrote_any_of_change": True})]),
                 ("a login that is only like ChatGPT's", ["claude"],
-                 [formal("vertex-chatgpt-bot")])):
+                 [formal("vertex-chatgpt-bot-2[bot]")])):
             with self.subTest(case=name):
                 self.assertEqual(self.line_9(authors, *reviews), [9])
 
@@ -360,6 +363,41 @@ class TheGate(unittest.TestCase):
                         [formal(), {"login": CHATGPT}]):
             with self.subTest(reviews=reviews):
                 self.assertEqual(lines(changed(("formal_reviews",), reviews)), [9])
+
+    # Review R103-5, written before the fix. For ChatGPT's review GitHub's REST API gives
+    # "vertex-chatgpt-bot[bot]", and `gh pr view --json reviews` leaves out "[bot]". A request
+    # for changes under that name was a stranger's, and the owner's approval was enough.
+    def test_a_known_login_in_another_spelling_is_malformed(self):
+        owner = formal(OWNER, confirmed_with_owner=True)
+        self.assertEqual(self.line_9(["claude"], owner), [])
+        for login in ("vertex-chatgpt-bot", "Vertex-ChatGPT-Bot[bot]", "vertex-chatgpt-bot[BOT]",
+                      "VERTEX-CHATGPT-BOT", "vertex-claude-bot", "cdierolf", "CDierolf[bot]"):
+            for state in ("CHANGES_REQUESTED", "APPROVED", "DISMISSED", "COMMENTED", "PENDING"):
+                other = formal(login, state, confirmed_with_owner=True)
+                for reviews in ([other], [other, owner], [owner, other]):
+                    with self.subTest(login=login, state=state, reviews=len(reviews)):
+                        issues = fastpath.gate_issues({**evidence(), "formal_reviews": reviews})
+                        self.assertEqual([issue["line"] for issue in issues], [9])
+                        self.assertIn(f"'{login}'", issues[0]["issue"])
+                        self.assertIn("REST", issues[0]["issue"])
+
+    # The manual gives such a login its issue "and no other issue of that line". With malformed
+    # authors too, the line named the authors alone. Reviews that cannot be read come first.
+    def test_a_login_in_another_spelling_is_named_before_malformed_authors(self):
+        for authors in (None, [], "claude", ["gpt"], ["claude", "claude"], [["claude"]], [1]):
+            with self.subTest(authors=authors):
+                reviews = [formal(), formal("vertex-chatgpt-bot", "CHANGES_REQUESTED"),
+                           formal("cdierolf", "COMMENTED")]
+                record = {**evidence(), "authors": authors, "formal_reviews": reviews}
+                issues = fastpath.gate_issues(record)
+                self.assertEqual([issue["line"] for issue in issues], [9, 9])
+                for issue, login in zip(issues, ("cdierolf", "vertex-chatgpt-bot")):
+                    self.assertIn(f"'{login}'", issue["issue"])
+                    self.assertIn("REST", issue["issue"])
+                for reviews in (None, "APPROVED", [formal("vertex-chatgpt-bot"), {"login": "cdierolf"}]):
+                    issues = fastpath.gate_issues({**record, "formal_reviews": reviews})
+                    self.assertEqual([issue["line"] for issue in issues], [9])
+                    self.assertTrue(issues[0]["issue"].startswith("formal_reviews must list "))
 
     def test_malformed_evidence_is_blocked(self):
         for record in (None, [], "fake", 3, {}, {"head_sha": "a1"},
