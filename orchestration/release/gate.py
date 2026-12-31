@@ -208,11 +208,11 @@ def check_review(github, commit):
         if (state, commit_id) == ("APPROVED", head) and (login == owner or names(body, head))
     ]
     if author not in BOTS | {owner} and owner not in approved:
-        raise Refused(f"#{number} was opened by {author!r}, and the owner has not approved its last head {head}")
+        raise Refused(f"#{number} was opened by {author}, and the owner has not approved its last head {head}")
     if not approved:
         raise Refused(f"#{number} has no approval of its last head {head} by the owner, or by a bot that names it "
                       "in its text, other than whoever opened it")
-    return f"#{number} by {author!r}, last head {head}, approved by {' and '.join(approved)}"
+    return f"#{number} by {author}, last head {head}, approved by {' and '.join(approved)}"
 
 
 def names(body, head):
@@ -232,7 +232,7 @@ def check_ci(github, commit):
     for run in runs:
         for name, value in wanted.items():
             if at(run, name) != value:
-                raise Refused(f"a run of CI has the {name} {at(run, name)!r}, not {value!r}")
+                raise Refused(f"a run of CI has the {name} {at(run, name)}, not {value}")
     return f"CI passed on main, runs: {len(runs)}"
 
 
@@ -291,7 +291,8 @@ def outcome(check):
 
 
 def say(words):
-    """One line, in ASCII, whatever GitHub's answers hold."""
+    """One line, in ASCII, whatever is in GitHub's answers: nobody's text can
+    look like a line of the gate."""
     print(words.encode("unicode_escape").decode())
 
 

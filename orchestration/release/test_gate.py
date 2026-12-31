@@ -140,7 +140,7 @@ class Gate(unittest.TestCase):
         self.raw = {}
         GitHub.delays = {}
 
-    def run_gate(self, tag="v0.1.0", commit=None, **changes):
+    def run_gate(self, tag="v0.1.0", commit=None, unexpected=False, **changes):
         GitHub.answers = {path: [(200, {}, json.dumps(value).encode())] for path, value in self.values.items()} | self.raw
         GitHub.asked = []
         variables = {"GH_TOKEN": TOKEN, "GITHUB_REPOSITORY": REPOSITORY, "GITHUB_API_URL": self.api} | changes
@@ -150,6 +150,8 @@ class Gate(unittest.TestCase):
         self.said = out.getvalue()
         self.assertNotIn(TOKEN, self.said)
         self.assertTrue(self.said.isascii(), self.said)
+        # What GitHub may answer has a reason of its own, and not Python's.
+        self.assertEqual("an unexpected " in self.said, unexpected, self.said)
         self.assertEqual(len([line for line in self.said.splitlines() if line.startswith("gate: ")]), 1, self.said)
         return status
 
@@ -237,6 +239,12 @@ class Gate(unittest.TestCase):
     def test_a_commit_that_two_pull_requests_merged(self):
         self.values[self.pulls] *= 2
         self.refused("2 pull requests")
+
+    def test_a_pull_request_that_nobody_opened(self):
+        for user in ({"login": ""}, {}, None):
+            with self.subTest(user):
+                self.values[self.pulls][0]["user"] = user
+                self.unknown("user.login")
 
     # Its approval.
 
@@ -440,14 +448,15 @@ class Gate(unittest.TestCase):
         self.addCleanup(other.server_close)
         self.addCleanup(other.shutdown)
         elsewhere = f"http://127.0.0.1:{other.server_port}/elsewhere"
-        for name, first in {
-            "a next page": (200, {"Link": f'<{elsewhere}>; rel="next"'}, answer),
-            "a redirect": (302, {"Location": elsewhere}, b""),
-            "a name that begins alike": (200, {"Link": f'<{self.api}.example.invalid/x>; rel="next"'}, answer),
-        }.items():
+        away = "reviews: its next page is on another server"
+        for name, reason, first in (
+            ("a next page", away, (200, {"Link": f'<{elsewhere}>; rel="next"'}, answer)),
+            ("a redirect", "reviews: status 302", (302, {"Location": elsewhere}, b"")),
+            ("a name that begins alike", away, (200, {"Link": f'<{self.api}.example.invalid/x>; rel="next"'}, answer)),
+        ):
             with self.subTest(name):
                 self.raw = {self.reviews: [first], "/elsewhere": [(200, {}, answer)]}
-                self.unknown("reviews")
+                self.unknown(reason)
                 self.assertNotIn("/elsewhere", [path for _, path, _ in GitHub.asked])
 
     # Answers that say nothing.
@@ -490,7 +499,7 @@ class Gate(unittest.TestCase):
 
     def test_something_unexpected_is_nothing_to_say_and_stops_no_other_check(self):
         with unittest.mock.patch.object(gate, "check_ci", side_effect=RuntimeError(TOKEN)):
-            self.unknown("RuntimeError")
+            self.unknown("an unexpected RuntimeError$", unexpected=True)
             self.assertEqual(self.said.count("ok: "), 4, self.said)
 
     def test_no_answer_with_a_field_missing_or_wrong_passes(self):
