@@ -273,10 +273,12 @@ Recovery.test_a_change_that_fails_half_way_is_not_kept`).
 - The schema is version 1, and the file carries the application id `0x56545833` in its SQLite
   header. The program accepts an existing file only if the following are exactly its own:
   the version, the application id, and the text of every table, column, constraint and
-  trigger. Any other file is refused and left byte for byte as it was. An empty file is not
-  refused: one of 0 bytes, or an SQLite file of version 0 that holds nothing, becomes a new store.
-  A file that was there before keeps its mode, so make no empty file by hand that others can
-  read. Not covered: those two, and the mode they keep. What is refused:
+  trigger. Any other file is refused and left byte for byte as it was. The one exception is an SQLite file
+  in WAL mode whose writer left its log beside it: SQLite merges that log into the file when the
+  program opens and closes it, and what the database holds stays the same (not covered). An
+  empty file is not refused: one of 0 bytes, or an SQLite file of version 0 that holds nothing,
+  becomes a new store. A file that was there before keeps its mode, so make no empty file by
+  hand that others can read. Not covered: those two, and the mode they keep. What is refused:
   - a later version;
   - a file with other tables;
   - a version-1 file missing a trigger;
@@ -296,6 +298,12 @@ Recovery.test_a_change_that_fails_half_way_is_not_kept`).
 - `status` reports claims, disagreements, counts by state and by event, failed rounds per task,
   and counts from the board. It lists what it cannot measure under `not_available` (`test_store
   Stats.test_rounds_per_task`, `test_cli Command.test_a_whole_round_through_the_command`).
+  What it gives under `store` is read in one transaction, so it is the store at one moment
+  (`Stats.test_the_counts_are_of_one_moment`), and reading it takes no write lock
+  (`Stats.test_reading_the_counts_takes_no_write_lock`). The claims are read just before, in a
+  transaction of their own, which does take the write lock for that moment, as opening the store
+  does with every command. So a change between the two shows in the counts and not in the
+  claims. Not covered.
 - Not covered: two processes waiting on the lock for more than 10 seconds. The second is then
   refused with SQLite's "database is locked". Not covered either: a store on a network file
   system, where SQLite's locking cannot be trusted.
@@ -422,7 +430,7 @@ an event whose head is no full SHA, and a `new_revision` whose next head is miss
 caller writes. It prints `CANDIDATE_ONLY` (exit 0) or `BLOCKED` (exit 2), with each issue
 numbered by its line. That is advice about the evidence given. vertex-merge still checks every
 line against GitHub, and this program reads nothing from GitHub (`test_gate TheGate`,
-seventeen tests; `test_cli Command.test_gate_command`).
+eighteen tests; `test_cli Command.test_gate_command`).
 
 The lines are vertex-merge's as they stand since pull request #90, and vertex-merge is Claude's
 gate. So the merger is Claude, and Claude's own review never counts on line 9. Not covered: a
@@ -433,6 +441,11 @@ owner reviewed it; line 6 asks for the record and the guardian's report, as the 
 **The trust boundary.** The program knows only what the evidence says, and checks nothing
 against GitHub or git. `CANDIDATE_ONLY` says the evidence, as given, meets the nine lines. It
 is not evidence that the real gate passed. In particular:
+- it cannot see what a pull request changed. `changed_files` is the complete list, with both
+  names of a renamed file, as `git diff --no-renames --name-only <merge base> <head>` gives it.
+  Without `--no-renames` git names only the new file, and a rule of line 6 or 8 for the old
+  one is passed over. `after_review.changed_files` is the same list from the verdict's SHA to
+  the head;
 - it cannot know which jobs CI defines. The caller must hand the full inventory, read from
   GitHub for that head, in `checks.expected`;
 - it cannot see which board object a later commit changed. The caller must say so in
@@ -442,16 +455,19 @@ is not evidence that the real gate passed. In particular:
   ChatGPT supplied and that a reviewer agent that wrote none of them approved them in a posted
   verdict;
 - it cannot read a review. The caller hands every formal review GitHub lists, oldest first, in
-  `formal_reviews`, comments included or not. `reviewed_sha` is the SHA the review's body names,
-  never GitHub's `commit_id`, which GitHub moves to a later head;
+  `formal_reviews`, comments included or not. `login` is the one GitHub's REST API gives
+  (`gh api --paginate repos/<owner>/<repository>/pulls/<n>/reviews`), as
+  `vertex-chatgpt-bot[bot]`; `gh pr view --json reviews` leaves out `[bot]`. `reviewed_sha` is
+  the SHA the review's body names, never GitHub's `commit_id`, which GitHub moves to a later
+  head;
 - it cannot ask the owner. `confirmed_with_owner` and `owner_approval_recorded` are the caller's
   word that the owner confirmed the review, and that the approval is recorded where
   `GOVERNANCE.md` says.
 
 A caller that hands an incomplete inventory, a wrong list of objects, a wrong author or a
-shortened list of reviews gets advice that means nothing. Before the tool is wired into the harness, evidence must be bound to the task, the
-exact diff, the full check inventory and the base combination, read fresh. That is the
-integration PR's business.
+shortened list of files or reviews gets advice that means nothing. Before the tool is wired into
+the harness, evidence must be bound to the task, the exact diff, the full check inventory and
+the base combination, read fresh. That is the integration PR's business.
 
 ```json
 {"head_sha": "<40 hex>", "task": "VTX-033", "changed_files": ["orchestration/fastpath.py"],
@@ -502,8 +518,16 @@ true, and it is by one of these (`TheGate.test_an_approval_that_counts`,
 
 A standing request for changes blocks beside any approval
 (`TheGate.test_a_standing_request_for_changes_blocks_beside_an_approval`). A review by anyone
-else neither approves nor blocks. Unlike line 3, line 9 makes no exception for later commits
-that change only the board and the handoff: the approval names the head as it is now.
+else neither approves nor blocks.
+
+A login that is `vertex-chatgpt-bot[bot]`, `vertex-claude-bot[bot]` or `CDierolf` but for `[bot]`
+or for upper and lower case is not anyone else's. It is malformed evidence, whatever the state
+of that review: line 9 blocks, with one issue for each such login, which names it, and no other
+issue of that line (`TheGate.test_a_known_login_in_another_spelling_is_malformed`). Any other
+login is a stranger's, however much it looks like one of the three.
+
+Unlike line 3, line 9 makes no exception for later commits that change only the board and the
+handoff: the approval names the head as it is now.
 
 Three things are looked at first, in this order, and the first that is wrong is the only issue
 given: evidence that is not an object gets line 0, a head that is not a full SHA gets line 3,
