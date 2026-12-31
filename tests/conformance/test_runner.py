@@ -322,11 +322,12 @@ class FixturesTest(RunnerTest):
         self.add("a/two.case", PATH_CASE.replace("2:3", "2:5"))
         self.add("a/other.case", HELP.replace("argument:", "needs: a blue moon\nargument:"))
         self.add("first.expect", TWO_ERRORS.replace("2:3", "2:6"), directory=self.two_errors)
+        self.add("second.expect", "needs: a blue moon\n" + TWO_ERRORS, b"one\nxx@ @\n", self.two_errors)
         for number in range(45):
             self.add(f"b/{number}.case", PATH_CASE)
         self.assertEqual(self.run_with(), 1, self.output)
         self.assertEqual(self.output.rstrip().split("\n")[-5:-3],
-                         ["failed: a/one, a/two, two-errors/first", "skipped: a/other"])
+                         ["failed: a/one, a/two, two-errors/first", "skipped: a/other, two-errors/second"])
 
     def test_no_name_is_repeated_when_all_pass(self):
         self.add_all()

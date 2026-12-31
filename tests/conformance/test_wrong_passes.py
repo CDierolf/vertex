@@ -63,7 +63,7 @@ class SecondBuildTest(RunnerTest):
         self.assert_only("second-build-not-readable", f"second build: 'out': {NOT_READABLE.format('0100')}")
 
     def test_second_build_that_changes_the_mode_of_its_directory(self):
-        self.assert_only("second-build-opens-the-directory-to-all", "second build: '.': its mode was 0700, is 0755")
+        self.assert_only("second-build-directory-with-mode-0755", "second build: '.': its mode was 0700, is 0755")
 
     def test_second_build_whose_output_may_not_be_executed(self):
         self.assert_only("second-build-not-executable", "second build: 'out': not executable, its mode is 0644")
@@ -106,9 +106,10 @@ class SecondBuildTest(RunnerTest):
 
 
 class ModeTest(RunnerTest):
-    """An output whose owner may not read it cannot be looked into, and a
-    directory without a mode cannot be read or removed. Neither may end the
-    run before the fixtures that come later have run."""
+    """An output whose owner may not read it cannot be looked into, and in a
+    directory that keeps its owner out nothing can be read, taken away or
+    removed. Neither may end the run before the fixtures that come later have
+    run."""
 
     def setUp(self):
         super().setUp()
@@ -130,12 +131,40 @@ class ModeTest(RunnerTest):
                          ["build: 'out': not executable, its mode is 0000",
                           f"build: 'out': {NOT_READABLE.format('0000')}"])
 
-    def test_build_that_changes_the_mode_of_its_directory(self):
-        """Its second build finds the directory as the first left it."""
-        self.assertEqual(self.assert_goes_on("opens-the-directory-to-all"), ["build: '.': its mode was 0700, is 0755"])
+    def test_output_that_its_group_may_read_and_its_owner_not(self):
+        self.assertEqual(self.assert_goes_on("readable-by-its-group"), [f"build: 'out': {NOT_READABLE.format('0140')}"])
 
-    def test_build_that_shuts_its_directory(self):
-        self.assert_goes_on("shuts-the-directory", "build: '.': its mode was 0700, is 0000")
+    def test_build_that_changes_the_mode_of_its_directory(self):
+        """Each step finds the directory as it was at first, so each says
+        what it did itself, and nothing else is wrong."""
+        for mode in ("0755", "0500", "0100", "0600", "0400", "0000"):
+            with self.subTest(mode):
+                self.assertEqual(self.assert_goes_on(f"directory-with-mode-{mode}"),
+                                 [f"{step}: '.': its mode was 0700, is {mode}" for step in ("build", "second build")])
+
+    def test_check_that_changes_the_mode_of_its_directory(self):
+        self.assertEqual(self.assert_goes_on("check-opens-the-directory-to-all"), ["check: '.': its mode was 0700, is 0755"])
+
+    def test_program_that_changes_the_mode_of_its_directory(self):
+        self.assertEqual(self.assert_goes_on("program-opens-the-directory-to-all"),
+                         ["program: '.': its mode was 0700, is 0755"])
+
+    def test_command_line_that_changes_the_mode_of_its_directory(self):
+        self.add("a/replaces.case", REPLACES)
+        self.assert_noticed("directory-with-mode-0500", "a/replaces", "vertex: '.': its mode was 0700, is 0500")
+        self.assertNotIn("Traceback", self.output)
+
+    def test_directory_in_the_directory_that_keeps_its_owner_out(self):
+        """What it holds is compared, and its mode stays."""
+        shut = REPLACES.replace(
+            "make: file target", "make: directory sub\nmake: file sub/kept text\\n\nmake: mode sub {}\nmake: file target")
+        for mode in ("0000", "0600"):
+            with self.subTest(mode):
+                self.add("a/replaces.case", shut.format(mode))
+                self.assertEqual(self.run_with(), 0, self.output)
+        self.add("a/replaces.case", shut.format("0700"))
+        self.assert_noticed("fills-and-shuts-a-subdirectory", "a/replaces", "vertex: 'sub/left-behind': new, a regular file",
+                            "vertex: 'sub': its mode was 0700, is 0600")
 
 
 class ProgramTest(RunnerTest):
