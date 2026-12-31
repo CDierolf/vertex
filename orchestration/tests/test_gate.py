@@ -1,8 +1,10 @@
 """The merge gate of .claude/skills/vertex-merge/SKILL.md over evidence the
-caller hands in. The result is advice: CANDIDATE_ONLY when all eight lines
+caller hands in. The result is advice: CANDIDATE_ONLY when all nine lines
 hold on that evidence, BLOCKED otherwise, and it merges nothing. Each case
 below names the gate line it breaks; they were written from the skill's text
-before gate_issues() was rewritten."""
+before gate_issues() was rewritten. Line 9 and the owner's approval of the
+exact head came with pull request #90; their cases were written from the
+skill and GOVERNANCE.md, "Review and merge", before the code for them."""
 from __future__ import annotations
 
 import copy
@@ -11,8 +13,17 @@ import unittest
 from support import BASE, HEAD, NEXT, fastpath
 
 
+CHATGPT, CLAUDE, OWNER = "vertex-chatgpt-bot[bot]", "vertex-claude-bot[bot]", "CDierolf"
+
+
+def formal(login=CHATGPT, state="APPROVED", **more):
+    """One formal GitHub review: by default ChatGPT's approval of the whole head."""
+    return {"login": login, "state": state, "reviewed_sha": HEAD, "covers_whole_change": True,
+            **more}
+
+
 def evidence():
-    """A pull request that passes every line: a code change to the fast path."""
+    """A pull request that passes every line: Claude's code change to the fast path."""
     return {
         "head_sha": HEAD,
         "task": "VTX-033",
@@ -26,6 +37,8 @@ def evidence():
                             {"name": "Task board", "bucket": "pass"}]},
         "findings": {"open_p0_p1": 0, "open_blocking_p2": 0, "without_disposition": 0},
         "decisions": {"owner_reserved": False},
+        "authors": ["claude"],
+        "formal_reviews": [formal()],
         "base": {"merges_into_main_without_conflict": True, "ci_ran_on_that_combination": True},
         "code": {"is_code": True, "expected_results_written_first": True,
                  "mutation_survivors_argued": True, "second_computation": False,
@@ -48,6 +61,7 @@ def changed(path, value):
 
 
 DELETE = object()
+OWNER_SAID_YES = {"owner_approved_sha": HEAD, "owner_approval_recorded": True}
 
 
 def lines(record):
@@ -55,7 +69,7 @@ def lines(record):
 
 
 class TheGate(unittest.TestCase):
-    def test_all_eight_lines_hold(self):
+    def test_all_nine_lines_hold(self):
         self.assertEqual(fastpath.gate_issues(evidence()), [])
 
     def test_each_line(self):
@@ -114,7 +128,7 @@ class TheGate(unittest.TestCase):
 
     def test_whole_sections_missing(self):
         for section, line in (("review", 1), ("checks", 4), ("findings", 5), ("decisions", 6),
-                              ("base", 7), ("code", 8)):
+                              ("base", 7), ("code", 8), ("authors", 9), ("formal_reviews", 9)):
             with self.subTest(section=section):
                 self.assertIn(line, lines(changed((section,), DELETE)))
 
@@ -179,17 +193,39 @@ class TheGate(unittest.TestCase):
             record = changed(("changed_files",), [path])
             with self.subTest(path=path):
                 self.assertEqual(lines(record), [6])
-                record["decisions"]["owner_approved_this_change"] = True
+                record["decisions"].update(OWNER_SAID_YES)
                 self.assertEqual(lines(record), [])
         record = changed(("decisions", "owner_reserved"), True)
-        record["decisions"]["owner_approved_this_change"] = True
+        record["decisions"].update(OWNER_SAID_YES)
         self.assertEqual(lines(record), [])
+
+    def test_the_owners_approval_is_of_this_head_and_recorded(self):
+        # GOVERNANCE.md, "The owner's approval": it names the full head SHA, no longer
+        # counts once the head moves, and does not count without a record.
+        for change in ({"owner_approved_sha": NEXT}, {"owner_approved_sha": HEAD[:7]},
+                       {"owner_approved_sha": True}, {"owner_approved_sha": None},
+                       {"owner_approval_recorded": False}, {"owner_approval_recorded": "yes"}):
+            record = changed(("decisions", "owner_reserved"), True)
+            record["decisions"].update({**OWNER_SAID_YES, **change})
+            with self.subTest(change=change):
+                self.assertEqual(lines(record), [6])
+        old = changed(("decisions", "owner_reserved"), True)
+        old["decisions"]["owner_approved_this_change"] = True  # the field before #90
+        self.assertEqual(lines(old), [6])
+
+    def test_an_outsiders_change_is_the_owners_to_accept(self):
+        for authors in (["outsider"], ["claude", "outsider"]):
+            record = changed(("authors",), authors)
+            with self.subTest(authors=authors):
+                self.assertEqual(lines(record), [6])
+                record["decisions"].update(OWNER_SAID_YES)
+                self.assertEqual(lines(record), [])
 
     def test_code_follows_the_changed_files(self):
         record = changed(("changed_files",), ["README.md", "docs/handoffs/x.md",
                                               "orchestration/tasks/board.json", "LICENSE"])
         record["code"] = {"is_code": False}
-        record["decisions"]["owner_approved_this_change"] = True
+        record["decisions"].update(OWNER_SAID_YES)
         self.assertEqual(lines(record), [])
         # docsx/ and docs.py: review R103-3 (mutant R4), a prefix is not the docs/ directory.
         for path in ("orchestration/fastpath.py", ".github/workflows/ci.yml", "Cargo.lock",
@@ -204,6 +240,98 @@ class TheGate(unittest.TestCase):
         second = changed(("code", "second_computation"), True)
         del second["code"]["no_second_computation_reason"]
         self.assertEqual(lines(second), [])
+
+    def line_9(self, authors, *reviews, **more):
+        """The lines that fail with these authors and formal reviews, oldest first."""
+        return lines({**evidence(), "authors": authors, "formal_reviews": list(reviews), **more})
+
+    def test_an_approval_that_counts(self):
+        confirmed = {"confirmed_with_owner": True}
+        guest = {"brought_in_by_owner": True, "wrote_any_of_change": False, **confirmed}
+        for name, authors, reviews in (
+                ("ChatGPT on Claude's change", ["claude"], [formal()]),
+                ("its latest, after it had asked for changes", ["claude"],
+                 [formal(state="CHANGES_REQUESTED", reviewed_sha=NEXT), formal()]),
+                ("a comment after it takes nothing away", ["claude"],
+                 [formal(), formal(state="COMMENTED")]),
+                ("the owner's account, confirmed", ["claude"], [formal(OWNER, **confirmed)]),
+                ("the owner on ChatGPT's change", ["chatgpt"], [formal(OWNER, **confirmed)]),
+                ("the owner where the parts cannot be told apart", ["claude", "chatgpt"],
+                 [formal(OWNER, **confirmed)]),
+                ("ChatGPT on the owner's change", ["owner"], [formal()]),
+                ("a reviewer the owner brought in", ["claude", "chatgpt"],
+                 [formal("guest", **guest)]),
+                ("a stranger's request for changes decides nothing", ["claude"],
+                 [formal(), formal("stranger", "CHANGES_REQUESTED")])):
+            with self.subTest(case=name):
+                self.assertEqual(self.line_9(authors, *reviews), [])
+
+    def test_an_approval_that_does_not_count(self):
+        confirmed = {"confirmed_with_owner": True}
+        guest = {"brought_in_by_owner": True, "wrote_any_of_change": False, **confirmed}
+        for name, authors, reviews in (
+                ("none", ["claude"], []),
+                ("only a comment", ["claude"], [formal(state="COMMENTED")]),
+                ("Claude's own", ["claude"], [formal(CLAUDE)]),
+                ("Claude's own, called a guest's", ["claude"], [formal(CLAUDE, **guest)]),
+                ("Claude's on ChatGPT's change, merged by Claude", ["chatgpt"], [formal(CLAUDE)]),
+                ("at another head", ["claude"], [formal(reviewed_sha=NEXT)]),
+                ("at an abbreviated head", ["claude"], [formal(reviewed_sha=HEAD[:7])]),
+                ("naming no head", ["claude"], [formal(reviewed_sha=None)]),
+                ("of a part", ["claude"], [formal(covers_whole_change=False)]),
+                ("not said to cover the whole", ["claude"], [formal(covers_whole_change="yes")]),
+                ("dismissed", ["claude"], [formal(state="DISMISSED")]),
+                ("superseded by a dismissed one", ["claude"],
+                 [formal(), formal(state="DISMISSED")]),
+                ("superseded by a request for changes", ["claude"],
+                 [formal(), formal(state="CHANGES_REQUESTED")]),
+                ("ChatGPT's on its own change", ["chatgpt"], [formal()]),
+                ("the owner's account, not confirmed", ["claude"], [formal(OWNER)]),
+                ("the owner's on the owner's change", ["owner"], [formal(OWNER, **confirmed)]),
+                ("a stranger's", ["claude"], [formal("stranger", **confirmed)]),
+                ("a guest's, not confirmed", ["claude"],
+                 [formal("guest", **{**guest, "confirmed_with_owner": False})]),
+                ("a guest's who wrote some of it", ["claude"],
+                 [formal("guest", **{**guest, "wrote_any_of_change": True})]),
+                ("a login that is only like ChatGPT's", ["claude"],
+                 [formal("vertex-chatgpt-bot")])):
+            with self.subTest(case=name):
+                self.assertEqual(self.line_9(authors, *reviews), [9])
+
+    def test_a_standing_request_for_changes_blocks_beside_an_approval(self):
+        # "neither vendor's last one, nor the owner's, is CHANGES_REQUESTED"
+        guest = {"brought_in_by_owner": True}
+        for review in (formal(CLAUDE, "CHANGES_REQUESTED"), formal(OWNER, "CHANGES_REQUESTED"),
+                       formal("guest", "CHANGES_REQUESTED", **guest)):
+            for reviews in ([formal(), review], [review, formal()]):
+                with self.subTest(login=review["login"], first=reviews[0]["login"]):
+                    self.assertEqual(self.line_9(["claude"], *reviews), [9])
+            with self.subTest(login=review["login"], lifted=True):
+                self.assertEqual(self.line_9(["claude"], formal(), review,
+                                             formal(review["login"], "DISMISSED", **guest)), [])
+
+    def test_a_change_with_parts_by_both_vendors(self):
+        # GOVERNANCE.md: a part ChatGPT supplied needs the posted approval of a Claude
+        # reviewer that wrote none of it; with that, ChatGPT's review of the whole counts.
+        # Pull request #103, this tool's own, is such a change.
+        both = ["claude", "chatgpt"]
+        self.assertEqual(self.line_9(both, formal(), chatgpt_parts_approved=True), [])
+        for value in (False, None, "yes"):
+            with self.subTest(value=value):
+                self.assertEqual(self.line_9(both, formal(), chatgpt_parts_approved=value), [9])
+        self.assertEqual(self.line_9(both, formal()), [9])
+        # A change that is ChatGPT's alone is not made another's by that approval.
+        self.assertEqual(self.line_9(["chatgpt"], formal(), chatgpt_parts_approved=True), [9])
+
+    def test_line_9_malformed(self):
+        for authors in (None, [], "claude", ["gpt"], ["claude", "claude"], [["claude"]], [1]):
+            with self.subTest(authors=authors):
+                self.assertEqual(self.line_9(authors, formal()), [9])
+        for reviews in (None, {}, "APPROVED", ["APPROVED"], [{}], [formal(login=None)],
+                        [formal(state="approved")], [formal(state=["APPROVED"])],
+                        [formal(), {"login": CHATGPT}]):
+            with self.subTest(reviews=reviews):
+                self.assertEqual(lines(changed(("formal_reviews",), reviews)), [9])
 
     def test_malformed_evidence_is_blocked(self):
         for record in (None, [], "fake", 3, {}, {"head_sha": "a1"},

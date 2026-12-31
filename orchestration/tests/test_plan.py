@@ -25,11 +25,11 @@ class TheBoardAtTheBase(unittest.TestCase):
                                            "allowed_paths": VTX_026_PATHS, "by": "board"}])
         self.assertEqual(result["lanes"], {"limit": 3, "in_use": 1, "free": 2})
         self.assertEqual(result["awaiting_authorization"], [
-            {"task": "VTX-012", "status": "backlog",
+            {"task": "VTX-012", "status": "backlog", "blocker": None,
              "allowed_paths": ["docs/rfcs/", "docs/specification/"]},
-            {"task": "VTX-031", "status": "backlog",
+            {"task": "VTX-031", "status": "backlog", "blocker": None,
              "allowed_paths": ["docs/architecture/targets.md", "docs/rfcs/"]},
-            {"task": "VTX-033", "status": "backlog",
+            {"task": "VTX-033", "status": "backlog", "blocker": None,
              "allowed_paths": ["orchestration/fastpath.py", "orchestration/tests/",
                                "orchestration/FASTPATH.md"]},
         ])
@@ -77,7 +77,9 @@ class AnyBoard(unittest.TestCase):
         by_id = {t["id"]: t for t in value["tasks"]}
         taken = [h["allowed_paths"] for h in result["held"]]
         self.assertLessEqual(len(result["planned"]), result["lanes"]["free"])
-        self.assertLessEqual(result["lanes"]["in_use"] + len(result["planned"]), 3)
+        # The board itself may hold more than three lanes; then nothing is planned.
+        if result["planned"]:
+            self.assertLessEqual(result["lanes"]["in_use"] + len(result["planned"]), 3)
         for entry in result["planned"]:
             source = by_id[entry["task"]]
             self.assertEqual(source["status"], "ready")
@@ -140,6 +142,40 @@ class Lanes(unittest.TestCase):
         self.assertEqual(result["lanes"], {"limit": 3, "in_use": 4, "free": 0})
         self.assertEqual(result["queued"], [{"task": "A", "reason": "no free lane"}])
 
+    def test_ids_are_ordered_as_text(self):
+        # The prober's P6: character by character, so T10 comes before T2.
+        result = fastpath.plan(board(*(task(name) for name in ("T2", "T9", "T10", "T11"))),
+                               slots=2)
+        self.assertEqual(ids(result["planned"]), ["T10", "T11"])
+        self.assertEqual(result["queued"], [{"task": "T2", "reason": "no free lane"},
+                                            {"task": "T9", "reason": "no free lane"}])
+
+    def test_one_reason_is_given_the_first_that_applies(self):
+        # The prober's report: the text when several reasons apply. In order: a blocker,
+        # two failed rounds, no lane, an overlap.
+        def reason(blocker=None, claims=(), running=3):
+            runs = [task(f"R{i}", ["shared/"], status="in_progress") for i in range(running)]
+            result = fastpath.plan(board(task("A", ["shared/a"], blocker=blocker), *runs), claims)
+            self.assertEqual(ids(result["queued"]), ["A"])
+            return result["queued"][0]["reason"]
+        blocked = [{"task": "A", "status": "blocked"}]
+        self.assertEqual(reason("x", blocked), "board.json records a blocker")
+        self.assertEqual(reason(None, blocked), "the store records two failed rounds: escalate")
+        self.assertEqual(reason(), "no free lane")
+        self.assertEqual(reason(running=2), "allowed_paths overlap R0")
+
+    def test_an_overlap_names_one_task_open_then_claimed_then_planned(self):
+        # N overlaps two holders each time; the ids are chosen so that id order over all
+        # of them would name the other one.
+        claim = [{"task": "M", "status": "leased"}]
+        claimed, waiting = task("M", ["m/"]), task("N", ["a/", "m/", "z/"])
+        for holder, expected in ((task("Z", ["z/"], status="in_progress"), "Z"),
+                                 (task("A", ["a/"]), "M")):
+            with self.subTest(expected=expected):
+                result = fastpath.plan(board(holder, claimed, waiting), claim)
+                self.assertEqual(result["queued"], [
+                    {"task": "N", "reason": f"allowed_paths overlap {expected}"}])
+
     def test_fewer_slots(self):
         result = fastpath.plan(board(task("A"), task("B")), slots=1)
         self.assertEqual(ids(result["planned"]), ["A"])
@@ -156,8 +192,9 @@ class WhatIsNeverPlanned(unittest.TestCase):
         result = fastpath.plan(value)
         self.assertEqual(result["planned"], [])
         self.assertEqual(result["awaiting_authorization"], [
-            {"task": "S0", "status": "backlog", "allowed_paths": ["area/S0/"]},
-            {"task": "S1", "status": "spec_required", "allowed_paths": ["area/S1/"]}])
+            {"task": "S0", "status": "backlog", "blocker": None, "allowed_paths": ["area/S0/"]},
+            {"task": "S1", "status": "spec_required", "blocker": None,
+             "allowed_paths": ["area/S1/"]}])
 
     def test_unfinished_dependencies_and_blockers(self):
         value = board(task("A", status="in_progress"),
@@ -166,7 +203,12 @@ class WhatIsNeverPlanned(unittest.TestCase):
                       task("D", blocker="owner decides"))
         result = fastpath.plan(value)
         self.assertEqual(result["planned"], [])
-        self.assertEqual(result["awaiting_authorization"], [])
+        # The prober's D1: C was left out without a word. It waits for the coordinator
+        # like any other, and its entry says what else it waits for. B's prerequisite
+        # is not done, so B is not listed.
+        self.assertEqual(result["awaiting_authorization"], [
+            {"task": "C", "status": "backlog", "blocker": "owner decides",
+             "allowed_paths": ["area/C/"]}])
         self.assertEqual(result["queued"],
                          [{"task": "D", "reason": "board.json records a blocker"}])
 
@@ -179,7 +221,10 @@ class WhatIsNeverPlanned(unittest.TestCase):
                 self.assertEqual(result["planned"], [])
                 self.assertEqual(result["queued"],
                                  [{"task": "A", "reason": "board.json records a blocker"}])
-                self.assertEqual(result["awaiting_authorization"], [])
+                # The prober's D1: listed, with the blocker as board.json has it.
+                self.assertEqual(result["awaiting_authorization"], [
+                    {"task": "B", "status": "backlog", "blocker": blocker,
+                     "allowed_paths": ["area/B/"]}])
 
 
 class Overlap(unittest.TestCase):
@@ -277,6 +322,43 @@ class TheStoreAndTheBoard(unittest.TestCase):
         result = self.plan(("A", "blocked"), tasks=(task("A", status="blocked"), task("B")))
         self.assertEqual((ids(result["held"]), ids(result["planned"])), ([], ["B"]))
         self.assertEqual((result["queued"], result["disagreements"]), ([], []))
+
+    def test_a_blocked_claim_against_every_board_status(self):
+        # Rows of FASTPATH.md's table that no test covered: a blocked claim holds nothing
+        # of its own, and is a disagreement unless board.json says blocked or done.
+        escalation = "board.json is right about the status; the store advises escalation"
+        for status in ("ready", "backlog", "spec_required", *OPEN, "blocked", "done", None):
+            tasks = [task("B")] + ([task("A", status=status)] if status else [])
+            with self.subTest(board=status):
+                result = self.plan(("A", "blocked"), tasks=tasks)
+                self.assertEqual(ids(result["held"]), ["A"] if status in OPEN else [])
+                self.assertEqual(ids(result["planned"]), ["B"])
+                self.assertEqual(result["disagreements"], [] if status in ("blocked", "done") else [
+                    {"task": "A", "store": "blocked", "board": status, "resolution": escalation}])
+
+    def test_which_paths_a_claim_holds(self):
+        # The prober's report: stored, the board's, or both. Both, while the lease is live
+        # and while board.json marks the task ready; else, for an open task, the board's.
+        claim = {"task": "A", "status": "testing", "lease_until": 2000, "allowed_paths": ["old/"]}
+        both = ["area/A/", "old/"]
+        for status, now, by, paths, disagreements in (
+                ("ready", 1999, "store", both, ["A"]), ("ready", 2000, "store", both, []),
+                ("in_progress", 1999, "board", both, ["A"]),
+                ("in_progress", 2000, "board", ["area/A/"], []),
+                ("done", 1999, "store", both, ["A"])):
+            with self.subTest(board=status, now=now):
+                result = fastpath.plan(board(task("A", status=status)), [claim], now=now)
+                self.assertEqual(result["held"], [{"task": "A", "board_status": status,
+                                                   "allowed_paths": paths, "by": by}])
+                self.assertEqual(ids(result["disagreements"]), disagreements)
+
+    def test_a_live_claim_on_an_open_task_with_the_same_paths_agrees(self):
+        claim = {"task": "A", "status": "testing", "lease_until": 2000,
+                 "allowed_paths": ["area/A/"]}
+        result = fastpath.plan(board(task("A", status="in_progress")), [claim], now=1999)
+        self.assertEqual((len(result["held"]), result["lanes"]["in_use"]), (1, 1))
+        self.assertEqual(result["held"][0]["allowed_paths"], ["area/A/"])
+        self.assertEqual(result["disagreements"], [])
 
     def test_a_released_claim_holds_nothing(self):
         result = self.plan(("A", "released"))

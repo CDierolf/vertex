@@ -49,6 +49,12 @@ BOTH_ACCEPT = [
     ("the small board", encode(small()), False, False),
     ("an empty task list", encode(board()), False, False),
     ("a ready task with a blocker", edit(setter("B", "blocker", "waits")), False, False),
+    # check_board.py never reads a blocker; the fast path accepts any value and lets every
+    # one but null block (the prober's D1; test_plan, WhatIsNeverPlanned).
+    ("a blocker that is an empty string", edit(setter("B", "blocker", "")), False, False),
+    ("a blocker that is false", edit(setter("B", "blocker", False)), False, False),
+    ("a blocker that is a list", edit(setter("C", "blocker", ["waits"])), False, False),
+    ("a task without a blocker field", edit(dropper("B", "blocker")), False, False),
     ("reviewer differs from primary only in case",
      edit(setter("B", "proposed_reviewer", "claude")), False, False),
     ("an unknown extra field", edit(setter("B", "priority", "first")), False, False),

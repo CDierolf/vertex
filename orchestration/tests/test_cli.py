@@ -135,6 +135,29 @@ class Command(unittest.TestCase):
         status, out, _ = run(*common, "plan")
         self.assertEqual([p["task"] for p in out["planned"]], ["A", "B"])
 
+    def test_an_event_reads_no_board(self):
+        # The prober's P11: the claim's own lease and head decide, not a board.json.
+        token = run("--board", self.board, "--state", self.state, "claim", "--task", "A",
+                    "--worker", "w", "--head", HEAD, "--base", BASE)[1]["token"]
+        status, out, _ = run("--board", self.dir / "absent.json", "--state", self.state, "event",
+                             "--task", "A", "--token", token, "--head", HEAD, "--kind", "renew",
+                             "--key", "r1")
+        self.assertEqual((status, out["state"]), (0, "leased"))
+
+    def test_a_board_the_fast_path_refuses_refuses_a_release(self):
+        common = ["--board", self.board, "--state", self.state]
+        token = run(*common, "claim", "--task", "A", "--worker", "w", "--head", HEAD,
+                    "--base", BASE)[1]["token"]
+        run(*common, "event", "--task", "A", "--token", token, "--head", HEAD,
+            "--kind", "reconcile_required", "--key", "park")
+        broken = self.dir / "broken.json"
+        broken.write_text('{"schema_version": 1, "tasks": [{"id": "A"}]}', encoding="utf-8")
+        status, out, err = run("--board", broken, "--state", self.state, "release",
+                               "--task", "A", "--reason", "checked")
+        self.assertEqual((status, out), (2, None))
+        self.assertIn("title", err)
+        self.assertEqual(run(*common, "status")[1]["claims"][0]["status"], "needs_reconcile")
+
     def test_gate_command(self):
         good = self.dir / "good.json"
         good.write_text(json.dumps(evidence()), encoding="utf-8")

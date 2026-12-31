@@ -6,6 +6,7 @@ FASTPATH.md before Store was rewritten."""
 from __future__ import annotations
 
 import hashlib
+import json
 import multiprocessing
 import sqlite3
 import tempfile
@@ -291,6 +292,24 @@ class Rounds(StoreTest):
             self.store.transition("A", token, HEAD, "tests_passed", "k4", now=1004)
         self.assertEqual(self.store.claims()[0]["failed_rounds"], 0)
 
+    def test_a_second_review_may_request_changes_after_the_first_approved(self):
+        # GOVERNANCE.md since #90: the reviewer agent reviews Claude's change first, then
+        # the other vendor does. Its request for changes is a failed round like any other.
+        token = self.claim()
+        for number, (head, state) in enumerate(((HEAD, "rework"), (NEXT, "blocked"))):
+            at = 1001 + 10 * number
+            self.store.transition("A", token, head, "tests_passed", f"t{number}", now=at)
+            self.assertEqual(self.store.transition(
+                "A", token, head, "review_approved_reported", f"a{number}", now=at + 1),
+                "verification")
+            self.assertEqual(self.store.transition(
+                "A", token, head, "review_changes_requested", f"c{number}", now=at + 2), state)
+            self.assertEqual(self.store.claims()[0]["failed_rounds"], number + 1)
+            if state == "rework":
+                self.store.transition("A", token, HEAD, "new_revision", "n", now=at + 3,
+                                      next_head=NEXT)
+        self.assertEqual(self.store.stats()["failed_rounds"]["A"], {"tests": 0, "review": 2})
+
     def test_order_of_events(self):
         token = self.claim()
         with self.assertRaisesRegex(Refused, "does not accept"):
@@ -337,6 +356,60 @@ class Idempotency(StoreTest):
             self.store.transition("A", token, HEAD, "new_revision", "r1", now=1006,
                                   next_head=LATER)
 
+    def test_a_replay_is_answered_with_the_state_recorded_then(self):
+        # The prober's P9, P9b and P16: also after a new head, once the lease has ended,
+        # while the claim is parked and once it is blocked. It changes and renews nothing.
+        token = self.claim(ttl=100)
+        passed = ("A", token, HEAD, "tests_passed", "k1")
+        self.store.transition(*passed, now=1010)
+        self.store.transition("A", token, HEAD, "new_revision", "k2", now=1020, next_head=NEXT)
+        before = self.store.claims()
+        self.assertEqual(self.store.transition(*passed, now=1030), "review")
+        self.assertEqual(self.store.transition("A", token, HEAD, "new_revision", "k2", now=1030,
+                                               next_head=NEXT), "testing")
+        self.assertEqual(self.store.transition(*passed, now=1120), "review")
+        self.assertEqual(self.store.claims(), before)
+        self.assertEqual(before[0]["lease_until"], 1120)
+        with self.assertRaisesRegex(Refused, "lease expired"):
+            self.store.transition("A", token, NEXT, "renew", "k3", now=1120)
+        self.store.recover(now=1120, mark=True)
+        self.assertEqual(self.store.transition(*passed, now=1121), "review")
+        self.assertEqual(self.status(), "needs_reconcile")
+
+    def test_a_replay_of_the_event_that_blocked_the_claim(self):
+        token = self.claim()
+        self.store.transition("A", token, HEAD, "tests_failed", "k1", now=1001)
+        self.store.transition("A", token, HEAD, "new_revision", "k2", now=1002, next_head=NEXT)
+        for now in (1003, 1004):
+            self.assertEqual(self.store.transition("A", token, NEXT, "tests_failed", "k3",
+                                                   now=now), "blocked")
+        self.assertEqual(self.store.claims()[0]["failed_rounds"], 2)
+
+    def test_a_key_is_spent_for_every_later_claim_too(self):
+        # The prober's P17: a key belongs to the whole store. A later claim of the same
+        # task may not use an earlier one's again, whichever way that one was released.
+        for name, blocked in (("A", False), ("B", True)):
+            with self.subTest(released_from="blocked" if blocked else "needs_reconcile"):
+                old = self.claim(name)
+                self.store.transition(name, old, HEAD, "tests_failed", f"{name}:g1:r1", now=1001)
+                if blocked:
+                    self.store.transition(name, old, HEAD, "new_revision", f"{name}:g1:n",
+                                          now=1002, next_head=NEXT)
+                    self.store.transition(name, old, NEXT, "tests_failed", f"{name}:g1:r2",
+                                          now=1003)
+                else:
+                    self.store.transition(name, old, HEAD, "reconcile_required", f"{name}:g1:p",
+                                          now=1002)
+                self.store.release(name, "one more try", board=self.board, now=1004)
+                new = self.claim(name, now=1005)
+                before = self.store.claims()
+                with self.assertRaisesRegex(Refused, "idempotency key"):
+                    self.store.transition(name, new, HEAD, "tests_failed", f"{name}:g1:r1",
+                                          now=1006)
+                self.assertEqual(self.store.claims(), before)
+                self.assertEqual(self.store.transition(name, new, HEAD, "tests_started",
+                                                       f"{name}:g2:r1", now=1007), "testing")
+
     def test_keys(self):
         token = self.claim()
         for key in ("", "x" * 161, "a b", "a\tb", "claim:A:1", "release:A:1", "recovery:A:1:1", 7):
@@ -371,6 +444,51 @@ class Recovery(StoreTest):
         with self.assertRaisesRegex(Refused, "does not accept"):
             self.store.transition("A", token, HEAD, "renew", "r", now=1007)
 
+    def test_a_parked_claim_holds_what_the_board_lets_it_once_its_lease_has_ended(self):
+        # The prober's P10: FASTPATH.md's table and its Recovery text disagreed. The table
+        # is right: with the lease over, board.json decides. Parked by hand with the lease
+        # still live, the claim holds its lane and paths whatever board.json says.
+        token = self.claim("A", ttl=10)
+        self.store.transition("A", token, HEAD, "reconcile_required", "p", now=1005)
+        waiting = board(task("A", status="backlog"), task("B"))
+        for value, now, held, disagreements in ((self.board, 1015, ["A"], []),
+                                                (waiting, 1014, ["A"], ["A"]),
+                                                (waiting, 1015, [], ["A"])):
+            with self.subTest(now=now, board=value["tasks"][0]["status"]):
+                result = fastpath.plan(value, self.store.claims(), now=now)
+                self.assertEqual(ids_of(result["held"]), held)
+                self.assertEqual(ids_of(result["disagreements"]), disagreements)
+
+    def test_a_lease_is_counted_in_whole_seconds_and_has_ended_at_its_end(self):
+        # The prober's P3: the clock is read rounded down, and now == lease_until is over.
+        clock = Clock(1000.9)
+        with mock.patch.object(fastpath, "time", clock):
+            token = self.store.claim(self.board, "A", "w", head=HEAD, base=BASE, ttl=10)
+            self.assertEqual(self.store.claims()[0]["lease_until"], 1010)
+            clock.now = 1009.99
+            self.assertFalse(self.store.recover()[0]["lease_expired"])
+            self.assertEqual(ids_of(fastpath.plan(board(task("B")), self.store.claims())["held"]),
+                             ["A"])
+            clock.now = 1010.0
+            self.assertTrue(self.store.recover()[0]["lease_expired"])
+            self.assertEqual(fastpath.plan(board(task("B")), self.store.claims())["held"], [])
+            with self.assertRaisesRegex(Refused, "lease expired"):
+                self.store.transition("A", token, HEAD, "renew", "r", now=None)
+
+    def test_only_an_active_claim_reports_its_lease_run_out(self):
+        for name, blocked in (("A", True), ("B", False)):
+            token = self.claim(name)
+            if blocked:
+                self.store.transition(name, token, HEAD, "tests_failed", "a1", now=1001)
+                self.store.transition(name, token, HEAD, "new_revision", "a2", now=1002,
+                                      next_head=NEXT)
+                self.store.transition(name, token, NEXT, "tests_failed", "a3", now=1003)
+            else:
+                self.store.transition(name, token, HEAD, "reconcile_required", "b1", now=1001)
+                self.store.release(name, "checked", now=1002)
+        self.assertEqual([(c["status"], c["lease_expired"]) for c in self.store.recover(now=9999)],
+                         [("blocked", False), ("released", False)])
+
     def test_a_lease_is_renewed_by_every_event(self):
         token = self.claim(ttl=10)
         self.store.transition("A", token, HEAD, "renew", "r1", now=1009)
@@ -394,6 +512,21 @@ class Recovery(StoreTest):
             self.store.transition("A", old, HEAD, "tests_passed", "late", now=1013)
         self.assertEqual(self.store.transition("A", new, HEAD, "tests_failed", "f2", now=1014),
                          "blocked")
+
+    def test_a_released_claim_s_token_is_refused_with_an_old_key_too(self):
+        # The prober's D2: a replay was answered with the old state after the release. The
+        # release ended the claim, so its worker is told so, whatever key it sends.
+        token = self.claim()
+        self.store.transition("A", token, HEAD, "tests_started", "k1", now=1001)
+        self.store.transition("A", token, HEAD, "reconcile_required", "k2", now=1002)
+        self.assertEqual(self.store.transition("A", token, HEAD, "tests_started", "k1", now=1003),
+                         "testing")
+        self.store.release("A", "worktree checked", now=1004)
+        before = (self.store.claims(), self.store.stats())
+        for kind, key in (("tests_started", "k1"), ("reconcile_required", "k2"), ("renew", "k3")):
+            with self.subTest(kind=kind), self.assertRaisesRegex(Refused, "stale claim token"):
+                self.store.transition("A", token, HEAD, kind, key, now=1005)
+        self.assertEqual((self.store.claims(), self.store.stats()), before)
 
     def test_parking_by_hand(self):
         token = self.claim()
@@ -495,10 +628,21 @@ class ReleaseFromBlocked(StoreTest):
 
     def test_a_reason_is_required(self):
         self.blocked("A")
-        for reason in ("", "   ", "x" * 121, None):
+        for reason in ("", "   ", "\t", "\n", "\u00a0", "x" * 121, "x" * 120 + " ", None):
             with self.subTest(reason=reason), self.assertRaises(ValueError):
                 self.store.release("A", reason, board=self.board, now=1010)
         self.assertEqual(self.status("A"), "blocked")
+
+    def test_a_reason_is_counted_in_characters_and_kept_as_given(self):
+        # The prober's P7: 120 characters of two bytes each are 120, and nothing is trimmed.
+        for number, reason in enumerate((" x ", "a\nb", "\u00e9" * 120)):
+            token = self.claim("A", now=1000 + 10 * number)
+            self.store.transition("A", token, HEAD, "reconcile_required", f"p{number}",
+                                  now=1001 + 10 * number)
+            self.store.release("A", reason, now=1002 + 10 * number)
+            kept = self.store.db.execute("SELECT metadata_json FROM events WHERE event='released' "
+                                         "ORDER BY sequence DESC LIMIT 1").fetchone()[0]
+            self.assertEqual(json.loads(kept)["reason"], reason)
 
     def test_only_blocked_or_parked_claims_are_released(self):
         token = self.claim("A")
