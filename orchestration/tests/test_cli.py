@@ -170,6 +170,9 @@ class Command(unittest.TestCase):
         self.assertEqual((status, out["lanes"]["limit"]), (0, 1))
         self.assertEqual([p["task"] for p in out["planned"]], ["A"])
         self.assertEqual(out["queued"], [{"task": "B", "reason": "no free lane"}])
+        out = run(*common, "plan", "--slots", "1")[1]  # with the claim on A in the store
+        self.assertEqual(out["lanes"], {"limit": 1, "in_use": 1, "free": 0})
+        self.assertEqual(out["queued"], [{"task": "B", "reason": "no free lane"}])
         status, out, err = run("--board", self.board, "plan", "--slots", "4")
         self.assertEqual((status, out), (2, None))
         self.assertRegex(err, r"\Afastpath: refused: slots must be .+\n\Z")
