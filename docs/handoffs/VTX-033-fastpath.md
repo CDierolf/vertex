@@ -5,12 +5,12 @@ Primary: Claude (vertex-implementer agent; since 2026-12-31 a session in the imp
 Reviewer: a Claude reviewer agent, same-vendor agent review, then ChatGPT's formal GitHub review of the same head (`GOVERNANCE.md`, "Review and merge"). Neither has seen this head.
 Branch: `feat/VTX-033-fastpath`, pull request #103
 Base SHA: `b8ce4aad342f21a6038f2b4a90e5e231c8bffaf4`; `main` at `50e46b99d7c9d94887d6653f38ed7b7ca2fd3f66` is merged in by `bb5036a`
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator, since this file cannot hold its own SHA. The code and tests are those of `07afede`, the manual is `635ebf2`'s.
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator, since this file cannot hold its own SHA. The program is `d5d1dd7`'s, the tests are `18e65d0`'s and the manual is `d56c446`'s.
 Status: answers every finding of both reviews at `ba5471d` and of the prober's report at `853b3dd`. Still to come, in this order: `main` as it is after #125, the prober's second run, both reviews ("What is still open")
 
 ## Who wrote what
 Claude wrote the change, except these parts, which are ChatGPT's. The branch starts from ChatGPT's archive, committed byte for byte in `df81878`, and `git blame -s -w -M -C -C -C` still gives that commit:
-- 73 of the 861 lines of `orchestration/fastpath.py`, 50 of them not blank. The largest pieces are in `class Store`: `__init__`, `close`, `__enter__`, `__exit__` and the frame of `_transaction`. The others are single lines: the shebang, seven imports and `from __future__`, `ROOT`, the check of `slots` in `plan`, the signature and last lines of `main`, `return 2 if issues else 0` in `_gate`, and returns, `try`, `raise` and `continue` lines in other functions;
+- 73 of the 867 lines of `orchestration/fastpath.py`, 50 of them not blank. The largest pieces are in `class Store`: `__init__`, `close`, `__enter__`, `__exit__` and the frame of `_transaction`. The others are single lines: the shebang, seven imports and `from __future__`, `ROOT`, the check of `slots` in `plan`, the signature and last lines of `main`, `return 2 if issues else 0` in `_gate`, and returns, `try`, `raise` and `continue` lines in other functions;
 - 12 of the lines of `orchestration/FASTPATH.md`: blank lines, code fences and `mkdir -p "$HOME/.local/state/vertex-fastpath"`;
 - one line of `orchestration/tests/test_cli.py`, `with self.subTest(path=path), self.assertRaises(ValueError):`.
 
@@ -30,7 +30,7 @@ The board object holds the full acceptance (issue #100). Each criterion, and whe
 | no model, no code run, no network, no GitHub writes, no merge | `test_cli NoSideEffects` (static: allowed imports, forbidden names, `os` only for `umask`, one `sqlite3.connect`) |
 | board.json wins where it and the store disagree | `test_plan TheStoreAndTheBoard` (14 tests); a blocked claim is released only while `board.json` marks its task ready or in progress (`test_store ReleaseFromBlocked`, 7 tests). A live lease keeps its lane and paths all the same (R103-GPT-1) |
 | refuses every board `check_board.py` refuses; today's board passes both; every extra refusal listed | `test_board AgreementWithCheckBoard` (97 cases with both verdicts written by hand, 120 seeded random edits of the real board); the corpus's 49 cases beyond `check_board.py` are in FASTPATH.md, "The board", and below. They are examples of each kind, not every such board |
-| every claim in FASTPATH.md covered by a test or stated as not covered | FASTPATH.md names the test for each claim. All 75 tests it names exist, and the counts it gives are right, checked by a script against the test files' syntax trees |
+| every claim in FASTPATH.md covered by a test or stated as not covered | FASTPATH.md names the test for each claim. All 81 tests it names exist, and the counts it gives are right, checked by a script against the test files' syntax trees |
 | test first, against the real board | `ddf73ce`, `441e97c`, `887d354`, `8b76bec`; see "Exact test commands" |
 | the measurements #100 asks for, observed or not yet available | "Measurements" below |
 
@@ -48,17 +48,17 @@ No language specification or ADR is involved. The task rests on:
 ## Implementation and files changed
 | File | Lines | What |
 |---|---|---|
-| `orchestration/fastpath.py` | 861 | the program |
-| `orchestration/FASTPATH.md` | 534 | its manual, each claim tied to its test |
+| `orchestration/fastpath.py` | 867 | the program |
+| `orchestration/FASTPATH.md` | 537 | its manual, each claim tied to its test |
 | `orchestration/tests/support.py` | 123 | shared fixtures; runs a copy of `check_board.py` beside a case's board |
-| `orchestration/tests/test_board.py` | 326 | agreement with `check_board.py`, the real board, limits |
+| `orchestration/tests/test_board.py` | 342 | agreement with `check_board.py`, the real board, limits |
 | `orchestration/tests/test_plan.py` | 402 | planning |
-| `orchestration/tests/test_store.py` | 831 | claims, races, rounds, idempotency, recovery, schema |
+| `orchestration/tests/test_store.py` | 910 | claims, races, rounds, idempotency, recovery, schema |
 | `orchestration/tests/test_gate.py` | 384 | the gate |
-| `orchestration/tests/test_cli.py` | 269 | the command, the state path, no side effects |
+| `orchestration/tests/test_cli.py` | 303 | the command, the state path, no side effects |
 | `orchestration/tests/board-b8ce4aa.json` | 685 | the board at the base, frozen; SHA-256 `91aeeaa1…1ecc` |
 
-Two files, `fastpath.py` and `test_store.py`, are longer than the 800 lines the first version was held to. `fastpath.py` had 799 at `c802a32`, 813 after ChatGPT's findings, and has 861 since the prober's and the gate's ninth line. The gate (`gate_issues` and what it calls) shares no state with the store and could be a module of its own; how the tool is cut up is left to VTX-027, which decides whether it stays.
+Two files, `fastpath.py` and `test_store.py`, are longer than the 800 lines the first version was held to. `fastpath.py` had 799 at `c802a32`, 813 after ChatGPT's findings, 861 after the prober's and the gate's ninth line, and has 867 now. The gate (`gate_issues` and what it calls) shares no state with the store and could be a module of its own; how the tool is cut up is left to VTX-027, which decides whether it stays.
 
 Commits:
 1. `df81878`: the archive's three files, byte for byte.
@@ -86,6 +86,12 @@ Commits:
 23. `3720d83`: this handoff, part one; the head that CI's second run tested.
 24. `08d84e3`: this handoff but for what the merge of `main` and the prober's second run add.
 25. `635ebf2`: the manual, on what the second prober found undecided.
+26. `a9b516c`: this handoff, on those points.
+27. `2ebbf12`: five tests of what the manual says and no test held, after the code.
+28. `5f2a353`: the test that a key holds no control character beyond ASCII, before the fix.
+29. `d5d1dd7`: that fix, by the function that decides for paths, and the docstring of `Store.claim`.
+30. `d56c446`: the manual names those tests and states the key's rule.
+31. `18e65d0`: one more case for `--slots`, a plan that reads a store.
 
 ### What was read, kept, changed and dropped
 I read all of the archive before running any of it: `fastpath.py` (641 lines), `tests/test_fastpath.py` (391 lines, 26 tests), `FASTPATH.md`, `QA.md`, `tests-log.txt` and `integration.patch`. The checksums matched `SHA256SUMS.txt`. Its 26 tests pass on this repository. Then a probe of mine, run under `capped`, confirmed ten defects:
@@ -185,7 +191,8 @@ All of these are proposed. No decision record was written; VTX-027 is where the 
 16. A request for changes is accepted after a reported approval, and counts as a failed round. A change has two reviews since #90, and the store does not tell the two reviewers apart.
 17. Line 6 takes the owner's approval only for exactly this head and with its record, and wants it for an outsider's change. The files of decision 6 are found by the program; a rule about review or merging in any other file is the caller's to mark.
 18. Line 9 is written for vertex-merge, so for a merge by Claude: Claude's own review never counts there. ChatGPT's counts on a change with parts of its own only when those parts are named and approved by a reviewer agent that wrote none of them.
-19. A claim is judged against what is held, and not against what `plan` would start before it. The plan's id order is advice and the coordinator chooses. Until the second prober asked, the manual said that a claim needs `plan`'s consent, which the program does not ask for; the docstring of `Store.claim` still says so. No test holds this.
+19. A claim is judged against what is held, and not against what `plan` would start before it. The plan's id order is advice and the coordinator chooses. Until the second prober asked, the manual and the docstring of `Store.claim` said that a claim needs `plan`'s consent, which the program does not ask for. `Claims.test_a_claim_is_judged_by_what_is_held_not_by_the_plan_s_order`.
+20. A key holds no space and no control character, and "control character" means what it means in a path (decision 11): one function decides for both. Any other character beyond ASCII is taken.
 
 ## Exact test commands and observed results
 The runs up to `bb5036a` were made on the owner's machine, with Python 3.13.7 and SQLite 3.46.1, from the worktree, with temporary files under the scratchpad. Every later run is CI's, with Python 3.12.3 and SQLite 3.45.1 ("Where it was run", above). The command is the same but for `TMPDIR`:
@@ -204,7 +211,8 @@ TMPDIR=/tmp/claude-1000/s/949422902579/scratchpad/t33 VERTEX_SECONDS=300 \
 - **After its fixes**, at `853b3dd`: 104 tests, OK, in 10.4 s; and at `bb5036a`, with `main` merged in: 104 tests, OK, in 10.0 s. These are the two runs of 2026-12-31 that should not have been made here.
 - **The tests for the prober's report and line 9 before the fixes**, at `8b76bec`, in CI: 128 tests, of which 15 failed (73 failures and 1 error, subtests included). They are the 15 that were listed from reading, before any run.
 - **After those fixes**, at `da54ea1`, in CI: 130 tests, OK, in 16.5 s.
-- **Newest**, at `3720d83`, whose code and tests are those of `07afede`, in CI: **132 tests, OK, in 15.3 s**.
+- **At `3720d83`**, whose code and tests are those of `07afede`, in CI: 132 tests, OK, in 15.3 s. This is the newest run.
+- **This head has not been run.** It has 138 tests, six more than that run, and `fastpath.py` changed in `d5d1dd7`. From reading, all 138 pass. The last probe runs them.
 
 CI runs these tests only through a probe: draft pull request #129, whose branch adds one job and the folder `probe-033/`, and never merges.
 
@@ -237,14 +245,18 @@ Tests changed after `ddf73ce`, each said here:
 - Written for ChatGPT's review, before its fixes, in `887d354`: 11 new tests. One existing test changed what it expects and its name: while a claim's lease is live, `board.json` marking its task done no longer frees the lane (`Claims.test_three_lanes_then_none_then_one_when_done_and_the_lease_ends`).
 - Written for the prober's report and #90, before the fixes, in `8b76bec`: 24 new tests. Most pin what the code already did and the manual did not say; those that failed are the 15 above.
 - Written after the code: the cases of `e72a52f`, and `07afede` (`TheGate.test_one_job_that_does_not_count`, `Recovery.test_a_row_read_before_another_change_is_not_written`, one mix of files in `TheGate.test_code_follows_the_changed_files`, and that each case of `TheGate.test_each_line` gives exactly one issue).
+- Written after the code, in `2ebbf12` and `18e65d0`, for what the manual says and no test held: `Claims.test_a_claim_is_judged_by_what_is_held_not_by_the_plan_s_order`, `Idempotency.test_a_refused_event_leaves_its_key_free`, `Rounds.test_what_every_working_state_accepts_and_a_parked_claim_does_not`, `Command.test_ttl_and_slots_on_the_command_line` and `Limits.test_the_walk_round_a_cycle_ends`.
+- Written before the fix, in `5f2a353`: `Idempotency.test_a_key_holds_no_control_character_beyond_ascii_either`. No run has shown it failing. From reading, its 32 cases from U+0080 to U+009F fail without the fix; defect M49 puts the old condition back, so the last probe shows it.
 
 ### Mutation
-There are two lists. The newer one is the evidence for this head's code, which is `07afede`'s; the older one is kept because the reviews refer to its names.
+There are two lists. The newer one has run at `3720d83`, and `fastpath.py` and the tests have changed since, so it runs again in the last probe, on the final head. The older one is kept because the reviews refer to its names.
+
+**For the last probe** the newer list has 150 defects. M05b, M05c and M05d are written for the function that paths and keys now share. Eight are new: M49 is the old condition for keys, and M50 to M55b are what the five tests of `2ebbf12` are there to notice. Each of the eight names the test that has to notice it, and M10c does now; the job fails if that test does not. All 150 apply to this head, each exactly once, and compile. None of the new ones has run.
 
 **The newest run, in CI, at `3720d83`** (run 53024189974): 142 defects, one at a time, each with the whole suite. **141 were noticed and 1 survived, M05e, which is equivalent.** `probe-033/mutate_fastpath.py` runs the suite without a defect first and last in each of its three worktrees, and fails the job when a defect survives that the list does not argue. The table with the tests that noticed each defect is in the job's log, and the list is `probe-033/mutations.json` on the probe's branch. It holds every mutant of the older table but M04, whose line is gone.
 
 - **M05e, an absolute path allowed, changes nothing.** The first segment of a path that begins with `/` is empty, and the same condition refuses an empty segment with the same message. The job also compares `path_segments` with and without the defect on 55,995 values: every text of up to six characters from `/`, `.`, `a`, a backslash, a line feed and a space, and eight odd values. 2,735 are accepted. All 9,333 that begin with `/` are refused with the defect too, and no answer differs, messages included.
-- **M10c, a cycle is not noticed, is stopped by the memory limit and not by an assertion.** Its row names no test, only `MemoryError`, and so it was in the first run. It is the only such row. Two tests do expect a cycle to be refused (a case of the corpus and `Limits.test_messages_name_the_task`), but with the defect the walk never comes back to them: it goes round the cycle and its stack grows until the limit that the check sets through `orchestration/capped`, 3,000,000 KiB. This is read from the code; the log has only the error. A test could state it cheaply: `longest_chain` on two tasks that need each other, handed in a `dict` that counts its look-ups and fails after a hundred. That is an improvement for later and is not in this change.
+- **M10c, a cycle is not noticed, is stopped by the memory limit and not by an assertion.** Its row names no test, only `MemoryError`, and so it was in the first run. It is the only such row. Two tests do expect a cycle to be refused (a case of the corpus and `Limits.test_messages_name_the_task`), but with the defect the walk never comes back to them: it goes round the cycle and its stack grows until the limit that the check sets through `orchestration/capped`, 3,000,000 KiB. This is read from the code; the log has only the error. `Limits.test_the_walk_round_a_cycle_ends` states it since `2ebbf12`: `longest_chain` on two tasks that need each other, handed in a `dict` that counts its look-ups and fails after a hundred. With the defect the suite still dies in the corpus before unittest names any test, so for such a row the driver runs the named test alone as well, and the table says so.
 
 **What the first run found, at `da54ea1`** (run 53018314300): 135 defects, 131 noticed, 4 survived: M05e, M15, M17 and M38.
 
@@ -311,7 +323,7 @@ For `plan()` and the transition table there is one. A prober agent (a Claude age
 - **What it cannot see:** invalid boards, two processes at once, a real clock, the gate, damaged stores.
 - **What the manual left undecided**, by its report, has a sentence there and a test since `012a170`: decisions 13 and 14, a parked claim on a board that moved on, which paths a claim holds, the lease's last second, id order, replays, the reason of a release and of a queued task.
 
-That run is of `853b3dd`. The program and the manual have changed since, so it does not speak for this head: the second run is open. For it a fresh prober agent (same vendor), which has not read `fastpath.py`, the tests or this handoff, wrote a new reference from the manual at `08d84e3`. Before anything was compared it listed 17 points that the manual did not decide. `635ebf2` decides them, but for two that are left open: a handoff named `<task>-.md`, and what counts as printable in a key beyond ASCII. The author answered from the acceptance, the tests and the program, so on those points the reference will follow the manual, and the manual was written by someone who knew the program. The report is `vertex-evidence/VTX-033/probe/REPORT.md`.
+That run is of `853b3dd`. The program and the manual have changed since, so it does not speak for this head: the second run is open. For it a fresh prober agent (same vendor), which has not read `fastpath.py`, the tests or this handoff, wrote a new reference from the manual at `08d84e3`. Before anything was compared it listed 17 points that the manual did not decide. `635ebf2` and `d56c446` decide them, but for one that is left open: a handoff named `<task>-.md`. The author answered from the acceptance, the tests and the program, so on those points, the key's rule among them, the reference will follow the manual, and the manual was written by someone who knew the program. Agreement there shows that manual and program say the same, not that two readers reached it separately. The report is `vertex-evidence/VTX-033/probe/REPORT.md`.
 
 For the gate there is none: its lines restate vertex-merge's text, and the second check is vertex-merge itself, done against GitHub.
 
@@ -339,7 +351,7 @@ Each is observed, under `capped`, with `/usr/bin/time`, unless it says otherwise
 - **Two tasks of 1000, 2000 and 4000 paths each:** planning took 1.5, 6.0 and 24.5 s with the pairwise overlap, and takes 0.05 s (1000) and 0.08 s (4000) with the sorted pass. It takes 0.20 s at 16000 paths each.
 - **Planning is still not linear in one case:** every ready task that waits for a lane while one is free is compared with the tasks holding lanes. A board where thousands of ready tasks each conflict with a task declaring thousands of paths costs ready × paths × log(paths). Not measured. Real tasks declare at most 5 paths.
 - **Today's board**, on `main` at `84e305b`, planned at 2026-12-12T03:36Z: VTX-026 (`independent_review`) holds one lane of three, nothing is ready, nothing is planned, and VTX-012, VTX-031 and VTX-033 await authorization.
-- **Test suite:** 93 tests in 6.7 s (83 in 6.5 s before review R103). In CI, 132 tests in 15.3 s.
+- **Test suite:** 93 tests in 6.7 s (83 in 6.5 s before review R103). In CI, 132 tests in 15.3 s at `3720d83`.
 - **Open pull requests**, read with `gh pr list`, read-only, at 03:36Z: #90 idle 6.6 h, #92 idle 0.5 h, #93 idle 0.5 h. None was idle over 24 h.
 - **Not yet available:**
   - time a task waits for an agent (the board records no time at which a task became ready);
@@ -378,10 +390,8 @@ These are the places where the documents did not decide, and the choice made for
 5. Which files are "the harness's rules about review and merging" (GOVERNANCE.md)? The list in decision 6 is my reading.
 6. How a task's `base_sha` relates to a claim's base: the board abbreviates it, so nothing is compared.
 7. The gate believes its evidence. FASTPATH.md, "The trust boundary", lists what it cannot see. Before the tool is wired in, the evidence has to be read fresh and bound to the task, the diff and the head.
-8. No assertion notices a cycle that the walk does not (M10c): only the memory limit does.
-9. A key is said to be printable, and the program lets U+0080 to U+009F and other characters that are not printable pass beyond ASCII. Nothing prints a key and none is part of a path, so no harm is known. FASTPATH.md calls it a known gap. In paths the same was corrected (decision 11).
-10. A mistyped `--state` makes a new, empty store, and the plan made with it knows of no claim. FASTPATH.md warns of it.
-11. FASTPATH.md says "not covered" in more places since the second prober asked. The ones a short test would close: a claim out of the plan's order, a key sent again after a refusal, the events that each working state and a parked claim accept, and `--ttl` and `--slots` on the command line.
+8. A mistyped `--state` makes a new, empty store, and the plan made with it knows of no claim. FASTPATH.md warns of it. For VTX-027: `plan` might refuse a store that is not there.
+9. FASTPATH.md says "not covered" in more places since the second prober asked. They are small, for example: evidence that is not JSON, what a BLOCKED gate leaves on standard error, a line break in an id that a refusal repeats, another current directory, an empty file taken as a new store, an event whose head is no full SHA, a lone surrogate in a key.
 
 ## Review findings and resolution
 **The Claude reviewer agent (same vendor) at `ba5471d`: CHANGES REQUESTED.** The coordinator's dispositions are the last comment on #103.
@@ -404,7 +414,7 @@ These are the places where the documents did not decide, and the choice made for
 
 ## What is still open
 1. **`main` after #125.** It is merged in once, when #125 is on it. After that: the base line above, this task's board object and its row in `orchestration/tasks/README.md`, whether vertex-merge's nine lines or `check_board.py` changed, and whether blame still gives the lines named under "Who wrote what".
-2. **CI on the final head:** the jobs of #103, and the suite in the probe, since #103's own jobs do not run `orchestration/tests/`.
+2. **CI on the final head:** the jobs of #103, and the suite and the 150 defects in the probe, since #103's own jobs do not run `orchestration/tests/`.
 3. **The prober's second run**, on that head and through CI. Its result goes under "Second computation". Whether that closes R103-1 is the reviewer's to say.
 4. **Both reviews of that head:** the Claude reviewer agent's, with the approval of ChatGPT's parts in its posted verdict, and then ChatGPT's formal one. The pull request has to name those parts.
 5. **The owner's word**, if the suite is ever to run on the owner's machine before the merge. Nothing here waits for it.
@@ -413,7 +423,7 @@ These are the places where the documents did not decide, and the choice made for
 - The integration PR, for the owner: `checks.sh`, CI and the coordinator's skills.
 - VTX-027's decision record, which keeps, changes or rejects this tool.
 - ChatGPT's cross-vendor review, which the acceptance names as part of done.
-- Small and for later: a test that states M10c, and `fastpath.py` in two modules, if VTX-027 keeps the tool.
+- Small and for later, if VTX-027 keeps the tool: `fastpath.py` in two modules, and `plan` refusing a store that is not there.
 
 ## Owner approval if applicable
 None for this change: it touches no governance file. Wiring the tool into the harness is the owner's decision, in its own pull request.
