@@ -1,0 +1,6 @@
+section: 2.3, 3.1
+why: `mut` is reserved, so after `let` it is the word of the grammar and no name. The name is then missing: the `=` stands where an identifier is required.
+compiler: 1
+error: 2:13 syntax
+compiler-stdout: empty
+output: none
