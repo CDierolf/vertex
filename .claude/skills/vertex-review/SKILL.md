@@ -7,7 +7,7 @@ description: How a Vertex pull request is reviewed by a reviewer agent and how t
 The standard is `CODE_REVIEW.md`: severities P0 to P4, the evidence a finding needs, the life of a finding, and what counts as a false positive. This page is how that standard is applied here.
 
 ## What this review is, and is called
-The reviewer is a Claude agent with a fresh context that did not write the change. That removes the author's assumptions; it does not remove the blind spots the model shares with the author. Every record of it says **"Claude reviewer agent: same-vendor agent review"**. It is never called independent. `GOVERNANCE.md` names what stands in for a second vendor: expectations written before the code, a second computation of the answer, the mutation check, CI, and the owner's right to audit anything.
+The reviewer is a Claude agent with a fresh context that did not write the change. On a change Claude wrote, that removes the author's assumptions; it does not remove the blind spots the model shares with the author. Every record of it says **"Claude reviewer agent: same-vendor agent review"**, and it never replaces ChatGPT's review of the same head (`GOVERNANCE.md`). On a change ChatGPT wrote, the record says **"Claude reviewer agent: cross-vendor review"**. Neither is ever called independent.
 
 ## For the coordinator: the brief
 Give the reviewer: the pull request number, the exact SHA, the base, the task ID, and where the specification and handoff are. List what other agents already covered so that it spends its effort elsewhere. Do not give it your opinion of the change, the author's reasoning beyond what the handoff says, or the verdict you expect: a reviewer handed a conclusion returns it.
@@ -22,7 +22,7 @@ The reviewer is never the agent that wrote the change, and never an agent contin
 - **Size and depth**: growth faster than the input; recursion on input; allocation on malformed input.
 - **Determinism**: the same input gives the same output and the same diagnostics in the same order.
 - **Native code, when present**: encodings against the manual and not against the encoder's own tests, stack alignment at every call, registers that live across calls, branch distances, the ELF header fields against the specification of the format. Run what is built and compare what it does, never only that it runs.
-- **`unsafe`, by any route**: the workspace forbids it, with the one exception ADR-0011 accepted, one call in the crate `vertex-xfsz` (`.claude/skills/vertex-task/SKILL.md`, "Rules that hold everywhere"), and a test of the sources that runs on every revision (`tools/cli/tests/unsafe_exception.rs`). `forbid` and that test are tripwires against an addition nobody meant or nobody read, and review is what stands against a route they do not name (`docs/decisions/0011-file-size-limit.md`, "What `forbid` and the check are"). Read every change for code reached another way:
+- **`unsafe`, by any route**: the workspace forbids it, with the one exception ADR-0011 accepted, the `unsafe` and the one `global_asm!` its X3 lists in the crate `vertex-xfsz`, as ADR-0012's W4 and ADR-0017's U1 amend it (`.claude/skills/vertex-task/SKILL.md`, "Rules that hold everywhere"), and a test of the sources that runs on every revision (`tools/cli/tests/unsafe_exception.rs`). `forbid` and that test are tripwires against an addition nobody meant or nobody read, and review is what stands against a route they do not name (`docs/decisions/0011-file-size-limit.md`, "What `forbid` and the check are"). Read every change for code reached another way:
   - a macro defined in one crate and used in another, whose expansion the using crate's `forbid` does not see;
   - an alias or re-export of `asm!`, `global_asm!`, `naked_asm!` or `include!`, and `#[path]`, bare or inside `cfg_attr`;
   - a doc comment that rustdoc would compile as a test;
@@ -44,7 +44,8 @@ The reviewer is never the agent that wrote the change, and never an agent contin
 The form in `.claude/agents/vertex-reviewer.md`. The approval is of one SHA. Any later commit that changes code is reviewed again; a commit that changes only the task's board object or its handoff needs the reviewer to confirm exactly that from the diff.
 
 ## For the coordinator: the record
-1. Post the verdict on the pull request unedited, headed: `**Claude reviewer agent: same-vendor agent review of <SHA>**`.
+1. Post the verdict on the pull request unedited, headed: `**Claude reviewer agent: same-vendor agent review of <SHA>**`. On a change ChatGPT wrote, submit it as a formal GitHub review of that SHA, headed `**Claude reviewer agent: cross-vendor review of <SHA>**`, and approve only on an approving verdict.
 2. Verify every finding yourself before acting. Then one of: fixed in `<commit>` with a test that fails without the fix; disputed, with evidence; false positive, with the reason the finding was wrong; deferred or accepted, only where `CODE_REVIEW.md` section 15 allows. Never change correct code to satisfy a reviewer, and never weaken a test to pass.
 3. Two rounds of rebuttal without agreement go to the owner.
-4. The findings and their dispositions go into the handoff and, at merge, into the task's `review` field on the board.
+4. On a change Claude wrote, then ask ChatGPT for its formal GitHub review of the same SHA, and treat its findings as in 2 and 3.
+5. The findings and their dispositions go into the handoff and, at merge, into the task's `review` field on the board.

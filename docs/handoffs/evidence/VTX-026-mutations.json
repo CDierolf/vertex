@@ -1,0 +1,218 @@
+[
+ {
+  "name": "start: no early return when poll reports nothing invalid",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "        if count == 0 {\n            return;\n        }\n",
+  "new": ""
+ },
+ {
+  "name": "start: never leaves the descriptors to the runtime when /dev/null opens",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "        if null_opens(count) {\n            return;\n        }\n",
+  "new": ""
+ },
+ {
+  "name": "start: the opens of /dev/null always three, whatever the count",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "for index in 0..count.min(made.len()) {",
+  "new": "for index in 0..made.len() {"
+ },
+ {
+  "name": "start: the opens of /dev/null one fewer than the count",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "for index in 0..count.min(made.len()) {",
+  "new": "for index in 1..count.min(made.len()) {"
+ },
+ {
+  "name": "start: no dup, a fresh open of /dev/null for each",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "                .and_then(|made| made.duplicate().ok());",
+  "new": "                .and_then(|_: &Made| None::<Made>);"
+ },
+ {
+  "name": "start: the dup's source never recorded",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "                        source = Some(index);\n",
+  "new": ""
+ },
+ {
+  "name": "start: a failed open of /dev/null read as success",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "                    Err(_) => return false,",
+  "new": "                    Err(_) => return true,"
+ },
+ {
+  "name": "start: a descriptor fcntl cannot classify read as closed",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "                *slot = linux::invalid_descriptor(fd)?;",
+  "new": "                *slot = linux::invalid_descriptor(fd).unwrap_or(Seen::Closed);"
+ },
+ {
+  "name": "start: classify skips the descriptors",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "            if invalid {\n                *slot",
+  "new": "            if !invalid {\n                *slot"
+ },
+ {
+  "name": "start: a path not closed before its placeholder",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "                Seen::Path(path) => path.close(),",
+  "new": "                Seen::Path(_path) => {}"
+ },
+ {
+  "name": "start: a placeholder on another number kept",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "            if placeholder.as_raw_fd() != fd {",
+  "new": "            if placeholder.as_raw_fd() == -1 {"
+ },
+ {
+  "name": "start: the line written when standard error is unusable instead",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "            end(fd, &error, !invalid[2]);",
+  "new": "            end(fd, &error, invalid[2]);"
+ },
+ {
+  "name": "start: the end's status 3",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "    const CANNOT_START: i32 = 2;",
+  "new": "    const CANNOT_START: i32 = 3;"
+ },
+ {
+  "name": "start: the end does not ignore SIGPIPE and SIGXFSZ",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "        linux::ignore_write_signals();\n",
+  "new": ""
+ },
+ {
+  "name": "start: the end writes no line",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "        if standard_error {",
+  "new": "        if false && standard_error {"
+ },
+ {
+  "name": "linux: poll's failure not read as failure",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "        if result == -1 {\n            return None;\n        }\n",
+  "new": ""
+ },
+ {
+  "name": "linux: POLLNVAL read the other way round",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "        Some(entries.map(|entry| entry.revents & POLLNVAL != 0))",
+  "new": "        Some(entries.map(|entry| entry.revents & POLLNVAL == 0))"
+ },
+ {
+  "name": "linux: poll asked about two descriptors",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "unsafe { poll(entries.as_mut_ptr(), 3, 0) }",
+  "new": "unsafe { poll(entries.as_mut_ptr(), 2, 0) }"
+ },
+ {
+  "name": "linux: every fcntl error read as closed",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "                Some(EBADF) => Some(Seen::Closed),\n                _ => None,",
+  "new": "                _ => Some(Seen::Closed),"
+ },
+ {
+  "name": "linux: no fcntl error read as closed",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "                Some(EBADF) => Some(Seen::Closed),\n",
+  "new": ""
+ },
+ {
+  "name": "linux: O_PATH's test inverted",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "        if flags & O_PATH != 0 {",
+  "new": "        if flags & O_PATH == 0 {"
+ },
+ {
+  "name": "linux: flags without O_PATH read as a path",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "        } else {\n            None\n        }\n    }\n\n    /// A descriptor the start made or found",
+  "new": "        } else {\n            Some(Seen::Path(Path(fd)))\n        }\n    }\n\n    /// A descriptor the start made or found"
+ },
+ {
+  "name": "linux: /dev/null opened with O_CLOEXEC, as B2Q did",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "unsafe { open64(c\"/dev/null\".as_ptr(), O_RDWR) }",
+  "new": "unsafe { open64(c\"/dev/null\".as_ptr(), O_RDWR | 0o2000000) }"
+ },
+ {
+  "name": "linux: /dev/null opened read-only",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "unsafe { open64(c\"/dev/null\".as_ptr(), O_RDWR) }",
+  "new": "unsafe { open64(c\"/dev/null\".as_ptr(), 0) }"
+ },
+ {
+  "name": "linux: a Made is never closed",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "            let _ = unsafe { close(self.0) };",
+  "new": "            let _ = self.0;"
+ },
+ {
+  "name": "linux: EBADF 8",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "    const EBADF: i32 = 9;",
+  "new": "    const EBADF: i32 = 8;"
+ },
+ {
+  "name": "linux: O_PATH another bit",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "    const O_PATH: c_int = 0o1000_0000;",
+  "new": "    const O_PATH: c_int = 0o2000_0000;"
+ },
+ {
+  "name": "linux: the placeholder not close-on-exec",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "    const EPOLL_CLOEXEC: c_int = 0o200_0000;",
+  "new": "    const EPOLL_CLOEXEC: c_int = 0;"
+ },
+ {
+  "name": "linux: SIGPIPE 12",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "    const SIGPIPE: c_int = 13;",
+  "new": "    const SIGPIPE: c_int = 12;"
+ },
+ {
+  "name": "linux: the start not in .init_array",
+  "file": "tools/cli/xfsz/src/lib.rs",
+  "old": "    #[used]\n    #[unsafe(link_section = \".init_array\")]\n    static START: extern \"C\" fn() = super::start::run;",
+  "new": "    #[used]\n    static START: extern \"C\" fn() = super::start::run;"
+ },
+ {
+  "name": "rules: unsafe allowed ten times",
+  "file": "tools/cli/tests/source_rules/rules.rs",
+  "old": "[(\"unsafe\", 9), (\"unsafe_code\", 1), (\"link_section\", 1)]",
+  "new": "[(\"unsafe\", 10), (\"unsafe_code\", 1), (\"link_section\", 1)]"
+ },
+ {
+  "name": "rules: unsafe allowed eight times",
+  "file": "tools/cli/tests/source_rules/rules.rs",
+  "old": "[(\"unsafe\", 9), (\"unsafe_code\", 1), (\"link_section\", 1)]",
+  "new": "[(\"unsafe\", 8), (\"unsafe_code\", 1), (\"link_section\", 1)]"
+ },
+ {
+  "name": "rules: link_section allowed twice",
+  "file": "tools/cli/tests/source_rules/rules.rs",
+  "old": "[(\"unsafe\", 9), (\"unsafe_code\", 1), (\"link_section\", 1)]",
+  "new": "[(\"unsafe\", 9), (\"unsafe_code\", 1), (\"link_section\", 2)]"
+ },
+ {
+  "name": "rules: link_section not counted",
+  "file": "tools/cli/tests/source_rules/rules.rs",
+  "old": "[(\"unsafe\", 9), (\"unsafe_code\", 1), (\"link_section\", 1)]",
+  "new": "[(\"unsafe\", 9), (\"unsafe_code\", 1), (\"unsafe_code\", 1)]"
+ },
+ {
+  "name": "rules: no_mangle not listed",
+  "file": "tools/cli/tests/source_rules/rules.rs",
+  "old": "    \"no_mangle\",\n",
+  "new": "    \"macro_export\",\n"
+ },
+ {
+  "name": "rules: export_name not listed",
+  "file": "tools/cli/tests/source_rules/rules.rs",
+  "old": "    \"export_name\",\n",
+  "new": "    \"macro_export\",\n"
+ }
+]

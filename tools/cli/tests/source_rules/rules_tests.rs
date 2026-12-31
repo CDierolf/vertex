@@ -99,7 +99,6 @@ fn unsafe_and_unsafe_code_outside_the_exception_are_refused() {
         "#[allow(unsafe_code)]\npub fn g() {}",
         "#![allow(unsafe_code)]",
         "#[cfg_attr(all(), allow(unsafe_code))]\npub fn g() {}",
-        "#[unsafe(no_mangle)]\npub extern \"C\" fn g() {}",
         "#[allow(r#unsafe_code)]\npub fn g() {}",
         // A redundant `forbid` is refused too (C3).
         "#![forbid(unsafe_code)]",
@@ -110,6 +109,12 @@ fn unsafe_and_unsafe_code_outside_the_exception_are_refused() {
             "{code}"
         );
     }
+    // `no_mangle` is listed too (ADR-0012 W4's amendment of X3).
+    let mangle = in_lib("#[unsafe(no_mangle)]\npub extern \"C\" fn g() {}");
+    assert_eq!(
+        refusing(&repository(&[("compiler/lib.rs", Some(&mangle))])),
+        ["item 2, unsafe", "item 2, identifiers"]
+    );
     let test = "//! A test.\n#![forbid(unsafe_code)]\n";
     assert_eq!(
         refusing(&repository(&[("tools/cli/tests/x.rs", Some(test))])),
@@ -126,8 +131,6 @@ fn unsafe_and_unsafe_code_outside_the_exception_are_refused() {
 #[test]
 fn the_listed_identifiers_are_refused_in_any_position() {
     for code in [
-        "core::arch::global_asm!(\"\");",
-        "pub use core::arch::global_asm as probe_ga;",
         "use std::include as probe_inc;",
         "r#include!(\"x.txt\");",
         "#[macro_export]\nmacro_rules! m { () => {} }",
@@ -139,6 +142,18 @@ fn the_listed_identifiers_are_refused_in_any_position() {
         assert_eq!(
             refusing(&repository(&[("compiler/lib.rs", Some(&in_lib(code)))])),
             ["item 2, identifiers"],
+            "{code}"
+        );
+    }
+    // `global_asm` is counted, since the exception holds it once (ADR-0017
+    // U1): anywhere else it is refused by the count.
+    for code in [
+        "core::arch::global_asm!(\"\");",
+        "pub use core::arch::global_asm as probe_ga;",
+    ] {
+        assert_eq!(
+            refusing(&repository(&[("compiler/lib.rs", Some(&in_lib(code)))])),
+            ["item 2, unsafe"],
             "{code}"
         );
     }

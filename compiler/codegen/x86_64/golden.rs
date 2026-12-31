@@ -54,8 +54,9 @@ fn runtime() -> Vec<u8> {
     // R+143 and R+174.
     bytes.extend(b"vertex: trap: division by zero\n");
     bytes.extend(b"vertex: trap: integer overflow in division\n");
-    // R+217: the signal set with SIGPIPE (13), bit 12.
-    bytes.extend([0x00, 0x10, 0, 0, 0, 0, 0, 0]);
+    // R+217: the signal set with SIGPIPE (13), bit 12, in byte 1, and
+    // SIGXFSZ (25), bit 24, in byte 3 (section 5.2, step 1; ADR-0014 Y1).
+    bytes.extend([0x00, 0x10, 0, 0x01, 0, 0, 0, 0]);
     bytes
 }
 

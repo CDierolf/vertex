@@ -1,6 +1,6 @@
 [package]
 name = "vertex-xfsz"
-description = "One call to the C library, to ignore SIGXFSZ, for the `vertex` command (ADR-0011)."
+description = "The `vertex` command's start, before the Rust runtime's, and its call that ignores SIGXFSZ (ADR-0011, ADR-0012 W4)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,9 +8,10 @@ license.workspace = true
 publish.workspace = true
 
 # The workspace's lints, except `unsafe_code`: the workspace forbids it, and
-# this crate denies it so that its one function may allow it (ADR-0011). A
-# table of the crate's own replaces the workspace's entirely, so the
-# workspace's other lints are repeated here; a test compares the two.
+# this crate denies it so that its module `linux` may allow it (ADR-0011,
+# ADR-0012 W4). A table of the crate's own replaces the workspace's
+# entirely, so the workspace's other lints are repeated here; a test
+# compares the two.
 [lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"

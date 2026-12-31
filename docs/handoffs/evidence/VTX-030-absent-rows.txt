@@ -1,0 +1,18 @@
+debug: head 127 and static 134 at limits 1 and 2: `dev` 280 rows, `absent` 280; the same keys in both: yes
+debug:   pairs (14), rows in `dev`: n1 pcc 20, n1 pcp 20, n1 pcu 20, n1 ppc 20, n1 puc 20, n1 ucc 20, n1 ucp 20, n1 ucu 20, n1 upc 20, n1 uuc 20, n2 ppc 20, n2 puc 20, n2 upc 20, n2 uuc 20
+debug:   pairs, rows in `absent`: n1 pcc 20, n1 pcp 20, n1 pcu 20, n1 ppc 20, n1 puc 20, n1 ucc 20, n1 ucp 20, n1 ucu 20, n1 upc 20, n1 uuc 20, n2 ppc 20, n2 puc 20, n2 upc 20, n2 uuc 20
+debug:   every descriptor below the limit open, one at or above it closed: 14 of 14 pairs
+debug:   static's `dev` row equals its `absent` row, the rest whole: 280 of 280
+debug:   134(sig6) with both streams empty, `dev`: 280 of 280
+debug:   134(sig6) with both streams empty, `absent`: 280 of 280
+debug: head's own 134 at limits 1 and 2 in `absent`: 480 rows in 24 pairs (n1 ccc 20, n1 ccp 20, n1 ccu 20, n1 cpc 20, n1 cpp 20, n1 cpu 20, n1 cuc 20, n1 cup 20, n1 cuu 20, n2 ccc 20, n2 ccp 20, n2 ccu 20, n2 cpc 20, n2 cpp 20, n2 cpu 20, n2 cuc 20, n2 cup 20, n2 cuu 20, n2 pcc 20, n2 pcp 20, n2 pcu 20, n2 ucc 20, n2 ucp 20, n2 ucu 20)
+debug:   a descriptor below the limit closed: 24 of 24 pairs; static equals head, the rest whole: 480 of 480
+release: head 127 and static 134 at limits 1 and 2: `dev` 200 rows, `absent` 200; the same keys in both: yes
+release:   pairs (10), rows in `dev`: n1 pcc 20, n1 pcp 20, n1 pcu 20, n1 ppc 20, n1 puc 20, n1 ucc 20, n1 ucp 20, n1 ucu 20, n1 upc 20, n1 uuc 20
+release:   pairs, rows in `absent`: n1 pcc 20, n1 pcp 20, n1 pcu 20, n1 ppc 20, n1 puc 20, n1 ucc 20, n1 ucp 20, n1 ucu 20, n1 upc 20, n1 uuc 20
+release:   every descriptor below the limit open, one at or above it closed: 10 of 10 pairs
+release:   static's `dev` row equals its `absent` row, the rest whole: 200 of 200
+release:   134(sig6) with both streams empty, `dev`: 200 of 200
+release:   134(sig6) with both streams empty, `absent`: 200 of 200
+release: head's own 134 at limits 1 and 2 in `absent`: 180 rows in 9 pairs (n1 ccc 20, n1 ccp 20, n1 ccu 20, n1 cpc 20, n1 cpp 20, n1 cpu 20, n1 cuc 20, n1 cup 20, n1 cuu 20)
+release:   a descriptor below the limit closed: 9 of 9 pairs; static equals head, the rest whole: 180 of 180

@@ -1,0 +1,22 @@
+vertex-base	uuu	--help	status 0	e: 	calls: 
+vertex-base	uuu	check ok.vtx	status 0	e: 	calls: 
+vertex-base	uuc	--help	status 0	e: 	calls: openat(AT_FDCWD, "/dev/null", O_RDWR) = 2;
+vertex-base	uuc	check ok.vtx	status 0	e: 	calls: openat(AT_FDCWD, "/dev/null", O_RDWR) = 2;
+vertex-base	cuu	--help	status 0	e: 	calls: close(0) = 0;close(10) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = 0;
+vertex-base	cuu	check ok.vtx	status 0	e: 	calls: close(0) = 0;close(10) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = 0;
+vertex-base	cuc	--help	status 0	e: 	calls: close(0) = 0;close(10) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = 0;dup(0) = 2;
+vertex-base	cuc	check ok.vtx	status 0	e: 	calls: close(0) = 0;close(10) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = 0;dup(0) = 2;
+vertex-head	uuu	--help	status 0	e: 	calls: 
+vertex-head	uuu	check ok.vtx	status 0	e: 	calls: 
+Aborted
+vertex-head	uuc	--help	status 134	e: 	calls: openat(AT_FDCWD, "/dev/null", O_RDWR) = 2;close(2) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EBUSY (Device or resource busy) (INJECTED);--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=3390950, si_uid=1000} ---;+++ killed by SIGABRT +++;
+Aborted
+vertex-head	uuc	check ok.vtx	status 134	e: 	calls: openat(AT_FDCWD, "/dev/null", O_RDWR) = 2;close(2) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EBUSY (Device or resource busy) (INJECTED);--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=3391004, si_uid=1000} ---;+++ killed by SIGABRT +++;
+Aborted
+vertex-head	cuu	--help	status 134	e: 	calls: close(0) = 0;close(10) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = 0;close(0) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EBUSY (Device or resource busy) (INJECTED);--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=3391056, si_uid=1000} ---;+++ killed by SIGABRT +++;
+Aborted
+vertex-head	cuu	check ok.vtx	status 134	e: 	calls: close(0) = 0;close(10) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = 0;close(0) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EBUSY (Device or resource busy) (INJECTED);--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=3391169, si_uid=1000} ---;+++ killed by SIGABRT +++;
+Aborted
+vertex-head	cuc	--help	status 134	e: 	calls: close(0) = 0;close(10) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = 0;dup(0) = 2;close(0) = 0;close(2) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EBUSY (Device or resource busy) (INJECTED);--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=3391226, si_uid=1000} ---;+++ killed by SIGABRT +++;
+Aborted
+vertex-head	cuc	check ok.vtx	status 134	e: 	calls: close(0) = 0;close(10) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = 0;dup(0) = 2;close(0) = 0;close(2) = 0;openat(AT_FDCWD, "/dev/null", O_RDWR) = -1 EBUSY (Device or resource busy) (INJECTED);--- SIGABRT {si_signo=SIGABRT, si_code=SI_TKILL, si_pid=3391278, si_uid=1000} ---;+++ killed by SIGABRT +++;

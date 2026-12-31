@@ -14,8 +14,15 @@ const SYS_EXIT_GROUP: i64 = 231;
 const SIG_BLOCK: i64 = 0;
 /// The kernel's signal set is 64 bits on x86-64.
 const SIGNAL_SET_BYTES: i64 = 8;
-/// The set that holds SIGPIPE (13) alone: bit 13 - 1.
-const SIGPIPE_SET: u64 = 1 << 12;
+/// SIGPIPE on Linux x86-64, which a write to a pipe or socket with no
+/// reader raises.
+const SIGPIPE: u32 = 13;
+/// SIGXFSZ on Linux x86-64, which a write to a regular file that starts at
+/// or past the limit on file size raises.
+const SIGXFSZ: u32 = 25;
+/// The set a trap blocks (section 5.2, step 1; ADR-0005 T1 as ADR-0014 Y1
+/// amends it): SIGPIPE and SIGXFSZ, signal n at bit n - 1.
+const BLOCKED_SIGNALS: u64 = (1 << (SIGPIPE - 1)) | (1 << (SIGXFSZ - 1));
 
 const STANDARD_ERROR: i64 = 2;
 /// The status of every trap (ADR-0005 T1).
@@ -44,7 +51,8 @@ impl Generator<'_> {
     /// routine; then the messages and the signal set, which only the
     /// routine reads. The routine:
     ///
-    /// 1. blocks SIGPIPE with `rt_sigprocmask` and ignores the result;
+    /// 1. blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask` and ignores
+    ///    the result;
     /// 2. makes one `write` of the message to descriptor 2 and ignores the
     ///    result;
     /// 3. ends the process with `exit_group(70)`, which does not return.
@@ -95,7 +103,7 @@ impl Generator<'_> {
             e.data(text);
         }
         labelled(e.bind(signal_set));
-        e.data(&SIGPIPE_SET.to_le_bytes());
+        e.data(&BLOCKED_SIGNALS.to_le_bytes());
         if let Some(message) = misaligned {
             labelled(e.bind(message));
             e.data(MISALIGNED);

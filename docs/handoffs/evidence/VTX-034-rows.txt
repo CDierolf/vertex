@@ -1,0 +1,141 @@
+E66: 246240 rows read
+e66 2:01 debug base: 61 {('dev', 'n4'): 34, ('dev', 'n5'): 27} as expected
+e66 2:01 debug b2r: 61 {('dev', 'n4'): 34, ('dev', 'n5'): 27} as expected
+e66 2:01 release base: 34 {('dev', 'n4'): 34} as expected
+e66 2:01 release b2r: 34 {('dev', 'n4'): 34} as expected
+e66 01:2 debug b2r: 21 {('dev', 'n4'): 18, ('dev', 'n5'): 3} as expected
+e66 01:2 release b2r: 18 {('dev', 'n4'): 18} as expected
+e66 2:127 debug b2r: 120 {('absent', 'n3'): 60, ('dev', 'n3'): 60} as expected
+e66 2:127 release b2r: 120 {('absent', 'n3'): 60, ('dev', 'n3'): 60} as expected
+e66 2:127 debug base: 15 {('dev', 'n3'): 15} as expected
+e66 2:127 release base: 15 {('dev', 'n3'): 15} as expected
+e66 2:01 row for row in both binaries: 95 a binary, as expected
+e66: of the rows above, those of --help and -h (counted, not asserted):
+  e66 01:2 debug b2r --help: 1
+  e66 01:2 debug b2r -h: 1
+  e66 01:2 release b2r --help: 1
+  e66 01:2 release b2r -h: 1
+  e66 2:01 debug b2r --help: 6
+  e66 2:01 debug b2r -h: 6
+  e66 2:01 debug base --help: 6
+  e66 2:01 debug base -h: 6
+  e66 2:01 release b2r --help: 4
+  e66 2:01 release b2r -h: 4
+  e66 2:01 release base --help: 4
+  e66 2:01 release base -h: 4
+  e66 2:127 debug b2r --help: 8
+  e66 2:127 debug b2r -h: 8
+  e66 2:127 debug base --help: 1
+  e66 2:127 debug base -h: 1
+  e66 2:127 release b2r --help: 8
+  e66 2:127 release b2r -h: 8
+  e66 2:127 release base --help: 1
+  e66 2:127 release base -h: 1
+e66 other pairs that differ, no filter (limits and free), by build, binary, environment, config, kind:
+  debug b2r dev n1 134:2: 30
+  debug b2r dev n2 134:2: 75
+  debug base absent free 134:0: 14
+  debug base absent free 134:1: 4
+  debug base absent free 134:2: 12
+  debug base absent n3 134:127: 60
+  debug base absent n4 134:0: 14
+  debug base absent n4 134:1: 4
+  debug base absent n4 134:2: 12
+  debug base absent n5 134:0: 14
+  debug base absent n5 134:1: 4
+  debug base absent n5 134:2: 12
+  debug base dangling free 134:0: 14
+  debug base dangling free 134:1: 4
+  debug base dangling free 134:2: 12
+  debug base dev n1 134:2: 30
+  debug base dev n2 134:2: 75
+  debug base dev n3 134:127: 45
+  debug base dev n3 134:2: 45
+  debug base dev n4 134:2: 60
+  debug base dev n5 134:2: 15
+  debug base dir free 134:0: 14
+  debug base dir free 134:1: 4
+  debug base dir free 134:2: 12
+  debug base mode000 free 134:0: 14
+  debug base mode000 free 134:1: 4
+  debug base mode000 free 134:2: 12
+  debug base nodevmount free 134:0: 14
+  debug base nodevmount free 134:1: 4
+  debug base nodevmount free 134:2: 12
+  debug base ro free 134:0: 14
+  debug base ro free 134:1: 4
+  debug base ro free 134:2: 12
+  release b2r dev n1 134:2: 30
+  release base absent free 134:0: 14
+  release base absent free 134:1: 4
+  release base absent free 134:2: 12
+  release base absent n3 134:127: 60
+  release base absent n4 134:0: 14
+  release base absent n4 134:1: 4
+  release base absent n4 134:2: 12
+  release base dev n1 134:2: 30
+  release base dev n3 134:127: 45
+  release base dev n3 134:2: 45
+  release base dev n4 134:2: 60
+e66 b2r 134 at limits 1 and 2 (row B), debug: 680 {('debug', 'absent', 'n1'): 180, ('debug', 'absent', 'n2'): 300, ('debug', 'dev', 'n1'): 100, ('debug', 'dev', 'n2'): 100} as expected
+e66 b2r 134 at limits 1 and 2, release (no expectation written): {('debug', 'absent', 'n1'): 180, ('debug', 'absent', 'n2'): 300, ('debug', 'dev', 'n1'): 100, ('debug', 'dev', 'n2'): 100, ('release', 'absent', 'n1'): 180, ('release', 'dev', 'n1'): 100}
+  by state: debug absent n1 ccc 20, debug absent n1 ccp 20, debug absent n1 ccu 20, debug absent n1 cpc 20, debug absent n1 cpp 20, debug absent n1 cpu 20, debug absent n1 cuc 20, debug absent n1 cup 20, debug absent n1 cuu 20, debug absent n2 ccc 20, debug absent n2 ccp 20, debug absent n2 ccu 20, debug absent n2 cpc 20, debug absent n2 cpp 20, debug absent n2 cpu 20, debug absent n2 cuc 20, debug absent n2 cup 20, debug absent n2 cuu 20, debug absent n2 pcc 20, debug absent n2 pcp 20, debug absent n2 pcu 20, debug absent n2 ucc 20, debug absent n2 ucp 20, debug absent n2 ucu 20, debug dev n1 ccc 20, debug dev n1 ccp 20, debug dev n1 ccu 20, debug dev n1 cpc 20, debug dev n1 cuc 20, debug dev n2 ccc 20, debug dev n2 cpc 20, debug dev n2 cuc 20, debug dev n2 pcc 20, debug dev n2 ucc 20, release absent n1 ccc 20, release absent n1 ccp 20, release absent n1 ccu 20, release absent n1 cpc 20, release absent n1 cpp 20, release absent n1 cpu 20, release absent n1 cuc 20, release absent n1 cup 20, release absent n1 cuu 20, release dev n1 ccc 20, release dev n1 ccp 20, release dev n1 ccu 20, release dev n1 cpc 20, release dev n1 cuc 20
+e66 134 against 2 at limits 1 and 2, no filter (counted, not asserted):
+  debug b2r dev n1 with 0 or 1 cpc: 15
+  debug b2r dev n1 with 0 or 1 cuc: 15
+  debug b2r dev n2 with 0 or 1 ccc: 15
+  debug b2r dev n2 with 0 or 1 cpc: 15
+  debug b2r dev n2 with 0 or 1 cuc: 15
+  debug b2r dev n2 with 0 or 1 pcc: 15
+  debug b2r dev n2 with 0 or 1 ucc: 15
+  debug base dev n1 with 0 or 1 cpc: 15
+  debug base dev n1 with 0 or 1 cuc: 15
+  debug base dev n2 with 0 or 1 ccc: 15
+  debug base dev n2 with 0 or 1 cpc: 15
+  debug base dev n2 with 0 or 1 cuc: 15
+  debug base dev n2 with 0 or 1 pcc: 15
+  debug base dev n2 with 0 or 1 ucc: 15
+  release b2r dev n1 with 0 or 1 cpc: 15
+  release b2r dev n1 with 0 or 1 cuc: 15
+  release base dev n1 with 0 or 1 cpc: 15
+  release base dev n1 with 0 or 1 cuc: 15
+  today's and B2R: the same rows, 135 and 135
+E70: 13056 rows read
+e70 none 2:0 base: 20 {('ppp', '6'): 4, ('pup', '5'): 6, ('upp', '5'): 4, ('uup', '4'): 6} as expected
+e70 none 2:0 b2r: 20 {('ppp', '6'): 4, ('pup', '5'): 6, ('upp', '5'): 4, ('uup', '4'): 6} as expected
+e70 none 01:2 b2r: 14 {('ppp', '5'): 4, ('pup', '4'): 6, ('upp', '4'): 4} as expected
+e70 none 2:127 b2r: 12 {('puc', '3'): 6, ('uuc', '3'): 6} as expected
+e70 none 2:127 base: 6 {('uuc', '3'): 6} as expected
+e70 none 2:0 row for row in both binaries: 20 a binary, as expected
+e70 #98 at a limit, 134 against 2: 90 {'alone': 12, 'with 0 or 1': 78} as expected
+e70 #102 under #98's filters, 2 against 0: 66 {'alone': 12, 'with 0 or 1': 54} as expected
+e70: of the rows above, those of --help and -h (counted, not asserted):
+  e70 #98's filters 2:0 debug b2r --help: 6
+  e70 #98's filters 2:0 release b2r --help: 6
+  e70 none 01:2 debug b2r --help: 1
+  e70 none 01:2 release b2r --help: 1
+  e70 none 2:0 debug b2r --help: 2
+  e70 none 2:0 debug base --help: 2
+  e70 none 2:0 release b2r --help: 2
+  e70 none 2:0 release base --help: 2
+  e70 none 2:127 debug b2r --help: 2
+  e70 none 2:127 debug base --help: 1
+  e70 none 2:127 release b2r --help: 2
+  e70 none 2:127 release base --help: 1
+e70 #98 at a limit, row by row (state, filter, limit, command line, build, today's):
+  ppp err:3 limit 6: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  ppp err:4 limit 6: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  ppp err:5 limit 6: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  ppp err:all limit 7: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  ppp err:all limit 8: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 0); check ok.vtx (release, today's 0)
+  pup err:3 limit 5: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  pup err:4 limit 5: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  pup err:all limit 5: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  pup err:all limit 6: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  upp err:3 limit 5: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  upp err:4 limit 5: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  upp err:all limit 5: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  upp err:all limit 6: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  uup err:3 limit 4: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+  uup err:all limit 4: --help (debug, today's 2); --help (release, today's 2); build ok.vtx -o out (debug, today's 2); build ok.vtx -o out (release, today's 2); check ok.vtx (debug, today's 2); check ok.vtx (release, today's 2)
+rows: all as expected

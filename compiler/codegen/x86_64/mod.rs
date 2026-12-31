@@ -22,9 +22,9 @@
 //!    return. Nothing falls through from one block into the next, and blocks
 //!    that nothing reaches are emitted like the others.
 //! 3. **The trap routines** and, after them, the bytes only they read: the
-//!    two messages and the signal set that holds SIGPIPE. They lie in the
-//!    one read and execute segment, so nothing in the program is writable
-//!    but the stack.
+//!    two messages and the signal set that holds SIGPIPE and SIGXFSZ. They
+//!    lie in the one read and execute segment, so nothing in the program is
+//!    writable but the stack.
 //!
 //! **Values.** A cell of eight bytes for each slot and each IR value, below
 //! RBP: the slots first, then the values, at offsets computed from their

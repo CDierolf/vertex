@@ -1,8 +1,8 @@
 # Vertex language v0.1 — bootstrap specification
 
 Status: Accepted for the v0.1 bootstrap compiler.
-Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009 and ADR-0010. Each record names its own.
-Decision records: ADR-0002 to ADR-0006 and ADR-0008 to ADR-0010 in `docs/decisions/`.
+Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009, ADR-0010, ADR-0012, ADR-0014 and ADR-0016. Each record names its own.
+Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012, ADR-0014 and ADR-0016 in `docs/decisions/`.
 
 This document and `grammar.ebnf` are normative.
 Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
@@ -249,15 +249,20 @@ The compiler never evaluates operands at compile time (T3).
 | `i64 minimum / -1` | trap, integer overflow in division |
 | `i64 minimum % -1` | `0`, no trap |
 
-A trap does three things and nothing else (T1):
+A trap does three things and nothing else (T1, Y1):
 
-1. blocks SIGPIPE with `rt_sigprocmask`, ignoring the result;
+1. blocks SIGPIPE and SIGXFSZ with one `rt_sigprocmask`, ignoring the result;
 2. makes one `write` of the message line to file descriptor 2, ignoring the result, including a short write;
 3. terminates the process with `exit_group(70)`.
 
 The exit status is the guarantee and the message is best effort.
 The status is 70 whether standard error is open, closed, or a pipe whose reader has gone; in the last two cases no message appears.
+It is 70 as well under a limit on the size of the files a process may write (`RLIMIT_FSIZE`, which `ulimit -f` sets).
+Where the limit applies to standard error, it caps how much of the message can be written: at most the part before the limit, and nothing when the write would start at or past it (Y1).
 The guarantee holds once the `write` returns: the write is blocking, so a trap waits as long as any write to standard error would.
+A signal that is not blocked when it arrives can still end the process, SIGPIPE and SIGXFSZ among them when they arrive before step 1, and the status is then not specified.
+Such a signal can come from another process, from the terminal or from the kernel, for example SIGKILL from the out-of-memory killer, SIGXCPU at a limit on processor time, or a timer set before the program started; or the write can raise it because a process asked the system to signal the program when what it writes to changes, as `O_ASYNC` with `F_SETOWN` does.
+The status is not specified either when a filter on system calls keeps one of the trap's calls from being executed, or ends or signals the process at one of them (Y1).
 
 The messages are `vertex: trap: division by zero` and `vertex: trap: integer overflow in division`, each followed by a newline (T2).
 They carry no source location in v0.1.
@@ -397,12 +402,22 @@ Each negative conformance fixture contains exactly one error, and tests assert o
 | 3 | internal compiler error; for `build` this includes an IR verification failure, which `check` cannot report because it does not build IR |
 
 The status does not depend on whether standard error can be written. When it is closed, or is a pipe whose reader has gone, the compiler exits with the status it would otherwise have exited with, and what it could not write is lost; a write that blocks makes the compiler wait, as any write would (C13). This is the rule of section 5.2 for a trap.
+Where the compiler runs out of open files, at its limit on them (`RLIMIT_NOFILE`, which `ulimit -n` sets) or because the system's table of open files is full (`ENFILE`), the status can depend on whether standard error can be written, because a descriptor that is closed, or open only to name a file, when the compiler starts leaves room for another number of open files.
+Where the compiler is run twice the same way, except that standard error can be written in one run and not in the other, and running out of open files in either of those ways keeps it from finishing its work in one of the two runs, or in both, what it does in each run is what sections 6.1 to 6.3 allow, C12 among them, and the two need not agree (V1).
+
+If descriptor 0, 1 or 2 is closed when the compiler starts, or is open only to name a file (`O_PATH`), then when the compiler opens the source and when it looks at the output path, that descriptor is still as it was or has open on it one of these: the file that the name `/dev/null` leads to; a file opened there before any of the compiler's own code ran; a file opened there by code that the environment put into the compiler's process; or a file that the compiler's own code put there, which is not a regular file, cannot be opened for reading or for writing through a path that names the descriptor, and is such that every read and every write on it fails at once.
+The compiler's own code is everything that runs in the compiler's process except the C library that the compiler's executable is linked with, its dynamic loader included, and except code that the environment put into the process, such as a library named by `LD_PRELOAD`; the start-up of the compiler's language runtime is the compiler's own code.
+A source or output path that names such a descriptor, such as `/dev/stdin`, `/dev/fd/1`, `/proc/self/fd/2` or a symbolic link to one of them, therefore names nothing or the file then open on it, and what the compiler does follows from that by sections 6.1 to 6.3.
+When descriptor 2 is such a descriptor and the source or output path names it, the status the compiler would otherwise have exited with (C13) is the one these sections give for what that path names under this paragraph (W2).
+
+If the operating system refuses with an error an open of `/dev/null` that the compiler makes for such descriptors, then refuses it with an error, on one of them, the file of its own that the previous paragraph allows there, and the compiler does not go on with that descriptor as it was, then the compiler reads no source, runs none of the four phases (O7) and so reports no error (O5), creates no file, writes nothing to standard output, writes one line to standard error and nothing else, and exits with status 2; what it cannot write is lost (C13).
+That status is in place of any other that sections 6.1 to 6.3 would give the command line: 0 for a usage that would be written (C2) or a source that would pass (O1 and O6's table), 1 for a source that would be rejected (O6's table and O7), one over the limit of section 2.1 included (Z2), 3 for an internal error (O6's table and Z4), and, when standard error is closed, the status C13 would keep (W2).
 
 The compiler turns a Rust panic into status 3; left alone a panic exits 101 (O6).
 
 No limit of code generation is a limit of the language (Z4).
 `build` must not refuse a program that passed the four phases because its code, a frame or the executable is too large to encode: the limit of section 2.1 is there so that this cannot happen, and a compiler in which it does has a defect and exits with status 3.
-The memory and the time a compiler needs, and the threads and processes it starts, are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that, if it cannot finish its work for want of them, it does not exit with status 0 or 1 (C12). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2.
+The memory and the time a compiler needs, the threads and processes it starts, and how many files it has open are not specified, and neither is what happens when it cannot have them or exceeds a limit set on them, except that, if it cannot finish its work for want of them, it does not exit with status 0 or 1 (C12, V1). Any other failure to read the source or to write the output that the operating system reports to the compiler, such as a full disk or a quota, is status 2. When `vertex --help` or `vertex -h` cannot write the usage for want of the files it may have open, what it does is as C12 says, in place of C2's status 2 (V1).
 
 ## 7. Future features (non-normative)
 Ownership/borrowing or alternative memory management; structured async concurrency; Result and Option; aggregates and generics; entity, component, state, render, server/client action, reactive and sql blocks.

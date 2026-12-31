@@ -15,6 +15,9 @@ export CARGO_TARGET_DIR
 # even when CARGO_TARGET_DIR is set; the environment decides this one too.
 CARGO_BUILD_BUILD_DIR=$root/target
 export CARGO_BUILD_BUILD_DIR
+# The tests start the command that Cargo builds with them, unless this names
+# another: only the last check gives it one, the file it says.
+unset VERTEX_COMMAND
 log=$(mktemp -d)
 trap 'rm -rf "$log"' EXIT
 failed=0
@@ -54,6 +57,17 @@ check "no doctests"   orchestration/capped orchestration/check_doctests.sh
 counts '^doctests:'
 check "task board"    python3 -I orchestration/check_board.py
 check "harness"       python3 -I orchestration/check_harness.py
+
+# The official command (ADR-0015, option A): linked statically and entered at
+# vertex_entry. The recipe checks the file it built, and the tests of the
+# command, a start in secure-execution mode among them, run again on it. When
+# the recipe fails it names no file, and the last check fails too.
+check "static lint"   orchestration/capped orchestration/release-build.sh --lint
+check "release build" orchestration/capped orchestration/release-build.sh
+counts '^(executable|sha-256|revision|profile|toolchain|linker|C library|flags|check): '
+built=$(sed -n 's/^executable: //p' "$log/out")
+check "test of the release build" orchestration/capped orchestration/release-build.sh --test "$built"
+counts '^tested: '
 
 changes=$(git status --porcelain | wc -l | tr -d ' ')
 if [ "$changes" -eq 0 ]; then

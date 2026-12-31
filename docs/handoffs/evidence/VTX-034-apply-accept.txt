@@ -1,0 +1,20 @@
+wording A on language-v0.1.md (#111's header): 8 lines marked; C13's line, 6.2 and the table rows unchanged
+  - 4: Decision authority: the delegation in GOVERNANCE.md as it stood when eac
+  - 5: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012 a
+  + 4: Decision authority: the delegation in GOVERNANCE.md as it stood when eac
+  + 5: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012, 
+  + 405: Where the compiler runs out of open files, at its limit on them (`RLIMIT
+  + 406: Where the compiler is run twice the same way, except that standard error
+  - 418: The memory and the time a compiler needs, and the threads and processes 
+  + 420: The memory and the time a compiler needs, the threads and processes it s
+wording B on language-v0.1.md (#111's header): 8 lines marked; C13's line, 6.2 and the table rows unchanged
+  - 4: Decision authority: the delegation in GOVERNANCE.md as it stood when eac
+  - 5: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012 a
+  + 4: Decision authority: the delegation in GOVERNANCE.md as it stood when eac
+  + 5: Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012, 
+  + 405: At a limit on the files the compiler may have open (`RLIMIT_NOFILE`, whi
+  + 406: Where the compiler is run twice the same way, except that standard error
+  - 418: The memory and the time a compiler needs, and the threads and processes 
+  + 420: The memory and the time a compiler needs, and the threads and processes 
+apply: wording A written to language-v0.1.md
+apply: all as expected

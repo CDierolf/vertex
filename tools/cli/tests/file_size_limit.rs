@@ -21,14 +21,13 @@
 mod common;
 
 use common::{
-    INVALID_TOKEN, REJECTED, RETURNS_7, Run, Scratch, USAGE_OR_IO, copy_while_none_starts, execute,
-    forking, run_in, shell_in, vertex, wait_at_most,
+    INVALID_TOKEN, REJECTED, RETURNS_7, Run, Scratch, USAGE_OR_IO, command_under_test,
+    copy_while_none_starts, execute, forking, run_in, shell_in, vertex, wait_at_most,
 };
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
 use std::process::Stdio;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -509,7 +508,7 @@ fn test_14_build_with_standard_error_a_file_under_limit_0_is_status_2_and_leaves
 fn with_an_execute_only_copy() -> Scratch {
     let scratch = with_an_old_output();
     let copy = scratch.join("vertex");
-    copy_while_none_starts(Path::new(env!("CARGO_BIN_EXE_vertex")), &copy);
+    copy_while_none_starts(command_under_test(), &copy);
     fs::set_permissions(&copy, fs::Permissions::from_mode(0o111)).expect("chmod 0111");
     scratch
 }

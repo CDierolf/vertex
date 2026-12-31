@@ -1,0 +1,700 @@
+//! A trap with standard error a regular file under a limit on the size of
+//! the files a process may write (`ulimit -f`, `RLIMIT_FSIZE`):
+//! specification section 5.2 (T1, Y1) and ADR-0014, "What the implementing
+//! step does". A write that starts at or past the limit fails with EFBIG and
+//! raises SIGXFSZ, which ends the process unless it is blocked or ignored; a
+//! write that starts below the limit is cut short there and returns. The
+//! trap blocks SIGXFSZ with SIGPIPE, so it exits 70 either way, having
+//! written at most the part of its message before the limit.
+//!
+//! Regressions, named `regression_…`, fail on a routine that blocks SIGPIPE
+//! alone and pass on one that blocks SIGXFSZ as well: SIGXFSZ is at its
+//! default there. Controls, named `control_…`, pass on both. Every program
+//! is started by `/bin/sh`, which sets the limit and opens standard error as
+//! the file `err`, without unsafe code, as the command's tests do
+//! (`tools/cli/tests/file_size_limit.rs`).
+
+use super::traps::{trapping, unmasked};
+use super::{
+    BY_ZERO, OVERFLOW, Permit, Run, Scratch, TIME_LIMIT, TRAP_STATUS, built, finish, forking,
+};
+use std::cmp::Ordering;
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+
+mod harness;
+
+/// SIGXFSZ on Linux x86-64.
+const SIGXFSZ: i32 = 25;
+
+/// SIGXFSZ's bit in the signal masks of `/proc/<pid>/status`: bit 25 - 1.
+const SIGXFSZ_BIT: u64 = 1 << 24;
+
+/// Where this thread reads its own state. `SigIgn` is the process's, the
+/// same in every thread; `SigBlk` is this thread's, the one that starts the
+/// programs (the command's tests say why not `/proc/self/status`).
+const OWN_STATUS: &str = "/proc/thread-self/status";
+
+/// The mask `field` (`SigIgn`, `SigBlk`, ...) of a `/proc/<pid>/status`.
+fn mask_of(status: &str, field: &str) -> Option<u64> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix(field)?.strip_prefix(':'))
+        .and_then(|hex| u64::from_str_radix(hex.trim(), 16).ok())
+}
+
+/// Why SIGXFSZ is not at its default in `status`, the text of a
+/// `/proc/.../status`, if it is not: its bit set in `SigIgn` or in
+/// `SigBlk`, or either line missing.
+fn sigxfsz_not_at_its_default(status: &str) -> Option<String> {
+    ["SigIgn", "SigBlk"]
+        .iter()
+        .find_map(|field| match mask_of(status, field) {
+            None => Some(format!("no {field} line")),
+            Some(mask) if mask & SIGXFSZ_BIT != 0 => {
+                Some(format!("SIGXFSZ in {field} ({mask:016x})"))
+            }
+            Some(_) => None,
+        })
+}
+
+/// Fails the test, saying why, if this process ignores SIGXFSZ or this
+/// thread blocks it, as the command's tests do. A program started from here
+/// inherits an ignored signal, and a regression would then pass on the
+/// routine it is there to catch.
+fn require_sigxfsz_at_its_default() {
+    let status = fs::read_to_string(OWN_STATUS)
+        .unwrap_or_else(|error| panic!("{OWN_STATUS}, to check SIGXFSZ: {error}"));
+    if let Some(why) = sigxfsz_not_at_its_default(&status) {
+        panic!(
+            "{why} in {OWN_STATUS}; a program started from this test would not be ended by \
+             the signal even without the trap's mask, so the test would prove nothing: run it \
+             where SIGXFSZ is neither ignored nor blocked"
+        );
+    }
+}
+
+/// Runs `script` with `/bin/sh -c` in `scratch`, `$0` being `zero`, with
+/// nothing on standard input and both outputs captured, for at most
+/// [`TIME_LIMIT`].
+fn shell(scratch: &Scratch, script: &str, zero: &Path) -> Run {
+    let mut command = Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg(script)
+        .arg(zero)
+        .current_dir(&scratch.0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let _permit = Permit::take();
+    finish(
+        forking(|| command.spawn()).expect("the shell starts"),
+        TIME_LIMIT,
+    )
+}
+
+/// The bytes in one block of `ulimit -f` in `/bin/sh`: 512, as POSIX
+/// counts them, in dash and in bash run as `sh` (bash run as `bash` counts
+/// 1,024). [`block`] requires it, so a `/bin/sh` that counts otherwise
+/// fails the probe, named, and not some later assertion.
+const BLOCK: u64 = 512;
+
+/// [`BLOCK`], found by trying, as the command's tests do: what `/bin/sh`
+/// lets a write reach under `ulimit -f 1`.
+fn block() -> u64 {
+    static PROBED: OnceLock<u64> = OnceLock::new();
+    *PROBED.get_or_init(|| {
+        let scratch = Scratch::new();
+        let run = shell(
+            &scratch,
+            "trap '' XFSZ; ulimit -f 1; printf '%5000s' '' >probe; exit 0",
+            Path::new("probe"),
+        );
+        assert_eq!(
+            (run.status, run.signal),
+            (Some(0), None),
+            "the probe of ulimit -f: {run:?}"
+        );
+        let length = fs::metadata(scratch.0.join("probe"))
+            .expect("the probe")
+            .len();
+        assert_eq!(
+            length,
+            BLOCK,
+            "ulimit -f 1 in /bin/sh ({}) allowed {length} bytes",
+            fs::canonicalize("/bin/sh").map_or_else(
+                |error| error.to_string(),
+                |shell| shell.display().to_string()
+            )
+        );
+        length
+    })
+}
+
+/// What the shell that starts a program does with SIGXFSZ first. An
+/// ignored signal and the signal mask are both kept across `execve`, so the
+/// program starts with what the shell leaves
+/// (`control_each_parent_leaves_sigxfsz_as_its_name_says`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Parent {
+    /// Leaves it as this process has it, at its default where a test
+    /// requires that.
+    Leaves,
+    /// Ignores it: `trap '' XFSZ`.
+    Ignores,
+    /// Blocks it: `env --block-signal=XFSZ` starts the program.
+    Blocks,
+}
+
+impl Parent {
+    /// What the script does before anything else.
+    fn first(self) -> &'static str {
+        if self == Parent::Ignores {
+            "trap '' XFSZ; "
+        } else {
+            ""
+        }
+    }
+
+    /// How the script starts the program.
+    fn exec(self) -> &'static str {
+        if self == Parent::Blocks {
+            "exec env --block-signal=XFSZ "
+        } else {
+            "exec "
+        }
+    }
+}
+
+/// What a program starts with of SIGXFSZ.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Sigxfsz {
+    /// Whether SIGXFSZ is ignored.
+    ignored: bool,
+    /// Whether SIGXFSZ is blocked.
+    blocked: bool,
+}
+
+/// SIGXFSZ neither ignored nor blocked.
+const AT_ITS_DEFAULT: Sigxfsz = Sigxfsz {
+    ignored: false,
+    blocked: false,
+};
+
+/// SIGXFSZ ignored and not blocked.
+const IGNORED: Sigxfsz = Sigxfsz {
+    ignored: true,
+    blocked: false,
+};
+
+/// SIGXFSZ blocked and not ignored.
+const BLOCKED: Sigxfsz = Sigxfsz {
+    ignored: false,
+    blocked: true,
+};
+
+/// What a program started by `parent` starts with, read by `cat` started
+/// in its place. A control requires of its parent what its name says with
+/// this, so a control run under another parent fails even where the
+/// program's status would not tell them apart.
+fn sigxfsz_left_by(parent: Parent) -> Sigxfsz {
+    let scratch = Scratch::new();
+    let script = format!(
+        "{}{}\"$0\" /proc/self/status",
+        parent.first(),
+        parent.exec()
+    );
+    let run = shell(&scratch, &script, Path::new("cat"));
+    assert_eq!(
+        (run.status, run.signal),
+        (Some(0), None),
+        "{script}: {run:?}"
+    );
+    let status = String::from_utf8_lossy(&run.stdout);
+    sigxfsz_in(&status).unwrap_or_else(|why| panic!("{script}: {why} in {status}"))
+}
+
+/// What `status`, the text of a `/proc/<pid>/status`, says of SIGXFSZ, or
+/// which of its lines is missing: a status without one is not clear.
+fn sigxfsz_in(status: &str) -> Result<Sigxfsz, String> {
+    let set = |field: &str| -> Result<bool, String> {
+        match mask_of(status, field) {
+            Some(mask) => Ok(mask & SIGXFSZ_BIT != 0),
+            None => Err(format!("no {field} line")),
+        }
+    };
+    Ok(Sigxfsz {
+        ignored: set("SigIgn")?,
+        blocked: set("SigBlk")?,
+    })
+}
+
+/// Where the program's write to `err` starts, against the limit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Start {
+    /// There is no limit.
+    Unlimited,
+    /// This many bytes below the limit.
+    Below(u64),
+    /// At the limit.
+    At,
+    /// This many bytes past the limit.
+    Past(u64),
+}
+
+/// Standard error of a run: the file `err`, the limit, and what the file
+/// holds when the program starts.
+#[derive(PartialEq)]
+struct Setup {
+    /// The limit in blocks of `ulimit -f`, or none.
+    limit: Option<u64>,
+    /// What `err` holds before the shell opens it.
+    before: Vec<u8>,
+    /// Whether the shell opens `err` for appending (`2>>err`) or empties
+    /// it (`2>err`).
+    append: bool,
+    /// Where the setup says the write starts, which [`run_into_err`]
+    /// requires of the numbers above before the run.
+    start: Start,
+}
+
+impl Setup {
+    /// The limit, whether `err` is appended to, and where the write starts:
+    /// what the name of a regression says of its setup.
+    fn shape(&self) -> (Option<u64>, bool, Start) {
+        (self.limit, self.append, self.start)
+    }
+
+    /// Where the write starts, from the limit, `block` bytes to each of its
+    /// blocks, and the file: at the end of `err` when it is appended to, at
+    /// 0 when the shell empties it.
+    fn measured(&self, block: u64) -> Start {
+        let Some(blocks) = self.limit else {
+            return Start::Unlimited;
+        };
+        let limit = blocks * block;
+        let length = u64::try_from(self.before.len()).expect("a few blocks");
+        let offset = if self.append { length } else { 0 };
+        match offset.cmp(&limit) {
+            Ordering::Less => Start::Below(limit - offset),
+            Ordering::Equal => Start::At,
+            Ordering::Greater => Start::Past(offset - limit),
+        }
+    }
+
+    /// The script that starts the program, `$0`, as this and `parent` say.
+    fn script(&self, parent: Parent) -> String {
+        let limit = self
+            .limit
+            .map(|blocks| format!("ulimit -f {blocks}; "))
+            .unwrap_or_default();
+        let redirection = if self.append { "2>>err" } else { "2>err" };
+        format!(
+            "{}{limit}{}\"$0\" {redirection}",
+            parent.first(),
+            parent.exec()
+        )
+    }
+
+    /// The setup, for a failure's message.
+    fn what(&self, source: &str, parent: Parent) -> String {
+        format!(
+            "{source:?} by `{}`, err holding {} bytes before",
+            self.script(parent),
+            self.before.len()
+        )
+    }
+}
+
+/// Requires that no two of `setups`, the conditions of `what`, are the
+/// same, so that the list holds as many cases as it names.
+fn assert_distinct(setups: &[Setup], what: &str) {
+    for (index, setup) in setups.iter().enumerate() {
+        assert!(
+            !setups[..index].contains(setup),
+            "{what}: condition {index} ({:?}, limit {:?}) repeats an earlier one",
+            setup.start,
+            setup.limit
+        );
+    }
+}
+
+/// `length` bytes of `x`, which begins neither message (both contain it,
+/// in "vertex"), so [`shown`] can tell the filler from what follows it.
+fn filler(length: u64) -> Vec<u8> {
+    vec![b'x'; usize::try_from(length).expect("a few blocks")]
+}
+
+/// The write starts at the limit: a limit of 0, and `err` emptied.
+fn at_limit_0() -> Setup {
+    Setup {
+        limit: Some(0),
+        before: Vec::new(),
+        append: false,
+        start: Start::At,
+    }
+}
+
+/// The write starts at the limit: a limit of one block, and `err`, which
+/// holds one block, appended to.
+fn appended_at_the_limit() -> Setup {
+    Setup {
+        limit: Some(1),
+        before: filler(block()),
+        append: true,
+        start: Start::At,
+    }
+}
+
+/// The write starts past the limit: a limit of one block, and `err`, which
+/// holds one block and one byte, appended to.
+fn appended_past_the_limit() -> Setup {
+    Setup {
+        limit: Some(1),
+        before: filler(block() + 1),
+        append: true,
+        start: Start::Past(1),
+    }
+}
+
+/// The regressions' conditions: the write starts at or past the limit,
+/// each once.
+fn at_or_past_the_limit() -> [Setup; 3] {
+    let setups = [
+        at_limit_0(),
+        appended_at_the_limit(),
+        appended_past_the_limit(),
+    ];
+    assert_distinct(&setups, "the regressions' conditions");
+    setups
+}
+
+/// The write starts `room` bytes below the limit: a limit of one block, and
+/// `err`, which holds all of it but `room` bytes, appended to.
+fn appended_with_room(room: u64) -> Setup {
+    Setup {
+        limit: Some(1),
+        before: filler(block() - room),
+        append: true,
+        start: Start::Below(room),
+    }
+}
+
+/// No limit, and `err` emptied.
+fn no_limit() -> Setup {
+    Setup {
+        limit: None,
+        before: Vec::new(),
+        append: false,
+        start: Start::Unlimited,
+    }
+}
+
+/// A run with standard error the file `err`, and what the file holds after.
+struct Written {
+    run: Run,
+    err: Vec<u8>,
+}
+
+impl Written {
+    /// Whether the program exited with `status` within the time, nothing
+    /// reached the shell's own outputs, and `err` holds what it held before.
+    fn exits_leaving_err(&self, status: i32, setup: &Setup) -> bool {
+        let run = &self.run;
+        !run.timed_out
+            && (run.status, run.signal) == (Some(status), None)
+            && run.stdout.is_empty()
+            && run.stderr.is_empty()
+            && self.err == setup.before
+    }
+
+    /// The run and `err`, for a failure's message.
+    fn shown(&self, what: &str) -> String {
+        format!("{what}: {:?}, err holds {}", self.run, shown(&self.err))
+    }
+
+    /// Requires what [`Written::exits_leaving_err`] checks.
+    fn assert_exits_leaving_err(&self, status: i32, setup: &Setup, what: &str) {
+        assert!(
+            self.exits_leaving_err(status, setup),
+            "{}",
+            self.shown(what)
+        );
+    }
+
+    /// What the run added to `err`, which must still begin with what it
+    /// held before.
+    fn added(&self, setup: &Setup, what: &str) -> &[u8] {
+        self.err
+            .strip_prefix(setup.before.as_slice())
+            .unwrap_or_else(|| panic!("{what}: err holds {}", shown(&self.err)))
+    }
+}
+
+/// The length of `err` and what follows its filler, for a failure's message.
+fn shown(err: &[u8]) -> String {
+    let start = err
+        .iter()
+        .position(|byte| *byte != b'x')
+        .unwrap_or(err.len());
+    format!(
+        "{} bytes: {start} of filler, then {:?}",
+        err.len(),
+        String::from_utf8_lossy(&err[start..])
+    )
+}
+
+/// Runs `image` with standard error the file `err`, as `setup` and
+/// `parent` say, having required first that the write starts where the
+/// setup says against the limit.
+fn run_into_err(image: &[u8], setup: &Setup, parent: Parent) -> Written {
+    assert_eq!(
+        setup.measured(block()),
+        setup.start,
+        "where the write starts, by `{}` with err holding {} bytes",
+        setup.script(parent),
+        setup.before.len()
+    );
+    let scratch = Scratch::new();
+    let path = scratch.write_executable(image);
+    let err = scratch.0.join("err");
+    fs::write(&err, &setup.before).expect("err is written");
+    let run = shell(&scratch, &setup.script(parent), &path);
+    let err = fs::read(&err).expect("err is read");
+    Written { run, err }
+}
+
+/// Each program of [`trapping`], built, with its source and its message:
+/// all three, and both messages among them.
+fn trapping_programs() -> Vec<(String, Vec<u8>, &'static str)> {
+    let programs: Vec<_> = trapping()
+        .into_iter()
+        .map(|(body, message)| {
+            let source = format!("fn main() -> i64 {{\n{body}\n}}");
+            let image = built(&source);
+            (source, image, message)
+        })
+        .collect();
+    let messages: Vec<_> = programs.iter().map(|program| program.2).collect();
+    assert_eq!(
+        messages,
+        [BY_ZERO, BY_ZERO, OVERFLOW],
+        "the trapping programs"
+    );
+    programs
+}
+
+/// Requires of each program of [`trapping`], run as `setup` and `parent`
+/// say, status 70 and `err` holding what it held before. Every program
+/// runs before the test fails, so a failure names each one that departs.
+fn assert_each_trap_exits_70_and_adds_nothing(setup: &Setup, parent: Parent) {
+    let programs = trapping_programs();
+    let departures: Vec<String> = programs
+        .iter()
+        .filter_map(|(source, image, _)| {
+            let written = run_into_err(image, setup, parent);
+            let what = setup.what(source, parent);
+            (!written.exits_leaving_err(TRAP_STATUS, setup)).then(|| written.shown(&what))
+        })
+        .collect();
+    assert!(
+        departures.is_empty(),
+        "{} of {} programs did not exit 70 with err as it was:\n{}",
+        departures.len(),
+        programs.len(),
+        departures.join("\n")
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn regression_under_a_limit_of_0_a_trap_exits_70_and_its_empty_file_stays_empty() {
+    require_sigxfsz_at_its_default();
+    let setup = at_limit_0();
+    assert_eq!(setup.shape(), (Some(0), false, Start::At));
+    assert_each_trap_exits_70_and_adds_nothing(&setup, Parent::Leaves);
+}
+
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn regression_a_trap_appending_to_a_file_at_the_limit_exits_70_and_leaves_it_unchanged() {
+    require_sigxfsz_at_its_default();
+    let setup = appended_at_the_limit();
+    assert_eq!(setup.shape(), (Some(1), true, Start::At));
+    assert_each_trap_exits_70_and_adds_nothing(&setup, Parent::Leaves);
+}
+
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn regression_a_trap_appending_to_a_file_past_the_limit_exits_70_and_leaves_it_unchanged() {
+    require_sigxfsz_at_its_default();
+    let setup = appended_past_the_limit();
+    assert_eq!(setup.shape(), (Some(1), true, Start::Past(1)));
+    assert_each_trap_exits_70_and_adds_nothing(&setup, Parent::Leaves);
+}
+
+/// Whether `added` is what section 5.2 lets a write that starts `room`
+/// bytes below the limit put in the file: the start of `message`, at most
+/// `room` bytes of it. How many bytes Linux writes is not required.
+fn within_the_cap(message: &[u8], added: &[u8], room: u64) -> bool {
+    message.starts_with(added) && u64::try_from(added.len()).expect("a length") <= room
+}
+
+/// The limit one byte past the end of the file, one byte before the end of
+/// the message, and at its end: the write starts below the limit, is cut
+/// short there and returns, with no signal.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn control_a_limit_inside_the_message_caps_what_is_written_and_the_trap_exits_70() {
+    for (source, image, message) in trapping_programs() {
+        let length = u64::try_from(message.len()).expect("a short message");
+        let setups = [1, length - 1, length].map(appended_with_room);
+        assert_distinct(&setups, "the limits inside the message");
+        for setup in &setups {
+            let what = setup.what(&source, Parent::Leaves);
+            let room = match setup.start {
+                Start::Below(room) if 0 < room && room <= length => room,
+                start => panic!("{what}: the write starts {start:?}, not inside {length} bytes"),
+            };
+            let written = run_into_err(&image, setup, Parent::Leaves);
+            written.run.assert_exits(TRAP_STATUS, "", &what);
+            let added = written.added(setup, &what);
+            assert!(
+                within_the_cap(message.as_bytes(), added, room),
+                "{what}: {room} bytes of room, {:?} added",
+                String::from_utf8_lossy(added)
+            );
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn control_with_no_limit_a_trap_writes_its_whole_message_into_the_file_and_exits_70() {
+    for (source, image, message) in trapping_programs() {
+        let setup = no_limit();
+        let what = setup.what(&source, Parent::Leaves);
+        let written = run_into_err(&image, &setup, Parent::Leaves);
+        written.run.assert_exits(TRAP_STATUS, "", &what);
+        assert_eq!(String::from_utf8_lossy(&written.err), message, "{what}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn control_with_sigxfsz_ignored_by_the_parent_a_trap_at_or_past_the_limit_exits_70() {
+    let parent = Parent::Ignores;
+    assert_eq!(sigxfsz_left_by(parent), IGNORED, "{parent:?}");
+    for setup in at_or_past_the_limit() {
+        assert_each_trap_exits_70_and_adds_nothing(&setup, parent);
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn control_with_sigxfsz_blocked_by_the_parent_a_trap_at_or_past_the_limit_exits_70() {
+    let parent = Parent::Blocks;
+    assert_eq!(sigxfsz_left_by(parent), BLOCKED, "{parent:?}");
+    for setup in at_or_past_the_limit() {
+        assert_each_trap_exits_70_and_adds_nothing(&setup, parent);
+    }
+}
+
+/// The regressions' conditions are real: the program of [`unmasked`],
+/// whose write is the trap's without the mask, is ended by SIGXFSZ under
+/// each of them. So the write starts where the limit is said to be, and
+/// SIGXFSZ reaches the program at its default.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn control_without_the_mask_the_same_write_at_or_past_the_limit_is_killed_by_sigxfsz() {
+    require_sigxfsz_at_its_default();
+    let image = unmasked();
+    for setup in at_or_past_the_limit() {
+        let what = setup.what("unmasked", Parent::Leaves);
+        let written = run_into_err(&image, &setup, Parent::Leaves);
+        assert!(
+            !written.run.timed_out,
+            "{what}: the program ran out of time"
+        );
+        assert_eq!(
+            (written.run.status, written.run.signal),
+            (None, Some(SIGXFSZ)),
+            "{what}: {:?}",
+            written.run
+        );
+        assert!(
+            written.err == setup.before,
+            "{what}: err holds {}",
+            shown(&written.err)
+        );
+    }
+}
+
+/// The parents of the controls are real: the program of [`unmasked`]
+/// exits 70 under the regressions' conditions when the shell ignores or
+/// blocks SIGXFSZ.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn control_without_the_mask_the_same_write_exits_70_when_the_parent_ignores_or_blocks_sigxfsz() {
+    let image = unmasked();
+    let parents = [Parent::Ignores, Parent::Blocks];
+    assert_eq!(
+        parents.map(sigxfsz_left_by),
+        [IGNORED, BLOCKED],
+        "{parents:?}"
+    );
+    for parent in parents {
+        for setup in at_or_past_the_limit() {
+            let what = setup.what("unmasked", parent);
+            run_into_err(&image, &setup, parent).assert_exits_leaving_err(70, &setup, &what);
+        }
+    }
+}
+
+/// What a program starts with under each parent, read by `cat` started in
+/// its place: SIGXFSZ neither ignored nor blocked, ignored and not blocked,
+/// or blocked and not ignored.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "requires Linux x86-64 to execute the emitted ELF"
+)]
+fn control_each_parent_leaves_sigxfsz_as_its_name_says() {
+    require_sigxfsz_at_its_default();
+    let parents = [Parent::Leaves, Parent::Ignores, Parent::Blocks];
+    assert_eq!(
+        parents.map(sigxfsz_left_by),
+        [AT_ITS_DEFAULT, IGNORED, BLOCKED],
+        "{parents:?}"
+    );
+}

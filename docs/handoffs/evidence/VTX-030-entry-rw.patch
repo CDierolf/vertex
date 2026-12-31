@@ -1,0 +1,35 @@
+VTX-030, variant rw of the entry (the review of pull request #114, F1), against the
+prototype: apply VTX-030-entry.patch to b828fbe's tools/cli/xfsz/src/lib.rs, then this.
+--- a/tools/cli/xfsz/src/lib.rs
++++ b/tools/cli/xfsz/src/lib.rs
+@@ -337,8 +337,8 @@
+             }
+         }
+     }
+-    // The entry of a statically linked command (VTX-030's prototype, not
+-    // proposed text). The kernel starts the process here, before the C
++    // The entry of a statically linked command (VTX-030's prototype, variant
++    // rw, not proposed text). The kernel starts the process here, before the C
+     // library's start: in secure-execution mode that start fills a closed
+     // descriptor 0, 1 or 2 itself, and stops the process at `hlt` when it
+     // cannot (issue #78). Here, where `AT_SECURE` is set, each of the three
+@@ -397,16 +397,12 @@
+         ".Lvx_fill:",
+         "    bt r14d, ebx",
+         "    jnc .Lvx_next",
+-        // openat(AT_FDCWD, "/dev/null", O_WRONLY|O_NOFOLLOW) for 0,
+-        // O_RDONLY|O_NOFOLLOW for 1 and 2: the C library's flags.
++        // openat(AT_FDCWD, "/dev/null", O_RDWR|O_NOFOLLOW) for each (VTX-030's
++        // variant rw: an open for reading and writing does not wait on a FIFO).
+         "    mov eax, 257",
+         "    mov rdi, -100",
+         "    lea rsi, [rip + .Lvx_null]",
+-        "    mov edx, 0x20000",
+-        "    test ebx, ebx",
+-        "    jnz .Lvx_flags",
+-        "    mov edx, 0x20001",
+-        ".Lvx_flags:",
++        "    mov edx, 0x20002",
+         "    xor r10d, r10d",
+         "    syscall",
+         "    cmp rax, rbx",

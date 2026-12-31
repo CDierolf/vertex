@@ -20,6 +20,7 @@ mod differential;
 mod layout;
 mod random;
 mod shapes;
+mod trap_file_size;
 mod traps;
 
 use super::executable;
@@ -172,7 +173,14 @@ fn run_limited(image: &[u8], stderr: Stderr, limit: Duration) -> Run {
     let scratch = Scratch::new();
     let path = scratch.write_executable(image);
     let _permit = Permit::take();
-    let mut child = Reaped(Some(spawn(&path, stderr)));
+    finish(spawn(&path, stderr), limit)
+}
+
+/// Waits at most `limit` for a child that was just started, kills it then,
+/// and reads what it wrote to the pipes of its standard output and error.
+/// The caller holds a [`Permit`] for it.
+fn finish(child: Child, limit: Duration) -> Run {
+    let mut child = Reaped(Some(child));
     let (status, timed_out) = child.wait(limit);
     let stdout = child.read(|child| child.stdout.take());
     let stderr = child.read(|child| child.stderr.take());

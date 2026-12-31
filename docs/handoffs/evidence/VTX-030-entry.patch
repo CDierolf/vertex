@@ -1,0 +1,144 @@
+--- a/tools/cli/xfsz/src/lib.rs
++++ b/tools/cli/xfsz/src/lib.rs
+@@ -337,4 +337,141 @@
+             }
+         }
+     }
++    // The entry of a statically linked command (VTX-030's prototype, not
++    // proposed text). The kernel starts the process here, before the C
++    // library's start: in secure-execution mode that start fills a closed
++    // descriptor 0, 1 or 2 itself, and stops the process at `hlt` when it
++    // cannot (issue #78). Here, where `AT_SECURE` is set, each of the three
++    // that `fcntl(F_GETFD)` finds closed gets `/dev/null`, opened as the C
++    // library opens its file there, or else an epoll descriptor of its own;
++    // where neither can be put on it, the process ends with status 2 after
++    // one line on standard error. Then, and at once where `AT_SECURE` is
++    // not set, it jumps to the C library's `_start` with the stack and
++    // `rdx` as the kernel left them. Only system calls: no relocation, no
++    // thread-local storage and no IFUNC is ready yet.
++    #[cfg(target_feature = "crt-static")]
++    std::arch::global_asm!(
++        ".pushsection .text.vertex_entry,\"ax\",@progbits",
++        ".globl vertex_entry",
++        ".hidden vertex_entry",
++        ".type vertex_entry,@function",
++        "vertex_entry:",
++        "    mov r12, rdx",
++        "    mov r13, rsp",
++        // argc, argv and its null, envp and its null, then the vector.
++        "    mov rcx, qword ptr [rsp]",
++        "    lea rsi, [rsp + 8*rcx + 16]",
++        ".Lvx_env:",
++        "    mov rax, qword ptr [rsi]",
++        "    add rsi, 8",
++        "    test rax, rax",
++        "    jnz .Lvx_env",
++        ".Lvx_aux:",
++        "    mov rax, qword ptr [rsi]",
++        "    test rax, rax",
++        "    jz .Lvx_go",
++        "    cmp rax, 23",
++        "    je .Lvx_secure",
++        "    add rsi, 16",
++        "    jmp .Lvx_aux",
++        ".Lvx_secure:",
++        "    cmp qword ptr [rsi + 8], 0",
++        "    je .Lvx_go",
++        // r14: bit N set where fcntl(N, F_GETFD) gives EBADF.
++        "    xor ebx, ebx",
++        "    xor r14d, r14d",
++        ".Lvx_ask:",
++        "    mov eax, 72",
++        "    mov edi, ebx",
++        "    mov esi, 1",
++        "    syscall",
++        "    cmp rax, -9",
++        "    jne .Lvx_asked",
++        "    bts r14d, ebx",
++        ".Lvx_asked:",
++        "    inc ebx",
++        "    cmp ebx, 3",
++        "    jb .Lvx_ask",
++        // Each closed one, lowest first, so that each lands on its number.
++        "    xor ebx, ebx",
++        ".Lvx_fill:",
++        "    bt r14d, ebx",
++        "    jnc .Lvx_next",
++        // openat(AT_FDCWD, "/dev/null", O_WRONLY|O_NOFOLLOW) for 0,
++        // O_RDONLY|O_NOFOLLOW for 1 and 2: the C library's flags.
++        "    mov eax, 257",
++        "    mov rdi, -100",
++        "    lea rsi, [rip + .Lvx_null]",
++        "    mov edx, 0x20000",
++        "    test ebx, ebx",
++        "    jnz .Lvx_flags",
++        "    mov edx, 0x20001",
++        ".Lvx_flags:",
++        "    xor r10d, r10d",
++        "    syscall",
++        "    cmp rax, rbx",
++        "    je .Lvx_next",
++        "    test rax, rax",
++        "    js .Lvx_place",
++        "    mov rdi, rax",
++        "    mov eax, 3",
++        "    syscall",
++        ".Lvx_place:",
++        // epoll_create1(EPOLL_CLOEXEC), which must land on that number.
++        "    mov eax, 291",
++        "    mov edi, 0x80000",
++        "    syscall",
++        "    cmp rax, rbx",
++        "    je .Lvx_next",
++        "    test rax, rax",
++        "    js .Lvx_end",
++        "    mov rdi, rax",
++        "    mov eax, 3",
++        "    syscall",
++        "    jmp .Lvx_end",
++        ".Lvx_next:",
++        "    inc ebx",
++        "    cmp ebx, 3",
++        "    jb .Lvx_fill",
++        ".Lvx_go:",
++        "    mov rsp, r13",
++        "    mov rdx, r12",
++        "    jmp _start",
++        // The end: SIGPIPE and SIGXFSZ blocked, one line where standard
++        // error was not closed, status 2.
++        ".Lvx_end:",
++        "    mov eax, 0x1001000",
++        "    push rax",
++        "    mov eax, 14",
++        "    xor edi, edi",
++        "    mov rsi, rsp",
++        "    xor edx, edx",
++        "    mov r10d, 8",
++        "    syscall",
++        "    bt r14d, 2",
++        "    jc .Lvx_exit",
++        "    mov eax, 1",
++        "    mov edi, 2",
++        "    lea rsi, [rip + .Lvx_line0]",
++        "    imul rcx, rbx, 103",
++        "    add rsi, rcx",
++        "    mov edx, 103",
++        "    syscall",
++        ".Lvx_exit:",
++        "    mov eax, 231",
++        "    mov edi, 2",
++        "    syscall",
++        "    hlt",
++        ".size vertex_entry, . - vertex_entry",
++        ".popsection",
++        ".pushsection .rodata.vertex_entry,\"a\",@progbits",
++        ".Lvx_null:",
++        "    .asciz \"/dev/null\"",
++        ".Lvx_line0:",
++        "    .ascii \"vertex: cannot start: descriptor 0 is closed, and neither /dev/null nor a placeholder can be put on it\\n\"",
++        ".Lvx_line1:",
++        "    .ascii \"vertex: cannot start: descriptor 1 is closed, and neither /dev/null nor a placeholder can be put on it\\n\"",
++        "    .ascii \"vertex: cannot start: descriptor 2 is closed, and neither /dev/null nor a placeholder can be put on it\\n\"",
++        ".popsection",
++    );
+ }

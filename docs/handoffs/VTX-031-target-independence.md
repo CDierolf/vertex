@@ -1,0 +1,337 @@
+# Engineering handoff
+
+Task ID: VTX-031
+Primary: Claude (implementer agent)
+Reviewer: none of this revision. The reviews of earlier heads are listed in the RFC's header and answered in the tables at the end; none is independent.
+Branch: `docs/VTX-031-target-independence`
+Base SHA: `4b95dda`, the board's base for the task. The documents were first written on `5f8702b`.
+Head SHA: the commit that holds this revision, whose SHA the implementer reports to the coordinator (a file cannot name the commit that holds it). Before it:
+- `00c37f7` and `742d70a`: the first draft and the record of its checks;
+- `d0068ae`, `8983a36`, `88938cc`, `fa9923b`, `a2a8ff0`, `56b4d45` and `6eedd3c`: the first seven revisions;
+- `aedccda` and `beef858`: the eighth revision;
+- `78c5586`: the ninth revision;
+- the coordinator's commits `073079b`, `fb54c5c`, `9be84ff`, `ac62cf3`, `9759c21`, `7b7e92e`, `70c1867`, `0b6a5fa`, `34818d1`, `a0c6ee2` and `17f9532`: merges of `main`, the last at `576d2f4`, and board changes;
+- `d671c49`: the tenth revision;
+- `55b2086` and `107d49d`: a board change and a merge of `main` at `f6abea0`;
+- `1d27b09` and `c070e87`: the eleventh revision, a merge of `main` at `1061dad` and the renumbering;
+- `2cd6e8a`: a board change.
+
+Status: Proposed. A design draft, started in parallel with the remaining v0.1 work by the owner's decision in the coordinator's session of 2026-12-11.
+
+This twelfth revision, one commit on `2cd6e8a`, answers R92-101 of a fresh Claude reviewer agent's same-vendor agent review of `2cd6e8a` (pull request #92, comment 7928482626), as the coordinator's dispositions there direct:
+- RFC l.5 lists the reviewer agent's approval of `107d49d` (comment 7914300579) and the guardian agent's report on `107d49d`, for the changes since `34818d1` (comment 7914475689). It also lists the review of `2cd6e8a` itself, as the tenth revision listed the review of `17f9532` (decision 9 below). No other line of the RFC changes, and l.33 does not change now.
+- "Acceptance still needs" gains two points of comment 7914475689: l.33's reading marked as this RFC's own (point 3), and this RFC accepted no later than #93's (point 5).
+- "Next ready tasks" says the guardian agent has reported on the changes since `34818d1`.
+
+R92-100, on the description, is the coordinator's. `targets.md`, the board and the README do not change.
+
+The eleventh revision, `1d27b09` and `c070e87`, two commits on `107d49d`, numbered the RFC after #93's merge, as the coordinator asked on 2026-12-21:
+- **`1d27b09`** merges `main` at `1061dad` (#93) as a merge commit. Its one conflict, in `orchestration/tasks/README.md`, was between two status cells, each side having changed only its own task's row. It keeps VTX-012's row as #93 wrote it (`in_progress`) and VTX-031's as this branch wrote it (`in_progress`). The board merged without a conflict and differs from `main`'s only in VTX-031's object.
+- **`c070e87`** renames the RFC with `git mv` from `docs/rfcs/target-independence.md` to `docs/rfcs/0004-target-independence.md`. Its title is RFC-0004. l.7's first sentence, which left the number to the coordinator at merge, now says the coordinator assigned RFC-0004 on 2026-12-21, after RFC-0001 to RFC-0003 merged in pull request #93. `targets.md` l.3 names the new path. Nothing else in either document changes, and the shared table is unchanged ("Other checks").
+
+Left as they are, for the change that accepts the RFCs:
+- #93's files, which no commit of this task edits. `docs/rfcs/0001-memory-model.md` l.7, `docs/rfcs/0002-types-aggregates-errors-generics.md` l.7 and `docs/rfcs/0003-v0.2-roadmap.md` l.6 say "VTX-031's RFC is unnumbered". `docs/handoffs/VTX-012-memory-type-rfcs.md` l.178 names the old path, in a `git show` of `6eedd3c`, as history.
+- The shared table's row "RFC numbers" (this RFC's l.150, RFC-0003's l.94) still says "VTX-031's is unnumbered", and its opening (l.134, RFC-0003's l.78) calls this RFC "VTX-031's target-independence RFC". Changing either here would break the table's byte-identity with RFC-0003.
+- RFC l.177, and "Known limitations" below, still say the RFC's number is given to other tasks in the shared table.
+
+The tenth revision, `d671c49`, one commit on `17f9532`, answered R92-90 of the same reviewer agent's same-vendor agent review of `17f9532` (pull request #92, comment 7914057892). The RFC's l.5 now lists the reviews of `a0c6ee2` and `17f9532`, and the guardian's report on `34818d1` with #93's `14399e2`. Nothing else in the RFC or `targets.md` changed.
+
+The ninth revision, `78c5586`, one commit on `a0c6ee2`, answered R92-80 and R92-82 of a Claude reviewer agent's same-vendor agent review of `a0c6ee2` (pull request #92, comment 7913743021):
+- l.33 drops the "only" that narrowed Owner decision 7(a), keeps its earlier permission for foreign objects and static libraries, and says why that permission and 7(a) agree (R92-80);
+- item 5 records a clause not shown on 2026-12-17, with the coordinator's reading of it (R92-82).
+
+R92-81, on the description and the squash message, is the coordinator's.
+
+The eighth revision, two commits on `34818d1`:
+- **`aedccda`** answers R92-70, R92-72 and R92-73 of a Claude reviewer agent's same-vendor agent review of `34818d1` (pull request #92, comment 7858084710). It records the owner's answer of 2026-12-18, as the coordinator reports it in the dispositions of that comment: four clauses of decisions 7, 8 and 11, left out of the questions of 2026-12-17, stand ("Yes, all four").
+- **`beef858`** answers the coordinator's report of 2026-12-21 (comment 7913374112; on #93, comment 7913373460). It records:
+  - the owner's own answer on decision 13, "Rule on main at acceptance", in place of the coordinator's reading that `aedccda` had put in for R92-70;
+  - two clauses of decisions 6 and 7(b), not shown on 2026-12-17, with the coordinator's reading of them;
+  - l.17 and l.33 changed for 7(a), l.33 too narrowly (R92-80);
+  - the guardian's point on the status when a required signing tool is missing.
+
+The answers accept no text, and this revision accepts nothing: the RFC and `targets.md` stay Proposed, and acceptance is the coordinator's step by the first row of the RFC skill after review. The shared table does not change, and VTX-012's branch is not touched.
+
+## Scope and acceptance criteria
+A design task. No backend, executable writer or runtime for another target is built. The acceptance text of VTX-031 in `orchestration/tasks/board.json` is the definition of done. Each clause is answered in:
+- **Measure the compiler as it stands**: `docs/architecture/targets.md` section 1, fifty-eight entries, each with its file and line or its section; where `main` had moved a cited line or changed a cited record, re-read at `0b6a5fa`.
+- **The accepted decisions that assume Linux, each named**: `targets.md` section 1a, S1 to S17, with what is not accepted said in the paragraph that opens it. S14 and S15 name what ADR-0012's W2 and W4, accepted by pull request #75, add.
+- **Each of issue #84's points, with its disposition**: RFC, "Issue #84, point by point".
+- **Decide the boundaries**: `targets.md` sections 2 (B0–B7) and 5. **Propose tiers and what each needs**: RFC, "Tiers of targets and their evidence"; Owner decisions 1, 2 and 10, on which it rests, answered (2 in two parts, on 2026-12-17 and 2026-12-18).
+- **Which choices bind VTX-012 and VTX-013**: RFC, "Implementation dependencies", and the table "What this leaves to other tasks", byte-identical to VTX-012's RFC-0003.
+- **Weigh the issue's order of work**: RFC, the last row of the issue #84 table (Owner decision 3, answered).
+- **The evidence the issue asks for**, with emulation and skips reported: RFC, the tiers, the evidence record and "Conformance tests".
+- **Owner-reserved matters** (tiers that promise support, roadmap, SDK licences, signing, distribution, cost): RFC, "Owner decision", thirteen items, all answered, as the coordinator reports the sessions:
+  - 1 to 12 as recommended, with 2, 4, 7, 8 and 11 answered in two parts (2026-12-17 and 2026-12-18);
+  - three clauses of 5, 6 and 7(b) not asked again, which the report to the owner at acceptance names;
+  - 13 by the owner's choice of "Rule on main at acceptance".
+- **Issue #86's three boundary points**: RFC, "Issue #86: what belongs to the boundaries".
+- **The first refactoring steps**: RFC, R0–R4, with the gate that compares output.
+
+## Specification and ADR references
+As in the previous revision, which re-read them at `0b6a5fa`: the specification's sections 4.4, 5.2–5.4, 6.1–6.3, O7 and O8; ADR-0001, 0004 to 0006 and 0008 to 0012 at the lines the documents cite; `ci.yml`; `compiler.md`; `AGENTS.md`, `PROJECT.md`, `ROADMAP.md`, `PILLARS.md` and `GOVERNANCE.md`.
+
+Read again for `beef858`, at `aedccda`. Since `0b6a5fa` only the task's three files and its board object (`34818d1`, `a0c6ee2`) have changed:
+- `PROJECT.md` l.8, for 7(a);
+- spec §6.1 l.301 (O2) and l.309;
+- spec §6.3's table, l.392–397, and l.413 (C12 and the sentence after it);
+- ADR-0006 O6 and O7 (l.58–59);
+- ADR-0010 l.40–41, where its answers amend O6 and O7.
+
+Read with `gh api`, read-only: pull request #92's description, for its table of reviews; its comments 7914057892 (the review of `17f9532`, with the dispositions), 7913743021 (the review of `a0c6ee2`, with the dispositions), 7913374112 (the coordinator's report of 2026-12-21), 7858084710 (the review of `34818d1`, with the dispositions), 7856168873, 7856669498 and 7808329230; and #93's comment 7913373460, which quotes the question on "Governance" and its answer whole. Read with `git show`, unchanged:
+- VTX-012's RFC-0003 at `14399e2` and `124df8d`, for the shared table only. It is not quoted for decision 12, which #93 is changing the same way.
+
+Issues #84, #86 and #48 were read from the coordinator's copies in earlier revisions, not again; they are design input. The guardian's report on `34818d1` and #93's `14399e2` was posted after `beef858` was written (#93, comment 7913393354, announced on #92 in comment 7913396206). I read it for this commit. Its one point for #92's amendments, "the exit status when a required signing tool is missing", is the one `beef858` took from the coordinator's summary.
+
+## Implementation and files changed
+Sizes in bytes, before the eighth revision (`34818d1`), after its commits (`aedccda`, then `beef858`, whose files `a0c6ee2` keeps), after the ninth (`78c5586`, whose files `17f9532` keeps), after the tenth (`d671c49`, whose files `107d49d` keeps), after the eleventh (`c070e87`, whose files `2cd6e8a` keeps), and after the commit that holds this text:
+
+| File | `34818d1` | `aedccda` | `beef858` | `78c5586` | `d671c49` | `c070e87` | Now |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `docs/architecture/targets.md` | 38,124 | 38,124 | 38,106 | 38,106 | 38,106 | 38,111 | 38,111 |
+| `docs/rfcs/0004-target-independence.md` | 44,178 | 46,582 | 49,996 | 50,527 | 50,796 | 50,861 | 51,184 |
+
+The RFC was `docs/rfcs/target-independence.md` until the eleventh revision.
+
+The RFC still has 199 lines and `targets.md` 225, since every change is inside a line, so every line reference to either holds.
+
+**`aedccda`.** In the RFC:
+- the header (l.5) lists the review of `34818d1`;
+- l.7 names the four clauses of 7, 8 and 11 answered on 2026-12-18 (R92-72);
+- the preamble (l.181) says what was left out and quotes "Yes, all four" (R92-72);
+- l.183 names the places resting on 4 and 5, 8, 9, 10 and 11, B4's sentence on Android under 7(b), and more under 12, and says nothing outside the list rests on 6 or 13 (R92-73);
+- items 7, 8 and 11 (l.193, l.194, l.197) record both days (R92-72);
+- l.7 and l.199 also gave decision 13's reading in the words of comment 7856168873 (R92-70). `beef858` replaces that.
+
+**`beef858`.** In the RFC:
+- l.7 gives decision 13 as the owner's choice of "Rule on main at acceptance", the review GOVERNANCE.md requires on `main` when the RFC is accepted. It also says two clauses of 6 and 7(b) were not asked again.
+- l.199 records both questions on decision 13 and the three answers offered. It quotes the owner's choice whole and says it is the owner's choice between offered answers, not a reading of one word.
+- The preamble (l.181) says the same of 13 and names the two clauses of 6 and 7(b), with the coordinator's reading marked as the coordinator's.
+- Items 6 and 7 (l.192, l.193) name those clauses. Item 7 is "answered as stated here, except that clause, which rests on the coordinator's reading until that report".
+- l.17 makes no external linker mandatory except where a platform or foreign objects require one, as 7(a) has it. l.33 said an external linker is allowed "only" there, which narrowed 7(a) (R92-80, corrected below). l.183's entry for point 3 followed l.33.
+- "Specification text needed later" (l.66) lists spec §6.3's table and §6.1 l.309 (O6, O7), and l.301 (O2) if the status is a new one, for the status of a `build` whose required signing tool is missing.
+- l.85 points to that list, and l.183 names the amendment under 12.
+
+`targets.md`'s status (l.3) no longer dates the owner's answers, since decision 13's reached the coordinator on 2026-12-21.
+
+**`78c5586`.** In the RFC:
+- l.33 drops "only" and keeps the permission it had at `34818d1`: "An external linker is allowed, never mandatory, for foreign objects and static libraries (the FFI RFC)". It adds 7(a)'s clause, "where a platform or foreign objects require one", and says why the two agree: "the compiler never makes one mandatory of itself, but a platform or the objects a program brings may" (R92-80). Its first sentence, that a program using only the system library needs no external linker "unless its platform requires one", is as `beef858` left it.
+- l.183's entry for point 3 under 7(a) names "when an external linker is allowed and that the compiler never makes one mandatory of itself" (R92-80).
+- Item 5 (l.191) records that the words shown on 2026-12-17 lacked "and nothing else now". The coordinator's reading, that it restricts spending and adds no commitment, is marked as the coordinator's, and the report to the owner at acceptance names it (R92-82).
+- The preamble (l.181) and l.7 name three clauses not asked again, of 5, 6 and 7(b) (R92-82).
+
+`targets.md` is unchanged. l.17, l.72 (Alternative 3) and l.193 (item 7) are unchanged, as the coordinator asked for l.17.
+
+**`d671c49`.** In the RFC, l.5 only. It adds the reviews of `a0c6ee2` and `17f9532` to the reviewer agents' approvals with suggestions. It adds the guardian's report on `34818d1` with VTX-012's `14399e2` to the guardian's reports, with where it is posted (pull request #93, comment 7913393354) and its verdict in the words of the description's table (R92-90). l.5 was read against that table (below). In this handoff: this status, the sizes, the checks, and a row for R92-90.
+
+**`c070e87`.** The rename; in the RFC, l.1 and l.7's first sentence; in `targets.md`, l.3's path; in this handoff, its revision's entries, and "the commit that holds this text" of `d671c49` named as `d671c49`.
+
+**The commit that holds this text.** In the RFC, l.5 only: the reviewer agent's approval of `107d49d` and the review of `2cd6e8a` join the reviewer agents' list, and the guardian agent's report on `107d49d` joins the guardian's, with its comment and its verdict after the report's words. In this handoff: this revision's entries, the two points under "Acceptance still needs", the guardian's report under "Next ready tasks", decision 3's last paragraph, `c070e87` named where the eleventh revision's text said "the commit that holds this text", rows for R92-100, R92-101 and the guardian's report, the sizes and the checks.
+
+This handoff is updated for each commit.
+
+`d671c49` changed no board file and merged nothing from `main`. The eleventh revision changed no source, specification or decision; of the board and its README it changed only what `1d27b09` brought from `main` and the README row resolved there. This revision changes no board file, source, specification or decision.
+
+## Decisions (accepted vs proposed)
+All are proposed. The ones a reviewer should question first:
+1. **Decision 13 is the owner's choice, and the coordinator's earlier reading is gone from both documents and this handoff.** Item 13 keeps its recommendation's own words and gives the history: the one word of 2026-12-18 (comment 7856168873), and the question put the same day. It quotes the answer offered and chosen whole, names the two others offered, and says what the choice means for this RFC. It does not quote #93, which is being changed the same way; its RFC-0003 should end up saying the same, which I have not checked. The answer reached the coordinator on 2026-12-21; I write that date as the coordinator gives it, not as the date of the owner's answer, which the report does not give.
+2. **The clauses of 5, 6 and 7(b)** are recorded in items 5, 6 and 7, the preamble and l.7, each with the coordinator's reading marked "the coordinator's reading, not the owner's", and with the report at acceptance that names them. Item 5's note is worded as item 6's, quoting what the words of 2026-12-17 did say ("is paid for when that backend starts, with no purchase before the owner approves a figure"). Item 7 no longer says it is answered as stated without exception; items 5 and 6 never said so.
+3. **l.33 follows 7(a) without narrowing it.** 7(a) is answered as stated, so the sentences that rest on it follow it:
+   - l.33 keeps its permission of `34818d1` for foreign objects and static libraries and adds 7(a)'s clause, with no "only". Nothing in it forbids an optional external linker, and when one may be used is left to the FFI RFC, as the shared table's FFI row leaves it.
+   - l.17 ("Why") makes no external linker mandatory except where a platform or foreign objects require one. A grep for "mandatory" found its earlier "no external backend or linker is made mandatory", and the review of `a0c6ee2` found it right.
+
+   The clause that says why "never mandatory" and 7(a)'s exception agree ("the compiler never makes one mandatory of itself, but a platform or the objects a program brings may") is this RFC's reading of its own words, not the owner's. The guardian agent's report on the changes since `34818d1` weighed it (comment 7914475689, point 3): l.33 says no more than 7(a), but its colon credits the reading to 7(a), and marking it as this RFC's own is carried to acceptance ("Acceptance still needs"). Alternative 3 (l.72) and `targets.md` §5 (l.210) already agreed with 7(a). Neither document claims that any candidate platform requires a linker.
+4. **The guardian's point, and an ambiguity left open.** The status is decided by spec §6.3's table (O6) and by §6.1 l.309 (O7), which give `build` 2 or 3 for what fails after checking, and §6.1 l.301 (O2) lists statuses 1, 2 and 3 for removing the temporary file. None names a missing signing tool. O7 rules out 1, and the table gives 0 only for an output written.
+
+   Spec §6.3 l.413 might already cover the case, in two ways. C12 excludes 0 and 1 when the compiler cannot have the processes it starts. The sentence after it gives 2 for "any other failure … to write the output that the operating system reports". The RFC says that whether either covers the case is for the change to say. It does not choose a status.
+5. **`targets.md` l.3** drops the dates rather than adding 2026-12-21, so that it stays true whatever the RFC records.
+6. From `aedccda`:
+   - R92-73 was answered by adding places, not by narrowing "each": the reviewer's places, and three found by searching for "Owner decision" and each decision's subject words (l.45 under 10; l.33 and l.85 under 12).
+   - Not added, because each would read the same whatever the answer had been: l.177; `targets.md` §2's diagram; S11, S16 and Alternative 1 on ADR-0001; "Tiers"'s list of the SDK and signing; the order row's "plus signing".
+   - The header names the review of `34818d1`.
+7. Kept from earlier revisions: every branch or call that leaves its function is a relocation; veneers at the end of the function; no load-address relocations on Linux; the floor; the stack rule.
+8. The eleventh revision's:
+   - l.7's new sentence is the coordinator's instruction stated as a fact, in this RFC's words: "The coordinator assigned the number, RFC-0004, on 2026-12-21, after RFC-0001 to RFC-0003 merged in pull request #93."
+   - The shared table's "RFC numbers" row and its opening, RFC l.177 and "Known limitations" keep their wording (the list at the top), so that the table stays byte-identical and nothing changes beyond the number and the references.
+   - `targets.md` l.3 changes its path only and does not add the number.
+   - VTX-031's board object was left naming `d671c49`; the board entry is the coordinator's, and `2cd6e8a` changed it.
+9. This revision's, the twelfth:
+   - **l.5 lists the review of `2cd6e8a` too**, which the coordinator's instruction did not name. The tenth revision listed the review of the head it was made on (`17f9532`), and the reviewer of `107d49d` found R92-90 closed with it; leaving it out would make this handoff's "Reviewer" line untrue. The coordinator may strike it.
+   - l.5 paraphrases the guardian's verdict on `107d49d`, "Merging `107d49d` as Proposed: ROUTINE. Later acceptance: RFC NEEDED", as "routine to merge as Proposed; for acceptance, the RFC procedure", with points 3 and 5, and the review of `107d49d` as "approved", its verdict, not "approved with suggestions".
+   - The l.33 point quotes the wording comment 7914475689 proposes, and l.33 itself is unchanged, as the coordinator asked.
+
+## Exact test commands and observed results
+Checks of the text, written before the text was changed, kept in the session's scratchpad and not committed. Each is run with `/usr/bin/python3 -I <script> <worktree>`.
+
+**`expect.py`, for `aedccda`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect.py`): 39 checks.
+- On `34818d1`'s text, 32 failed. Three checks were themselves wrong and were corrected:
+  - the line count, before any text changed;
+  - item 7 matched Alternative 7;
+  - one check was case-sensitive.
+- One sentence of the handoff quoted the phrases a check refuses, and was reworded.
+- On `aedccda`, all 39 pass.
+- Run again on `beef858` and on `d671c49`, it fails four checks, as `beef858` means it to: the three on decision 13's reading, and the one that `targets.md` is unchanged.
+
+**`expect2.py`, for `beef858`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect2.py`): 37 checks.
+- **Invariants:** the shared table's bytes and hash; the RFC's 199 lines and `targets.md`'s 225.
+- **Decision 13:** the coordinator's earlier reading in none of the three files; the choice at l.7 and l.199, with both comments and "not a reading of one word"; the preamble citing 2026-12-21; `targets.md` l.3 with no dates.
+- **6 and 7(b):** each clause in its item's answer, marked as the coordinator's reading, with the report at acceptance; both named in the preamble.
+- **The linker:** "never mandatory" gone from l.33 and l.183, and 7(a)'s exception at l.17 and l.33.
+- **The status:** spec §6.3, O6 and O7 at l.66, and l.85 pointing to it.
+- **This handoff:** a row for each finding, and the sizes.
+
+Results:
+- On `aedccda`'s text, 28 failed. The nine that passed were the four invariants, the absence of the old reading from `targets.md`, l.199 being item 13, the existing R92-70 row and the two old sizes.
+- One check was wrong. It looked for "signing tool" at l.66, which says "the tool that makes a required signature is missing", as l.85 does. It was corrected after the text was written.
+- On `beef858`, all 37 pass.
+- Run again on `d671c49`, it fails one check, "l.33 no longer says 'never mandatory'", which R92-80 reverses on purpose.
+
+**`expect3.py`, for `78c5586`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect3.py`): 25 checks, run with a third argument, the RFC at `a0c6ee2` (`git show a0c6ee2:docs/rfcs/target-independence.md`).
+- **Invariants:** the shared table's bytes and hash; the RFC's 199 lines; `targets.md` unchanged at 38,106 bytes; l.17, l.72 and l.193 unchanged from `a0c6ee2`.
+- **R92-80:**
+  - "allowed only where" nowhere in the RFC;
+  - l.33 keeps "allowed, never mandatory, for foreign objects and static libraries", names 7(a)'s clause and says why the two agree;
+  - l.183 has no "only where" and still names point 3.
+- **R92-82:** item 5's answer names "and nothing else now" as not shown in comment 7808329230. It marks the reading as the coordinator's, not the owner's, says the clause restricts spending, and names the report at acceptance and comment 7913743021. The preamble and l.7 name 5, 6 and 7(b).
+- **This handoff:** rows for R92-80 to R92-82; no claim that l.17 or l.33 allow a linker "only" where required; the clauses of 5, 6 and 7(b); the RFC's size.
+
+Results:
+- On `a0c6ee2`'s text, 15 failed. The ten that passed were the seven invariants, l.33 already naming 7(a)'s clause, l.183 naming point 3, and the handoff's old size.
+- After the RFC was edited, only this handoff's six checks failed.
+- On `78c5586`, all 25 pass, and again on `d671c49`.
+
+**`expect4.py`, for `d671c49`** (`/tmp/claude-1000/s/865087455363/scratchpad/tools031/expect4.py`): 23 checks. It takes two more arguments, the RFC at `17f9532` and pull request #92's description (`gh api repos/CDierolf/vertex/pulls/92 --jq .body`). It checks:
+- the shared table, the RFC's 199 lines, and `targets.md` unchanged at 38,106 bytes;
+- that every RFC line but l.5 is as at `17f9532`;
+- that l.5 lists `a0c6ee2` and `17f9532` among the approvals, and the guardian's report on `34818d1` with `14399e2` and its comment;
+- for each of the description's 15 rows of reviews, that its head appears in the matching part of l.5 (reviewer agents, guardian, or ChatGPT);
+- a row for R92-90 here, and the RFC's size.
+
+Results:
+- On `17f9532`'s text, 5 failed: the two missing entries, the two description rows they correspond to, and the R92-90 row.
+- After the edit: all 23 pass.
+- The description's table does not yet list the review of `17f9532`, which is newer than it. It does not list ChatGPT's re-review of `ac62cf3` either, which l.5 lists, so l.5 is the longer of the two.
+
+**`expect_renum.py`, for `c070e87`** (`/tmp/claude-1000/s/865087455363/scratchpad/renum031/expect_renum.py`): 27 checks, written after `1d27b09` and before the rename. It checks:
+- **The rename:** the old path gone, the new one present, 199 lines; l.1 the RFC-0004 title; l.7's new first sentence, with the rest of l.7 and every other line as at `107d49d`; no "RFC-NNNN" and no old path in the RFC.
+- **The table:** 5,522 bytes and the sha256 below, in this RFC and in RFC-0003.
+- **`targets.md`:** only l.3 changed, and only by the path; no old path.
+- **Outside VTX-031's files:** #93's four files as on `main`; nothing but VTX-031's five files differs from `main`; the board and README as `1d27b09` left them.
+- **This handoff:** RFC-0004, the new path, `1d27b09`, `1061dad` and the hash named; the sizes row under the new path; the old path only as history; `d671c49` named where its text said "the commit that holds this text"; #93's four files listed; the README conflict no longer left open.
+
+Results:
+- The first run stopped at an index error on the absent file. The script was changed to fail on it instead.
+- On `1d27b09`'s tree, before any edit, 7 of 27 passed.
+- Two checks were themselves wrong:
+  - the board was compared with `107d49d`, before the merge brought `main`'s board in. It was compared with `1d27b09` instead, before any edit, and 8 then passed: the five invariants, the table's hash already in this handoff, and two checks of the RFC that pass on an absent file;
+  - one refused the heading "The commit that holds this text" anywhere in this handoff, which the handoff's own convention reuses for `c070e87`. It was narrowed, after this handoff was edited, to the places where `d671c49`'s text used it.
+- After the RFC and `targets.md` were edited, 20 passed and the handoff's seven failed. On `c070e87`, all 27 pass.
+
+**`expect_r101.py`, for the commit that holds this text** (`/tmp/claude-1000/s/865087455363/scratchpad/renum031/expect_r101.py`): 25 checks, written on `2cd6e8a` before any edit. It checks:
+- **The RFC:** 199 lines; every line but l.5 as at `2cd6e8a`, l.33 included; l.5 changed, keeping every SHA and comment number it had; in its reviewer agents' part `107d49d` (approved, comment 7914300579) and `2cd6e8a` (approved with suggestions, comment 7928482626); in its guardian part `107d49d` with comment 7914475689 and "routine"; its ChatGPT part unchanged.
+- **The table:** 5,522 bytes and the sha256 below, byte-identical to RFC-0003's.
+- **Nothing else:** `targets.md`, the board and the README as at `2cd6e8a`; #93's four files as on `main`; nothing but the RFC and this handoff differs from `2cd6e8a`.
+- **This handoff:** under "Acceptance still needs", one point on l.33 citing comment 7914475689 and naming `c070e87`, and one on the order citing it and #93, with the two earlier points kept; the guardian's "reports next" gone, and "Next ready tasks" giving its report, routine, with comment 7914475689; rows for R92-100 and R92-101; the twelfth revision on `2cd6e8a`; `c070e87` named where the eleventh's text said "the commit that holds this text"; both commits in the header's list; the sizes with a `c070e87` column and the RFC's size now.
+
+Results:
+- On `2cd6e8a`, before any edit, 10 of 25 passed, the ten that hold before and after: the RFC's lines, l.5's old SHAs and ChatGPT part, the table twice, the unchanged files, and the two earlier points under "Acceptance still needs".
+- No check was corrected. On the commit that holds this text, all 25 pass.
+
+Other checks:
+- The shared table, from its heading to the next heading, extracted with `/usr/bin/python3 -I`: 5,522 bytes and 20 lines, sha256 `4dc28ed66ccd64adb4a08772b7c21d64c284068c64af50fac1a51e3dc314dcb8`. This is the same as at `14399e2` and `124df8d`, and unchanged by any commit since `34818d1`. Since `34818d1`, every change lies in l.1, l.5, l.7, l.17, l.33, l.66, l.85, l.181, l.183, l.191–194, l.197 and l.199, outside the table (l.133–151); `78c5586`'s lie in l.7, l.33, l.181, l.183 and l.191, `d671c49`'s in l.5 alone, `c070e87`'s in l.1 and l.7, and this revision's in l.5 alone. On `c070e87`, and again on the commit that holds this text, the table is the same in `docs/rfcs/0004-target-independence.md` and in `main`'s `docs/rfcs/0003-v0.2-roadmap.md` at `1061dad` (l.77–96), as VTX-012's handoff (l.178) records it.
+- The merge, checked with `/usr/bin/python3 -I` on its resolved tree before `1d27b09` was committed: the board's top-level fields and task order are `main`'s, and only VTX-031's object differs from `main`'s, equal to `107d49d`'s. `git diff 1061dad` of the README shows VTX-031's row alone.
+- `grep` for the coordinator's earlier reading of decision 13 in the RFC, `targets.md` and this handoff finds nothing.
+- `orchestration/checks.sh` is run once on the commit that holds this revision, after it is made, with `PATH=/usr/bin:$PATH` and its log in `/tmp/claude-1000/s/865087455363/scratchpad/checks-031/`. Its result is reported to the coordinator with the commit's SHA, not quoted here. On `aedccda`, `beef858`, `78c5586` and `c070e87` it passed all nine checks.
+
+## Skipped tests and why
+None was skipped by choice. The task builds nothing, so it has no tests of its own. "Expectations written before the implementation" applies only as the scripts of checks described in the section above.
+
+## Correctness/security review notes
+- Every statement about a platform, a format or an ABI that comes from the author's knowledge is marked † and was not checked in this repository. This revision adds none.
+- Found while measuring, and reported, not fixed: the specification never names the CPU or the format `build` writes (S11); ADR-0001 is still Proposed (S16), which the owner's answer to decision 9 is to change by its own reviewed change; frames up to 2 GiB have no stack probe (C11), which v0.2's step 3 closes.
+
+## Known limitations and outstanding questions
+- The RFC's five open questions; the library trap, `Bool` at a C boundary and the RFC's number are in the shared table.
+- Whether an AArch64 function with its veneers can exceed 128 MiB is left to the AArch64 task (`targets.md` B5).
+- Whether spec §6.3 l.413 already gives a status to a `build` whose signing tool is missing is left to the change that l.66 lists (decision 4 above).
+- No measurement of compile time or memory was needed or made.
+- Not checked in this revision:
+  - the issues' texts and the † claims;
+  - what the owner saw or meant beyond the coordinator's reports, including when the owner gave the answer on decision 13;
+  - whether #93's RFC-0003 ends up saying the same of its decision 12;
+  - ADR-0012 beyond the lines cited;
+  - whether `main` has moved since `1061dad`.
+
+## Review findings and resolution
+Each finding was verified against the text before it was changed.
+
+| Finding | Verified | Where it is answered |
+| --- | --- | --- |
+| R92-70, decision 13's reading wider than comment 7856168873 | True at `34818d1`: l.199 read "Governance" as the recommendation's words, and l.7 read it as "the recommended answer". `aedccda` put in the comment's own reading. The owner's answer of comment 7913374112 has since replaced that reading | RFC l.7 and l.199, as the next row says |
+| Owner decision 13, the owner's choice (comment 7913374112; #93, comment 7913373460) | True: the question as put and the answer, "Rule on main at acceptance", are quoted whole in #93's comment; #92's replaces the coordinator's reading with it | RFC l.7, l.181 and l.199; `targets.md` l.3; this handoff throughout; decision 1 above |
+| R92-71, the pull request's description untrue of the head | Not this revision's: the description is the coordinator's | the coordinator |
+| R92-72, the words shown on 2026-12-17 for 7, 8 and 11 narrower than the items | True: comment 7808329230's words lack the clauses the dispositions list; the dispositions report "Yes, all four" | RFC l.7, l.181, items 7, 8 and 11 (`aedccda`) |
+| 6 and 7(b), two more clauses not shown on 2026-12-17 (found in `aedccda`, comment 7913374112) | True: comment 7808329230 says "licences, signing and store terms", with no "distribution". Its words for 7(b) lack "by the first row, with the first target on another OS", whose second half the comment gives only under "What these answers do not do" | RFC l.7, l.181, items 6 and 7 (l.192, l.193); decision 2 above |
+| l.33 against 7(a) as answered (R92-72's note) | True: l.33 said an external linker is "allowed, never mandatory", where 7(a) allows one "where a platform or foreign objects require one", which is mandatory there. l.17 said the same, found by grep | RFC l.17 and l.33 (`beef858`), l.33 corrected for R92-80 (next row); decision 3 above |
+| R92-80, l.33's "only" narrower than 7(a) | True: `beef858`'s l.33 allowed an external linker "only where a platform or foreign objects require one". 7(a) (l.193) and Alternative 3 (l.72) have no "only". It dropped the permission for foreign objects and static libraries and narrowed what the shared table's FFI row leaves to the FFI RFC | RFC l.33 and l.183; decision 3 above |
+| R92-81, the description, and the squash message that would take `aedccda`'s replaced reading | The coordinator's: the description is fixed, and the squash title and message are passed at merge, written from the head that merges (comment 7913743021) | the coordinator |
+| R92-90, l.5 listing reviews only up to `34818d1` and the guardian's reports only up to `7b7e92e` | True: l.5 at `17f9532` lacked the review of `a0c6ee2` and the guardian's report on `34818d1` with #93's `14399e2`, both in the description's table of reviews. The review of `17f9532` itself is added too | RFC l.5 |
+| R92-82, item 5's "and nothing else now" not in the words shown | True: comment 7808329230 has "paid for when that backend starts, with no purchase before the owner approves a figure", and no "and nothing else now" | RFC l.7, l.181 and item 5 (l.191); decision 2 above |
+| R92-73, "what rests on each" naming nothing for 4, 5, 8, 9 and 11, nor B4's Android sentence | True for each place; three more found by search | RFC l.183 (`aedccda`) |
+| Guardian, on `34818d1` with #93's `14399e2` (#93, comment 7913393354, l.20): the list of amendments lacks the status when a required signing tool is missing | True: l.66 listed no change of spec §6.3, and no accepted text names the case (decision 4 above) | RFC l.66, l.85 and l.183 |
+| Guardian, on `107d49d` (comment 7914475689): routine to merge as Proposed; point 3, l.33's reading not marked as the RFC's own; point 5, this RFC accepted no later than #93's | True: l.33's colon (": the compiler never makes one mandatory of itself") credits the reading to 7(a). #93's RFC-0001 (l.103, l.119) and RFC-0003 (l.26, l.38, l.92) cite B0, B2 and decision 11 | "Acceptance still needs"; RFC l.5; decision 3 above. l.33 changes at acceptance |
+| R92-100, the pull request's description untrue of `2cd6e8a` (comment 7928482626) | Not this revision's: the description is the coordinator's | the coordinator |
+| R92-101, what the guardian's report on `107d49d` carries to acceptance not in the repository; its disposition on l.33 unmet; this handoff's "reports next" stale; RFC l.5 without the review and the report on `107d49d` (comment 7928482626) | True at `2cd6e8a`: `c070e87` changed only RFC l.1 and l.7, as the coordinator's brief asked, against the disposition under comment 7914475689; "Acceptance still needs" lacked points 3 and 5; the guardian sentence said "reports next"; l.5 ended at `17f9532` and the report on `34818d1` | RFC l.5; "Acceptance still needs"; "Next ready tasks"; decision 9 above |
+
+The owner's answers, as the coordinator reports them, and where each is recorded (each item of the RFC's "Owner decision" carries its own):
+
+| Owner decision | Recorded in |
+| --- | --- |
+| 13, "Governance" on 2026-12-18 (comment 7856168873), then the choice of "Rule on main at acceptance", which reached the coordinator on 2026-12-21 (comment 7913374112) | RFC l.7, the preamble (l.181) and item 13; `targets.md`'s status |
+| 5, 6 and 7(b), a clause each not shown on 2026-12-17 and not asked again; the coordinator's reading of them (comments 7913374112 and 7913743021) | RFC l.7, the preamble and items 5, 6 and 7 |
+| 7, 8 and 11, four clauses answered on 2026-12-18 (comment 7858084710) | RFC l.7, the preamble and items 7, 8 and 11, each with both dates |
+| 2 and 4, three clauses answered on 2026-12-18 (comment 7856669498) | RFC l.7, the preamble and items 2 and 4, each with both dates; the correction of comment 7808329230 in the preamble |
+| 1, 3, 9, 10 and 12, answered on 2026-12-17 (comment 7808329230) | As in earlier revisions; unchanged |
+
+Earlier findings:
+- R92-90 was answered in `d671c49`, and the reviewer of `107d49d` found it closed (comment 7914300579).
+- R92-80 and R92-82 were answered in `78c5586`, and the reviewer of `17f9532` found them closed, with R92-81.
+- R92-70, R92-72 and R92-73 were answered in `aedccda` and `beef858`, and the reviewer of `a0c6ee2` found them closed. The reviewer also found the signing-tool amendment true against the specification.
+- R92-60 to R92-62 were answered in `6eedd3c`, and the reviewer of `34818d1` found them answered.
+- R92-1 to R92-43, R92-50, R92-51, R92-GPT-1 to R92-GPT-5, G9293c-1 to G9293c-7, G9293d-1, G9293d-2 and G9293d-3's part on R4's row, and the reports on `742d70a` and `9be84ff`, were answered in `d0068ae`, `8983a36`, `88938cc`, `fa9923b`, `a2a8ff0` and `56b4d45`.
+
+## Next ready tasks and blockers
+Merging as Proposed needs no owner answer, and no Owner decision of VTX-031 waits. Nothing is acted on before acceptance.
+
+Acceptance still needs:
+- a reviewer agent's approval of the change that accepts it, by the review GOVERNANCE.md requires on `main` at that time (decision 13);
+- l.33's reading marked as this RFC's own, as comment 7914475689 (point 3) asks: ": the compiler never makes one mandatory of itself" becomes ". This RFC reads its 'never mandatory' with 7(a) as: the compiler never makes one mandatory of itself…". The coordinator's disposition there put this in the renumbering head; `c070e87` changed only the number and the references, as the coordinator's brief asked, so it moves to acceptance (R92-101). The report to the owner names the reading in any case, by the same disposition;
+- this RFC accepted no later than #93's RFC-0001 to RFC-0003, which cite its B0, B2 and decision 11 (comment 7914475689, point 5);
+- the report to the owner, which names the clauses of 5, 6 and 7(b).
+
+A specification guardian's report on `34818d1` and #93's `14399e2` is posted (#93, comment 7913393354). A guardian agent reported on the changes since `34818d1`, at `107d49d`: routine to merge as Proposed, with points 3 and 5 above for acceptance (comment 7914475689). It weighed R92-80, as the review of `a0c6ee2` asked, and found that l.33 says no more than 7(a).
+
+Owed, each by a reviewed change of its own:
+- ADR-0001's status (9);
+- `PROJECT.md` l.8 (7(a));
+- `ROADMAP.md` (3, 4);
+- ADR-0005 l.35, later, with the first target on another OS (7(b));
+- spec §6.3's status for a missing signing tool, with the first target whose platform requires a signature.
+
+Decision 5's figure comes back to the owner before anything is bought.
+
+After acceptance:
+- R0, which waits for VTX-011; then R1;
+- then R2, after VTX-028, which edits the same trap routine, and R3;
+- then R4. R2, R3 and R4 come before v0.2's step 4.
+
+R1 needs `compiler/codegen/mod.rs`, which `compiler/lib.rs` l.30–32 reserves to the coordinator, and R1 and R4 edit `docs/architecture/compiler.md`. Also the coordinator's, after acceptance: the FFI task, from the shared table's row, and VTX-013's entry amended as that table says. The conflict in `orchestration/tasks/README.md` with #93 is resolved in the eleventh revision's merge, `1d27b09`.
+
+## Owner approval if applicable
+Thirteen questions under the RFC's "Owner decision", all answered, as the coordinator reports the sessions:
+- 1 to 12 on 2026-12-17, each as recommended;
+- on 2026-12-18, three clauses of 2 and 4 and four of 7, 8 and 11, which the questions of 2026-12-17 had left out;
+- three more clauses, of 5, 6 and 7(b), not asked again: the coordinator reads them as adding no commitment, 5's as restricting spending, and the report to the owner at acceptance names them;
+- 13 by the owner's choice of "Rule on main at acceptance", which reached the coordinator on 2026-12-21.
+
+The answers accept no text.
