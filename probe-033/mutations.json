@@ -1,0 +1,677 @@
+[
+ {
+  "name": "M01 four lanes",
+  "old": "MAX_LANES = 3 ",
+  "new": "MAX_LANES = 4 "
+ },
+ {
+  "name": "M02 blocked only after a third failure",
+  "old": "MAX_FAILED_ROUNDS = 2 ",
+  "new": "MAX_FAILED_ROUNDS = 3 "
+ },
+ {
+  "name": "M03 awaiting_approval holds no lane",
+  "old": "OPEN = frozenset({\"in_progress\", \"independent_review\", \"validation\", \"awaiting_approval\"})",
+  "new": "OPEN = frozenset({\"in_progress\", \"independent_review\", \"validation\"})"
+ },
+ {
+  "name": "M04a the overlap stack never forgets",
+  "old": "        while stack and not path.startswith(stack[-1][0]):\n            sides[stack.pop()[1]] -= 1\n",
+  "new": ""
+ },
+ {
+  "name": "M04b overlap within one list",
+  "old": "        if sides[1 - side]:",
+  "new": "        if sides[1 - side] or sides[side]:"
+ },
+ {
+  "name": "M04c overlap without the closing slash",
+  "old": "\"/\".join(path_segments(p)) + \"/\", side)",
+  "new": "\"/\".join(path_segments(p)), side)"
+ },
+ {
+  "name": "M04d the overlap stack pops once",
+  "old": "        while stack and not path.startswith(stack[-1][0]):",
+  "new": "        if stack and not path.startswith(stack[-1][0]):"
+ },
+ {
+  "name": "R9 overlap counts a side once",
+  "old": "        sides[side] += 1",
+  "new": "        sides[side] = 1"
+ },
+ {
+  "name": "M05 a . segment allowed",
+  "old": "part in (\"\", \".\", \"..\")",
+  "new": "part in (\"\", \"..\")"
+ },
+ {
+  "name": "M05b the C1 range let through",
+  "old": "127 <= ord(c) < 160 for c in part",
+  "new": "127 == ord(c) for c in part"
+ },
+ {
+  "name": "M05c DEL let through",
+  "old": "127 <= ord(c) < 160 for c in part",
+  "new": "128 <= ord(c) < 160 for c in part"
+ },
+ {
+  "name": "M05d the last C1 character let through",
+  "old": "127 <= ord(c) < 160 for c in part",
+  "new": "127 <= ord(c) < 159 for c in part"
+ },
+ {
+  "name": "M05e an absolute path allowed",
+  "old": "    if path.startswith(\"/\") or \"\\\\\" in path or any(",
+  "new": "    if \"\\\\\" in path or any("
+ },
+ {
+  "name": "M05f a backslash allowed",
+  "old": "    if path.startswith(\"/\") or \"\\\\\" in path or any(",
+  "new": "    if path.startswith(\"/\") or any("
+ },
+ {
+  "name": "M06 one lane too many",
+  "old": "    if len(taken) >= slots:",
+  "new": "    if len(taken) > slots:"
+ },
+ {
+  "name": "M07 an ended claim on a done task is a disagreement",
+  "old": "(board_status == \"done\" and not live)",
+  "new": "False"
+ },
+ {
+  "name": "M08 an ended claim on a backlog task holds",
+  "old": "        elif live or board_status == \"ready\":",
+  "new": "        elif live or board_status in (\"ready\", \"backlog\"):"
+ },
+ {
+  "name": "M09 chain limit off by one",
+  "old": "                if depth[node] > MAX_CHAIN:",
+  "new": "                if depth[node] >= MAX_CHAIN:"
+ },
+ {
+  "name": "M10 a ready task may wait on unfinished dependencies",
+  "old": "NEEDS_DONE = OPEN | {\"ready\", \"done\"}",
+  "new": "NEEDS_DONE = OPEN | {\"done\"}"
+ },
+ {
+  "name": "M10b a done task may have unfinished dependencies",
+  "old": "NEEDS_DONE = OPEN | {\"ready\", \"done\"}",
+  "new": "NEEDS_DONE = OPEN | {\"ready\"}"
+ },
+ {
+  "name": "M10c a cycle is not noticed",
+  "old": "            elif dep in on_path:",
+  "new": "            elif False:"
+ },
+ {
+  "name": "M10d two tasks with one id",
+  "old": "        if ident in by_id:",
+  "new": "        if False:"
+ },
+ {
+  "name": "M10e the same primary and reviewer",
+  "old": "    if primary == _text(item.get(\"proposed_reviewer\"),",
+  "new": "    if None is _text(item.get(\"proposed_reviewer\"),"
+ },
+ {
+  "name": "M10f schema_version true",
+  "old": "    if type(board.get(\"schema_version\")) is not int or board[\"schema_version\"] != 1:",
+  "new": "    if board.get(\"schema_version\") != 1:"
+ },
+ {
+  "name": "M11 a lease is good at its last second",
+  "old": "if row[\"status\"] in WORKING and row[\"lease_until\"] <= now:\n        raise",
+  "new": "if row[\"status\"] in WORKING and row[\"lease_until\"] < now:\n        raise"
+ },
+ {
+  "name": "M11b recover parks a second late",
+  "old": "if row[\"status\"] in WORKING and row[\"lease_until\"] <= now:\n                    self",
+  "new": "if row[\"status\"] in WORKING and row[\"lease_until\"] < now:\n                    self"
+ },
+ {
+  "name": "M11c recover reports the end a second late",
+  "old": "claim[\"status\"] in ACTIVE and claim[\"lease_until\"] <= now)",
+  "new": "claim[\"status\"] in ACTIVE and claim[\"lease_until\"] < now)"
+ },
+ {
+  "name": "M12 idempotency ignores heads",
+  "old": "if old is not None and old[:5] != (task_id, row[\"generation\"], event, head, new_head):",
+  "new": "if old is not None and old[:3] != (task_id, row[\"generation\"], event):"
+ },
+ {
+  "name": "R10 idempotency ignores the next head",
+  "old": "if old is not None and old[:5] != (task_id, row[\"generation\"], event, head, new_head):",
+  "new": "if old is not None and old[:4] != (task_id, row[\"generation\"], event, head):"
+ },
+ {
+  "name": "M13 recover parks parked claims again",
+  "old": "if row[\"status\"] in WORKING and row[\"lease_until\"] <= now:\n                    self",
+  "new": "if row[\"status\"] in ACTIVE and row[\"lease_until\"] <= now:\n                    self"
+ },
+ {
+  "name": "M13b recover without --mark parks too",
+  "old": "for row in self._rows() if mark else ():",
+  "new": "for row in self._rows():"
+ },
+ {
+  "name": "M14 a blocked claim released whatever the board says",
+  "old": "row[\"status\"] == \"blocked\" and on_board in (\"ready\", \"in_progress\")",
+  "new": "row[\"status\"] == \"blocked\""
+ },
+ {
+  "name": "M14b release from blocked keeps the failed rounds",
+  "old": "**({\"failed_rounds\": 0} if unblock else {})",
+  "new": "**{}"
+ },
+ {
+  "name": "M14c release from parked resets the failed rounds",
+  "old": "**({\"failed_rounds\": 0} if unblock else {})",
+  "new": "**{\"failed_rounds\": 0}"
+ },
+ {
+  "name": "M14d release from blocked while in review",
+  "old": "on_board in (\"ready\", \"in_progress\")",
+  "new": "on_board in (\"ready\", \"in_progress\", \"independent_review\")"
+ },
+ {
+  "name": "M14e the reason is not recorded",
+  "old": "json.dumps({\"reason\": reason, \"from\": row[\"status\"]})",
+  "new": "json.dumps({\"from\": row[\"status\"]})"
+ },
+ {
+  "name": "M14f no reason needed",
+  "old": "        _label(reason, \"the reason\")\n",
+  "new": ""
+ },
+ {
+  "name": "M14g any state is released",
+  "old": "            if row[\"status\"] != \"needs_reconcile\" and not unblock:",
+  "new": "            if False:"
+ },
+ {
+  "name": "M15 compare-and-swap with >=",
+  "old": "\"WHERE task_id=? AND version=?\"",
+  "new": "\"WHERE task_id=? AND version>=?\""
+ },
+ {
+  "name": "M16 later commits may touch any handoff",
+  "old": "p.startswith(f\"docs/handoffs/{task}-\")",
+  "new": "p.startswith(\"docs/handoffs/\")"
+ },
+ {
+  "name": "M17 a skipped CI job passes",
+  "old": "        if job.get(\"bucket\") != \"pass\":",
+  "new": "        if job.get(\"bucket\") not in (\"pass\", \"skipping\"):"
+ },
+ {
+  "name": "M18 owner files ignored without the flag",
+  "old": "            or any(p in OWNER_FILES for p in files)) \\\n",
+  "new": "            ) \\\n"
+ },
+ {
+  "name": "M19 a sibling checkout accepted as state path",
+  "old": "if directory == ROOT or (directory / \".git\").exists():",
+  "new": "if directory == ROOT:"
+ },
+ {
+  "name": "M20 duplicate keys overwrite",
+  "old": "        if key in value:",
+  "new": "        if False:"
+ },
+ {
+  "name": "M21 a lone surrogate passes",
+  "old": "    except UnicodeEncodeError as exc:\n        raise ValueError(f\"{what} is not valid Unicode text\") from exc\n",
+  "new": "    except UnicodeEncodeError:\n        pass\n"
+ },
+ {
+  "name": "M22 only failed tests count as rounds",
+  "old": "FAILURES = frozenset({\"tests_failed\", \"review_changes_requested\"})",
+  "new": "FAILURES = frozenset({\"tests_failed\"})"
+ },
+ {
+  "name": "M23 a new store is readable by all",
+  "old": "os.umask(0o077)",
+  "new": "os.umask(0o022)"
+ },
+ {
+  "name": "M24 events do not renew the lease",
+  "old": "lease_until=now + row[\"ttl\"])",
+  "new": "lease_until=row[\"lease_until\"])"
+ },
+ {
+  "name": "M25 any token will do",
+  "old": "if row is None or row[\"token\"] != token or row[\"status\"] == \"released\":",
+  "new": "if row is None or row[\"status\"] == \"released\":"
+ },
+ {
+  "name": "M26 a stale head is accepted",
+  "old": "    if row[\"head_sha\"] != head:",
+  "new": "    if False:"
+ },
+ {
+  "name": "M27 new_revision keeps the old head",
+  "old": "self._swap(row, now, head_sha=new_head,",
+  "new": "self._swap(row, now, head_sha=head,"
+ },
+ {
+  "name": "M28 new_revision to the same head",
+  "old": "_sha(next_head, \"the next head\") == head:",
+  "new": "_sha(next_head, \"the next head\") == \"\":"
+ },
+ {
+  "name": "M29 reserved keys accepted",
+  "old": " or key.startswith(RESERVED_KEYS):",
+  "new": ":"
+ },
+ {
+  "name": "M30 a re-claim resets the failed rounds",
+  "old": "generation=row[\"generation\"], **fields)",
+  "new": "generation=row[\"generation\"], failed_rounds=0, **fields)"
+ },
+ {
+  "name": "M31 a re-claim keeps its generation",
+  "old": "row = dict(row, generation=row[\"generation\"] + 1)",
+  "new": "row = dict(row, generation=row[\"generation\"])"
+ },
+ {
+  "name": "M32 ttl of one second refused",
+  "old": "not 1 <= ttl <= MAX_TTL",
+  "new": "not 1 < ttl <= MAX_TTL"
+ },
+ {
+  "name": "M33 ttl of a day refused",
+  "old": "not 1 <= ttl <= MAX_TTL",
+  "new": "not 1 <= ttl < MAX_TTL"
+ },
+ {
+  "name": "R1 blocked in both is a disagreement",
+  "old": "            if board_status != \"blocked\":",
+  "new": "            if True:"
+ },
+ {
+  "name": "R2 a claimed ready task is queued too",
+  "old": "            continue  # held by its claim, above",
+  "new": "            pass"
+ },
+ {
+  "name": "R3 a parked claim never reports its lease run out",
+  "old": "lease_expired=claim[\"status\"] in ACTIVE",
+  "new": "lease_expired=claim[\"status\"] in WORKING"
+ },
+ {
+  "name": "R4 docsx/ counts as documents",
+  "old": "p.startswith(\"docs/\") or p.endswith(\".md\")",
+  "new": "p.startswith(\"docs\") or p.endswith(\".md\")"
+ },
+ {
+  "name": "R6 an empty or false blocker does not block",
+  "old": "    if item.get(\"blocker\") is not None:",
+  "new": "    if item.get(\"blocker\"):"
+ },
+ {
+  "name": "R7 owner_reserved may be any value",
+  "old": "    if type(reserved) is not bool:",
+  "new": "    if reserved is None:"
+ },
+ {
+  "name": "R11 the state directory need not exist",
+  "old": "    if not path.parent.is_dir():",
+  "new": "    if False:"
+ },
+ {
+  "name": "G1a a live claim forgets its stored paths",
+  "old": "            holder[\"allowed_paths\"] += [p for p in stored if p not in holder[\"allowed_paths\"]]\n",
+  "new": ""
+ },
+ {
+  "name": "G1b a live claim on a task not ready holds nothing",
+  "old": "        elif live or board_status == \"ready\":",
+  "new": "        elif board_status == \"ready\":"
+ },
+ {
+  "name": "G1c other paths are no disagreement",
+  "old": "                         or stored and set(stored) != set(item[\"allowed_paths\"])):",
+  "new": "                         ):"
+ },
+ {
+  "name": "G1d a live lease on a done task holds nothing",
+  "old": "(board_status == \"done\" and not live)",
+  "new": "(board_status == \"done\")"
+ },
+ {
+  "name": "G1e plan takes a lease as live at its end",
+  "old": "claim.get(\"lease_until\", 0) > now",
+  "new": "claim.get(\"lease_until\", 0) >= now"
+ },
+ {
+  "name": "G1f the claim stores no paths of its own",
+  "old": "paths_json=json.dumps(by_id[task_id][\"allowed_paths\"])",
+  "new": "paths_json=json.dumps([\"-\"])"
+ },
+ {
+  "name": "G2a a store with other objects is accepted",
+  "old": "or EXPECTED != {",
+  "new": "or False and EXPECTED != {"
+ },
+ {
+  "name": "G2b another application id is accepted",
+  "old": "(self.db.execute(\"PRAGMA application_id\").fetchone()[0]\n                             != APPLICATION_ID or",
+  "new": "(False or"
+ },
+ {
+  "name": "G2c a file with other tables is taken over",
+  "old": "        if version == 0 and found:",
+  "new": "        if False:"
+ },
+ {
+  "name": "G3 the clock is read before the lock",
+  "old": "        self.db.execute(\"BEGIN IMMEDIATE\")\n        try:\n            yield _now(now)",
+  "new": "        now = _now(now)\n        self.db.execute(\"BEGIN IMMEDIATE\")\n        try:\n            yield now"
+ },
+ {
+  "name": "G4a a defined job not reported passes",
+  "old": "for name in expected\n                     if name not in names]",
+  "new": "for name in expected\n                     if False]"
+ },
+ {
+  "name": "G4b a job outside the inventory passes",
+  "old": "for name in sorted(names - set(expected))]",
+  "new": "for name in sorted(names - names)]"
+ },
+ {
+  "name": "G4c another task's board object may change",
+  "old": "or (BOARD_PATH in later and after.get(\"board_objects_changed\") != [task])",
+  "new": "or False"
+ },
+ {
+  "name": "G4d a handoff in a subdirectory",
+  "old": "\n                                     and p.count(\"/\") == 2)",
+  "new": ")"
+ },
+ {
+  "name": "G4e the confirmation need not be posted",
+  "old": " != head \\\n            or after.get(\"confirmation_posted\") is not True:",
+  "new": " != head:"
+ },
+ {
+  "name": "G4f the confirmation is of another head",
+  "old": "    if after.get(\"confirmed_by_same_reviewer_for\") != head \\\n            or",
+  "new": "    if"
+ },
+ {
+  "name": "P1 a task with a blocker is left out of awaiting_authorization",
+  "old": "            if t[\"status\"] in (\"backlog\", \"spec_required\")\n",
+  "new": "            if t[\"status\"] in (\"backlog\", \"spec_required\") and t.get(\"blocker\") is None\n"
+ },
+ {
+  "name": "P1b its blocker is not shown",
+  "old": "\"blocker\": t.get(\"blocker\"),",
+  "new": "\"blocker\": None,"
+ },
+ {
+  "name": "P1c a task is listed before its dependencies are done",
+  "old": "\n            and all(by_id[d][\"status\"] == \"done\" for d in t[\"depends_on\"])]",
+  "new": "]"
+ },
+ {
+  "name": "P2 a released claim's replay is answered",
+  "old": " or row[\"status\"] == \"released\":\n                raise Refused(\"stale claim token\")",
+  "new": ":\n                raise Refused(\"stale claim token\")"
+ },
+ {
+  "name": "P3 no request for changes after a reported approval",
+  "old": "(frozenset({\"review\", \"verification\"}), \"rework\")",
+  "new": "(frozenset({\"review\"}), \"rework\")"
+ },
+ {
+  "name": "P4 a key counts for one claim only",
+  "old": "if old is not None and old[:5] != (task_id, row[\"generation\"], event, head, new_head):",
+  "new": "if old is not None and old[1] == row[\"generation\"] and old[:5] != (task_id, row[\"generation\"], event, head, new_head):"
+ },
+ {
+  "name": "P5 a later claim's event is a replay",
+  "old": "old[:5] != (task_id, row[\"generation\"], event, head, new_head):",
+  "new": "old[:1] + old[2:5] != (task_id, event, head, new_head):"
+ },
+ {
+  "name": "P6 a replay renews the lease",
+  "old": "                return old[5]",
+  "new": "                self._swap(row, now, lease_until=now + row[\"ttl\"])\n                return old[5]"
+ },
+ {
+  "name": "P7 a replay is refused once the lease has ended",
+  "old": "            if old is not None:\n                return old[5]",
+  "new": "            if old is not None and row[\"lease_until\"] > now:\n                return old[5]"
+ },
+ {
+  "name": "P8 the lane is judged after the overlap",
+  "old": "    if len(taken) >= slots:\n        return \"no free lane\"\n    for other, paths in taken:\n        if overlapping(item[\"allowed_paths\"], paths):\n            return f\"allowed_paths overlap {other}\"\n    return None",
+  "new": "    for other, paths in taken:\n        if overlapping(item[\"allowed_paths\"], paths):\n            return f\"allowed_paths overlap {other}\"\n    if len(taken) >= slots:\n        return \"no free lane\"\n    return None"
+ },
+ {
+  "name": "P9 the store's two failed rounds before the board's blocker",
+  "old": "    if item.get(\"blocker\") is not None:\n        return \"board.json records a blocker\"\n    if claim_status == \"blocked\":\n        return ESCALATE\n",
+  "new": "    if claim_status == \"blocked\":\n        return ESCALATE\n    if item.get(\"blocker\") is not None:\n        return \"board.json records a blocker\"\n"
+ },
+ {
+  "name": "P10 a reason is trimmed before it is counted",
+  "old": "not value.strip() or len(value) > MAX_LABEL",
+  "new": "not value.strip() or len(value.strip()) > MAX_LABEL"
+ },
+ {
+  "name": "P11 a reason is counted in bytes",
+  "old": "not value.strip() or len(value) > MAX_LABEL",
+  "new": "not value.strip() or len(value.encode(\"utf-8\", \"replace\")) > MAX_LABEL"
+ },
+ {
+  "name": "P12 the clock is rounded up",
+  "old": "int(time.time())",
+  "new": "int(time.time() + 0.999)"
+ },
+ {
+  "name": "P13 a blocked claim reports its lease run out",
+  "old": "lease_expired=claim[\"status\"] in ACTIVE and",
+  "new": "lease_expired=claim[\"status\"] != \"released\" and"
+ },
+ {
+  "name": "P14 a blocked claim on an open task is no disagreement",
+  "old": "            if board_status != \"blocked\":",
+  "new": "            if board_status not in OPEN | {\"blocked\"}:"
+ },
+ {
+  "name": "P15 an event wants the board",
+  "old": "def _event(args: argparse.Namespace) -> int:\n",
+  "new": "def _event(args: argparse.Namespace) -> int:\n    _board(args)\n"
+ },
+ {
+  "name": "P16 a release does not check the board",
+  "old": "validate_board(board).get(task_id, {}).get(\"status\")",
+  "new": "{t.get(\"id\"): t for t in board[\"tasks\"]}.get(task_id, {}).get(\"status\")"
+ },
+ {
+  "name": "N1 no verdict needed",
+  "old": "    if not isinstance(verdict, str) or verdict not in VERDICTS:",
+  "new": "    if False:"
+ },
+ {
+  "name": "N1b the verdict need not be posted",
+  "old": "    (1, \"review\", \"posted\", True, \"the verdict is not posted on the pull request\"),\n",
+  "new": ""
+ },
+ {
+  "name": "N2 a finding count may be false",
+  "old": "if type(findings.get(key)) is not int or findings.get(key) != 0]",
+  "new": "if findings.get(key) != 0]"
+ },
+ {
+  "name": "N3 a guardian's report is not needed",
+  "old": " and decisions.get(\"guardian_report\") is True):",
+  "new": "):"
+ },
+ {
+  "name": "N4 the owner's approval of an earlier head counts",
+  "old": "decisions.get(\"owner_approved_sha\") != head",
+  "new": "decisions.get(\"owner_approved_sha\") is None"
+ },
+ {
+  "name": "N5 the owner's approval needs no record",
+  "old": "\n                 or decisions.get(\"owner_approval_recorded\") is not True):",
+  "new": "):"
+ },
+ {
+  "name": "N6 an outsider's change needs no owner",
+  "old": "(reserved is True or \"outsider\" in _authors(evidence)\n            or",
+  "new": "(reserved is True\n            or"
+ },
+ {
+  "name": "N7 an approval of another head counts",
+  "old": " or review.get(\"reviewed_sha\") != head \\\n            or",
+  "new": " \\\n            or"
+ },
+ {
+  "name": "N8 an approval of a part counts",
+  "old": "\\\n            or review.get(\"covers_whole_change\") is not True:",
+  "new": "\\\n            or False:"
+ },
+ {
+  "name": "N9 ChatGPT approves its own parts alone",
+  "old": "authors != {\"chatgpt\"} and evidence.get(\"chatgpt_parts_approved\") is True)",
+  "new": "authors != {\"chatgpt\"})"
+ },
+ {
+  "name": "N10 ChatGPT approves its own change",
+  "old": "authors != {\"chatgpt\"} and evidence.get(\"chatgpt_parts_approved\") is True)",
+  "new": "evidence.get(\"chatgpt_parts_approved\") is True)"
+ },
+ {
+  "name": "N11 Claude's review counts as a guest's",
+  "old": "    if login == CLAUDE or review.get(\"confirmed_with_owner\") is not True:",
+  "new": "    if review.get(\"confirmed_with_owner\") is not True:"
+ },
+ {
+  "name": "N12 the owner's account need not be confirmed",
+  "old": "    if login == CLAUDE or review.get(\"confirmed_with_owner\") is not True:",
+  "new": "    if login == CLAUDE:"
+ },
+ {
+  "name": "N13 the owner approves the owner's change",
+  "old": "        return \"owner\" not in authors",
+  "new": "        return True"
+ },
+ {
+  "name": "N14 a stranger's approval counts",
+  "old": "return review.get(\"brought_in_by_owner\") is True and review",
+  "new": "return review"
+ },
+ {
+  "name": "N15 a guest may have written some of it",
+  "old": " and review.get(\"wrote_any_of_change\") is False",
+  "new": ""
+ },
+ {
+  "name": "N16 the first review counts, not the latest",
+  "old": "latest = {r[\"login\"]: r for r in reviews if",
+  "new": "latest = {r[\"login\"]: r for r in reversed(reviews) if"
+ },
+ {
+  "name": "N17 a comment supersedes an approval",
+  "old": "if r[\"state\"] not in (\"COMMENTED\", \"PENDING\")}",
+  "new": "if r[\"state\"] != \"PENDING\"}"
+ },
+ {
+  "name": "N18 a pending review supersedes an approval",
+  "old": "if r[\"state\"] not in (\"COMMENTED\", \"PENDING\")}",
+  "new": "if r[\"state\"] != \"COMMENTED\"}"
+ },
+ {
+  "name": "N19 a standing request for changes does not block",
+  "old": "              if r[\"state\"] == \"CHANGES_REQUESTED\"\n",
+  "new": "              if False\n"
+ },
+ {
+  "name": "N20 a stranger's request for changes blocks",
+  "old": "\n              and (login in (CHATGPT, CLAUDE, OWNER) or r.get(\"brought_in_by_owner\") is True)]",
+  "new": "]"
+ },
+ {
+  "name": "N21 a guest's request for changes does not block",
+  "old": " or r.get(\"brought_in_by_owner\") is True)]",
+  "new": ")]"
+ },
+ {
+  "name": "N22 an author named twice",
+  "old": "            or len(set(names)) < len(names) or not set(names) <= AUTHORS:",
+  "new": "            or not set(names) <= AUTHORS:"
+ },
+ {
+  "name": "N23 an unknown author",
+  "old": " or not set(names) <= AUTHORS:",
+  "new": ":"
+ },
+ {
+  "name": "N24 an unknown state of a review",
+  "old": " and r[\"state\"] in REVIEW_STATES for r in reviews):",
+  "new": " for r in reviews):"
+ },
+ {
+  "name": "N25 line 9 is not asked",
+  "old": ", (9, _line9_approval))",
+  "new": ")"
+ },
+ {
+  "name": "N26 line 7's combination need not have run",
+  "old": "    (7, \"base\", \"ci_ran_on_that_combination\", True,\n     \"CI is not shown to have run on that combination\"),\n",
+  "new": ""
+ },
+ {
+  "name": "N27 no mutation check needed",
+  "old": "    if code.get(\"mutation_survivors_argued\") is not True:",
+  "new": "    if False:"
+ },
+ {
+  "name": "N28 the CI results may be of another head",
+  "old": "    if checks.get(\"sha\") != head:",
+  "new": "    if False:"
+ },
+ {
+  "name": "M34 failed tests and failed reviews exchanged",
+  "old": "[\"tests\" if event == \"tests_failed\" else \"review\"]",
+  "new": "[\"review\" if event == \"tests_failed\" else \"tests\"]"
+ },
+ {
+  "name": "M35 free lanes below zero",
+  "old": "\"free\": max(0, slots - len(held))",
+  "new": "\"free\": slots - len(held)"
+ },
+ {
+  "name": "M36 every action shows the token",
+  "old": "if c not in (\"token\", \"version\", \"ttl\")",
+  "new": "if c not in (\"version\", \"ttl\")"
+ },
+ {
+  "name": "M37 a blocked gate exits 0",
+  "old": "    return 2 if issues else 0",
+  "new": "    return 0"
+ },
+ {
+  "name": "M38 one document makes a change no code",
+  "old": "if not code[\"is_code\"] and all(",
+  "new": "if not code[\"is_code\"] and any("
+ },
+ {
+  "name": "M39 a claimed task is claimed again",
+  "old": "    if claim_status in ACTIVE:",
+  "new": "    if False:"
+ },
+ {
+  "name": "M40 a failed store change is kept",
+  "old": "                self.db.execute(\"ROLLBACK\")",
+  "new": "                self.db.execute(\"COMMIT\")"
+ },
+ {
+  "name": "M41 the file is not checked for its version",
+  "old": "        if version not in (0, 1):",
+  "new": "        if False:"
+ }
+]
