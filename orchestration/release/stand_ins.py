@@ -32,7 +32,9 @@ if sys.argv[1:] == []:
     built.unlink(missing_ok=True)
     archive = subprocess.run(["cc", "-print-file-name=libc.a"], capture_output=True, text=True, check=True).stdout.strip()
     library = pathlib.Path(archive).read_bytes()
-    subprocess.run(["cc", "-o", built, "main.o"], check=True)
+    for _ in range(2 if fault == "the recipe links twice" else 1):
+        if subprocess.run(["cc", "-o", built, "main.o"], check=False).returncode != 0:
+            sys.exit("error: linking failed")
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
     print("executable:", built)
     print("sha-256:", "0" * 64 if fault == "the recipe names another digest" else digest(built.read_bytes()))
@@ -43,6 +45,10 @@ if sys.argv[1:] == []:
     named = "f" * 64 if fault == "the recipe names another C library" else digest(library)
     print(f"C library: {library.decode().splitlines()[0]}; {archive}, sha-256 {named}")
     print("flags: stand-in flags")
+    if fault == "the recipe says a line twice":
+        print("flags: other flags")
+    if fault == "the recipe says something new":
+        print("sysroot: elsewhere")
     if fault != "the recipe leaves a line out":
         print(f"check: {built}: linked statically, and entered at vertex_entry, 0x1")
 elif sys.argv[1] == "--check":
@@ -81,6 +87,8 @@ if fault == "the archive changes during conformance":
     inside.parent.mkdir()
     inside.write_bytes(b"another executable")
     subprocess.run(["tar", "-C", other, "-czf", archive, inside.parent.name], check=True)
+if fault == "the tested file changes at the end":
+    vertex.write_bytes(b"another executable")
 if fault == "a file changes during conformance":
     (root / "LICENSE").write_text("changed")
 if fault == "a commit during conformance":
@@ -111,11 +119,13 @@ if name == "cc":
         if fault == "an archive that is not on the list":
             files.append(system / "libz.a")
         if fault != "the linker writes no list":
-            pathlib.Path(listed[0]).write_text(f"{out}: " + " ".join(f"\\\\\\n {file}" for file in files) + "\\n")
+            pathlib.Path(listed[0]).write_text(f"{out}{'-helper' if fault == 'the list is of another output' else ''}: " + " ".join(f"\\\\\\n {file}" for file in files) + "\\n")
         if fault == "the second link gives another file":
             data += b"other"
         if fault == "the C library changes after the link":
             libc.write_bytes(libc.read_bytes() + b"changed")
+    elif fault == "the C library changes between the links":
+        libc.write_bytes(libc.read_bytes() + b"changed")
     out.write_bytes(data)
 elif name == "rustc":
     print(world / "toolchain")

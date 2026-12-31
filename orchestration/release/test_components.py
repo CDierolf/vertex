@@ -110,6 +110,7 @@ class ALink(unittest.TestCase):
                 ("a crate built with Vertex", self.put(self.target / "release/libserde-00.rlib"), "no component built in the checkout has this file"),
                 ("another crate of the toolchain", self.put(self.toolchain / "libgetopts-0123456789abcdef.rlib"), "no component of the toolchain has this file"),
                 ("another build of a listed crate", self.put(self.toolchain / "libmemchr-fedcba9876543210.rlib", b"memchr"), "no component of the toolchain has this file"),
+                ("a name of Vertex's in the toolchain", self.put(self.toolchain / "symbols.o"), "no component of the toolchain has this file"),
                 ("a listed archive in the wrong place", self.put(self.system / "libmemchr-0123456789abcdef.rlib", b"memchr"), "it belongs to no package")):
             with self.subTest(case):
                 self.assertEqual(self.refused(path), [f"{path}: {reason}"])

@@ -127,6 +127,10 @@ class Refused(Candidate):
                 ("the recipe saw a change", "NOT the revision alone"),
                 ("another profile", "profile debug"),
                 ("the recipe leaves a line out", "does not say: check"),
+                ("the recipe says a line twice", "a line that is not known here: flags: other flags"),
+                ("the recipe says something new", "a line that is not known here: sysroot: elsewhere"),
+                ("the recipe links twice", "a second link in one build"),
+                ("the list is of another output", "the linker's list is of another file"),
                 ("the second link gives another file", "linked again, the executable is another file"),
                 ("the linker writes no list", "the linker wrote no list"),
                 ("an archive that is not on the list", "system/libz.a: the package zlib1g-dev is not on the list"),
@@ -141,6 +145,7 @@ class Refused(Candidate):
                 ("conformance ends with another digest", "conformance ran on another file"),
                 ("status 0 without the words", "does not say that every fixture passed"),
                 ("status 0 with a skip", "does not say that every fixture passed"),
+                ("the tested file changes at the end", "the manifest names other files than the candidate holds"),
                 ("the archive changes during conformance", "the archive holds another executable"),
                 ("a file changes during conformance", "the checkout changed"),
                 ("a commit during conformance", "the checkout changed")):
@@ -154,6 +159,7 @@ class Refused(Candidate):
                 ("the package's file was replaced", "system/libc.a: not as the package libc6-dev installed it"),
                 ("the installed C library is another version", "does not name the package's version, 2.39-0ubuntu8.12"),
                 ("the recipe names another C library", "the linker opened another libc.a than the recipe names"),
+                ("the C library changes between the links", "the linker opened another libc.a than the recipe names"),
                 ("the C library changes after the link", "the linker opened another libc.a than the recipe names"),
                 ("apt offers a newer C library", "libc6-dev 2.39-0ubuntu8.14 is installed, and apt offers 2.39-0ubuntu8.14.1"),
                 ("apt offers a newer libgcc", "libgcc-13-dev 13.3.0-6ubuntu2~24.04.2 is installed, and apt offers")):

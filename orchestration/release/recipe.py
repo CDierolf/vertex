@@ -25,7 +25,7 @@ def run(root, *arguments, path=None):
                           errors="backslashreplace", env=environment, check=False)
     if done.returncode != 0:
         end = "\n".join((done.stdout + done.stderr).splitlines()[-40:])
-        raise Failed(f"release-build.sh {' '.join(arguments)} gives status {done.returncode}:\n{end}")
+        raise Failed(f"{' '.join(('release-build.sh', *arguments))} gives status {done.returncode}:\n{end}")
     return done.stdout
 
 
