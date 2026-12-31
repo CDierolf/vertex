@@ -32,7 +32,7 @@ Every milestone is an implementation milestone. Features become part of Vertex t
 | Initial native instruction encoder and ELF64 writer | [Merged](https://github.com/CDierolf/vertex/pull/16) |
 | Abstract syntax tree and parser | [Merged](https://github.com/CDierolf/vertex/pull/19) |
 | Name resolution, type checking, the typed IR and its verifier | Merged |
-| Source-to-native compilation through the `vertex` command (Linux x86-64) | Merged; the end-to-end conformance review is still to come |
+| Source-to-native compilation through the `vertex` command (Linux x86-64) | Merged; the end-to-end conformance suite passes on the official command ([VTX-011](docs/handoffs/VTX-011-conformance.md)); not released |
 | Web runtime, typed ORM, reactive UI and WebAssembly | Future milestones |
 | Public compile-time AST and macro APIs | [Proposed design](docs/decisions/0007-first-class-ast.md) |
 
@@ -69,7 +69,7 @@ echo $?
 # Expected: 120
 ```
 
-**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the official command is `target/x86_64-unknown-linux-gnu/release/vertex`, which `orchestration/release-build.sh` builds. The end-to-end conformance review (VTX-011) comes next, once issue #78's fix is merged and verified, and its evidence goes to the owner's release decision.
+**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the official command is `target/x86_64-unknown-linux-gnu/release/vertex`, which `orchestration/release-build.sh` builds. The end-to-end conformance review (VTX-011) is done, on that command; [its evidence](docs/handoffs/VTX-011-conformance.md) goes to the owner's release decision.
 
 ## Compiler architecture
 
