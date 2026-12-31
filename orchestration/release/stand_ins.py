@@ -169,8 +169,18 @@ if name == "cc":
 elif name == "ld.lld":
     with open("response.txt") as file:
         inputs = file.read().split()
-    if words != ["@response.txt", "--trace"] or not all(pathlib.Path(one).is_file() for one in inputs) or fault == "the pack does not link":
+    asked = [word.partition("=")[2] for word in words if word.startswith("--trace-symbol=")]
+    if words != (["@response.txt", "-o", "asked", *(f"--trace-symbol={one}" for one in asked)] if asked else ["@response.txt", "--trace"]) or not all(pathlib.Path(one).is_file() for one in inputs) or fault == "the pack does not link":
         sys.exit("ld.lld: error: cannot open an input")
+    if asked:
+        for one in asked:
+            print(f"<internal>: reference to {one}\\n{inputs[0]}(some.o): lazy definition of {one}")
+        if fault != "the linker does not say what refers to a symbol":
+            print("rcrt1.o: reference to __libc_start_main")
+        if fault == "a function with an open entry is called":
+            print(f"{inputs[1]}(one.o): reference to regexec\\nmain.o: reference to regexec")
+        pathlib.Path("asked").write_bytes(b"not the same file")
+        sys.exit()
     if fault != "the linker names no member":
         print(f"{inputs[0]}(printf.o)")
     if fault == "the link takes a member with an open entry":
@@ -266,7 +276,8 @@ class World:
         self.record = {"schema": 1, "package": "libc6-dev", "source": "glibc", "addresses": [], "osv": "", "versions": [
             {"version": LIBC6, "libc_a": digest(f"{BANNER}\n".encode()), "files": [
                 {"file": name, "sha256": digest(data), "bytes": len(data)} for name, data in self.files.items()],
-             "ecosystem": "Ubuntu:24.04:LTS", "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "members": ["regex.o"], "accepted": None}]}]}
+             "ecosystem": "Ubuntu:24.04:LTS", "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "fixed_by_glibc": "abc, on a day",
+                                                                                             "not_linked": ["regex.o"], "not_referred_to": ["regcomp", "regexec"], "accepted": None}]}]}
         self.write(self.checkout / "docs/release/c-library.json", json.dumps(self.record))
         self.write(self.checkout / "docs/release/NOTICE", "the notice\n")
         self.write(self.checkout / "docs/release/VERIFY.md", "how to verify\n")

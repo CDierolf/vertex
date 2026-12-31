@@ -9,6 +9,7 @@ import re
 
 from components import Refused
 
+GLIBC = "; glibc has fixed it, and Ubuntu has not taken the fix over"
 FIELD = re.compile(r"(?<!\{)\{\{([^{}]*)\}\}(?!\})")
 
 
@@ -32,5 +33,5 @@ def _value(name, manifest):
 def _entries(entries):
     if entries is None:
         return "Nobody has asked: this version is not for a release."
-    return "\n".join(f"- {one['id']}: {one['about']}; {'accepted: ' + one['accepted'] if one['accepted'] else 'not accepted'}"
-                     for one in entries) or "None."
+    return "\n".join(f"- {one['id']}: {one['about']}{GLIBC if one['fixed_by_glibc'] else ''}; "
+                     f"{'accepted: ' + one['accepted'] if one['accepted'] else 'not accepted'}" for one in entries) or "None."

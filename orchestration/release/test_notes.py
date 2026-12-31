@@ -11,7 +11,8 @@ import host  # noqa: E402  (Python runs with -I, which leaves this directory out
 import notes  # noqa: E402
 from components import Refused  # noqa: E402
 
-ENTRIES = [{"id": "CVE-1", "about": "one thing", "accepted": None}, {"id": "CVE-2", "about": "another", "accepted": "by the owner on a day"}]
+ENTRIES = [{"id": "CVE-1", "about": "one thing", "fixed_by_glibc": None, "accepted": None},
+           {"id": "CVE-2", "about": "another", "fixed_by_glibc": "a commit", "accepted": "by the owner on a day"}]
 MANIFEST = {"version": "0.1.0", "empty": "", "none": None, "yes": True, "a": {"b": {"zero": 0, "words": "some {{version}} words"}}, "list": ["x"],
             "c_library": {"open": ENTRIES}}
 
@@ -25,7 +26,7 @@ class Filled(unittest.TestCase):
 
     def test_the_open_entries(self):
         self.assertEqual(notes.filled("On:\n\n{{open_entries}}\n", MANIFEST),
-                         "On:\n\n- CVE-1: one thing; not accepted\n- CVE-2: another; accepted: by the owner on a day\n")
+                         "On:\n\n- CVE-1: one thing; not accepted\n- CVE-2: another; glibc has fixed it, and Ubuntu has not taken the fix over; accepted: by the owner on a day\n")
         self.assertEqual(notes.filled("{{open_entries}}", {"c_library": {"open": []}}), "None.")
         self.assertEqual(notes.filled("{{open_entries}}", {"c_library": {"open": None}}), "Nobody has asked: this version is not for a release.")
 

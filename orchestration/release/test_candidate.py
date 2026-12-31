@@ -102,7 +102,7 @@ class Made(Candidate):
                           "linker": "Linker: LLD 23.1.5 (stand-in)", "flags": "stand-in flags"},
             "c_library": {"package": "libc6-dev", **glibc, "banner": stand_ins.BANNER, "sha256": libc,
                           "source_files": [self.named(name) for name in self.world.files],
-                          "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "accepted": None}]},
+                          "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "fixed_by_glibc": "abc, on a day", "accepted": None}]},
             "source": self.named(SOURCE),
             "link_inputs": self.named(INPUTS),
             "packages": [{"name": "libc6-dev", **glibc}, {"name": "libgcc-13-dev", **gcc}],
@@ -118,7 +118,7 @@ class Made(Candidate):
         text = (self.out / "release-notes.md").read_text(encoding="utf-8")
         self.assertNotRegex(text, r"\{\{|\}\}")
         for part in ("# Vertex v0.1.0\n", f"tar -xzf {NAME}.tar.gz\n", f"{digest(EXECUTABLE)}\n", "| 440 run, 440 passed, 0 failed, 0 skipped |",
-                     "| native, bare |", "| The executable `vertex` itself is read for the same two properties | Yes |", "libc6-dev 2.39-0ubuntu8.14", "had no fix from Ubuntu on 2026-12-31.", "\n- CVE-2026-145112: regcomp; not accepted\n",
+                     "| native, bare |", "| The executable `vertex` itself is read for the same two properties | Yes |", "libc6-dev 2.39-0ubuntu8.14", "had no fix from Ubuntu on 2026-12-31.", "\n- CVE-2026-145112: regcomp; glibc has fixed it, and Ubuntu has not taken the fix over; not accepted\n",
                      f"`{INPUTS}`", f"`{SOURCE}`", self.world.git("rev-parse", "HEAD")):
             self.assertIn(part, text)
 
@@ -136,12 +136,13 @@ class Made(Candidate):
 
     def test_what_was_built_ran_under_limits_and_in_this_order(self):
         steps = [line.split() for line in self.world.capped_log.read_text(encoding="utf-8").splitlines()]
-        self.assertEqual([step[0] if len(step) == 1 else step[1] for step in steps[:5]], [
-            "release-build.sh", "release-build.sh", "@response.txt", "--check", "--test"])
-        for step in steps[3:5]:
+        self.assertEqual([step[0] if len(step) == 1 else step[1] for step in steps[:6]], [
+            "release-build.sh", "release-build.sh", "@response.txt", "@response.txt", "--check", "--test"])
+        self.assertEqual([step[2] for step in steps[2:4]], ["--trace", "-o"])
+        for step in steps[4:6]:
             self.assertTrue(step[2].endswith(f"/unpacked/{NAME}/vertex"), step)
-        self.assertRegex(steps[5][0], "python3")
-        self.assertEqual(len(steps), 6)
+        self.assertRegex(steps[6][0], "python3")
+        self.assertEqual(len(steps), 7)
 
     def test_conformance_ran_on_the_file_from_the_archive(self):
         log = (self.out / "conformance.log").read_text(encoding="utf-8").splitlines()
@@ -199,6 +200,9 @@ class Refused(Candidate):
                 ("the linker names no member", "names no member of libc.a"),
                 ("the pack gives another file", "linked from the pack of its inputs, the executable is another file"),
                 ("the link takes a member with an open entry", "CVE-2026-145112: the record says that regex.o is not linked, and it is"),
+                ("a function with an open entry is called",
+                 "CVE-2026-145112: the record says that nothing linked refers to regexec, and this does: libgcc.a(one.o), main.o"),
+                ("the linker does not say what refers to a symbol", "the linker does not say what refers to __libc_start_main"),
                 ("an emulator", "how this machine runs cannot be said"),
                 ("--check refuses", "PT_INTERP"),
                 ("--test fails", "the tests fail"),

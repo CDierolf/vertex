@@ -28,6 +28,8 @@ from components import Refused, sha256
 
 ROOT = components.ROOT
 RECORD = components.MATERIALS / "c-library.json"
+# The start files of the C library refer to it, in every static link
+CONTROL = "__libc_start_main"
 
 
 def may_be_made(out):
@@ -124,18 +126,28 @@ def vertex_source(commit, name, path, time):
         packed.write(data)
 
 
-def relinked(pack, opened, linker, scratch):
-    """Links from the pack of the link's inputs alone, once it holds each
-    file that the linker opened as it is. Returns the SHA-256 of the
-    executable, and the members of libc.a that are in it."""
+def linker():
+    """The Rust toolchain's own LLD, by which `cc` links the release."""
+    return components.toolchain_library(ROOT).parent / "bin/gcc-ld/ld.lld"
+
+
+def unpacked(pack, opened, scratch):
+    """The directory with the link's inputs, once it holds each file that the
+    linker opened as it is."""
     with tarfile.open(pack) as packed:
-        packed.extractall(scratch / "inputs", filter="data")
-    directory = scratch / "inputs" / pack.stem
+        packed.extractall(scratch, filter="data")
+    directory = scratch / pack.stem
     for path in opened:
         inside = directory / os.path.normpath(path).lstrip("/")
         # rustc has removed its own objects by now; without them the link fails
         if os.path.exists(path) and not (inside.is_file() and sha256(inside) == sha256(path)):
             raise Refused(f"{path}: the pack of the link's inputs does not hold it as the linker opened it")
+    return directory
+
+
+def relinked(directory, linker):
+    """Links from those inputs alone. Returns the SHA-256 of the executable,
+    and the members of libc.a that are in it."""
     said = recipe.relink(ROOT, linker, directory)
     members = set(re.findall(r"^(?:.*/)?libc\.a\((.+)\)$", said, re.M))
     if not members:
@@ -148,13 +160,20 @@ def compressed(pack, path):
         shutil.copyfileobj(file, packed)
 
 
-def open_entries(entry, members):
-    """The entries on the C library's security that have no fix, once no
-    member is linked that the record says is not. None: nobody has asked."""
+def open_entries(entry, directory, linker, members):
+    """The entries on the C library's security that have no fix, once what the
+    record says of each holds for this link: these members are not linked, and
+    nothing linked refers to these functions. None: nobody has asked."""
     if entry["open"] is None:
         return None
+    symbols = {symbol for one in entry["open"] for symbol in one["not_referred_to"]}
+    found = recipe.references(ROOT, linker, directory, sorted({CONTROL, *symbols}))
+    if not found[CONTROL]:
+        raise Refused(f"the linker does not say what refers to {CONTROL}, so its silence on others says nothing")
     problems = [f"{one['id']}: the record says that {member} is not linked, and it is"
-                for one in entry["open"] for member in one["members"] if member in members]
+                for one in entry["open"] for member in one["not_linked"] if member in members]
+    problems += [f"{one['id']}: the record says that nothing linked refers to {symbol}, and this does: {', '.join(found[symbol])}"
+                 for one in entry["open"] for symbol in one["not_referred_to"] if found[symbol]]
     if problems:
         raise Refused("\n".join(problems))
-    return [{"id": one["id"], "about": one["about"], "accepted": one["accepted"]} for one in entry["open"]]
+    return [{key: one[key] for key in ("id", "about", "fixed_by_glibc", "accepted")} for one in entry["open"]]

@@ -21,9 +21,10 @@ all of this holds:
     version;
   - docs/release/c-library.json has that version, with the SHA-256 of the
     archive, and SOURCES holds that version's source files and no other;
-  - linked from the pack of the link's inputs alone, it is the same file, and
-    no member of libc.a is in it that the record says is not linked. Whether
-    the record's open entries are accepted is not asked here: c_library.py;
+  - linked from the pack of the link's inputs alone, it is the same file; and
+    for each open entry on the C library's security, no member of libc.a is
+    in it, and nothing in it refers to a function, of which the record says
+    so. Whether the entries are accepted is not asked here: c_library.py;
   - the file unpacked from the finished archive has no segment that can be
     both written and executed, and says that its stack is not executable;
   - the recipe's --check and --test and the conformance suite pass on the
@@ -203,11 +204,11 @@ def _c_library(built, again, opened):
 
 def _from_pack(built, pack, opened, entry, scratch):
     """The C library's open entries, once the pack alone gives the same file."""
-    linker = components.toolchain_library(ROOT).parent / "bin/gcc-ld/ld.lld"
-    digest, members = materials.relinked(pack, opened, linker, scratch)
+    linker, directory = materials.linker(), materials.unpacked(pack, opened, scratch / "inputs")
+    digest, members = materials.relinked(directory, linker)
     if digest != built["sha-256"]:
         raise Refused(f"linked from the pack of its inputs, the executable is another file: {digest}, and before {built['sha-256']}")
-    return materials.open_entries(entry, members)
+    return materials.open_entries(entry, directory, linker, members)
 
 
 def _copied(given, entry, stage):

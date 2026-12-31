@@ -30,6 +30,15 @@ def relink(root, linker, directory):
     return _limited(root, directory, dict(os.environ), str(linker), "@response.txt", "--trace")
 
 
+def references(root, linker, directory, symbols):
+    """Which linked files, or members of archives, refer to each symbol. It
+    takes a link of its own, whose result nobody wants: asking for a symbol
+    puts it into the file. For that the linker names itself, `<internal>`."""
+    said = _limited(root, directory, dict(os.environ), str(linker), "@response.txt", "-o", "asked", *(f"--trace-symbol={one}" for one in symbols))
+    lines = re.findall(r"^(.+): reference to (\S+)$", said, re.M)
+    return {symbol: [pathlib.PurePath(file).name for file, name in lines if name == symbol and file != "<internal>"] for symbol in symbols}
+
+
 def _limited(root, directory, environment, command, *arguments):
     """What a command says on standard output, under orchestration/capped."""
     done = subprocess.run([str(root / "orchestration/capped"), command, *arguments], cwd=directory, stdin=subprocess.DEVNULL,
