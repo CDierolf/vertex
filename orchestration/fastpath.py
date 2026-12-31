@@ -394,9 +394,11 @@ class Store:
         self.close()
 
     @contextlib.contextmanager
-    def _transaction(self, now: int | None = None) -> Iterator[int]:
-        """BEGIN IMMEDIATE; yields the time to judge by, read once the lock is held."""
-        self.db.execute("BEGIN IMMEDIATE")
+    def _transaction(self, now: int | None = None,
+                     begin: str = "BEGIN IMMEDIATE") -> Iterator[int]:
+        """BEGIN IMMEDIATE; yields the time to judge by, read once the lock is held.
+        With begin="BEGIN" it is for reading: one moment's store, and no write lock."""
+        self.db.execute(begin)
         try:
             yield _now(now)
             self.db.execute("COMMIT")
@@ -551,14 +553,16 @@ class Store:
         return "released"
 
     def stats(self) -> dict:
-        """Counts for the measurements of issue #100 that the store can see."""
-        by_status = dict(self.db.execute("SELECT status, count(*) FROM claims GROUP BY status"))
-        by_kind = dict(self.db.execute("SELECT event, count(*) FROM events GROUP BY event"))
-        rounds = {row["task"]: {"tests": 0, "review": 0} for row in self._rows()}
-        for task_id, event, count in self.db.execute(
-                "SELECT task_id, event, count(*) FROM events WHERE event IN "
-                "('tests_failed', 'review_changes_requested') GROUP BY task_id, event"):
-            rounds[task_id]["tests" if event == "tests_failed" else "review"] = count
+        """Counts for the measurements of issue #100 that the store can see, of one moment."""
+        with self._transaction(begin="BEGIN"):
+            by_status = dict(self.db.execute(
+                "SELECT status, count(*) FROM claims GROUP BY status"))
+            by_kind = dict(self.db.execute("SELECT event, count(*) FROM events GROUP BY event"))
+            rounds = {row["task"]: {"tests": 0, "review": 0} for row in self._rows()}
+            for task_id, event, count in self.db.execute(
+                    "SELECT task_id, event, count(*) FROM events WHERE event IN "
+                    "('tests_failed', 'review_changes_requested') GROUP BY task_id, event"):
+                rounds[task_id]["tests" if event == "tests_failed" else "review"] = count
         return {"claims_by_status": by_status, "events_by_kind": by_kind, "failed_rounds": rounds}
 
 # The merge gate -----------------------------------------------------------
@@ -568,6 +572,7 @@ OWNER_FILES = frozenset({"GOVERNANCE.md", "AGENTS.md", "CODE_REVIEW.md", "PILLAR
                          ".claude/skills/vertex-review/SKILL.md",
                          ".claude/agents/vertex-reviewer.md"})
 CHATGPT, CLAUDE, OWNER = "vertex-chatgpt-bot[bot]", "vertex-claude-bot[bot]", "CDierolf"
+LOGINS = {login.lower().removesuffix("[bot]"): login for login in (CHATGPT, CLAUDE, OWNER)}
 AUTHORS = frozenset({"claude", "chatgpt", "owner", "outsider"})
 REVIEW_STATES = frozenset({"APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "PENDING"})
 DECISION_DIRS = ("docs/specification/", "docs/decisions/", "docs/architecture/")
@@ -701,6 +706,11 @@ def _approves(review: dict, evidence: dict, head: str) -> bool:
         return "owner" not in authors
     return review.get("brought_in_by_owner") is True and review.get("wrote_any_of_change") is False
 
+def _known_login(login: str) -> str:
+    """The known login that this one is but for "[bot]" or for upper and lower case; any
+    other login as it is."""
+    return LOGINS.get(login.lower().removesuffix("[bot]"), login)
+
 def _line9_approval(evidence: dict, head: str, files: list) -> list[str]:
     if not _authors(evidence):
         return ["the evidence does not name who wrote the change"]
@@ -709,6 +719,10 @@ def _line9_approval(evidence: dict, head: str, files: list) -> list[str]:
             isinstance(r, dict) and isinstance(r.get("login"), str)
             and isinstance(r.get("state"), str) and r["state"] in REVIEW_STATES for r in reviews):
         return ["formal_reviews must list GitHub's reviews, oldest first, with login and state"]
+    respelled = sorted({r["login"] for r in reviews if _known_login(r["login"]) != r["login"]})
+    if respelled:  # read as a stranger's, a vendor's request for changes would be passed over
+        return [f"formal_reviews has a review by {login!r}: take the login from GitHub's REST API, "
+                f"which gives {_known_login(login)!r}" for login in respelled]
     latest = {r["login"]: r for r in reviews if r["state"] not in ("COMMENTED", "PENDING")}
     issues = [f"the latest review by {login} requests changes" for login, r in latest.items()
               if r["state"] == "CHANGES_REQUESTED"
