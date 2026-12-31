@@ -19,9 +19,15 @@ Without `--tag` it is a rehearsal, and only the tag's name is left out.
 Exit status: 0 it passes; 1 refused, with every reason; 2 nothing can be said,
 because an answer was missing, malformed or an error. Only 0 is a pass.
 
-What it cannot see: what a review covered, and whether the owner's account was
-the owner. And the workflow that runs is the tagged commit's own, with this
-file: only the rules on who may push a tag protect against a changed gate.
+What it cannot see:
+- What a review covered, or that the reviewer read the last head: when only
+  main was merged in, GitHub moves an approval to the new head. The merge gate
+  has read the review itself (.claude/skills/vertex-merge/SKILL.md).
+- Whether the owner's account was the owner.
+- A changed gate: the workflow that runs is the tagged commit's own, with this
+  file. Only the rules on who may push a tag protect against that.
+- The environment's other settings: whether administrators may bypass its
+  rules, and which tags may use it. The owner sets both.
 """
 
 import argparse
