@@ -43,7 +43,7 @@ Commits, oldest first: `9b1e64f` the runner's gaps as tests; `31b6dcd` the runne
 
 **The runner:**
 - `runner/check.py`: an output that its owner may not read is a fault with its mode, and is not opened.
-- `runner/tree.py`: the directory itself is compared too, as `.`, and is opened again before it is removed.
+- `runner/tree.py`: the directory itself is compared too, as `.`, and is opened again before it is removed. A directory that keeps its owner out, this one or one in it, is opened for the time of the reading and shut again. After each step the directory gets back the mode it had, so the next step finds it as the last one did.
 - `run.py`: before its last three lines it prints one line with the names of all that failed and one with all that were skipped, if there are any. `needs` knows `/proc/sys/kernel/ostype`.
 - `FIXTURES.md` says all of this. `orchestration/checks.sh` is in the allowed paths and is not changed: it prints the last 40 lines, and the names are among them now.
 
@@ -98,9 +98,19 @@ A fourth, *the last of two functions of one name is meant*, was on this list unt
 | R125-14 (P4): `checks.sh` can leave out which fixture failed | The runner names them again at its end |
 | R125-16 (P4): three rules whose loss no test noticed | A test for each: `test_second_build_that_leaves_the_output_empty`, `test_second_build_of_a_program_that_traps`, `test_trap_that_makes_a_file`. Each planted defect fails its test |
 | R125-17 (P4): two cases missing from "What a pass does not show" | The directory's mode is checked. The special bits are listed (decision 3) |
-| R125-18 (P4): any output that its owner may not read ends the run in a traceback | A reported fault, in either build, for the modes 0100 and 0000; the run goes on |
+| R125-18 (P4): any output that its owner may not read ends the run in a traceback | A reported fault, in either build, for the modes 0100 and 0000; the run goes on. For the directory see R135-1 |
 
-No mutator, prober or reviewer agent has worked on this branch. The defects and rules above were planted by its author.
+**A Claude reviewer agent (same vendor) at `cab7023`: approved,** with three findings, all P4 and all taken. The report is `vertex-evidence/coordinator/reviewer-037-cab7023-session.md`. The tests are in `882dec1`, written first; the fix is `368bdcf`.
+
+| Finding | Resolution |
+| --- | --- |
+| R135-1: a directory left with the mode 0500, 0100, 0600 or 0400 still ends the run in a traceback | Fixed for any mode, after any step, and for a directory in it too. The four are rows of `ModeTest`, with 0755 and 0000. The next step finds the mode as it was |
+| R135-2: five defects in the new lines that no test noticed | A test for each: the directory's own mode after `check`, after a command line and after the program; the read bit of the group and not of the owner; the names of skipped fixtures with two errors. Planted again as D19, D21 to D24, each fails its test |
+| R135-3: a compiler that reads one byte past the reported size passes `source-with-another-size-than-its-length` for a wrong reason | Said in `FIXTURES.md`, "What a pass does not show" (`84031c5`) |
+
+In the same round: the `why` of `right-operand-in-a-left-operand-at-the-limit` began with "As above", with nothing above it. And 13 more defects were planted, D19 to D31, the five among them (`runner_defects-84031c5.log`). One was not noticed, two shut directories of which the outer one is shut first; `4041e11` closes it.
+
+No mutator or prober agent has worked on this branch. The defects and rules above were planted by its author, but for the reviewer agent's 19.
 
 ## Next ready tasks and blockers
 1. The board: when `main` has VTX-011 as `done` (pull request #133), merge it in and set this task `in_progress`, here and in `orchestration/tasks/README.md`. #133 also edits VTX-011's handoff, and #134 (VTX-038) adds its board object where this one stands: both objects stay.
