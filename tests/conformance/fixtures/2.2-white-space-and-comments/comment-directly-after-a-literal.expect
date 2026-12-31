@@ -1,0 +1,8 @@
+section: 2.2, 2.3
+why: `//` starts a comment wherever it stands, so `/2` is not a division. main returns 6, not 3.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 6
+program-stdout: empty
+program-stderr: empty

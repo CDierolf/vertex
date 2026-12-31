@@ -1,0 +1,8 @@
+section: 2.4, 3
+why: Every `;` is a terminator, and a line break after one adds none. 1 + 2 + 3 = 6.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 6
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,8 @@
+section: 6.1, 6.3
+why: `--help` as the only argument writes a usage that shows the two forms to standard output, status 0 (C2), and creates no file. The wording is not normative; that it names `build`, `check` and `-o` follows from showing the two forms.
+open: What the command writes to standard error (ADR-0010, "Follow-up").
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+argument: --help
+compiler: 0
+compiler-stdout: usage
+after: unchanged

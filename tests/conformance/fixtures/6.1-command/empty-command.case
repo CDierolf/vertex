@@ -1,0 +1,9 @@
+section: 6.1, 6.3
+why: An empty word is no command (C4).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument:
+argument: ok.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

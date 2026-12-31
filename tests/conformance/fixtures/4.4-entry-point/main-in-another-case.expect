@@ -1,0 +1,6 @@
+section: 4.4, 2.3
+why: Names are case-sensitive, so `Main` is not `main`.
+compiler: 1
+error: 1:1 missing-main
+compiler-stdout: empty
+output: none

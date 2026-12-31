@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: Two parameters with the same name are an error, whatever their types.
+compiler: 1
+error: 1:14 duplicate-declaration
+compiler-stdout: empty
+output: none

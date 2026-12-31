@@ -1,0 +1,6 @@
+section: 2.3, 2.1
+why: Section 2.3: `1é` is the literal `1` followed by an invalid token at `é`.
+compiler: 1
+error: 2:13 invalid-token
+compiler-stdout: empty
+output: none

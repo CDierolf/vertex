@@ -1,0 +1,10 @@
+section: 6.2
+why: U+200B, U+200D, U+2060, U+2064 and U+FEFF are escaped. U+200A (E2 80 8A), U+205F (E2 81 9F), U+2065 (E2 81 A5) and U+FEFE (EF BB BE) are not in the table. The file has no `main`: 1:1.
+make: file \xe2\x80\x8a\xe2\x80\x8b\xe2\x80\x8d\xe2\x81\x9f\xe2\x81\xa0\xe2\x81\xa4\xe2\x81\xa5\xef\xbb\xbe\xef\xbb\xbf.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: \xe2\x80\x8a\xe2\x80\x8b\xe2\x80\x8d\xe2\x81\x9f\xe2\x81\xa0\xe2\x81\xa4\xe2\x81\xa5\xef\xbb\xbe\xef\xbb\xbf.vtx
+compiler: 1
+error: 1:1 missing-main
+path: \xe2\x80\x8a\u{200b}\u{200d}\xe2\x81\x9f\u{2060}\u{2064}\xe2\x81\xa5\xef\xbb\xbe\u{feff}.vtx
+compiler-stdout: empty
+after: unchanged

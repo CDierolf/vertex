@@ -1,0 +1,7 @@
+section: 6.3
+why: Unreadable input is status 2 (section 6.3), not a diagnostic.
+argument: check
+argument: missing.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

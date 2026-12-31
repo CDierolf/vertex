@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: An existing output that is a socket is not replaced (C9).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: socket out
+argument: build
+argument: ok.vtx
+argument: -o
+argument: out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

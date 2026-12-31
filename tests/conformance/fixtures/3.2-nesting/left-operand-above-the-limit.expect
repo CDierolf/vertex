@@ -1,0 +1,11 @@
+section: 3.2
+why: In 127 parentheses the 1 has depth 128 already, so the `+` that puts the whole operand one level deeper is the token reported. 11 + 127 + 1 + 127 = 266 bytes and a space come before it: column 268.
+generate: 1 x fn main() -> i64 {\n    return\x20
+generate: 127 x (
+generate: 1 x 1
+generate: 127 x )
+generate: 1 x \x20+ 1\n}\n
+compiler: 1
+error: 2:268 syntax
+compiler-stdout: empty
+output: none

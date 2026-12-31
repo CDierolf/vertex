@@ -1,0 +1,8 @@
+section: 5.1
+why: `return` ends the activation from inside a loop. The first multiple of 7 above 50 is 56.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 56
+program-stdout: empty
+program-stderr: empty

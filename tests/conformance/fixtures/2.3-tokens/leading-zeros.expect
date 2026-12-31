@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: `007` is one invalid token: a literal is `0` or begins with a nonzero digit.
+compiler: 1
+error: 2:12 invalid-token
+compiler-stdout: empty
+output: none

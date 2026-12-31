@@ -1,0 +1,9 @@
+section: 2.1, 6.2
+why: A byte-order mark counts: 3 + 16777214 = 16777217 bytes.
+length: 16777217
+generate: 1 x \xef\xbb\xbf
+generate: 16777214 x a
+compiler: 1
+error: 1:1 source-too-large
+compiler-stdout: empty
+output: none

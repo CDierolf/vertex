@@ -1,0 +1,6 @@
+section: 4.3
+why: A dead statement is checked in full (ADR-0004, S6).
+compiler: 1
+error: 4:5 immutable-assignment
+compiler-stdout: empty
+output: none

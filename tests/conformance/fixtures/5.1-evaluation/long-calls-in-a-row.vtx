@@ -1,0 +1,21 @@
+fn seven(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64) -> i64 {
+    return a + b * 2 + c * 3 + d * 4 + e * 5 + f * 6 + g * 7
+}
+fn eight(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64, h: i64) -> i64 {
+    return a + b * 2 + c * 3 + d * 4 + e * 5 + f * 6 + g * 7 + h * 8
+}
+fn main() -> i64 {
+    let before = 5
+    let first = seven(1, 0, 0, 0, 0, 0, 2)
+    let second = eight(first, 0, 0, 0, 0, 0, 3, 1)
+    seven(9, 9, 9, 9, 9, 9, 9)
+    let mut third = eight(0, 1, 0, 0, 0, 0, second, -first)
+    third = seven(third, 0, 0, 0, 0, -1, before)
+    let after = 7
+    if before != 5 { return 1 }
+    if first != 15 { return 2 }
+    if second != 44 { return 3 }
+    if third != 219 { return 4 }
+    if after != 7 { return 5 }
+    return 100
+}

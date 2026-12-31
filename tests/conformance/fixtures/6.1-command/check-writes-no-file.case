@@ -1,0 +1,8 @@
+section: 6.1, 6.3
+why: `check` of a valid source exits with 0 and never writes a file (O7).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+argument: check
+argument: ok.vtx
+compiler: 0
+compiler-stdout: empty
+after: unchanged

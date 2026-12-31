@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: By longest match `&&&` is `&&` and then a single `&`.
+compiler: 1
+error: 2:15 invalid-token
+compiler-stdout: empty
+output: none

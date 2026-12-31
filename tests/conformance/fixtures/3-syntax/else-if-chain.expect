@@ -1,0 +1,8 @@
+section: 3, 5.1
+why: `else` may be followed by another `if` (D5). pick gives 1, 2, 3 and 4 for -1, 0, 1 and 2: 1 + 2*4 + 3*16 + 4*32 = 185.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 185
+program-stdout: empty
+program-stderr: empty

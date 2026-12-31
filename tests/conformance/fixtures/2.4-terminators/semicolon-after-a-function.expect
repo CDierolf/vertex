@@ -1,0 +1,6 @@
+section: 3, 3.1
+why: A program is functions and nothing else: the `;` stands where `fn` or the end of the file is required.
+compiler: 1
+error: 3:2 syntax
+compiler-stdout: empty
+output: none

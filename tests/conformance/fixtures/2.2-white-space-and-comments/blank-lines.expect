@@ -1,0 +1,8 @@
+section: 2.2, 2.4
+why: Every other line break is whitespace. main returns 12.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 12
+program-stdout: empty
+program-stderr: empty

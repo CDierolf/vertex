@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: `1_000` is one invalid token: a literal has no separator.
+compiler: 1
+error: 2:12 invalid-token
+compiler-stdout: empty
+output: none

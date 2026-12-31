@@ -1,0 +1,7 @@
+section: 6.2, 2.1
+why: The whole file is C3 28. The longest valid prefix is empty, so the position is 1:1.
+bytes: c3 28
+compiler: 1
+error: 1:1 invalid-token
+compiler-stdout: empty
+output: none

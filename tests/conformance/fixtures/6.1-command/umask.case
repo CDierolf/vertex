@@ -1,0 +1,15 @@
+section: 6.1
+why: The output is created executable, subject to the umask (O3): 077 leaves nothing to the group and to others, and lets the owner run it.
+umask: 077
+open: Which of the execute bits are asked for (ADR-0010, C15); the runner requires the owner's and that no bit of the umask is set.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+argument: build
+argument: ok.vtx
+argument: -o
+argument: out
+compiler: 0
+compiler-stdout: empty
+after: executable out
+program: 7
+program-stdout: empty
+program-stderr: empty

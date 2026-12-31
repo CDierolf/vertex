@@ -1,0 +1,14 @@
+fn main() -> i64 {
+    let x = 1
+    if x == 2 {
+        return 7
+    }
+    else if x == 3 {
+        return 8
+    }
+    // a comment is not a token
+    else
+    {
+        return 9
+    }
+}

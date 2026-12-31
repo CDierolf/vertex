@@ -1,0 +1,5 @@
+fn rest(a: i64, b: i64) -> i64 { return a % b }
+fn main() -> i64 {
+    let min = -9223372036854775807 - 1
+    return min % -1 + rest(min, -1) + 5
+}
