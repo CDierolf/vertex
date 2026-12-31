@@ -70,7 +70,7 @@ W4's rows A, C, D and F stay. These take the place of rows B, E, E′, G and G�
 | G′ | as F, E1 or B5, under a filter that kills `epoll_create1` | as that row | is killed | 159 | 159 from F, 134 from E1 and B5 |
 
 ### The cases that decide the design
-Each was asked by the author of the tests, who derived the expected ends from W4 without this record's text ("Validation").
+Each was asked, or left open, by the author of the tests, who derived the expected ends from W4 without this record's text ("Validation"). The coordinator decided them.
 1. **`poll` failed and `fcntl` is refused: the start leaves all three alone.** No `close` and no placeholder. Nothing has said that a descriptor is unusable, since `poll` did not answer, and the runtime too leaves each one that `fcntl` does not call closed. To close there would close a usable standard output. After a `poll` that answered (row E1) it is right, because `poll` itself has reported that number.
 2. **`poll` failed and `fcntl` falsely calls an open descriptor closed.** `/dev/null` lands on another number. The start does not judge that number: it keeps what it opened, and the command runs, as today, with a few more descriptors open. Only a placeholder must land where it is wanted. Where `/dev/null` cannot be opened, the end is 2 with nothing on standard error, where it was 134. In a debug build it stays 134 in most of those states: the standard library's own check of a descriptor that it closes meets the same false answer and aborts, as it does in today's row G. What a compiler may do under a false answer is issue #120, open.
 3. **The `/dev/null` opened after a failed `poll` stays open.** To close it again, as step 3 does, would be a `close` that today's command does not make there, which is what issue #98 is about.
@@ -87,11 +87,11 @@ Named here because requirement 1 has exceptions, and because the owner is told.
 
    | After `poll` failing with `EINVAL` | Rows a build | Today | Then |
    | --- | --- | --- | --- |
-   | `fcntl` refused at the first, second or third call, no `/dev/null` | 24 | 0, 1 or 2 | 134 |
-   | `fcntl` killed at the fourth, fifth or sixth call | 210 | 0, 1 or 2 | 137 |
+   | `fcntl` refused at the first, second or third call, no `/dev/null` | 24 | 0 or 2 | 134 |
+   | `fcntl` killed at the fourth, fifth or sixth call | 210 | 0 or 2 | 137 |
    | `fcntl` refused at one call, `/dev/null` in place | 8 | 2 | 0 (`--help`) |
 
-   Among the 210 are starts with all three descriptors usable, which departs from section 6.3's table of statuses, and starts with standard error alone unusable, which departs from C13. Among the 24, a second call refused in a state such as `uuc` gives 134 where the same start with standard error usable gives 0, a departure from C13.
+   Among the 210 are starts with all three descriptors usable, which departs from section 6.3's table of statuses, and starts with standard error alone unusable, which departs from C13. Among the 24, the third call refused in `uuc` gives 134 where `uuu` gives 0, a departure from C13.
 2. **One end by a signal becomes another.** Where today gives 134, the end is 159:
    - with `fcntl` refused, under a filter that also kills `close` of 0, 1 or 2 (864 rows);
    - with `fcntl` refused, `poll` failing, or a limit below 3, under a filter that also kills `epoll_create1` («KILLROWS» rows).

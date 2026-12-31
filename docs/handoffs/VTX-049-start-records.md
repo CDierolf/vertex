@@ -1,0 +1,98 @@
+# Engineering handoff
+
+Task ID: VTX-049, its first step: the records. ADR-0018, which amends ADR-0012's W4
+Primary: Claude (the session vertex-architecture)
+Reviewer: none yet
+Branch: `docs/VTX-049-start-records`
+Base SHA: `6e41ce0` (`main`)
+Head SHA: the branch's head, which the report to the coordinator names
+Status: ADR-0018 is Proposed. No code, no test and no specification text changes on this branch. Nothing is pushed. The pull request does not merge before the owner has had the report on it.
+
+## Scope and acceptance criteria
+The record that has to stand before a line of `tools/cli/xfsz/src/lib.rs` changes, because a test pins that file and W4 says that a byte that differs is an amendment. It answers one question: what the command's start does where a policy refuses `fcntl`, or `poll` fails, and `/dev/null` cannot be put on a closed descriptor. Today the Rust runtime then aborts. Issue #96, the line in eight pieces, goes with it.
+
+The board entry of VTX-049 has the acceptance for both steps.
+
+## Specification and ADR references
+- ADR-0012 W4 (the start), W2 (what a compiler may put on such a descriptor, and status 2), W3 (the owner's release decision).
+- ADR-0011 X3 and ADR-0017 U1 (the exception for `unsafe`, and the pinned text).
+- ADR-0016 V1 (running out of open files).
+- `docs/specification/language-v0.1.md`, section 6.3. No text of it changes.
+- VTX-011's handoff, questions 2 (a) to (c), 2 (e) and 4.
+
+## Implementation and files changed
+- `docs/decisions/0018-start-without-fcntl-or-poll.md`, new: the decision, the table of the start's paths, the cases that decide the design, what gets worse, what stays, the whole new text of `lib.rs` as a diff, the safety argument where it changes, and each sentence of another record that becomes false.
+- One pointer in each of four records. Each says that the command is as before until the implementing step merges:
+  - ADR-0011: one new item, line 735, under X3's "Amended since acceptance". Later lines move by one.
+  - ADR-0012: the ends of lines 460 and 1027. No line moves.
+  - ADR-0016: the end of line 592. No line moves.
+  - ADR-0017: the end of line 103. No line moves.
+- `orchestration/tasks/board.json` and `orchestration/tasks/README.md`: the entry of VTX-049.
+- This handoff.
+
+## Decisions (accepted vs proposed)
+All proposed, in ADR-0018:
+- **After `poll` has reported a descriptor, a refused `fcntl` no longer stops the start.** It closes the number and fills it.
+- **After `poll` has failed, the start does what the runtime would do next**, by the same calls, and adds only the placeholder where the runtime would abort.
+- **After `poll` has failed and `fcntl` is refused too, it touches nothing.** This is where a start that works today could break.
+- **`EINTR`: it asks again**, as the runtime does.
+- **The line goes out in one `write`**, from a buffer of fixed size.
+- **The new pinned text**, whole.
+
+The coordinator decided the open points of the design after a second Claude session had derived the ends on its own (`VTX-049/second-view.md` in the evidence folder). Not decided here, and the owner's: whether v0.1 waits for this change.
+
+## Exact test commands and observed results
+The program that was measured is built from the pinned text by the release recipe's flags. A build from an empty target folder gave the same two files.
+
+@@HANDOFF-RESULTS@@
+
+On the text of this branch:
+
+| Command | Result |
+| --- | --- |
+| The extraction and `git apply` that ADR-0018 gives, then `sha256sum tools/cli/xfsz/src/lib.rs` | `13deeaba…`, as the record says; 590 lines, 23,902 bytes |
+| The part of `lib.rs` from the entry point's comment to the end, before and after | the same SHA-256 |
+| `rustfmt --check --edition 2024` on the new text; in a copy of the workspace with it, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo doc` with `-D warnings` | pass |
+| `cargo test --workspace --locked --no-fail-fast` in that copy, with the pinned copy and the counts' lines brought up to date and the twelve tests of `feat/VTX-049-start-recovers` at `97470db` | 799 pass, 1 fails: the test of W4's old row B, which the implementing step removes |
+| `quotes.py` (evidence folder, `VTX-049/`): 61 quotations looked for in the lines they cite, at `6e41ce0` | all found |
+| `nm -D --undefined-only` on ordinary builds of today's sources and of the new text | the same names, 83 in debug and 82 in release |
+| `/usr/bin/python3 -I orchestration/check_board.py` | "Validated 37 tasks; dependency graph is acyclic." |
+| `/usr/bin/python3 -I orchestration/check_harness.py` | "Validated 5 agents, 9 skills, the settings and the command guard." |
+
+## Skipped tests and why
+- `orchestration/checks.sh`: the coordinator runs it on the final head. The branch changes no code.
+- The timing, E67 (as root, and with a preloaded library), W4's reproduction scripts, ADR-0017's starts on the new executable, and CI: they belong to the implementing step's head, and the board entry asks for them.
+- Another machine, kernel or C library: there is none here.
+
+## Correctness/security review notes
+Where a reviewer's time is best spent:
+1. **Case 1 of the record.** `close` may be called only on a number that `poll` has reported. After a failed `poll` the start must not call it on 0, 1 or 2 at all.
+2. **"What gets worse", 1.** Two faults at once, one of them by count, end a start that works today: 484 rows, some with all three descriptors usable. Whether that price is right is the question of this record. The author holds that it is, because a seccomp filter cannot count.
+3. **The safety argument for `close` of a number that may not be open**, and for what is kept by `mem::forget`.
+4. **The table "What the records then read"**: whether a sentence is missing.
+5. **The specification**: whether section 6.3 needs a word. The record says no.
+
+The author of the text also chose and wrote the runs. The second Claude session's tests are the one check that did not start from the text. Neither is an independent review.
+
+## Known limitations and outstanding questions
+- ADR-0018, "What stays" and "Not established by this record".
+- A failed `poll` with a refused `fcntl` leaves a closed descriptor closed, today and after. The record reads section 6.3's "still as it was" as allowing it, and nobody else has looked at that reading.
+- The false `EBADF`: a debug build ends with 134 where the release build gives 2. Today's row G has the same difference.
+
+## Review findings and resolution
+None yet. Corrections made while the record was written:
+- The author's page for the owner said that every other error of `poll` makes the runtime crash. After `EINTR` it asks again. The second session found it. The page is corrected, and the start now asks again too.
+- The first prototype closed a `/dev/null` that had landed on another number after a failed `poll`, a `close` that today's command does not make. It keeps it now.
+- It put the line together by `format!`, which takes memory from the heap three times. It takes none now.
+
+## Next ready tasks and blockers
+- **This pull request**: the guardian's report, the reviewer agent's approval, ChatGPT's review of the exact head, and the owner's report first.
+- **The implementing step**, on `feat/VTX-049-start-recovers`, which merges these records in. In this order:
+  1. the tests that are still to come: `EINTR`; cases 6 to 8 as far as a test can reach them; and that after a failed `poll` with nothing closed the start makes no other call but `fcntl(F_GETFD)`. Each is seen to fail on today's command, or said to hold what must not change;
+  2. after the acceptance: `lib.rs` by the diff, `pinned.rs`, the counts' lines in `rules_start_tests.rs` and `rules_entry_tests.rs`, and the old test of row B out;
+  3. every measurement in ADR-0018's "What the implementing step must bring";
+  4. the sentences of ADR-0018's table in ADR-0012, ADR-0016 and ADR-0017.
+- **If v0.1 takes the change**: the conformance run and the release candidate again, and VTX-011's list for the owner without the questions it answers.
+
+## Owner approval if applicable
+None is claimed. The owner is told of this record and may overrule it. Whether v0.1 waits for the change is the owner's to say.
