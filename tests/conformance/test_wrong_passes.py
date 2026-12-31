@@ -18,6 +18,7 @@ CHECKS = PATH_CASE.replace("one\\nxx@", "text\\n").replace(
     "compiler: 1\nerror: 2:3 invalid-token\npath: a.vtx\n", "compiler: 0\n")
 ODD_SOURCE = PATH_CASE.replace("argument: a.vtx", "argument: a\\x1b[2J\\x0ab\\xff.vtx").replace(
     "compiler: 1\nerror: 2:3 invalid-token\npath: a.vtx\n", "compiler: 2\n")
+NOT_READABLE = "its owner may not read it, its mode is {}, so the runner cannot look into it"
 
 
 class SecondBuildTest(RunnerTest):
@@ -46,6 +47,23 @@ class SecondBuildTest(RunnerTest):
         size = len(stand_in.elf())
         self.assert_only("second-build-writes-one-byte-more",
                          f"two builds of the same source differ: {size} and {size + 1} bytes, first at {size}")
+
+    def test_second_build_that_leaves_the_output_empty(self):
+        size = len(stand_in.elf())
+        self.assert_only("second-build-writes-an-empty-output",
+                         f"two builds of the same source differ: {size} and 0 bytes, first at 0")
+
+    def test_second_build_of_a_program_that_traps(self):
+        """The two further runs of the program do not stand in for it."""
+        self.add("a/trap.expect", TRAPS, b"TRAP\n")
+        said = self.assert_noticed("second-build-fails-after-writing", "a/trap")
+        self.assertEqual(said.strip(), "second build: exit status 1, expected 0; on standard error ''")
+
+    def test_second_output_that_its_owner_may_not_read(self):
+        self.assert_only("second-build-not-readable", f"second build: 'out': {NOT_READABLE.format('0100')}")
+
+    def test_second_build_that_changes_the_mode_of_its_directory(self):
+        self.assert_only("second-build-opens-the-directory-to-all", "second build: '.': its mode was 0700, is 0755")
 
     def test_second_build_whose_output_may_not_be_executed(self):
         self.assert_only("second-build-not-executable", "second build: 'out': not executable, its mode is 0644")
@@ -85,6 +103,39 @@ class SecondBuildTest(RunnerTest):
 
     def test_first_output_that_is_a_fifo(self):
         self.assert_only("output-is-a-fifo", "build: 'out': the output path does not name a regular file")
+
+
+class ModeTest(RunnerTest):
+    """An output whose owner may not read it cannot be looked into, and a
+    directory without a mode cannot be read or removed. Neither may end the
+    run before the fixtures that come later have run."""
+
+    def setUp(self):
+        super().setUp()
+        self.add("a/accepted.expect", ACCEPTED, b"text\n")
+        self.add("b/rejected.expect", REJECTED, b"one\nxx@\n")
+
+    def assert_goes_on(self, defect, *faults):
+        said = self.assert_noticed(defect, "a/accepted", *faults)
+        self.assertIn("pass  b/rejected\n", self.output)
+        self.assertNotIn("Traceback", self.output)
+        return [line.strip() for line in said.strip().split("\n")]
+
+    def test_output_that_its_owner_may_only_execute(self):
+        fault = f"build: 'out': {NOT_READABLE.format('0100')}"
+        self.assertEqual(self.assert_goes_on("not-readable"), [fault])
+
+    def test_output_without_any_mode(self):
+        self.assertEqual(self.assert_goes_on("without-any-mode"),
+                         ["build: 'out': not executable, its mode is 0000",
+                          f"build: 'out': {NOT_READABLE.format('0000')}"])
+
+    def test_build_that_changes_the_mode_of_its_directory(self):
+        """Its second build finds the directory as the first left it."""
+        self.assertEqual(self.assert_goes_on("opens-the-directory-to-all"), ["build: '.': its mode was 0700, is 0755"])
+
+    def test_build_that_shuts_its_directory(self):
+        self.assert_goes_on("shuts-the-directory", "build: '.': its mode was 0700, is 0000")
 
 
 class ProgramTest(RunnerTest):

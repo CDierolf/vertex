@@ -14,6 +14,7 @@ directory right.
 It is no compiler, and nothing here is evidence about one.
 """
 
+import errno
 import functools
 import signal
 import struct
@@ -52,6 +53,16 @@ def code_traps(address, *, blocks=True, after_the_write=b"", text=TRAP_MESSAGE):
 EXITS_71_WHEN_CLOSED = bytes.fromhex("4883f8f7" "750c") + code_exits(71)
 # write(1, the message again) if RAX is negative: test, jns.
 TURNS_TO_STANDARD_OUTPUT = bytes.fromhex("4885c0" "790c" "bf01000000" "b801000000" "0f05")
+
+
+def writes_a_file_after(error):
+    """open("behind", O_WRONLY | O_CREAT, 0644) if RAX is -`error`, what
+    `write` gave: cmp and jne; the name from the stack: mov rax, push, mov
+    rdi, rsp; mov esi, edx and eax, syscall."""
+    opens = b"\x48\xb8" + b"behind\0\0" + bytes.fromhex("50" "4889e7" "be41000000" "baa4010000" "b802000000" "0f05")
+    return b"\x48\x83\xf8" + struct.pack("b", -error) + b"\x75" + bytes([len(opens)]) + opens
+
+
 OPEN, CLOSE, PAUSE, NANOSLEEP, ALARM, FORK = 2, 3, 34, 35, 37, 57
 
 
@@ -135,6 +146,8 @@ TRAPS = {
     "trap-does-not-block-sigpipe": dict(blocks=False),
     "trap-exits-71-when-closed": dict(after_the_write=EXITS_71_WHEN_CLOSED),
     "trap-turns-to-standard-output": dict(after_the_write=TURNS_TO_STANDARD_OUTPUT),
+    "trap-writes-a-file-when-closed": dict(after_the_write=writes_a_file_after(errno.EBADF)),
+    "trap-writes-a-file-on-a-broken-pipe": dict(after_the_write=writes_a_file_after(errno.EPIPE)),
 }
 
 SCRIPT = '''#!/usr/bin/python3 -I
@@ -325,6 +338,8 @@ def write_output(path, data):
         data += bytes(8192) + os.urandom(8)
     if DEFECT == "writes-one-byte-more":
         data += b"\\0"
+    if DEFECT == "writes-an-empty-output":
+        data = b""
     if DEFECT == "writes-in-place":
         with open(path, "wb") as file:
             file.write(data)
@@ -339,9 +354,17 @@ def write_output(path, data):
         os.chmod(temporary, 0o755)
     if DEFECT == "not-executable":
         os.chmod(temporary, 0o644)
+    if DEFECT == "not-readable":
+        os.chmod(temporary, 0o100)
+    if DEFECT == "without-any-mode":
+        os.chmod(temporary, 0)
     if DEFECT == "second-file":
         open(path + b".map", "wb").close()
     os.rename(temporary, path)
+    if DEFECT == "opens-the-directory-to-all":
+        os.chmod(b".", 0o755)
+    if DEFECT == "shuts-the-directory":
+        os.chmod(b".", 0)
     if DEFECT == "fails-after-writing":
         sys.exit(1)
 
