@@ -154,6 +154,7 @@ class TheGate(unittest.TestCase):
                            ("changed_files", ["docs/handoffs/VTX-026-closed-streams.md"]),
                            ("changed_files", ["docs/handoffs/VTX-0330-x.md"]),
                            ("changed_files", ["docs/handoffs/evidence/VTX-033-x.md"]),
+                           ("changed_files", ["docs/handoffs/VTX-033-more/x.md"]),
                            ("changed_files", ["docs/handoffs/VTX-033-x.txt"]),
                            ("changed_files", []),
                            ("changed_files", ["docs/handoffs/../../x.py"]),
@@ -254,6 +255,7 @@ class TheGate(unittest.TestCase):
                  [formal(state="CHANGES_REQUESTED", reviewed_sha=NEXT), formal()]),
                 ("a comment after it takes nothing away", ["claude"],
                  [formal(), formal(state="COMMENTED")]),
+                ("nor does one not yet submitted", ["claude"], [formal(), formal(state="PENDING")]),
                 ("the owner's account, confirmed", ["claude"], [formal(OWNER, **confirmed)]),
                 ("the owner on ChatGPT's change", ["chatgpt"], [formal(OWNER, **confirmed)]),
                 ("the owner where the parts cannot be told apart", ["claude", "chatgpt"],
@@ -288,7 +290,8 @@ class TheGate(unittest.TestCase):
                 ("ChatGPT's on its own change", ["chatgpt"], [formal()]),
                 ("the owner's account, not confirmed", ["claude"], [formal(OWNER)]),
                 ("the owner's on the owner's change", ["owner"], [formal(OWNER, **confirmed)]),
-                ("a stranger's", ["claude"], [formal("stranger", **confirmed)]),
+                ("a stranger's", ["claude"], [formal(
+                    "stranger", **{**guest, "brought_in_by_owner": False})]),
                 ("a guest's, not confirmed", ["claude"],
                  [formal("guest", **{**guest, "confirmed_with_owner": False})]),
                 ("a guest's who wrote some of it", ["claude"],
@@ -329,6 +332,7 @@ class TheGate(unittest.TestCase):
                 self.assertEqual(self.line_9(authors, formal()), [9])
         for reviews in (None, {}, "APPROVED", ["APPROVED"], [{}], [formal(login=None)],
                         [formal(state="approved")], [formal(state=["APPROVED"])],
+                        [formal(), formal("stranger", "approved")],
                         [formal(), {"login": CHATGPT}]):
             with self.subTest(reviews=reviews):
                 self.assertEqual(lines(changed(("formal_reviews",), reviews)), [9])

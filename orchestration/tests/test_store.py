@@ -541,6 +541,18 @@ class Recovery(StoreTest):
             with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, "reason"):
                 self.store.release("A", reason, now=1004)
 
+    def test_a_change_that_fails_half_way_is_not_kept(self):
+        # Written after the code, with the list of defects (M40): the claim's row is
+        # changed before the event is recorded, so a failure between them undoes both.
+        token = self.claim()
+        before = (self.store.claims(), self.store.stats())
+        with mock.patch.object(self.store, "_event", side_effect=sqlite3.OperationalError("full")):
+            with self.assertRaisesRegex(sqlite3.OperationalError, "full"):
+                self.store.transition("A", token, HEAD, "tests_failed", "f1", now=1001)
+        self.assertEqual((self.store.claims(), self.store.stats()), before)
+        self.assertEqual(self.store.transition("A", token, HEAD, "tests_failed", "f1", now=1002),
+                         "rework")
+
     def test_restart_keeps_everything(self):
         token = self.claim()
         self.store.transition("A", token, HEAD, "tests_failed", "f1", now=1001)

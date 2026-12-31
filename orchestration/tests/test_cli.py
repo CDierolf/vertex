@@ -135,6 +135,17 @@ class Command(unittest.TestCase):
         status, out, _ = run(*common, "plan")
         self.assertEqual([p["task"] for p in out["planned"]], ["A", "B"])
 
+    def test_only_claim_prints_the_token(self):
+        # Written after the code, with the list of defects: no test noticed a token shown.
+        common = ["--board", self.board, "--state", self.state]
+        token = run(*common, "claim", "--task", "A", "--worker", "w", "--head", HEAD,
+                    "--base", BASE)[1]["token"]
+        for argv in (["status"], ["plan"], ["recover"], ["recover", "--mark"]):
+            with self.subTest(argv=argv):
+                status, out, _ = run(*common, *argv)
+                self.assertEqual(status, 0)
+                self.assertNotIn(token, json.dumps(out))
+
     def test_an_event_reads_no_board(self):
         # The prober's P11: the claim's own lease and head decide, not a board.json.
         token = run("--board", self.board, "--state", self.state, "claim", "--task", "A",
