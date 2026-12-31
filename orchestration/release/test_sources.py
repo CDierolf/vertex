@@ -27,10 +27,24 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Endless(Quiet):
+    """Answers with 64 MiB of nothing, for as long as somebody reads them,
+    and keeps in `sent` how many of the 64 were taken."""
+    sent = 0
+
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        with contextlib.suppress(OSError):
+            for _ in range(64):
+                self.wfile.write(bytes(1 << 20))
+                Endless.sent += 1
+
+
 @contextlib.contextmanager
-def served(directory):
+def served(directory, handler=Quiet):
     """The address of a server for the files of a directory."""
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=directory)) as server:
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=directory)) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         yield f"http://127.0.0.1:{server.server_port}"
         server.shutdown()
@@ -87,6 +101,23 @@ class Fetched(unittest.TestCase):
                 (directory / ORIG).write_bytes(data)
             with self.subTest(data):
                 self.refused(f"{ORIG}: no address has the file with the SHA-256 on record")
+
+    def test_no_more_is_read_than_the_record_says(self):
+        address = self.enterContext(served(self.first, Endless))
+        self.world.change_record(lambda record: record.update(addresses=[address]))
+        self.refused("no address has the file with the SHA-256 on record")
+        self.assertLess(Endless.sent, 32)
+
+    def test_files_that_do_not_belong_together(self):
+        """Each is the one on record, and the description names another."""
+        name, orig = f"glibc_{stand_ins.LIBC6}.dsc", self.world.files[ORIG]
+        data = self.world.files[name].replace(stand_ins.digest(orig).encode(), b"0" * 64)
+        self.assertNotEqual(data, self.world.files[name])
+        for directory in (self.first, self.second):
+            (directory / name).write_bytes(data)
+        self.world.change_record(lambda record: [one.update(sha256=stand_ins.digest(data), bytes=len(data))
+                                                 for one in record["versions"][0]["files"] if one["file"] == name])
+        self.refused(f"{name} does not name {ORIG} with the SHA-256 on record")
 
     def test_from_no_address(self):
         for directory in (self.first, self.second):

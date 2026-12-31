@@ -191,7 +191,7 @@ class Offered(Answers):
 
     def test_dpkg_does_not_say_which_version_is_newer(self):
         table = policy(LIBC.version, ("2.39-0ubuntu8.15", UPDATES), (LIBC.version, UPDATES + STATUS))
-        for answer in (("", "dpkg: error\n", 2), ("", "dpkg: warning: version has bad syntax\n", 1), ("words\n", "", 0)):
+        for answer in (("", "dpkg: error\n", 2), ("", "", 2), ("", "dpkg: warning: version has bad syntax\n", 1), ("words\n", "", 0)):
             with self.subTest(answer):
                 self.answer("dpkg", *answer)
                 self.refused("dpkg --compare-versions 2.39-0ubuntu8.15 gt 2.39-0ubuntu8.14 gives status", table)

@@ -119,7 +119,8 @@ class Asked(unittest.TestCase):
         notice = {"id": "USN-1-1", "upstream": ["CVE-2026-145112", "UBUNTU-CVE-2026-145112"], "affected": [fixed]}
         for accepted in ("by the owner on 2027-01-02", None):
             self.accept(accepted)
-            for answer in ([{**REGEX, "affected": [fixed]}], [REGEX, notice], [notice, REGEX]):
+            second = {**fixed, "ranges": [*REGEX["affected"][0]["ranges"], *fixed["ranges"]]}
+            for answer in ([{**REGEX, "affected": [fixed]}], [{**REGEX, "affected": [second]}], [REGEX, notice], [notice, REGEX]):
                 self.osv.answers[VERSION] = {"vulns": answer}
                 for words in ([], ["--rehearsal"]):
                     with self.subTest(accepted=accepted, words=words, first=answer[0]["id"]):
