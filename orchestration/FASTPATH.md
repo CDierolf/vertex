@@ -52,7 +52,8 @@ orchestration/capped python3 -I orchestration/fastpath.py gate --evidence eviden
   its directory must already exist (`test_cli StatePath.test_outside_every_checkout`).
 - A new store is readable by its owner alone, and the umask is restored afterwards (`test_cli
   Command.test_a_new_store_is_its_owners_alone_and_the_umask_comes_back`). Keep the claim
-  token private: anyone holding it can record events for that claim.
+  token private: anyone holding it can record events for that claim. Only `claim` prints it
+  (`test_cli Command.test_only_claim_prints_the_token`).
 - The module imports only standard modules that cannot start a process or open a socket. Its
   source names no call that runs code, writes a file or connects anywhere, except one
   `sqlite3.connect`, and it uses `os` for `umask` alone (`test_cli NoSideEffects`, three
@@ -198,7 +199,9 @@ and `Recovery.test_a_parked_claim_holds_what_the_board_lets_it_once_its_lease_ha
 
 ## The store
 
-The store is one SQLite file. Each change happens in one `BEGIN IMMEDIATE` transaction.
+The store is one SQLite file. Each change happens in one `BEGIN IMMEDIATE` transaction, and one
+that fails half way is not kept (`test_store
+Recovery.test_a_change_that_fails_half_way_is_not_kept`).
 
 - A task may be claimed only when `plan` would let it start now: it is ready, unblocked, not
   already claimed, a lane is free, and its paths overlap nothing that holds a lane. The claim
