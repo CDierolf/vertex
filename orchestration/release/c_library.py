@@ -16,7 +16,11 @@ What was accepted, and what was not, is in docs/release/c-library.json.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
 The daily look reads what is refused: the first line on standard error is
-`c-library: refused:`, and each line after it is one finding.
+`c-library: refused:`, and each line after it is one finding. It tells the
+owner of a line that it has not told before, so a line has to change when
+what it is about does: it names the versions with a fix, on record or not.
+It knows three kinds by how they begin, after the entry's name, one word:
+`OSV has it for glibc`, `there is a fix for it in` and `not accepted:`.
 
 Exit status:
   0  OSV has the entries on record, all accepted, and no other
@@ -32,6 +36,7 @@ Exit status:
 import http.client
 import json
 import pathlib
+import re
 import sys
 import urllib.request
 
@@ -61,8 +66,10 @@ def check(version, rehearsal=False):
     if not reported(known["osv"], "0", ask):
         raise NoAnswer(f"OSV has no entry on version 0 of {ask['name']} in {ask['ecosystem']}, so it does not know the package")
     there, on_record = reported(known["osv"], version, ask), {one["id"]: one for one in entry["open"]}
-    problems = [f"{name}: OSV has it for glibc {version}, and it is not on record" for name in sorted(set(there) - set(on_record))]
-    problems += [f"{name}: there is a fix for it in {', '.join(sorted(there[name]))}" for name in on_record if there.get(name)]
+    fixed = {name: f"there is a fix for it in {', '.join(sorted(versions))}" for name, versions in there.items() if versions}
+    problems = [f"{name}: OSV has it for glibc {version}, and it is not on record" + (f"; {fixed[name]}" if name in fixed else "")
+                for name in sorted(set(there) - set(on_record))]
+    problems += [f"{name}: {fixed[name]}" for name in on_record if name in fixed]
     problems += [f"{name}: on record, and OSV does not return it for glibc {version}" for name in on_record if name not in there]
     waiting = [f"{name}: not accepted: {one['about']}" for name, one in on_record.items() if name in there and not one["accepted"]]
     if problems or (waiting and not rehearsal):
@@ -82,8 +89,11 @@ def reported(url, version, package):
             if other := set(said) - {"vulns", "next_page_token"}:
                 raise ValueError(f"fields that are not known: {', '.join(sorted(other))}")
             for one in said.get("vulns", []):
-                for name in _names(one):
-                    found.setdefault(name, set()).update(_fixes(one, package))
+                names, fixes = _names(one), _fixes(one, package)
+                if strange := [word for word in (*names, *fixes) if not re.fullmatch(r"\S+", word)]:
+                    raise ValueError(f"not one word: {strange[0]!r}")
+                for name in names:
+                    found.setdefault(name, set()).update(fixes)
         except (OSError, http.client.HTTPException, ValueError, TypeError, AttributeError, KeyError) as reason:
             raise NoAnswer(f"{url}: {type(reason).__name__}: {reason}") from reason
         if not said.get("next_page_token"):
