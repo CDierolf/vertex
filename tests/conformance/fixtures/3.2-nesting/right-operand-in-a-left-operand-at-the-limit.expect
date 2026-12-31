@@ -1,5 +1,5 @@
 section: 3.2
-why: As above with 125 parentheses: the 1 has depth 127, and the `+` puts it at 128. 1 * 1 + 1 = 2.
+why: The 1 in 125 parentheses, as the right operand of `*`, has depth 127, and the `+`, whose left operand is that whole product, puts it at 128. 1 * 1 + 1 = 2.
 generate: 1 x fn main() -> i64 {\n    return\x20
 generate: 1 x 1 *\x20
 generate: 125 x (
