@@ -1,6 +1,7 @@
 """Tests that nothing wrong is passed: one for each of the defects that a
 runner with one line changed passed (the mutator's report on 6a34823), and
-for each that the runner itself passed (the reviewer's report on f4b0370).
+for each that the runner itself passed (the reviewer's report on f4b0370, and
+R125-GPT-1, ChatGPT's review of 2db5d02).
 
 `test_runner.py` runs them. In each, only one thing is wrong, and a runner
 that does not look there says PASSED.
@@ -19,22 +20,61 @@ ODD_SOURCE = PATH_CASE.replace("argument: a.vtx", "argument: a\\x1b[2J\\x0ab\\xf
 
 
 class SecondBuildTest(RunnerTest):
-    """The first build, and what it built, are right in all of these."""
+    """The first build, and what it built, are right in all of these but the
+    last. The second is held to what the first is (R125-GPT-1)."""
 
     def setUp(self):
         super().setUp()
         self.add("a/accepted.expect", ACCEPTED, b"text\n")
 
-    def test_second_build_that_fails_after_writing_the_same(self):
-        self.assert_noticed("second-build-fails", "a/accepted",
-                            "second build: exit status 1, and the first gave an output")
+    def assert_only(self, defect, fault):
+        """That one fault is all that the runner says of the fixture."""
+        self.assertEqual(self.assert_noticed(defect, "a/accepted").strip(), fault)
 
-    def test_second_build_that_writes_nothing(self):
-        self.assert_noticed("second-build-writes-nothing", "a/accepted",
-                            "second build: exit status 0, and the first gave an output")
+    def test_second_build_that_fails_after_writing_the_same(self):
+        self.assert_only("second-build-fails-after-writing",
+                         "second build: exit status 1, expected 0; on standard error ''")
+
+    def test_second_build_that_writes_no_output(self):
+        self.assert_only("second-build-writes-no-output", "second build: 'out': there is no output")
 
     def test_builds_that_differ_after_the_first_pages(self):
         self.assert_noticed("differs-late-between-builds", "a/accepted", "two builds of the same source differ")
+
+    def test_second_build_whose_output_may_not_be_executed(self):
+        self.assert_only("second-build-not-executable", "second build: 'out': not executable, its mode is 0644")
+
+    def test_second_build_that_ignores_the_umask(self):
+        self.assert_only("second-build-ignores-the-umask", "second build: 'out': its mode is 0777 under the umask 022")
+
+    def test_second_build_that_writes_to_standard_output(self):
+        self.assert_only("second-build-writes-to-standard-output",
+                         "second build: standard output has 'hello\\n', expected nothing")
+
+    def test_second_build_that_warns(self):
+        reasons = self.assert_noticed("second-build-warns", "a/accepted",
+                                      "second build: standard error has 'accepted.vtx:1:1: warning: an unused variable\\n'")
+        self.assertEqual(len(reasons.strip().split("\n")), 1, reasons)
+
+    def test_second_build_that_leaves_another_file(self):
+        self.assert_only("second-build-second-file", "second build: 'out.map': new, a regular file")
+
+    def test_second_build_that_changes_the_source(self):
+        reasons = self.assert_noticed("second-build-changes-the-source", "a/accepted",
+                                      "second build: 'accepted.vtx': it held 5 bytes, ")
+        self.assertEqual(len(reasons.strip().split("\n")), 1, reasons)
+
+    def test_second_output_that_is_a_link_to_the_right_bytes(self):
+        self.assert_only("second-build-output-is-a-link",
+                         "second build: 'out': the output path does not name a regular file")
+
+    def test_second_output_that_is_a_fifo(self):
+        """It is not opened: nobody writes to it, so that would never end."""
+        self.assert_only("second-build-output-is-a-fifo",
+                         "second build: 'out': the output path does not name a regular file")
+
+    def test_first_output_that_is_a_fifo(self):
+        self.assert_only("output-is-a-fifo", "build: 'out': the output path does not name a regular file")
 
 
 class ProgramTest(RunnerTest):

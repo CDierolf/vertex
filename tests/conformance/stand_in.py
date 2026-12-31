@@ -8,7 +8,8 @@ builds a program that traps as section 5.2 of the specification says, with
 the one message or the other, one that holds `SEVENTY` builds a program that
 exits with 70 and writes nothing, and every other builds a program that exits
 with 7. With a defect it does one thing wrong, which the runner has to
-notice.
+notice. `second-build-` before a defect of `build` leaves the first build in a
+directory right.
 
 It is no compiler, and nothing here is evidence about one.
 """
@@ -180,6 +181,9 @@ def fail(status, text):
     sys.exit(status)
 
 def main(arguments):
+    global DEFECT
+    if DEFECT.startswith("second-build-") and arguments[:1] == [b"build"]:
+        DEFECT = DEFECT.removeprefix("second-build-") if is_second_build() else "none"
     if DEFECT == "hangs":
         time.sleep(600)
     if DEFECT == "signal":
@@ -253,8 +257,8 @@ ON_THE_SOURCE = {{
 }}
 
 def is_second_build():
-    # Whether an output was written in this directory before. The mark is
-    # beside this file, where no fixture runs.
+    # Whether `build` ran in this directory before. The mark is beside this
+    # file, where no fixture runs.
     mark = "%s.%s" % (__file__, os.path.basename(os.getcwd()))
     seen = os.path.exists(mark)
     open(mark, "wb").close()
@@ -304,8 +308,16 @@ def rejected(path, source, arguments):
     fail(status, header + note)
 
 def write_output(path, data):
-    again = DEFECT.startswith("second-build-") and is_second_build()
-    if again and DEFECT == "second-build-writes-nothing":
+    if DEFECT == "writes-no-output":
+        return
+    if DEFECT == "output-is-a-fifo":
+        os.mkfifo(path, 0o755)
+        return
+    if DEFECT == "output-is-a-link":
+        # To a file with the right bytes and mode, where no fixture runs.
+        rewrites(os.fsencode(__file__) + b".out", data)
+        os.chmod(__file__ + ".out", 0o755)
+        os.symlink(os.fsencode(__file__) + b".out", path)
         return
     if DEFECT == "differs-between-builds":
         data += os.urandom(8)
@@ -328,7 +340,7 @@ def write_output(path, data):
     if DEFECT == "second-file":
         open(path + b".map", "wb").close()
     os.rename(temporary, path)
-    if again and DEFECT == "second-build-fails":
+    if DEFECT == "fails-after-writing":
         sys.exit(1)
 
 sys.exit(main([os.fsencode(a) for a in sys.argv[1:]]))
