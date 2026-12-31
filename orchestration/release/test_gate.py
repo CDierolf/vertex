@@ -357,7 +357,8 @@ class Gate(unittest.TestCase):
             ("two", absent, [environment("release", reviewer(OWNER)), environment("Release")]),
             ("no rule", nobody, [environment("release")]),
             ("another rule", nobody, [{"name": "release", "protection_rules": [{"type": "wait_timer"}]}]),
-            ("an empty rule", nobody, [{"name": "release", "protection_rules": [{"type": "required_reviewers", "reviewers": []}]}]),
+            ("an empty rule", nobody, [{"name": "release", "protection_rules": [
+                {"type": "required_reviewers", "prevent_self_review": False, "reviewers": []}]}]),
             ("somebody else", others, [environment("release", reviewer(CHATGPT))]),
             ("the owner or somebody else", others, [environment("release", reviewer(OWNER), reviewer(CHATGPT))]),
             ("a team", others, [environment("release", {"type": "Team", "reviewer": {"slug": OWNER}})]),

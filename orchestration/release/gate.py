@@ -1,29 +1,36 @@
 """The release gate: may this commit be released?
 
     GH_TOKEN=... GITHUB_REPOSITORY=owner/name \\
-        python3 -I orchestration/release/gate.py --commit SHA [--tag TAG]
+        python3 -I orchestration/release/gate.py --commit SHA (--tag TAG | --rehearsal)
 
 It asks GitHub, changes nothing, and passes when all of this holds:
 
 - the tag is `v` and the version in the commit's Cargo.toml;
 - the commit is on main;
 - it is what one pull request was merged as, and the last head of that pull
-  request is approved by the owner or a vendor's bot (GOVERNANCE.md) that did
-  not open it, and none of them asks for changes. A reviewer's latest review
-  counts;
+  request is approved by the owner, or by a vendor's bot (GOVERNANCE.md) whose
+  review names that head in its text. Whoever opened the pull request does not
+  count, and for one that neither the owner nor a bot opened only the owner
+  does. None of the three asks for changes. A reviewer's latest review counts;
 - every run of CI for the push of that commit to main passed;
-- the environment `release` waits for the owner, and for nobody else.
+- the environment `release` waits for the owner, and for nobody else, and lets
+  the owner approve a run that the owner's own tag started.
 
-Without `--tag` it is a rehearsal, and only the tag's name is left out.
+`--rehearsal` leaves out the tag's name and nothing else. One of the two has to
+be given, so that a workflow that loses the tag gets no pass.
 
 Exit status: 0 it passes; 1 refused, with every reason; 2 nothing can be said,
-because an answer was missing, malformed or an error. Only 0 is a pass.
+because an answer was missing, malformed or an error, or the call was wrong.
+Only 0 is a pass.
 
 What it cannot see:
-- What a review covered, or that the reviewer read the last head: when only
-  main was merged in, GitHub moves an approval to the new head. The merge gate
-  has read the review itself (.claude/skills/vertex-merge/SKILL.md).
+- What a review covered. And the owner's review need not name the head: the
+  owner confirms it outside GitHub (.claude/skills/vertex-merge/SKILL.md).
+- Who wrote a change: it knows only who opened the pull request.
+- That an approval came after the merge.
+- What was merged before this commit: that was for the merge gate.
 - Whether the owner's account was the owner.
+- Whether the tag points to this commit: the caller says so.
 - A changed gate: the workflow that runs is the tagged commit's own, with this
   file. Only the rules on who may push a tag protect against that.
 - The environment's other settings: whether administrators may bypass its
@@ -31,6 +38,7 @@ What it cannot see:
 """
 
 import argparse
+import http.client
 import json
 import os
 import pathlib
@@ -48,7 +56,7 @@ ENVIRONMENT = "release"
 # The next version, 2026-03-10, has no `merge_commit_sha`. GitHub answers this
 # one until March 2028 and then with an error, which is never a pass.
 API_VERSION = "2022-11-28"
-SECONDS, MOST_PAGES = 30, 20
+SECONDS, PAGE, MOST_PAGES = 30, 100, 20
 
 
 class Refused(Exception):
@@ -92,6 +100,7 @@ def number_at(value, *path):
 class GitHub:
     def __init__(self, api, repository, token):
         self.api, self.repository, self.token = api, repository, token
+        self.owner = repository.partition("/")[0]
         self.opener = urllib.request.build_opener(NoRedirect)
 
     def get(self, url, name):
@@ -109,7 +118,7 @@ class GitHub:
         except urllib.error.HTTPError as error:
             error.close()
             raise Unknown(f"{name}: status {error.code}") from None
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException, RecursionError) as error:
             raise Unknown(f"{name}: {type(error).__name__}") from None
         following = re.search(r'<([^<>]*)>; rel="next"', link)
         return value, following and following[1]
@@ -120,13 +129,18 @@ class GitHub:
     def every(self, path, query="", key=None):
         """Every entry of a list, from all its pages: the answers are lists,
         or have the list under `key` beside its `total_count`."""
-        url, entries = f"{self.api}/repos/{self.repository}/{path}?{query}per_page=100", []
-        for _ in range(MOST_PAGES):
+        first = f"{self.api}/repos/{self.repository}/{path}?{query}per_page={PAGE}"
+        url, entries = first, []
+        for number in range(1, MOST_PAGES + 1):
             value, url = self.get(url, path)
             page = at(value, key) if key else value
             if not isinstance(page, list):
                 raise Unknown(f"{path}: an answer that is no list")
             entries += page
+            if url is None and not key and len(page) >= PAGE:
+                # Full, and it names no next page: nothing else would show that
+                # the name was lost, as `total_count` does for the others.
+                url = f"{first}&page={number + 1}"
             if url is None:
                 break
             if not url.startswith(f"{self.api}/"):
@@ -183,16 +197,28 @@ def check_review(github, commit):
             continue
         login, state = text_at(review, "user", "login"), text_at(review, "state")
         if state != "COMMENTED":
-            latest[login] = (state, at(review, "commit_id"))
-    owner = github.repository.partition("/")[0]
+            latest[login] = (state, at(review, "commit_id"), at(review, "body"))
+    owner = github.owner
     counted = {login: latest[login] for login in sorted(BOTS | {owner}) if login in latest and login != author}
-    for login, (state, _) in counted.items():
+    for login, (state, _, _) in counted.items():
         if state == "CHANGES_REQUESTED":
             raise Refused(f"#{number} is not approved: {login} asks for changes")
-    approved = [login for login, review in counted.items() if review == ("APPROVED", head)]
+    approved = [
+        login for login, (state, commit_id, body) in counted.items()
+        if (state, commit_id) == ("APPROVED", head) and (login == owner or names(body, head))
+    ]
+    if author not in BOTS | {owner} and owner not in approved:
+        raise Refused(f"#{number} was opened by {author!r}, and the owner has not approved its last head {head}")
     if not approved:
-        raise Refused(f"#{number} has no approval of its last head {head} by the owner or a bot that did not open it")
-    return f"#{number} by {author}, last head {head}, approved by {' and '.join(approved)}"
+        raise Refused(f"#{number} has no approval of its last head {head} by the owner, or by a bot that names it "
+                      "in its text, other than whoever opened it")
+    return f"#{number} by {author!r}, last head {head}, approved by {' and '.join(approved)}"
+
+
+def names(body, head):
+    """GitHub moves a review's `commit_id` to a later head when only main was
+    merged in: the head that the reviewer read is the one in the text."""
+    return isinstance(body, str) and head in body
 
 
 def check_ci(github, commit):
@@ -223,18 +249,21 @@ def check_environment(github):
     reviewers = []
     for rule in rules:
         if text_at(rule, "type") == "required_reviewers":
-            listed = at(rule, "reviewers")
+            listed, prevented = at(rule, "reviewers"), at(rule, "prevent_self_review")
             if not isinstance(listed, list):
                 raise Unknown("an answer whose field reviewers is no list")
+            if not isinstance(prevented, bool):
+                raise Unknown("an answer whose field prevent_self_review is neither true nor false")
+            if prevented:
+                raise Refused(f"the environment {ENVIRONMENT} prevents self-review: the owner could not approve the owner's tag")
             for entry in listed:
                 kind = text_at(entry, "type")
                 reviewers.append(text_at(entry, "reviewer", "login") if kind == "User" else f"a {kind}")
     if not reviewers:
         raise Refused(f"the environment {ENVIRONMENT} has no required reviewer")
-    owner = github.repository.partition("/")[0]
-    if reviewers != [owner]:
-        raise Refused(f"the environment {ENVIRONMENT} waits for somebody else than {owner} alone")
-    return f"the environment {ENVIRONMENT} waits for {owner}"
+    if reviewers != [github.owner]:
+        raise Refused(f"the environment {ENVIRONMENT} waits for somebody else than {github.owner} alone")
+    return f"the environment {ENVIRONMENT} waits for {github.owner}"
 
 
 def settings(arguments, variables):
@@ -249,37 +278,52 @@ def settings(arguments, variables):
     return GitHub(variables.get("GITHUB_API_URL", "https://api.github.com"), repository, variables["GH_TOKEN"])
 
 
+def outcome(check):
+    """The status of one check, and what to say of it."""
+    try:
+        return PASSED, f"ok: {check()}"
+    except Refused as refused:
+        return REFUSED, f"refused: {refused}"
+    except Unknown as unknown:
+        return UNKNOWN, f"unknown: {unknown}"
+    except Exception as error:  # Python's own status for these is 1, and its words may hold the token
+        return UNKNOWN, f"unknown: an unexpected {type(error).__name__}"
+
+
+def say(words):
+    """One line, in ASCII, whatever GitHub's answers hold."""
+    print(words.encode("unicode_escape").decode())
+
+
 def main(arguments, variables):
     parser = argparse.ArgumentParser(description="May this commit be released?")
     parser.add_argument("--commit", required=True, help="the full SHA")
-    parser.add_argument("--tag", help="the tag; without it, a rehearsal")
+    kind = parser.add_mutually_exclusive_group(required=True)
+    kind.add_argument("--tag", help="the tag of the release")
+    kind.add_argument("--rehearsal", action="store_true", help="there is no tag, and nothing will be released")
     given = parser.parse_args(arguments)
+    commit, tag = given.commit, given.tag
     try:
         github = settings(given, variables)
     except Unknown as unknown:
-        print(f"unknown: {unknown}\ngate: NOTHING CAN BE SAID")
+        say(f"unknown: {unknown}")
+        say("gate: NOTHING CAN BE SAID")
         return UNKNOWN
-    commit, tag = given.commit, given.tag
     checks = [
         lambda: check_main(github, commit),
         lambda: check_review(github, commit),
         lambda: check_ci(github, commit),
         lambda: check_environment(github),
     ]
-    if tag is not None:
+    if not given.rehearsal:
         checks.insert(0, lambda: check_tag(commit, tag))
-    status = PASSED
-    for check in checks:
-        try:
-            print(f"ok: {check()}")
-        except Refused as refused:
-            print(f"refused: {refused}")
-            status = REFUSED
-        except Unknown as unknown:
-            print(f"unknown: {unknown}")
-            status = status or UNKNOWN
-    what = f"{tag} at {commit}" if tag is not None else f"a rehearsal, no tag, at {commit}"
-    print({PASSED: f"gate: PASSED for {what}", REFUSED: "gate: REFUSED", UNKNOWN: "gate: NOTHING CAN BE SAID"}[status])
+    found = [outcome(check) for check in checks]
+    for _, words in found:
+        say(words)
+    statuses = {status for status, _ in found}
+    status = REFUSED if REFUSED in statuses else UNKNOWN if UNKNOWN in statuses else PASSED
+    what = f"a rehearsal, no tag, at {commit}" if given.rehearsal else f"{tag} at {commit}"
+    say({PASSED: f"gate: PASSED for {what}", REFUSED: "gate: REFUSED", UNKNOWN: "gate: NOTHING CAN BE SAID"}[status])
     return status
 
 
