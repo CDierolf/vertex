@@ -42,3 +42,4 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-034 | A limit on open files and standard error's state: the owner's ruling on issue #102 recorded, with section 6.3's text | VTX-025 | Claude / Claude reviewer agent | done |
 | VTX-035 | Issue #78 fixed by ADR-0015's option A: ADR-0011 X3 amended first, then the statically linked command with an entry point of its own and its release recipe | VTX-026, VTX-030, VTX-034 | Claude / Claude reviewer agent | done |
 | VTX-036 | The v0.1 release artifact: the signed executable, its licence materials and its C library named and tracked | VTX-011, VTX-035 | Claude / Claude reviewer agent | backlog |
+| VTX-049 | The start where fcntl is refused or poll fails: ADR-0012's W4 amended by ADR-0018, then the code (issues #69, #79 and #96) | VTX-011, VTX-026, VTX-034, VTX-035 | Claude / Claude reviewer agent | in_progress |
