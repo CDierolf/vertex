@@ -4,8 +4,9 @@ cargo test. Usage: mutate_fastpath.py REPOSITORY REVISION LIST TEMPORARY_DIRECTO
 Each worker has a detached worktree of REVISION. It runs the whole suite there without a defect
 first and last, and both runs must pass; between them it applies one defect at a time, runs the
 suite, and puts the file back. The table names the tests that noticed each defect. It exits 1
-only when the list does not apply or a run without a defect fails: a survivor is for the reader
-to argue, not for this script."""
+when the list does not apply, when a run without a defect fails, when a defect survives that the
+list does not call equivalent, when one that it does is noticed, and when a defect is not noticed
+by the test that the list names for it."""
 import json
 import os
 import pathlib
@@ -82,7 +83,7 @@ def main():
         thread.start()
     for thread in threads:
         thread.join()
-    survived = []
+    survived, checked = [], 0
     print("| Defect | Result | Seconds | Noticed by |\n|---|---|---|---|")
     for index, mutation in enumerate(mutations):
         if index not in results:
@@ -92,10 +93,25 @@ def main():
         if status == 0:
             survived.append(mutation["name"])
         result = "**survived**" if status == 0 else LIMITS.get(status, "caught")
+        if status == 0 and "equivalent" in mutation:
+            result = "survived, equivalent"
+            last = mutation["equivalent"]
+        elif status == 0:
+            broken.append(f"survived: {mutation['name']}")
+        elif "equivalent" in mutation:
+            broken.append(f"called equivalent, and noticed: {mutation['name']}: {names}")
+        wanted = mutation.get("noticed_by")
+        if wanted is not None:
+            checked += 1
+            names = sorted(names, key=lambda name: name != wanted)
+            if wanted not in names:
+                broken.append(f"not noticed by {wanted}: {mutation['name']}")
         shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
         print(f"| {mutation['name']} | {result} | {seconds:.0f} | {shown or last} |")
     print(f"{len(mutations)} defects, {len(results)} run, {len(results) - len(survived)} noticed, "
           f"{len(survived)} survived: {survived}")
+    print(f"{checked} of them name the test that has to notice them; "
+          f"{sum('equivalent' in m for m in mutations)} are called equivalent")
     if broken or len(results) != len(mutations):
         sys.exit("\n".join(broken) or "some defects were not run")
 

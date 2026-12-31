@@ -62,7 +62,8 @@
  {
   "name": "M05e an absolute path allowed",
   "old": "    if path.startswith(\"/\") or \"\\\\\" in path or any(",
-  "new": "    if \"\\\\\" in path or any("
+  "new": "    if \"\\\\\" in path or any(",
+  "equivalent": "the first segment of a path that starts with / is empty, and an empty segment is refused by the same condition with the same message"
  },
  {
   "name": "M05f a backslash allowed",
@@ -192,7 +193,8 @@
  {
   "name": "M15 compare-and-swap with >=",
   "old": "\"WHERE task_id=? AND version=?\"",
-  "new": "\"WHERE task_id=? AND version>=?\""
+  "new": "\"WHERE task_id=? AND version>=?\"",
+  "noticed_by": "Recovery.test_a_row_read_before_another_change_is_not_written"
  },
  {
   "name": "M16 later commits may touch any handoff",
@@ -202,7 +204,8 @@
  {
   "name": "M17 a skipped CI job passes",
   "old": "        if job.get(\"bucket\") != \"pass\":",
-  "new": "        if job.get(\"bucket\") not in (\"pass\", \"skipping\"):"
+  "new": "        if job.get(\"bucket\") not in (\"pass\", \"skipping\"):",
+  "noticed_by": "TheGate.test_one_job_that_does_not_count"
  },
  {
   "name": "M18 owner files ignored without the flag",
@@ -657,7 +660,8 @@
  {
   "name": "M38 one document makes a change no code",
   "old": "if not code[\"is_code\"] and all(",
-  "new": "if not code[\"is_code\"] and any("
+  "new": "if not code[\"is_code\"] and any(",
+  "noticed_by": "TheGate.test_code_follows_the_changed_files"
  },
  {
   "name": "M39 a claimed task is claimed again",
@@ -673,5 +677,47 @@
   "name": "M41 the file is not checked for its version",
   "old": "        if version not in (0, 1):",
   "new": "        if False:"
+ },
+ {
+  "name": "M42 any CI job passes, a failed one too",
+  "old": "        if job.get(\"bucket\") != \"pass\":",
+  "new": "        if False:",
+  "noticed_by": "TheGate.test_one_job_that_does_not_count"
+ },
+ {
+  "name": "M43 a pending CI job passes",
+  "old": "        if job.get(\"bucket\") != \"pass\":",
+  "new": "        if job.get(\"bucket\") not in (\"pass\", \"pending\"):",
+  "noticed_by": "TheGate.test_one_job_that_does_not_count"
+ },
+ {
+  "name": "M44 a CI job without a bucket passes",
+  "old": "        if job.get(\"bucket\") != \"pass\":",
+  "new": "        if job.get(\"bucket\", \"pass\") != \"pass\":",
+  "noticed_by": "TheGate.test_one_job_that_does_not_count"
+ },
+ {
+  "name": "M45 two CI jobs of one name",
+  "old": "        if not isinstance(name, str) or not name or name in names:",
+  "new": "        if not isinstance(name, str) or not name:",
+  "noticed_by": "TheGate.test_one_job_that_does_not_count"
+ },
+ {
+  "name": "M46 a CI job without a proper name is passed over",
+  "old": "            issues.append(\"a CI job has no name, or one another job has\")",
+  "new": "            pass",
+  "noticed_by": "TheGate.test_one_job_that_does_not_count"
+ },
+ {
+  "name": "M47 a change that wrote no row is no error",
+  "old": "        if changed != 1:",
+  "new": "        if False:",
+  "noticed_by": "Recovery.test_a_row_read_before_another_change_is_not_written"
+ },
+ {
+  "name": "M48 a change to a stale row is written",
+  "old": "\"WHERE task_id=? AND version=?\"",
+  "new": "\"WHERE task_id=? AND version>0*?\"",
+  "noticed_by": "Recovery.test_a_row_read_before_another_change_is_not_written"
  }
 ]

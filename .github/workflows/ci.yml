@@ -109,13 +109,13 @@ jobs:
 
   # Probe for VTX-033, never merged. CI runs orchestration/tests/ here because no agent may run
   # them on the owner's machine (GOVERNANCE.md, "Where a branch may run"). The branch under test
-  # is this commit's parent; this commit adds the job and probe-033/ and nothing else.
+  # is BRANCH; this probe adds the job and probe-033/ to it and nothing else, and says so below.
   fastpath:
     name: Fast path tests (probe)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      TESTS_FIRST: 8b76bec17d87ef2c9a6418a4a4bced7b5b1af119
+      BRANCH: 3720d8385daa6d8fa76abeb304049e89bd0f7fd2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,15 +127,14 @@ jobs:
           python3 --version
           python3 -I -c 'import sqlite3; print("SQLite", sqlite3.sqlite_version)'
           git show --no-patch --format='probe  %H %s' HEAD
-          git show --no-patch --format='branch %H %s' HEAD^
-          git diff --stat HEAD^ HEAD
-          git worktree add -q --detach "$RUNNER_TEMP/branch" HEAD^
-          git worktree add -q --detach "$RUNNER_TEMP/first" "$TESTS_FIRST"
+          git show --no-patch --format='branch %H %s' "$BRANCH"
+          git merge-base --is-ancestor "$BRANCH" HEAD
+          git diff --stat "$BRANCH" HEAD
+          test -z "$(git diff --name-only "$BRANCH" HEAD -- . ':!probe-033' ':!.github/workflows/ci.yml')"
+          git worktree add -q --detach "$RUNNER_TEMP/branch" "$BRANCH"
           mkdir "$RUNNER_TEMP/t33" "$RUNNER_TEMP/m33"
-          echo "tree of the branch:         $(git rev-parse 'HEAD^^{tree}')"
-          echo "its orchestration/:         $(git rev-parse HEAD^:orchestration)"
-          echo "tests first, tree:          $(git rev-parse "$TESTS_FIRST^{tree}")"
-          echo "the tests changed since:";  git diff --stat "$TESTS_FIRST" HEAD^ -- orchestration
+          echo "tree of the branch:  $(git rev-parse "$BRANCH^{tree}")"
+          echo "its orchestration/:  $(git rev-parse "$BRANCH:orchestration")"
       - name: The tests on the branch
         run: |
           cd "$RUNNER_TEMP/branch"
@@ -143,18 +142,11 @@ jobs:
             python3 -I -B -m unittest discover -s orchestration/tests
           git rev-parse HEAD 'HEAD^{tree}'
           git status --short
-      - name: The new tests without the fixes (these fail, and must)
-        if: ${{ !cancelled() }}
+      - name: The defect M05e changes nothing
         run: |
-          cd "$RUNNER_TEMP/first"
-          status=0
-          TMPDIR="$RUNNER_TEMP/t33" VERTEX_SECONDS=300 orchestration/capped \
-            python3 -I -B -m unittest discover -s orchestration/tests > "$RUNNER_TEMP/first.txt" 2>&1 || status=$?
-          cat "$RUNNER_TEMP/first.txt"
-          echo "exit status $status at $(git rev-parse HEAD)"
-          python3 -I "$GITHUB_WORKSPACE/probe-033/compare_failures.py" \
-            "$RUNNER_TEMP/first.txt" "$GITHUB_WORKSPACE/probe-033/expected_failures.txt"
-      - name: The mutation check
+          orchestration/capped python3 -I probe-033/equivalent_path.py \
+            "$RUNNER_TEMP/branch/orchestration/fastpath.py" probe-033/mutations.json
+      - name: The mutation check (fails on a survivor that is not argued)
         run: |
-          python3 -I probe-033/mutate_fastpath.py "$GITHUB_WORKSPACE" HEAD^ \
+          python3 -I probe-033/mutate_fastpath.py "$GITHUB_WORKSPACE" "$BRANCH" \
             probe-033/mutations.json "$RUNNER_TEMP/m33" 3
