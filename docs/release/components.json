@@ -38,11 +38,12 @@
       ],
       "texts": [
         {
-          "file": "licenses/glibc/COPYING.LIB",
+          "file": "licenses/glibc/COPYING.LIB-2.39",
           "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
           "source": "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/glibc_2.39.orig.tar.xz",
           "source_sha256": "f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926",
-          "member": "glibc-2.39/COPYING.LIB"
+          "member": "glibc-2.39/COPYING.LIB",
+          "version": "2.39"
         },
         {
           "file": "licenses/glibc/LICENSES-2.39",
@@ -51,6 +52,14 @@
           "source_sha256": "f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926",
           "member": "glibc-2.39/LICENSES",
           "version": "2.39"
+        },
+        {
+          "file": "licenses/glibc/COPYING.LIB-2.43",
+          "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+          "source": "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/glibc_2.43.orig.tar.xz",
+          "source_sha256": "d9c86c6b5dbddb43a3e08270c5844fc5177d19442cf5b8df4be7c07cd5fa3831",
+          "member": "glibc-2.43/COPYING.LIB",
+          "version": "2.43"
         },
         {
           "file": "licenses/glibc/LICENSES-2.43",

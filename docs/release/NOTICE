@@ -11,9 +11,10 @@ component is offered under several licences, it has the MIT text.
 The GNU C Library (glibc)
   This executable uses the GNU C Library. The library and its use are covered
   by the GNU Lesser General Public License, version 2.1 or (at your option) any
-  later version: licenses/glibc/COPYING.LIB. Copyright (C) Free Software
-  Foundation, Inc. Notices of other copyright owners whose code is in the
-  library: licenses/glibc/LICENSES-2.39 or LICENSES-2.43, by its version.
+  later version: licenses/glibc/COPYING.LIB-2.39 or COPYING.LIB-2.43, by the
+  library's version. Copyright (C) Free Software Foundation, Inc. Notices of
+  other copyright owners whose code is in the library: LICENSES-2.39 or
+  LICENSES-2.43 in the same directory.
 
 GCC's runtime files (libgcc, libgcc_eh, crtbeginS.o, crtendS.o)
   GNU General Public License, version 3 or later, with the GCC Runtime Library

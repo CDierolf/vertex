@@ -5,15 +5,19 @@
 It publishes and signs nothing, and needs no network. OUT is a directory that
 is not there yet, outside the checkout. It comes to exist last, whole, and
 only when all of this holds:
-  - the checkout is a clean commit, before and after;
+  - the checkout is a clean commit, before and after, and git is not told to
+    pass over changes in some file of it;
+  - no Cargo configuration and no toolchain file lies where Cargo or rustup
+    would find it outside the commit;
   - the recipe, run once, built the executable; linked again, with the
     linker's list of files switched on, it is the same file;
   - each file the linker opened belongs to a component that
     docs/release/components.json names, with its licence texts there;
-  - the packages those files come from are the ones apt offers now, their
-    files are as the package installed them, and the C library's archive
-    names that package's version. How old apt's lists are is not seen here:
-    run `apt-get update` first;
+  - the packages those files come from are the ones a repository offers now,
+    by lists that the archive signed in the last two days
+    (`apt-get update --error-on=any` fetches them), their files are as the
+    package installed them, and the C library's archive names that package's
+    version;
   - the recipe's --check and --test and the conformance suite pass on the
     file unpacked from the finished archive, and that file, the one in the
     archive, the manifest and the conformance log all have one SHA-256.
@@ -28,7 +32,8 @@ What OUT holds:
 What was built is run through orchestration/capped, one step at a time.
 
 Exit status: 0 the candidate was made; 1 refused, with the reason on standard
-error, and OUT is not there; 64 usage.
+error, and nothing was put at OUT; 64 usage. When nobody reads the last lines
+on standard output, Python ends with 120, and OUT is there, whole.
 """
 
 import gzip
@@ -62,7 +67,7 @@ def make(out):
     """Makes the candidate at `out` and returns the executable's SHA-256."""
     _may_be_made(out)
     commit = _commit()
-    listing = components.read()
+    listing, texts = components.read()
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as scratch:
         scratch = pathlib.Path(scratch).resolve()
         stage = scratch / "candidate"
@@ -75,7 +80,7 @@ def make(out):
         _step("the link again, for its list of files")
         found, library = _components(built, scratch, listing)
         archive = stage / f"{name}.tar.gz"
-        _pack(archive, name, _contents(executable, found, library, version, commit), _time_of(commit))
+        _pack(archive, name, _contents(executable, found, library, version, commit, texts), _time_of(commit))
         unpacked = _unpacked(archive, name, scratch / "unpacked")
         _tested(unpacked, stage / "conformance.log")
         manifest = _manifest(built, found, library, version, commit, unpacked, archive, stage / "conformance.log")
@@ -87,7 +92,7 @@ def make(out):
         for path in stage.iterdir():
             path.chmod(0o644)
         stage.chmod(0o755)
-        os.rename(stage, out)  # fails when something is there by now
+        os.rename(stage, out)  # takes the place of an empty directory; fails when anything else is there by now
     return built["sha-256"]
 
 
@@ -105,17 +110,21 @@ def _may_be_made(out):
 
 
 def _git(*words):
-    done = subprocess.run(["git", *words], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+    """What git says, as bytes."""
+    done = subprocess.run(["git", *words], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, check=False)
     if done.returncode != 0:
-        raise Refused(f"git {words[0]} gives status {done.returncode}: {done.stderr.strip()}")
+        raise Refused(f"git {words[0]} gives status {done.returncode}: {done.stderr.decode(errors='backslashreplace').strip()}")
     return done.stdout
 
 
 def _commit(refusal="the checkout is not a clean commit"):
     """The commit that is checked out, with nothing changed or added."""
-    if changes := _git("status", "--porcelain", "--untracked-files=normal"):
+    if changes := _git("status", "--porcelain", "--untracked-files=normal").decode():
         raise Refused(f"{refusal}:\n{changes.rstrip()}")
-    return _git("rev-parse", "HEAD").strip()
+    # A small letter: assumed unchanged. S: left out of the working tree
+    if hidden := re.findall(r"^(?:[a-z]|S) (.*)$", _git("ls-files", "-v").decode(), re.M):
+        raise Refused(f"git is told not to look for changes in {', '.join(hidden)}")
+    return _git("rev-parse", "HEAD").decode().strip()
 
 
 def _time_of(commit):
@@ -164,16 +173,15 @@ def _c_library(built, again, opened):
             "source_version": package.source_version, "banner": banner, "sha256": sha256(archive)}
 
 
-def _contents(executable, found, library, version, commit):
-    """The archive's files: the name, the bytes and the mode of each."""
-    materials = ROOT / "docs/release"
-    texts = sorted({text for one in found for text in one.texts})
+def _contents(executable, found, library, version, commit, texts):
+    """The archive's files: the name, the bytes and the mode of each. The two
+    that no list has a digest of are the commit's, and not the directory's."""
     yield "vertex", executable.read_bytes(), 0o755
-    yield "LICENSE", (ROOT / "LICENSE").read_bytes(), 0o644
-    yield "NOTICE", (materials / "NOTICE").read_bytes(), 0o644
+    yield "LICENSE", _git("show", f"{commit}:LICENSE"), 0o644
+    yield "NOTICE", _git("show", f"{commit}:docs/release/NOTICE"), 0o644
     yield "components.txt", _inventory(found, library, version, commit).encode(), 0o644
-    for text in texts:
-        yield text, (materials / text).read_bytes(), 0o644
+    for text in sorted({text for one in found for text in one.texts}):
+        yield text, texts[text], 0o644
 
 
 def _inventory(found, library, version, commit):

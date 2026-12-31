@@ -29,8 +29,24 @@ def run(root, *arguments, path=None):
     return done.stdout
 
 
+def unsteered(root):
+    """Fails when there is a file outside the commit that can change what is
+    built. Cargo reads its configuration in CARGO_HOME and in each directory
+    from the checkout upwards, and rustup looks there for a toolchain file;
+    nothing that the recipe prints would show it. The variables that can do
+    the same (RUSTFLAGS, CARGO_PROFILE_..., RUSTC_WRAPPER and the like) do
+    not get through the recipe."""
+    home = root / (os.environ.get("CARGO_HOME") or pathlib.Path.home() / ".cargo")
+    upwards = [directory / name for directory in (root, *root.parents)
+               for name in (".cargo/config.toml", ".cargo/config", "rust-toolchain.toml", "rust-toolchain")]
+    for path in (home / "config.toml", home / "config", *upwards):
+        if os.path.lexists(path):
+            raise Failed(f"{path}: it can steer the build, and is no part of the commit")
+
+
 def build(root, path=None):
     """Builds the command once. Returns the recipe's lines by their names."""
+    unsteered(root)
     said = {}
     for line in run(root, path=path).splitlines():
         name, colon, value = line.partition(": ")
