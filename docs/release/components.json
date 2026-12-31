@@ -1,0 +1,327 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "toolchain": "1.100.1",
+  "components": [
+    {
+      "name": "Vertex",
+      "from": "checkout",
+      "licence": "MIT",
+      "files": [
+        "libvertex_cli-*.rlib",
+        "libvertex_compiler-*.rlib",
+        "libvertex_xfsz-*.rlib",
+        "vertex.*.rcgu.o",
+        "symbols.o"
+      ],
+      "texts": []
+    },
+    {
+      "name": "glibc",
+      "from": "package",
+      "packages": [
+        "libc6-dev"
+      ],
+      "licence": "LGPL-2.1-or-later, and the notices in LICENSES",
+      "files": [
+        "rcrt1.o",
+        "crti.o",
+        "crtn.o",
+        "libc.a",
+        "libm.a",
+        "libm-2.*.a",
+        "libmvec.a",
+        "libpthread.a",
+        "libdl.a",
+        "librt.a",
+        "libutil.a"
+      ],
+      "texts": [
+        {
+          "file": "licenses/glibc/COPYING.LIB",
+          "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+          "source": "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/glibc_2.39.orig.tar.xz",
+          "source_sha256": "f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926",
+          "member": "glibc-2.39/COPYING.LIB"
+        },
+        {
+          "file": "licenses/glibc/LICENSES-2.39",
+          "sha256": "bba29819a3e938fae92674d6a88533e10605e389da8b51cdcba0a94f6221c5bc",
+          "source": "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/glibc_2.39.orig.tar.xz",
+          "source_sha256": "f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926",
+          "member": "glibc-2.39/LICENSES",
+          "version": "2.39"
+        },
+        {
+          "file": "licenses/glibc/LICENSES-2.43",
+          "sha256": "b22a69aa3f80a5201818c66cb0df0f25f9fa13cf5861b0093a058dbd12d50dce",
+          "source": "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/glibc_2.43.orig.tar.xz",
+          "source_sha256": "d9c86c6b5dbddb43a3e08270c5844fc5177d19442cf5b8df4be7c07cd5fa3831",
+          "member": "glibc-2.43/LICENSES",
+          "version": "2.43"
+        }
+      ]
+    },
+    {
+      "name": "GCC's runtime files",
+      "from": "package",
+      "packages": [
+        "libgcc-13-dev",
+        "libgcc-15-dev"
+      ],
+      "licence": "GPL-3.0-or-later WITH GCC-exception-3.1; the 128-bit and 16-bit floating point of libgcc.a: LGPL-2.1-or-later with a permission to link",
+      "files": [
+        "crtbeginS.o",
+        "crtendS.o",
+        "libgcc.a",
+        "libgcc_eh.a"
+      ],
+      "texts": [
+        {
+          "file": "licenses/gcc/COPYING.RUNTIME",
+          "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74",
+          "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-13.3.0/COPYING.RUNTIME"
+        },
+        {
+          "file": "licenses/gcc/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+          "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-13.3.0/COPYING3"
+        },
+        {
+          "file": "licenses/gcc/COPYING.LIB",
+          "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861",
+          "source": "https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-13.3.0/COPYING.LIB"
+        }
+      ]
+    },
+    {
+      "name": "Rust's standard library",
+      "from": "toolchain",
+      "version": "1.100.1",
+      "licence": "MIT OR Apache-2.0; library/core/src/unicode: Unicode-3.0",
+      "files": {
+        "libstd-4bd8b0308e1f99f0.rlib": "e7ce4fda3165b9bf611dd0660bfdee235045c5aa9b257617e7077a8a2b9ea709",
+        "libcore-66dcf66899dde14b.rlib": "923e613cc41ae167ce2f41edc4716611794432f9dbc4b3e87098379cdf11a2a2",
+        "liballoc-9bca7f26d7d58ece.rlib": "d759d7422fa1554fab209f020d042b277762e2169ed529223b5145040ded4af4",
+        "libpanic_unwind-072a34c08bc12667.rlib": "4d2d63c6cb80f26c2e8fc8f6a4fe9b5097fe87611e493d1c32f348d4ada07250",
+        "libunwind-fab0de4ea00c3e56.rlib": "fa667b2bc2c392550786e6b5d35fc7cb40c8481934f0ad9cb5df26394c320a90",
+        "libstd_detect-b61a9821b16fd66e.rlib": "cf73de188a5d1cb7b8c0baeddeaa1b83e96f373a43810f373441585ab22c9916",
+        "librustc_std_workspace_core-cf0c0bcf0b147c19.rlib": "d5caeb7f16061f5231efabe5a3cd3e94b4e2430dabb0572056481ec6a1ad9de9",
+        "librustc_std_workspace_alloc-0f74389fd2281667.rlib": "31059dead9618ba62f362363abfe69efdef6a47ed816ab47ebed9f30689cda59"
+      },
+      "texts": [
+        {
+          "file": "licenses/rust/COPYRIGHT",
+          "sha256": "172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af",
+          "source": "https://raw.githubusercontent.com/rust-lang/rust/1.100.1/COPYRIGHT"
+        },
+        {
+          "file": "licenses/rust/LICENSE-MIT",
+          "sha256": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1",
+          "source": "https://raw.githubusercontent.com/rust-lang/rust/1.100.1/LICENSE-MIT"
+        },
+        {
+          "file": "licenses/rust/Unicode-3.0.txt",
+          "sha256": "f5062c9a188d81dfe66b56db4182dcf9e4b17c0d9b0d311a8e20b3a1b075c443",
+          "source": "https://raw.githubusercontent.com/rust-lang/rust/1.100.1/LICENSES/Unicode-3.0.txt"
+        }
+      ]
+    },
+    {
+      "name": "compiler_builtins",
+      "from": "toolchain",
+      "version": "0.1.160",
+      "licence": "MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)",
+      "files": {
+        "libcompiler_builtins-71eea97a2e2810b5.rlib": "91f4eb062199762529cab2fec35f96aec37f177a0219864af6fcc562cec67d03"
+      },
+      "texts": [
+        {
+          "file": "licenses/compiler_builtins/LICENSE.txt",
+          "sha256": "ab6eec6caf0fa5775e411c7a8bc6a45c4ef2956b0980b157ab74fc5cd62a928b",
+          "source": "https://raw.githubusercontent.com/rust-lang/rust/1.100.1/library/compiler-builtins/LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "name": "addr2line",
+      "from": "toolchain",
+      "version": "0.27.1",
+      "licence": "Apache-2.0 OR MIT",
+      "files": {
+        "libaddr2line-8a038b7c45db2de3.rlib": "651a8e8f6e3722bcd446f846796fac94d4b3f2b3a3489d5144b578d17ca692a8"
+      },
+      "texts": [
+        {
+          "file": "licenses/addr2line/LICENSE-MIT",
+          "sha256": "e99d88d232bf57d70f0fb87f6b496d44b6653f99f8a63d250a54c61ea4bcde40",
+          "source": "https://static.crates.io/crates/addr2line/addr2line-0.27.1.crate",
+          "source_sha256": "e567177890eb1617b1f774005b66b26b2377afd138a2ca37aae7d8f0c81429d4",
+          "member": "addr2line-0.27.1/LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "name": "adler2",
+      "from": "toolchain",
+      "version": "2.0.1",
+      "licence": "0BSD OR MIT OR Apache-2.0",
+      "files": {
+        "libadler2-a392137aa95cb54e.rlib": "33167e882c196bce148b4e2984ad7a806927cbaee555160e3c42d9f63f2f4cac"
+      },
+      "texts": [
+        {
+          "file": "licenses/adler2/LICENSE-MIT",
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "source": "https://static.crates.io/crates/adler2/adler2-2.0.1.crate",
+          "source_sha256": "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa",
+          "member": "adler2-2.0.1/LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "name": "cfg-if",
+      "from": "toolchain",
+      "version": "1.0.4",
+      "licence": "MIT OR Apache-2.0",
+      "files": {
+        "libcfg_if-3f78c2c1d6f4bf9b.rlib": "167c9736097ef05e7d87377cf173dfdc1e2c9a3ca1584c1da0758bee028821d2"
+      },
+      "texts": [
+        {
+          "file": "licenses/cfg-if/LICENSE-MIT",
+          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397",
+          "source": "https://static.crates.io/crates/cfg-if/cfg-if-1.0.4.crate",
+          "source_sha256": "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801",
+          "member": "cfg-if-1.0.4/LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "name": "gimli",
+      "from": "toolchain",
+      "version": "0.34.0",
+      "licence": "MIT OR Apache-2.0",
+      "files": {
+        "libgimli-f25cf4fe518f4ef1.rlib": "9aa57e7a76b78fa8026d8f7c877ede987f1f7656f182d4e4c02762dd0839f1c7"
+      },
+      "texts": [
+        {
+          "file": "licenses/gimli/LICENSE-MIT",
+          "sha256": "7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0",
+          "source": "https://static.crates.io/crates/gimli/gimli-0.34.0.crate",
+          "source_sha256": "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10",
+          "member": "gimli-0.34.0/LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "name": "hashbrown",
+      "from": "toolchain",
+      "version": "0.17.1",
+      "licence": "MIT OR Apache-2.0",
+      "files": {
+        "libhashbrown-0c4ccf5e6051bbdf.rlib": "67a33e3c3c39fe9960407930b14f94931babc77e415cf2d5e90a02de644674a9"
+      },
+      "texts": [
+        {
+          "file": "licenses/hashbrown/LICENSE-MIT",
+          "sha256": "ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2",
+          "source": "https://static.crates.io/crates/hashbrown/hashbrown-0.17.1.crate",
+          "source_sha256": "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a",
+          "member": "hashbrown-0.17.1/LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "name": "libc",
+      "from": "toolchain",
+      "version": "0.2.189",
+      "licence": "MIT OR Apache-2.0",
+      "files": {
+        "liblibc-c019e9cc1f859970.rlib": "9395556ee0119baca7ac668b2a4edd1ea7e1aef7508bdc92cc70732ff4063b85"
+      },
+      "texts": [
+        {
+          "file": "licenses/libc/LICENSE-MIT",
+          "sha256": "123a331b5dbf04c30097fa43b8f858bc85df671fe776de498d01f3d6b7c1f69e",
+          "source": "https://static.crates.io/crates/libc/libc-0.2.189.crate",
+          "source_sha256": "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2",
+          "member": "libc-0.2.189/LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "name": "memchr",
+      "from": "toolchain",
+      "version": "2.8.3",
+      "licence": "Unlicense OR MIT",
+      "files": {
+        "libmemchr-1fec00c701673c1f.rlib": "5ce86cd52d003a316b2174e8816a0dd4b407f202f666251342e54239e137af2c"
+      },
+      "texts": [
+        {
+          "file": "licenses/memchr/LICENSE-MIT",
+          "sha256": "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f",
+          "source": "https://static.crates.io/crates/memchr/memchr-2.8.3.crate",
+          "source_sha256": "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
+          "member": "memchr-2.8.3/LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "name": "miniz_oxide",
+      "from": "toolchain",
+      "version": "0.9.1",
+      "licence": "MIT OR Zlib OR Apache-2.0",
+      "files": {
+        "libminiz_oxide-36f9af426a2a3c5c.rlib": "7007ac06af48abb3dc89ca8b97b948313c8cc396264064ebe6743020e19211f0"
+      },
+      "texts": [
+        {
+          "file": "licenses/miniz_oxide/LICENSE-MIT.md",
+          "sha256": "799e9ca9d179295ef372f25d3769cdda7d25bb2668add6a6a1e22d1e4c678b8d",
+          "source": "https://static.crates.io/crates/miniz_oxide/miniz_oxide-0.9.1.crate",
+          "source_sha256": "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c",
+          "member": "miniz_oxide-0.9.1/LICENSE-MIT.md"
+        }
+      ]
+    },
+    {
+      "name": "object",
+      "from": "toolchain",
+      "version": "0.39.1",
+      "licence": "Apache-2.0 OR MIT",
+      "files": {
+        "libobject-4bcd85facf037eba.rlib": "2b92af6fa504f036eebc630e0187e0a7ab0001ff7857e260ec1a8b3b3364665d"
+      },
+      "texts": [
+        {
+          "file": "licenses/object/LICENSE-MIT",
+          "sha256": "0b74dfa0bcee5c420c6b7f67b4b2658f9ab8388c97b8e733975f2cecbdd668a6",
+          "source": "https://static.crates.io/crates/object/object-0.39.1.crate",
+          "source_sha256": "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b",
+          "member": "object-0.39.1/LICENSE-MIT"
+        }
+      ]
+    },
+    {
+      "name": "rustc-demangle",
+      "from": "toolchain",
+      "version": "0.1.28",
+      "licence": "MIT OR Apache-2.0",
+      "files": {
+        "librustc_demangle-2dc77173c5a00d1a.rlib": "864c121069618a5d0f86eb7c9b05221afd00df23a1deb26c6feafbcc3f6e82af"
+      },
+      "texts": [
+        {
+          "file": "licenses/rustc-demangle/LICENSE-MIT",
+          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397",
+          "source": "https://static.crates.io/crates/rustc-demangle/rustc-demangle-0.1.28.crate",
+          "source_sha256": "b74b56ffa8bb2830709a538c2cbcae9aa062db0d2a42563bfb09bdaae44020eb",
+          "member": "rustc-demangle-0.1.28/LICENSE-MIT"
+        }
+      ]
+    }
+  ]
+}
