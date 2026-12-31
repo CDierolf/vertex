@@ -2,11 +2,11 @@
 
 Task ID: VTX-011
 Primary: Claude (a Claude agent, for the coordinator)
-Reviewer: a Claude reviewer agent (same vendor) approved f4b0370, with five suggestions that are taken here. On ca680eb it requested changes, for the one finding that a Claude specification guardian agent (same vendor) had made too. That finding and three smaller ones were corrected in 15cde5c. On that head the guardian agent asked for one more correction before the merge. On 2db5d02, which has it, the guardian agent found the change routine and the reviewer agent approved with suggestions, and ChatGPT, the other vendor, requested changes in its formal review: R125-GPT-1, corrected here. This head has no verdict yet and needs both reviews
+Reviewer: a Claude reviewer agent (same vendor) approved f4b0370, with five suggestions that are taken here. On ca680eb it requested changes, for the one finding that a Claude specification guardian agent (same vendor) had made too. That finding and three smaller ones were corrected in 15cde5c. On that head the guardian agent asked for one more correction before the merge. On 2db5d02, which has it, the guardian agent found the change routine and the reviewer agent approved with suggestions, and ChatGPT, the other vendor, requested changes in its formal review: R125-GPT-1, corrected in f329355. On f329355, the head that merged, the reviewer agent approved with four suggestions (R125-16 to R125-19), and ChatGPT approved in review 6578544541
 Branch: feat/VTX-011-conformance
 Base SHA: b1644a4, with `origin/main` merged in at fdd121e, ab179fa, cc4eae2, d5ff0db, 50e46b9 and 3c9bfb5, which the board names as the base
 Head SHA: the branch's head, which the report to the coordinator names
-Status: ready for review, as draft pull request #125. This agent pushed nothing; the coordinator does.
+Status: done. Merged as `85c8c00f2bc9cadadeb9855c9add774f9e463a58`, pull request #125. The board has the review record. What follows describes the task as it stood at its review, but for the lines that the change that sets it to done touches: this one, the reviewers, "Missing" in the evidence record, the reviewers' last findings and the next tasks.
 
 ## Scope and acceptance criteria
 | The board asks | Shown by |
@@ -360,7 +360,7 @@ RFC-0004 ("Tiers of targets and their evidence") lists what a record states, for
 | The artifacts' digests | the compiler: SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`. The 134 programs that it builds from the accepted fixtures: one SHA-256 each in `r125-gpt-1/14-programs-official.txt`, and over that list `e07d1ec93c31dbc41d9f7aaa613364e1de9f7ec10922c62ef8e29ab1e709a1bb`. The ordinary build gives the same 134 |
 | Date | 2026-12-31, 19:13 UTC |
 
-**Missing: the CPU model and the distribution's name.** Both are recorded on the machine, with the run's logs, and withheld here: this repository is public, and whether they are published is the owner's to decide. RFC-0004 asks for both, so by it this record is not complete without them. If the owner agrees, the change that sets VTX-011 to done adds them.
+**Missing: the CPU model, and the distribution's name and version.** They are recorded on the machine, with the run's logs, and withheld here: this repository is public, and whether they are published is the owner's to decide. RFC-0004 asks for the model and for the operating system with its version, and the table gives only the kernel's, so by it this record is not complete without them. The owner had not decided when VTX-011 was set to done. If the owner agrees, a later change adds them. A release needs a complete record of its own, for the executable that it publishes (VTX-036).
 
 **Missing too:** a comparison across two build hosts. Both hosts here are one machine, and CI, which is another host, does not print the digests of the programs it builds. The record asks for digests or for that comparison, so the item is there; but Tier 1 asks for identical bytes from two build hosts too, and that is why the RFC calls the target "Tier 1 (provisional)". Where records are kept is not decided either: it belongs to the harness work that follows VTX-027. **Left out:** the machine's name and the user's, which the record does not ask for.
 
@@ -427,7 +427,17 @@ Those of v0.1 are in the evidence. Of the fixtures, what the specification does 
 | --- | --- |
 | R125-GPT-1 (P2, blocking): the runner looks at the second build's status, at whether an output is there, and at its bytes, and at nothing else that it asks of the first. A second build that leaves the same bytes with mode 0644, writes to standard output, writes a warning or adds a file is PASSED. ChatGPT reproduced the four with a stand-in, and says that it has no evidence of a compiler that does any of this | Corrected in `46a9c40`, with a test for each of the four. Both builds go through one step now (`Runner._build`), so what is asked of one is asked of the other: the status, both streams, the directory, read again after the first output is taken away, and the output's kind and mode. An output that is no regular file is refused and not opened |
 
-The finding, and the correction that its review describes, are ChatGPT's. The code and the tests were written here from the review's text; ChatGPT also sent the coordinator a patch. This author did not see it or open the file it is in, and wrote the correction from the review's description alone, as the coordinator passed it on.
+**The reviews' other findings since 2db5d02**, none blocking, with their dispositions on pull request #125 (comments 8262426884 and 8263521347):
+
+| Finding | What is done |
+| --- | --- |
+| R125-10, R125-11 (P4): two limits of the runner that `FIXTURES.md` does not name, or not as wide as they are | VTX-037, a task of its own, which its pull request adds to the board; in `FIXTURES.md` |
+| R125-12 to R125-14 (P3, P3, P4): rules of the specification without a fixture, a source path unescaped in a diagnostic of `build`, and a failed fixture that `checks.sh` can leave unnamed | VTX-037 |
+| R125-15: the C library that the evidence's executable is linked with has had a security update in the distribution since | Named to the owner with question 7, the C library's rule. The reviewer agent reports that the recipe still gives the same file |
+| R125-16 to R125-18 (P4): three rules of the runner that no test holds, two cases missing from "What a pass does not show", and an output that its owner may not read, which ends the runner with a traceback | VTX-037 |
+| R125-19 (P4): the evidence record did not say that the distribution's version is left out too | Said under "Missing", above |
+
+The finding R125-GPT-1, and the correction that its review describes, are ChatGPT's. The code and the tests were written here from the review's text; ChatGPT also sent the coordinator a patch. This author did not see it or open the file it is in, and wrote the correction from the review's description alone, as the coordinator passed it on.
 
 **Is there the same gap elsewhere?** Every place where the runner does something again, or later, was read against the first time:
 - **The first output, too, was opened without a look at what it is**, before the second build. A FIFO there was reported and then kept the runner waiting for ever. Corrected with the finding, and tested.
@@ -477,8 +487,8 @@ Found by the author before that:
 - Until `be069ab`, a run on a part of the fixtures would have read as passed. Decision 2 closes it.
 
 ## Next ready tasks and blockers
-1. A review of this head: a reviewer agent's, and the formal one of GOVERNANCE.md. CI on this head.
-2. The owner's answers to the questions of "What must reach the owner before v0.1 is released".
+1. The owner's answers to the questions of "What must reach the owner before v0.1 is released".
+2. VTX-037, the reviews' findings left open, in `tests/conformance/` and `checks.sh`.
 3. VTX-036, the release. Its file is run here if its SHA-256 is another.
 4. Whether to propose the ADR that amends O5, so that `two-errors/` can join the suite. It does not block v0.1's conformance.
 5. Issue #123, the wording of section 3.2. It does not block v0.1.
