@@ -5,7 +5,7 @@ Primary: Claude (vertex-implementer agent; since 2026-12-31 a session in the imp
 Reviewer: a Claude reviewer agent, same-vendor agent review, then ChatGPT's formal GitHub review of the same head (`GOVERNANCE.md`, "Review and merge"). The first has read `4040c4d` and found nothing that blocks; neither has seen this head.
 Branch: `feat/VTX-033-fastpath`, pull request #103
 Base SHA: `b8ce4aad342f21a6038f2b4a90e5e231c8bffaf4`; `main` at `50e46b99d7c9d94887d6653f38ed7b7ca2fd3f66` is merged in by `bb5036a`, and at `5ad30dd441ea48c29c5a6ba00df998f90cb80065` by `ff867d9`
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator, since this file cannot hold its own SHA. The program is `a2908e5`'s, the tests are `5f89de8`'s, and the manual is of this commit.
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator, since this file cannot hold its own SHA. The program is `a2908e5`'s, the tests are `5f89de8`'s, and the manual is `3e06ce2`'s.
 Status: answers every finding of both reviews at `ba5471d` of the prober's report at `853b3dd`, and of the reviewer agent's report at `4040c4d`. Still to come, in this order: CI and the prober's second run on this head, both reviews ("What is still open")
 
 ## Who wrote what
@@ -98,7 +98,8 @@ Commits:
 35. `6803c84` and `5f89de8`: the tests for R103-5 and R103-6, before the fixes. The message of `6803c84` names both findings; it has the tests for R103-5 alone.
 36. `a2908e5`: those two fixes.
 37. `55baaf4`: the manual, for R103-5 to R103-8.
-38. This commit: this handoff, and line breaks in the manual.
+38. `3e06ce2`: this handoff, and line breaks in the manual.
+39. This commit: the task's board object, which names `3e06ce2`, and these lines.
 
 ### What was read, kept, changed and dropped
 I read all of the archive before running any of it: `fastpath.py` (641 lines), `tests/test_fastpath.py` (391 lines, 26 tests), `FASTPATH.md`, `QA.md`, `tests-log.txt` and `integration.patch`. The checksums matched `SHA256SUMS.txt`. Its 26 tests pass on this repository. Then a probe of mine, run under `capped`, confirmed ten defects:

@@ -682,7 +682,7 @@
       "status": "in_progress",
       "base_sha": "5ad30dd",
       "branch": "feat/VTX-033-fastpath",
-      "head_sha": "ff867d9",
+      "head_sha": "3e06ce2",
       "review": null,
       "blocker": null
     },
