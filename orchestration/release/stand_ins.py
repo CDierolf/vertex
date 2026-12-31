@@ -1,0 +1,213 @@
+"""A small checkout with stand-ins, for the tests of the release's commands:
+the commands themselves are copies of the real ones, and what they start is
+not. The word in FAULT makes one stand-in go wrong in one way.
+"""
+
+import hashlib
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+COMMANDS = ("candidate.py", "components.py", "packages.py", "recipe.py")
+LIBC6, LIBGCC = "2.39-0ubuntu8.14", "13.3.0-6ubuntu2~24.04.2"
+BANNER = f"GNU C Library (Ubuntu GLIBC {LIBC6}) stable release version 2.39"
+EXECUTABLE = b"an executable\n"
+
+CAPPED = """#!/bin/sh
+echo "${1##*/} ${2:-}" >>"$WORLD/capped.log"
+exec "$@"
+"""
+
+RECIPE = """
+root = pathlib.Path(__file__).resolve().parents[1]
+built = root / "target/x86_64-unknown-linux-gnu/release/vertex"
+if sys.argv[1:] == []:
+    if fault == "the build fails":
+        sys.exit("error: could not compile")
+    built.parent.mkdir(parents=True, exist_ok=True)
+    built.unlink(missing_ok=True)
+    archive = subprocess.run(["cc", "-print-file-name=libc.a"], capture_output=True, text=True, check=True).stdout.strip()
+    library = pathlib.Path(archive).read_bytes()
+    subprocess.run(["cc", "-o", built, "main.o"], check=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    print("executable:", built)
+    print("sha-256:", "0" * 64 if fault == "the recipe names another digest" else digest(built.read_bytes()))
+    print("revision:", head + (" with 1 uncommitted or untracked file(s): NOT the revision alone" if fault == "the recipe saw a change" else ""))
+    print("profile:", "debug" if fault == "another profile" else "release")
+    print("toolchain: rustc 1.100.1 (stand-in); cargo 1.100.1 (stand-in)")
+    print("linker: Linker: LLD 23.1.5 (stand-in)")
+    named = "f" * 64 if fault == "the recipe names another C library" else digest(library)
+    print(f"C library: {library.decode().splitlines()[0]}; {archive}, sha-256 {named}")
+    print("flags: stand-in flags")
+    if fault != "the recipe leaves a line out":
+        print(f"check: {built}: linked statically, and entered at vertex_entry, 0x1")
+elif sys.argv[1] == "--check":
+    if fault == "--check refuses":
+        sys.exit(f"check: {sys.argv[2]}: it names a program interpreter (PT_INTERP)")
+    print(f"check: {sys.argv[2]}: linked statically, and entered at vertex_entry, 0x1")
+elif sys.argv[1] == "--test":
+    if fault == "--test fails":
+        sys.exit("release build: the tests fail")
+    tested = pathlib.Path(sys.argv[2])
+    named = "0" * 64 if fault == "--test names another digest" else digest(tested.read_bytes())
+    print(f"test result: ok\\ntested: {tested}, sha-256 {named}, 17 of 19 test files started it")
+"""
+
+RUNNER = """
+vertex = pathlib.Path(sys.argv[1]).resolve()
+ran = "0" * 64 if fault == "conformance ran on another file" else digest(vertex.read_bytes())
+last = "0" * 64 if fault == "conformance ends with another digest" else ran
+status = {"conformance fails": 1, "conformance refuses": 2, "conformance skips": 3, "not conformance": 4}.get(fault, 0)
+word = {0: "PASSED", 1: "FAILED", 2: "REFUSED", 3: "INCOMPLETE", 4: "NOT CONFORMANCE"}[status]
+if fault == "status 0 without the words":
+    word = "INCOMPLETE"
+counts = "439 of 440 fixtures ran, 439 passed, 0 failed, 1 skipped" if fault == "status 0 with a skip" else (
+    "440 of 440 fixtures ran, 440 passed, 0 failed, 0 skipped")
+print(f"sha256: {ran} {vertex} ({vertex.stat().st_size} bytes)")
+print("pass  5.1-evaluation/factorial")
+print(f"conformance fixtures: {word}; {counts}; traps run again: 19 and 19; executable: the official one")
+print("two errors, never counted as conformance: PASSED; 16 of 16 fixtures ran, 16 passed, 0 failed, 0 skipped")
+print(f"result: {word}; conformance fixtures {word}, two errors PASSED; on the official executable, sha-256 {last}")
+root = pathlib.Path(__file__).resolve().parents[2]
+if fault == "the archive changes during conformance":
+    [archive] = [path for path in world.rglob("vertex-v*.tar.gz")]
+    other = vertex.parent / "other"
+    other.mkdir()
+    inside = other / archive.name.removesuffix(".tar.gz") / "vertex"
+    inside.parent.mkdir()
+    inside.write_bytes(b"another executable")
+    subprocess.run(["tar", "-C", other, "-czf", archive, inside.parent.name], check=True)
+if fault == "a file changes during conformance":
+    (root / "LICENSE").write_text("changed")
+if fault == "a commit during conformance":
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "another"], cwd=root, check=True)
+if fault == "OUT appears during conformance":
+    (world / "out").mkdir()
+    (world / "out/mine").write_text("not to be lost")
+sys.exit(status)
+"""
+
+TOOLS = """
+name, words = pathlib.Path(sys.argv[0]).name, sys.argv[1:]
+system, root = world / "system", world / "checkout"
+libc, libgcc = system / "libc.a", system / "libgcc.a"
+packages = {"libc6-dev": ("%s", "glibc"), "libgcc-13-dev": ("%s", "gcc-13"), "zlib1g-dev": ("1.3-1", "zlib")}
+owners = {"libc.a": "libc6-dev", "libgcc.a": "libgcc-13-dev", "libz.a": "zlib1g-dev"}
+if fault == "the installed C library is another version":
+    packages["libc6-dev"] = ("2.39-0ubuntu8.12", "glibc")
+if name == "cc":
+    if words[0].startswith("-print-file-name="):
+        print(libc)
+        sys.exit()
+    out = pathlib.Path(words[words.index("-o") + 1])
+    listed = [word.partition("=")[2] for word in words if word.startswith("--dependency-file=")]
+    data = %r
+    if listed:
+        files = [root / "target/rustcAb/symbols.o", libc, libgcc]
+        if fault == "an archive that is not on the list":
+            files.append(system / "libz.a")
+        if fault != "the linker writes no list":
+            pathlib.Path(listed[0]).write_text(f"{out}: " + " ".join(f"\\\\\\n {file}" for file in files) + "\\n")
+        if fault == "the second link gives another file":
+            data += b"other"
+        if fault == "the C library changes after the link":
+            libc.write_bytes(libc.read_bytes() + b"changed")
+    out.write_bytes(data)
+elif name == "rustc":
+    print(world / "toolchain")
+elif name == "dpkg-query" and words[0] == "-S":
+    owner = owners[pathlib.Path(words[1]).name]
+    print(f"{owner}:amd64: {words[1]}")
+elif name == "dpkg-query":
+    package = words[-1].partition(":")[0]
+    version, source = packages[package]
+    print(package, version, source, version, sep="\\t")
+elif name == "dpkg":
+    if fault == "the package's file was replaced" and words[1] == "libc6-dev":
+        print(f"??5??????   {libc}")
+        sys.exit(1)
+    if fault == "a document of the package is gone" and words[1] == "libc6-dev":
+        print("missing     /usr/share/doc/libc6-dev/copyright")
+        sys.exit(1)
+elif name == "apt-cache":
+    version = packages[words[1]][0]
+    newer = {"apt offers a newer C library": "libc6-dev", "apt offers a newer libgcc": "libgcc-13-dev"}.get(fault)
+    print(f"{words[1]}:\\n  Installed: {version}\\n  Candidate: {version + '.1' if newer == words[1] else version}\\n  Version table:")
+""" % (LIBC6, LIBGCC, EXECUTABLE)
+
+HEAD = """#!%s -I
+import hashlib, os, pathlib, subprocess, sys
+fault, world = os.environ.get("FAULT", ""), pathlib.Path(os.environ["WORLD"])
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+""" % sys.executable
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class World:
+    """A directory with the checkout, the system's files, the stand-ins for
+    programs, and a place for the candidate, `out`."""
+
+    def __init__(self, top):
+        self.top = pathlib.Path(top).resolve()
+        self.checkout, self.out = self.top / "checkout", self.top / "out"
+        self.capped_log = self.top / "capped.log"
+        self.environment = {**os.environ, "PATH": f"{self.top / 'bin'}:{os.environ['PATH']}", "WORLD": str(self.top), "FAULT": "",
+                            "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+                            **{f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER")
+                               for what, value in (("NAME", "A Test"), ("EMAIL", "test@example.invalid"), ("DATE", "2026-12-31T12:00:00Z"))}}
+        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache"):
+            self.write(self.top / "bin" / name, HEAD + TOOLS, 0o755)
+        self.write(self.top / "system/libc.a", BANNER + "\n")
+        self.write(self.top / "system/libgcc.a", "libgcc\n")
+        self.write(self.top / "system/libz.a", "zlib\n")
+        (self.top / "toolchain").mkdir()
+        self._checkout()
+
+    def _checkout(self):
+        texts = {"glibc/COPYING.LIB": "the LGPL\n", "glibc/LICENSES-2.39": "notices\n", "glibc/LICENSES-2.43": "other notices\n", "gcc/COPYING3": "the GPL\n"}
+        text = {name: {"file": f"licenses/{name}", "sha256": digest(data.encode())} for name, data in texts.items()}
+        listing = {"schema": 1, "toolchain": "1.100.1", "components": [
+            {"name": "Vertex", "from": "checkout", "licence": "MIT", "files": ["symbols.o"], "texts": []},
+            {"name": "glibc", "from": "package", "packages": ["libc6-dev"], "licence": "LGPL-2.1-or-later", "files": ["libc.a"], "texts": [
+                text["glibc/COPYING.LIB"], {**text["glibc/LICENSES-2.39"], "version": "2.39"}, {**text["glibc/LICENSES-2.43"], "version": "2.43"}]},
+            {"name": "GCC's runtime files", "from": "package", "packages": ["libgcc-13-dev"], "licence": "GPL-3.0-or-later",
+             "files": ["libgcc.a"], "texts": [text["gcc/COPYING3"]]}]}
+        for name, data in texts.items():
+            self.write(self.checkout / "docs/release/licenses" / name, data)
+        self.write(self.checkout / "docs/release/components.json", json.dumps(listing))
+        self.write(self.checkout / "docs/release/NOTICE", "the notice\n")
+        self.write(self.checkout / "LICENSE", "the licence\n")
+        self.write(self.checkout / "Cargo.toml", '[workspace.package]\nversion = "0.1.0"\n')
+        self.write(self.checkout / ".gitignore", "/target/\n__pycache__/\n")
+        self.write(self.checkout / "orchestration/capped", CAPPED, 0o755)
+        self.write(self.checkout / "orchestration/release-build.sh", HEAD + RECIPE, 0o755)
+        self.write(self.checkout / "tests/conformance/run.py", HEAD + RUNNER)
+        for name in COMMANDS:
+            path = self.checkout / "orchestration/release" / name
+            path.parent.mkdir(exist_ok=True)
+            shutil.copy(HERE / name, path)
+        for command in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "stand-in"]):
+            self.git(*command)
+
+    @staticmethod
+    def write(path, text, mode=0o644):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        path.chmod(mode)
+
+    def git(self, *words):
+        return subprocess.run(["git", *words], cwd=self.checkout, env=self.environment, capture_output=True, text=True, check=True).stdout.strip()
+
+    def candidate(self, *words, fault="", cwd=None):
+        """Runs candidate.py of the small checkout; without words, for `out`."""
+        command = [sys.executable, "-I", "-B", str(self.checkout / "orchestration/release/candidate.py"), *(words or (str(self.out),))]
+        return subprocess.run(command, cwd=cwd or self.top, env={**self.environment, "FAULT": fault}, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=120, check=False)
