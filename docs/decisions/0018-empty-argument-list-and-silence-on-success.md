@@ -1,0 +1,143 @@
+# ADR-0018 — The empty argument list at the nesting limit, and silence on success
+Status: Proposed. Two answers, Q1 and Q2. Neither is in force, and either can be accepted without the other. The specification is unchanged while they are proposed; "The texts" says what an acceptance would change.
+
+Date: 2026-12-31 (proposed)
+Authors: Claude (Claude Code; session vertex-architecture; task VTX-038)
+Reviewers: none yet
+Decision authority (owner or delegated agents): delegated agents, both vendors (`GOVERNANCE.md`, "Delegated engineering authority"), as a change of the first row of `.claude/skills/vertex-rfc/SKILL.md`: each answer changes what the specification requires. The owner is told and may overrule it. The form is an ADR by the table's third row, for a case the specification does not decide, met while implementing: both came up in VTX-011.
+Decision evidence (PR and reviewed SHA): none yet
+Supersedes: none. Q1, once accepted, amends ADR-0008 N4, and Q2 amends ADR-0010 C5.
+
+## Context
+VTX-011's conformance fixtures must not assume what the specification leaves open. Two such cases were found while they were written and reviewed, issues #123 and #127. Neither shows a fault in the compiler, and neither blocks v0.1.
+
+### Q1: a call without arguments at depth 128
+The question: **at a depth of 128, which token carries the error when something too deep follows a call without arguments?**
+
+Section 3.2 says two things that do not fit together for the call `f()` at depth 128:
+- "A source file in which a block or an expression is deeper than 128 is a syntax error (N3, N4)." An empty argument list holds no expression, so `f()` is valid there.
+- "A level is opened by a token: [...] the `(` of a parenthesised expression or of an argument list [...]", and the error is "at the first token in source order that opens a level deeper than 128". An empty list is not excepted, so the `(` of `f()` opens level 129.
+
+That `f()` is valid is settled for VTX-011 by the first sentence, the coordinator's ruling in its handoff ("Known limitations", 1). What stays open is the position of an error that comes later. In `f(); if true { }` at depth 128, the compiler reports the `{`. The second sentence, read by the letter, names the `(` of `f()`.
+
+### Q2: other lines with status 0
+The question: **with status 0, may `vertex check` or `vertex build` write a line to standard error that is neither a diagnostic nor a warning?**
+
+- Section 4.5: "v0.1 has no warnings (S6)." So a warning is excluded.
+- Section 6.2 (C5) says that these commands write nothing to standard output. Of standard error it says how a line there is escaped, and that the wording of a line that is not part of a diagnostic is not normative. It does not say when such a line may be written.
+
+So `vertex: wrote out` after a successful build is not excluded. A test cannot tell such a line from a warning in the compiler's own words. VTX-011's runner therefore refuses any line, and has to call that a rule of its own.
+
+## Requirements
+1. Every conforming compiler gives the same result for the same source: accepted, or an error of the same kind at the same position (ADR-0008, requirement 2; section 6.2).
+2. No valid program becomes invalid (ADR-0008 N3 and N5).
+3. A fixture can test the answer from outside the compiler.
+4. Nothing the command does today changes without a reason, this close to v0.1.
+
+## Alternatives
+The columns follow the order of `PILLARS.md`.
+
+### Q1
+| Option | Security and correctness | Performance | Developer experience | Maintainability | Independence |
+| --- | --- | --- | --- | --- | --- |
+| **(a) The `(` of an argument list opens a level unless the next token is `)`** (recommended) | one position for every source, the compiler's | none: the parser already looks at that token | unchanged | one clause in one sentence | a second compiler can match it exactly |
+| (b) Only the `(` "of an argument list that has an argument" opens one (issue #123's wording) | one position, but not the compiler's for `f(;` and `f(,)` | none that matters | worse: the error at `;` does not say that the call was too deep | compiler and tests change | as (a) |
+| (c) The `(` always opens one, and `f()` at depth 128 is an error | one position; makes valid programs invalid, against N3 | none | refuses programs that hold nothing too deep | the shortest rule; the compiler and two fixtures change | as (a) |
+| (d) Leave it | two readings stay | none | unchanged | a gap to explain in the fixtures | two compilers may differ and both conform |
+
+**The strongest case for another option** is (c)'s: a rule about one token, with no exception, is the easiest to state and to implement. CPython 3.13.7 works so. It accepts 200 nested parentheses round `1`, and 199 round `f()`, because its tokenizer counts every bracket. But Vertex's limit counts blocks and expressions, not brackets (N1), and N3 and N5 were accepted on that basis.
+
+### Q2
+| Option | Security and correctness | Performance | Developer experience | Maintainability | Independence |
+| --- | --- | --- | --- | --- | --- |
+| **(a) With status 0, `check` and `build` write nothing to standard error** (recommended) | any output means that something is wrong; S6 can be tested | none | scripts can rely on silence; a line such as `wrote out` is given up | one clause; the runner's rule becomes the specification's | a second compiler must be as quiet |
+| (b) Leave it open | a warning in other words passes for "another line", so S6 cannot be tested in full | none | a script must not rely on silence | the runner keeps a rule that the text does not give | compilers may differ |
+| (c) Allow other lines, but none that looks like a diagnostic | testable in part | none | room for progress lines, which nobody has asked for | needs a definition of "looks like" | as (b) |
+| (d) As (a), for `--help` and `-h` too | the same gain, where the product is the usage on standard output | none | none seen | overturns ADR-0010, "Follow-up": "this command's choice" | as (a) |
+
+**The strongest case for another option** is (b)'s: (a) is a promise that is hard to take back. A later version that adds a warning or a progress line can break a script that relies on silence. S6 already makes a warning a decision of its own, and (a) adds only that other lines need one too.
+
+## Decision
+Proposed:
+
+- **Q1, option (a).** The `(` of an argument list opens a level unless the next token is `)`. "Next token" is the token after the `(`; line breaks and comments between them do not matter, since inside parentheses a line break is whitespace (section 2.4). At the end of the file there is no `)`, so the `(` opens a level.
+- **Q2, option (a).** `check` and `build` write nothing to standard error when they exit with status 0. `--help` and `-h` are not included.
+
+What Q1 gives in a block of depth 128:
+
+| Source | Error at |
+| --- | --- |
+| `f()` | none |
+| `f(); if true { }` | the `{` |
+| `x = f() + 1` | the `+` |
+| `f(1)` | the `(` |
+| `f(;` and `f(,)` | the `(`, for the nesting, as in `x = (;` |
+
+In a block of depth 127, `f(;` is an error at the `;` and `f(,)` at the `,`, by section 3.1's general rule.
+
+## The texts
+Each text to be replaced occurs once in its file on `main` at `3c9bfb5` (`check_texts.py`, below).
+
+**Q1: `docs/specification/language-v0.1.md`, section 3.2.** Before:
+
+> A level is opened by a token: the `{` of a block, a unary operator, the `(` of a parenthesised expression or of an argument list, and a binary operator, which opens the level of both its operands.
+
+After:
+
+> A level is opened by a token: the `{` of a block, a unary operator, the `(` of a parenthesised expression, the `(` of an argument list unless the next token is `)`, and a binary operator, which opens the level of both its operands.
+
+ADR-0008 N4 has the same sentence, and Q1 amends it in the same way.
+
+**Q2: `docs/specification/language-v0.1.md`, section 6.2.** Before:
+
+> `check`, `build` and a usage error write nothing to standard output.
+
+After:
+
+> `check`, `build` and a usage error write nothing to standard output, and `check` and `build` write nothing to standard error when they exit with status 0.
+
+ADR-0010 C5 has the same sentence in its specification text, and Q2 amends it in the same way.
+
+**At acceptance**, in the commit that marks this record accepted:
+- the texts above go into the specification, and its header names ADR-0018 in the two lines on decision authority and decision records;
+- ADR-0008 and ADR-0010 each gain one line, under N4 and under C5, that says what is amended and points here. Their accepted texts are not edited.
+
+`grammar.ebnf` does not change: it states no nesting limit.
+
+## Rationale
+- **Q1.** The limit is on blocks and expressions, so a token should open a level only when one can follow. The token after the `(` decides that. It is also the least that decides it: at the `(` alone, `f()` and `f(1)` look the same. Issue #123's wording needs more, namely whether an argument really follows, and so moves the error in `f(;` away from the call that is too deep.
+- **Q2.** Silence is what the command does today, and what `gcc`, `rustc` and `python3 -m py_compile` did for a correct program on the author's machine. It is worth most from the first release on, before anything depends on another line.
+
+**What would change the recommendation:**
+- Q1: a list in a later version that may be empty and where one token does not show it. That version's record would then state the rule for its own lists. RFC-0002 already leaves to its steps' texts how the new constructs count.
+- Q2: a line that a user of v0.1 needs on success, or a structured output for tools, which would have its own rules (ADR-0010 C5).
+
+## Consequences and risks
+- **For a user of v0.1:** nothing changes. No program becomes valid or invalid, no error moves, and the command writes what it writes today.
+- **For a second compiler:** it must report the position in Q1 and be silent under Q2, where today's text let it differ.
+- **For the compiler's code:** no change.
+- **For VTX-011's fixtures:** no expected result changes. The entries that call the two cases open can go, and the runner's rule on standard error becomes the specification's. Until the acceptance has merged, no fixture relies on either answer.
+- **For a later version:** a warning or any other line on success needs a record that amends Q2.
+- **Outside Q2:** what other software writes in the same process. A dynamically linked `vertex` started with `LD_DEBUG=libs` exits with status 0 and has 8,793 bytes from the system's loader on standard error. The official command is linked statically (VTX-035).
+
+## Validation
+Run by the author on 2026-12-31, on a debug build of `main` at `3c9bfb5`, through `orchestration/capped`. The scripts and outputs are in `vertex-evidence/VTX-038/`, outside the repository.
+
+**Q1.**
+- `model_argument_list.py` compares the compiler with a small model of sections 3, 3.1 and 3.2, for each of three wordings. Its input is every run of one to five tokens out of `f 1 ( ) , + * - ;` after `x = `, in blocks of depth 126, 127 and 128: 199,287 sources.
+
+  | Wording | Sources where the first syntax error differs from the compiler's |
+  | --- | --- |
+  | (a) | 0 |
+  | (b) | 534 |
+  | (c) | 124 |
+
+  The author wrote the model after reading the parser. So this checks the wording against the compiler, and is not a second opinion on the parser.
+- `probe.py` and `probe-123-next-token.py`: the table under "Decision", and a line break, a comment and the end of the file after `f(`. All as expected.
+
+**Q2.**
+- Reading: `tools/cli/src/report.rs` writes to standard error in six places, and the command's start in `tools/cli/xfsz/src/lib.rs` in one. After each the status is 1, 2 or 3.
+- `probe_status_0.py`: 14 runs of `check` and `build` in different circumstances, among them unused names, an output that is replaced, closed standard streams and a source read from a pipe; and 268 runs over VTX-011's 134 fixtures with compiler status 0. Each had status 0 and wrote nothing.
+- The command's own tests require silence on success (`assert_success` in `tools/cli/tests/common/mod.rs`).
+
+**After an acceptance**, VTX-011's successor can add negative fixtures for Q1: `f(); if true { }`, `x = f() + 1` and `f(;`, each at depth 128. Q2 needs no new fixture, since the runner asks it of every fixture with status 0.
