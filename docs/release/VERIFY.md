@@ -1,6 +1,6 @@
 # Checking a release of `vertex`
 
-**Nothing has been published or signed yet.** The commands under "Who made the files" are from the documentation of their tools and have not been run. The others have.
+**Nothing of Vertex has been published or signed yet.** So the commands under "Who made the files" have not been run on a release of Vertex. In this form they were run on releases of other projects, on 31 December 2026, and refused another tag, another commit, another workflow and another file there. The other commands have been run on what this page describes.
 
 The names below are those of version 0.1.0.
 
@@ -14,11 +14,11 @@ tar -xzf vertex-v0.1.0-x86_64-linux.tar.gz
 sha256sum --check --strict --ignore-missing SHA256SUMS
 ```
 
-The second check covers the executable too, `vertex-v0.1.0-x86_64-linux/vertex`. Every line must end in `OK`. This shows that the files belong together, not who made them.
+The second check covers the executable too, `vertex-v0.1.0-x86_64-linux/vertex`. Every line must end in `OK`. `--ignore-missing` passes over the files that you did not download, so look that the ones you did are named. This shows that the files belong together, not who made them.
 
 ## Who made the files
 
-**Not run yet.** The list, `SHA256SUMS`, is signed by the project's release workflow, at the release's tag. [cosign](https://github.com/sigstore/cosign) 3.1.7 or later checks that:
+**Not run on Vertex yet.** The list, `SHA256SUMS`, is signed by the project's release workflow, at the release's tag. [cosign](https://github.com/sigstore/cosign) checks that. It was tried with version 3.1.7:
 
 ```sh
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
@@ -27,21 +27,29 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   SHA256SUMS
 ```
 
-**Not run yet.** A second statement says where the executable was built: by which workflow, from which commit, on GitHub's own machine. [GitHub's command line](https://cli.github.com) checks that:
+It must print `Verified OK`.
+
+**Not run on Vertex yet.** A second statement says where the executable was built: by which workflow, from which commit, on GitHub's own machine. [GitHub's command line](https://cli.github.com) checks that, without a login. It was tried with version 2.106.0. The first line takes the commit from `manifest.json`, which is on the signed list:
 
 ```sh
+commit=$(sed -n 's/^  "commit": "\([0-9a-f]*\)",$/\1/p' manifest.json)
 gh attestation verify vertex-v0.1.0-x86_64-linux/vertex \
   --bundle provenance.sigstore.json \
   --repo CDierolf/vertex \
   --signer-workflow CDierolf/vertex/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.1.0 --deny-self-hosted-runners
+  --source-ref refs/tags/v0.1.0 --source-digest "$commit" \
+  --deny-self-hosted-runners
+echo $?
 ```
 
-Leave no part of these commands out. The tag in them is what tells a release from a run of a changed workflow on some branch.
+The last line must print `0`. Where its output is not a terminal, `gh` prints nothing else when all is well.
+
+Leave no part of these commands out. The tag in them is what tells a release from a run of a changed workflow on some branch, and without `--bundle`, `gh` asks GitHub for the statement and wants a login.
 
 ## What the executable was made of, and what it passed
 
-- `manifest.json` names the commit, the executable's SHA-256, the compiler and the linker, the C library with its exact version and the SHA-256 of its `libc.a`, the packages, and the numbers of the conformance run.
+- `manifest.json` names the commit, the executable's SHA-256, the compiler and the linker, the C library with its exact version and the SHA-256 of its `libc.a`, the packages, the numbers of the conformance run, and the machine it was built and tested on.
+- `executable.protection` in the manifest says what was read in the executable itself before it ran: no segment of it can be both written and executed, and its stack is not executable.
 - `conformance.log` is what the conformance suite printed. Its first and its last line have the SHA-256 of the file it ran on. That must be the one that `SHA256SUMS` has for `vertex-v0.1.0-x86_64-linux/vertex`.
 - `c_library.open` in the manifest lists the entries on the C library's security that had no fix when its record was written, and whether the project's owner accepted each for the release.
 
