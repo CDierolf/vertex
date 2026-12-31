@@ -32,6 +32,7 @@ class Directory:
         return self
 
     def __exit__(self, *_):
+        os.chmod(self.path, 0o700)
         for parent, names, _ in os.walk(self.path):
             for name in names:
                 path = os.path.join(parent, name)
@@ -76,8 +77,9 @@ class Directory:
             raise ValueError(f"nothing is made by `{line}`")
 
     def entries(self):
-        """Every entry under the directory, by its path from there."""
-        found = {}
+        """The directory itself, as `.`, and every entry under it, by its
+        path from there."""
+        found = {b".": _entry(self.path)}
         for parent, directories, files in os.walk(self.path):
             for name in directories + files:
                 path = os.path.join(parent, name)

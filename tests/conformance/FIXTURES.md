@@ -22,6 +22,8 @@ The runner runs the fixtures against the executable it is given, and builds none
 - `two errors, never counted as conformance: `, with the same four numbers for that set, which are in no other count;
 - `result: `, for the run, with how each set ended, and the SHA-256 again when all of it passed.
 
+When fixtures failed, one line before these, `failed: `, names all of them, of both sets; and when some were skipped, one line `skipped: ` names those. What was wrong with each stands further up, where it ran.
+
 **Conformance is passed on the official executable and on no other.** The status is 0, and the last line says `result: PASSED`, only if every fixture of both sets ran and passed, the recipe's check called the file the official one, and the fixtures are those beside the runner.
 On any other executable, such as a `cargo build` during development, the same fixtures run, and each failure is reported just the same. When all of them pass, the run says `NOT CONFORMANCE`, with what the recipe found, and its status is 4. The same holds when the recipe could not be run or did not answer plainly, and when `--fixtures` or `--two-errors` names another directory.
 `run.py` has the other statuses. An executable that changes during the run is refused, with status 2.
@@ -78,7 +80,7 @@ Every other backslash stands for itself, so `\u{1b}` and `\x{e2}` are the text a
 | `argument` | one argument, in order; nothing after the colon is an empty argument |
 | `umask` | the umask of the command, octal; 022 otherwise |
 | `path` | with status 1: the path as the header writes it (section 6.2, "Escapes in a diagnostic") |
-| `after` | `unchanged`: every entry of the directory is the one it was, with its content; `executable NAME`: the same, but NAME is now a regular file that is an executable |
+| `after` | `unchanged`: every entry of the directory is the one it was, with its mode and its content; `executable NAME`: the same, but NAME is now a regular file that is an executable |
 
 ## What holds for every fixture
 These are checked on each run, and no file repeats them.
@@ -101,7 +103,9 @@ These ask for more than the specification says. A compiler that fails one of the
 - **The whole of standard error is the same from `check` and `build`** for a rejected source, and not the diagnostics alone. The runner cannot tell the further lines of a diagnostic from other lines, which section 6.2 (C5) does not forbid. ADR-0006, "Validation", asks for the same standard error in one test; the runner asks it of every rejected source.
 - **A line in the form of a header, with a kind of the table, is a diagnostic.** With status 0 or 2 the runner refuses it, and with status 1 it takes the first of them for the first header line. The specification leaves the form of the other lines free (C5), and does not say that none of them may look like a header. With another word in place of the kind, as in `vertex:1:1: error[usage]: `, the runner does not take a line for one.
 - **A `build` with status 0 changes nothing but the output.** The specification says that `check`, `--help`, `-h`, a usage error and a `build` of a rejected source make no file, and that a `build` that fails later removes its temporary file. Whether a `build` that succeeds may make another file it does not say.
+- **The directory keeps its mode**, whatever ran in it. The specification speaks of files only.
 - **The owner's execute bit.** The specification says "executable, subject to the process umask"; whether that means all three execute bits is not settled (ADR-0010, C15).
+- **The owner's read bit.** The runner looks into the output and compares it with that of the second build, so it refuses one that its owner may not read. The specification asks only that it is executable.
 - **A process has 60 seconds, and may write 64 MiB** to each stream. The specification sets no time (section 6.3, line 420), and no number of diagnostics (ADR-0010, C6).
 
 Two things that the runner asks of a rejected source beyond its first header line are not among these: that both commands write the same diagnostics, and that no character of the table stands in a message or a further line. Section 6.2 says (line 394) that "tests assert only the path, position and kind of the first header line". That keeps the fixtures off what is left free, "never the message text, so wording can change freely" (ADR-0006, "Consequences and risks"). It does not bar what the records make normative: "the two commands therefore write the same diagnostics" (ADR-0006, O7), and of a message, "How it is escaped is part of the contract" (ADR-0006, "Amendment: escapes").
@@ -160,6 +164,8 @@ A compiler can do any of these and pass, and nothing in the runner's report says
 - a byte that is not UTF-8, as it is, anywhere in what is written for a rejected source but in the path of the first header line; and with status 0 or 2, one that no argument has. For a message, a further line and the compiler's own words the specification has rule 2 alone, which does not speak of such a byte. A path that another line quotes with status 1 is to be escaped (C5), but the runner cannot tell that line from a message;
 - with status 1, a line in the form of a header whose kind the table does not have, beside the diagnostic that is expected;
 - an executable that the umask would let others run, and that only its owner may: the runner asks for the owner's execute bit, and for no bit that the umask takes away;
+- an output with the set-user-ID, set-group-ID or sticky bit, such as the mode 4755. The specification says "executable, subject to the process umask", and the umask takes none of the three away;
+- another owner, group, access time or extended attribute of the directory or of an entry in it, and another modification time of a directory. What is compared of each is what kind of file it is, its device and inode, its mode, the target of a link, and of a regular file the content, the size and the modification time;
 - a file that `vertex`, or a program it built, writes outside the fixture's directory. The runner looks at that directory only;
 - a process that `vertex` or a program leaves running after its own end, and what that one does. It is noticed, as a step that takes too long, only if it holds standard output or standard error open past the time limit.
 

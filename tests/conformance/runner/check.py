@@ -203,15 +203,21 @@ def _executable(path, output, umask):
     said = []
     if not mode & stat.S_IXUSR:
         said.append(f"{name}: not executable, its mode is {mode & PERMISSIONS:04o}")
+    if not mode & stat.S_IRUSR:
+        said.append(f"{name}: its owner may not read it, its mode is {mode & PERMISSIONS:04o}, so the runner cannot look into it")
     if mode & umask:
         said.append(f"{name}: its mode is {mode & PERMISSIONS:04o} under the umask {umask:03o}")
     return said
 
 
 def _content(path):
-    """The bytes of a regular file, or None where there is none. Nothing else
-    is opened: a FIFO would keep the runner waiting, and a link leads away."""
-    if not os.path.lexists(path) or not stat.S_ISREG(os.lstat(path).st_mode):
+    """The bytes of a regular file that its owner may read, or None where
+    there is none. Nothing else is opened: a FIFO would keep the runner
+    waiting, and a link leads away."""
+    if not os.path.lexists(path):
+        return None
+    mode = os.lstat(path).st_mode
+    if not stat.S_ISREG(mode) or not mode & stat.S_IRUSR:
         return None
     with open(path, "rb") as file:
         return file.read()

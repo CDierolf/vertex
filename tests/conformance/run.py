@@ -84,6 +84,7 @@ def main():
              f"{runner.trap_runs[Stderr.BROKEN_PIPE]} with a broken pipe", f"executable: {executable.words}"]
     if not ours:
         notes.append("fixtures: NOT THE REPOSITORY'S")
+    _name_again(counts, counts_apart)
     status = _result("conformance fixtures", counts, notes, PASSED if executable.official and ours else NOT_CONFORMANCE)
     status_apart = _result("two errors, never counted as conformance", counts_apart)
     return _end(status, status_apart, digest)
@@ -114,15 +115,16 @@ def _miscounts(*sets):
 
 
 def _run(fixtures, runner):
-    """Runs every fixture, prints a line for each, and counts them."""
-    counts = {"passed": 0, "failed": 0, "skipped": 0}
+    """Runs every fixture and prints a line for each. Returns the names of
+    those that passed, that failed and that were skipped."""
+    counts = {"passed": [], "failed": [], "skipped": []}
     for one in fixtures:
         if not _available(one.needs):
-            counts["skipped"] += 1
+            counts["skipped"].append(one.name)
             print(f"skip  {one.name}: needs {one.needs}")
             continue
         faults = runner.problems(one)
-        counts["failed" if faults else "passed"] += 1
+        counts["failed" if faults else "passed"].append(one.name)
         print(f"{'FAIL' if faults else 'pass'}  {one.name}")
         for fault in faults:
             print(f"      {fault}")
@@ -130,6 +132,16 @@ def _run(fixtures, runner):
             print()
         sys.stdout.flush()
     return counts
+
+
+def _name_again(*sets):
+    """One line with the names of all that failed, and one with all that were
+    skipped. Theirs may be hundreds of lines further up, and whoever shows
+    the end of the output only, as `checks.sh` does, would not have them."""
+    for how in ("failed", "skipped"):
+        names = [name for counts in sets for name in counts[how]]
+        if names:
+            print(f"{how}: {', '.join(names)}")
 
 
 def _available(need):
@@ -145,11 +157,11 @@ def _available(need):
 def _result(name, counts, notes=(), at_best=PASSED):
     """Prints the line of one set and gives its status, which is `at_best`
     when every fixture ran and passed."""
-    ran = counts["passed"] + counts["failed"]
-    status = FAILED if counts["failed"] or not ran else INCOMPLETE if counts["skipped"] else at_best
+    passed, failed, skipped = (len(counts[how]) for how in ("passed", "failed", "skipped"))
+    ran = passed + failed
+    status = FAILED if failed or not ran else INCOMPLETE if skipped else at_best
     print("; ".join([f"{name}: {WORDS[status]}{'' if ran else ', no fixture ran'}",
-                     f"{ran} of {sum(counts.values())} fixtures ran, {counts['passed']} passed, "
-                     f"{counts['failed']} failed, {counts['skipped']} skipped", *notes]))
+                     f"{ran} of {ran + skipped} fixtures ran, {passed} passed, {failed} failed, {skipped} skipped", *notes]))
     return status
 
 
