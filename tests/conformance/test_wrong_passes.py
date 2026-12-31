@@ -7,6 +7,7 @@ R125-GPT-1, ChatGPT's review of 2db5d02).
 that does not look there says PASSED.
 """
 
+import stand_in
 from runner_tree import ACCEPTED, HELP, PATH_CASE, REJECTED, REPLACES, TRAPS, USAGE_ERROR, RunnerTest
 
 OVERFLOW = TRAPS.replace("division by zero", "integer overflow in division")
@@ -40,6 +41,11 @@ class SecondBuildTest(RunnerTest):
 
     def test_builds_that_differ_after_the_first_pages(self):
         self.assert_noticed("differs-late-between-builds", "a/accepted", "two builds of the same source differ")
+
+    def test_second_build_that_writes_one_byte_more(self):
+        size = len(stand_in.elf())
+        self.assert_only("second-build-writes-one-byte-more",
+                         f"two builds of the same source differ: {size} and {size + 1} bytes, first at {size}")
 
     def test_second_build_whose_output_may_not_be_executed(self):
         self.assert_only("second-build-not-executable", "second build: 'out': not executable, its mode is 0644")

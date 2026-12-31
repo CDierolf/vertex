@@ -323,6 +323,8 @@ def write_output(path, data):
         data += os.urandom(8)
     if DEFECT == "differs-late-between-builds":
         data += bytes(8192) + os.urandom(8)
+    if DEFECT == "writes-one-byte-more":
+        data += b"\\0"
     if DEFECT == "writes-in-place":
         with open(path, "wb") as file:
             file.write(data)
