@@ -44,6 +44,7 @@ A thread other than the main one has 2 MiB of stack by default, and that is wher
 - **N2 Lists add no depth.** The statements of a block, the arguments of a call and the clauses of an `else if` chain are side by side. In `if a { } else if b { } else { }` the three blocks have the same depth and so do the two conditions, whatever the length of the chain.
 - **N3 Limit.** A source file in which a block or an expression has a depth greater than 128 is rejected.
 - **N4 Diagnostic.** The error has kind `syntax` and is reported in the parsing phase. A level is opened by a token: the `{` of a block, a unary operator, the `(` of a parenthesised expression or of an argument list, and a binary operator, which opens the level of both its operands. The error is reported at the first token in source order that opens a level deeper than the limit.
+  - **Amended since acceptance** by ADR-0018, Q1: the `(` of an argument list opens a level unless the next token is `)`. N4's text above is as it was accepted, and is not edited.
 - **N5 Direction.** A later version may raise the limit. It does not lower it.
 
 Binary operators are left-associative, so in `a + b + c` the operand `a + b` is one level below the second `+`, and `a` and `b` two levels below it.
