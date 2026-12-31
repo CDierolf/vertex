@@ -64,12 +64,33 @@ class Asked(unittest.TestCase):
     def accept(self, words="by the owner on 2027-01-02"):
         self.world.change_record(lambda record: record["versions"][0]["open"][0].update(accepted=words))
 
-    def test_no_entry(self):
-        said = self.ask(0)
-        self.assertEqual(said.splitlines(), [
-            "c-library: CVE-2026-145112: on record, and OSV no longer has it for this version",
-            f"c-library: glibc {VERSION}: OSV has no entry but those accepted on record"])
+    def test_no_entry_and_none_on_record(self):
+        self.world.change_record(lambda record: record["versions"][0].update(open=[]))
+        self.assertEqual(self.ask(0), f"c-library: glibc {VERSION}: OSV has no entry but those accepted on record\n")
         self.assertEqual(self.osv.questions, [{"version": "0", "package": PACKAGE}, {"version": VERSION, "package": PACKAGE}])
+
+    # Finding CW-1: each of these answers gave status 0, also when nobody had accepted anything.
+    def test_an_entry_on_record_that_osv_does_not_return(self):
+        crypt = {"id": "CVE-2016-20013", "about": "crypt", "accepted": None}
+        gone = "{}: on record, and OSV does not return it for glibc " + VERSION
+        both = [gone.format("CVE-2026-145112"), gone.format("CVE-2016-20013")]
+        self.world.change_record(lambda record: record["versions"][0]["open"].append(crypt))
+        for accepted in ("by the owner on 2027-01-02", None):
+            self.world.change_record(lambda record: [one.update(accepted=accepted) for one in record["versions"][0]["open"]])
+            for case, answer, lines in (
+                    ("an empty answer", {}, both),
+                    ("an empty list", {"vulns": []}, both),
+                    ("a part of it", {"vulns": [REGEX]}, both[1:]),
+                    ("a last page that is empty", [{"vulns": [REGEX], "next_page_token": "1"}, {}], both[1:]),
+                    ("a last page that is not named", [{"vulns": [REGEX]}, {"vulns": [{"id": "UBUNTU-CVE-2016-20013"}]}], both[1:])):
+                self.osv.answers[VERSION] = answer
+                for words in ([], ["--rehearsal"]):
+                    with self.subTest(case, accepted=accepted, words=words):
+                        said = self.ask(1, *words).splitlines()
+                        waiting = [] if accepted or words or len(lines) == 2 else ["CVE-2026-145112: not accepted: regcomp"]
+                        self.assertEqual(said, ["c-library: refused:", *lines, *waiting])
+            self.osv.answers[VERSION] = [{"vulns": [REGEX], "next_page_token": "1"}, {"vulns": [{"id": "UBUNTU-CVE-2016-20013"}]}]
+            self.assertEqual(len(self.ask(0, "--rehearsal").splitlines()), 3)
 
     def test_an_entry_that_is_accepted(self):
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
@@ -143,7 +164,7 @@ class Asked(unittest.TestCase):
         self.assertIn("OSV has no entry on version 0 of glibc in Ubuntu:24.04:LTS, so it does not know the package", self.ask(2))
 
     def test_no_answer_that_can_be_read(self):
-        for answer in (None, b"", b"<html>", b"[]", b"null", b'{"vulns": 1}', b'{"vulns": [1]}', b'{"vulns": [{}]}', b"\xff"):
+        for answer in (b'{"code": 3, "message": "no"}', b'{"vulnerabilities": []}', b'{"vulns": [], "error": "a part"}', None, b"", b"<html>", b"[]", b"null", b'{"vulns": 1}', b'{"vulns": [1]}', b'{"vulns": [{}]}', b"\xff"):
             for version in ("0", VERSION):
                 with self.subTest(answer=answer, version=version):
                     self.osv.answers = {"0": {"vulns": [OTHER]}, version: answer}
@@ -157,6 +178,8 @@ class Asked(unittest.TestCase):
         self.world.change_record(lambda record: record["versions"].append({**record["versions"][0], "version": "2.39-0ubuntu8.15"}))
         self.osv.answers["2.39-0ubuntu8.15"] = {"vulns": [OTHER]}
         self.assertIn("CVE-2026-146837", self.ask(1, "2.39-0ubuntu8.15"))
+        self.osv.answers[VERSION] = {"vulns": [REGEX]}
+        self.accept()
         self.ask(0)
 
     def test_a_version_that_is_not_on_record(self):

@@ -43,6 +43,8 @@ built = root / "target/x86_64-unknown-linux-gnu/release/vertex"
 if sys.argv[1:] == []:
     if fault == "the build fails":
         sys.exit("error: could not compile")
+    if fault == "the sources change during the build":
+        (world / "sources/glibc_2.39.orig.tar.xz").write_text("another source\\n")
     if fault == "texts change during the build, and back":
         for text in ("LICENSE", "docs/release/NOTICE", "docs/release/RELINK.md", "docs/release/VERIFY.md", "docs/release/licenses/gcc/COPYING3"):
             (root / text).write_text("for a moment")

@@ -300,6 +300,16 @@ class Refused(Candidate):
         self.refused("git status gives status 128: fatal: ")
         self.assertFalse(self.world.capped_log.exists())
 
+    def test_the_sources_change_while_it_is_made(self):
+        self.refused("glibc_2.39.orig.tar.xz: its SHA-256 is not the one on record", fault="the sources change during the build")
+
+    def test_a_c_library_that_nobody_has_asked_about(self):
+        self.world.change_record(lambda record: record["versions"][0].update(ecosystem=None, open_asked=None, open=None))
+        self.assertEqual(self.world.candidate().returncode, 0)
+        library = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))["c_library"]
+        self.assertEqual((library["open_asked"], library["open"]), ("no day: it is not for a release", None))
+        self.assertIn("Nobody has asked: this version is not for a release.", (self.out / "release-notes.md").read_text(encoding="utf-8"))
+
     def test_a_member_of_that_name_in_another_archive_does_not_matter(self):
         done = self.world.candidate(fault="another archive has a member with that name")
         self.assertEqual(done.returncode, 0, done.stderr)
