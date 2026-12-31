@@ -167,6 +167,12 @@ class Made(Candidate):
             self.assertEqual((again / name).read_bytes(), (self.out / name).read_bytes(), name)
         self.assertEqual(gzip.open(again / f"{NAME}.tar.gz").read(5), b"verte")
 
+    def test_a_setting_of_git_for_the_modes_in_an_archive(self):
+        again = self.world.top / "again"
+        self.world.git("config", "tar.umask", "0077")
+        self.assertEqual(self.world.candidate(str(again), str(self.world.sources)).returncode, 0)
+        self.assertEqual((again / SOURCE).read_bytes(), (self.out / SOURCE).read_bytes())
+
 
 class Refused(Candidate):
     """Status 1, the reason, no candidate, and nothing left beside it."""
@@ -295,6 +301,23 @@ class Refused(Candidate):
         self.refused("the checkout is not a clean commit:\n M LICENSE")
         self.assertFalse(self.world.capped_log.exists())
 
+    # git writes a file with other line ends, and says of it that nothing has changed.
+    def test_a_file_that_is_not_as_the_commit_has_it(self):
+        self.world.git("config", "core.autocrlf", "true")
+        (self.world.checkout / "LICENSE").unlink()
+        self.world.git("checkout", "--", "LICENSE")
+        self.assertEqual((self.world.checkout / "LICENSE").read_bytes(), b"the licence\r\n")
+        self.assertEqual(self.world.git("status", "--porcelain"), "")
+        self.refused("other bytes than the commit has, and git status does not say so: LICENSE\n")
+        self.assertFalse(self.world.capped_log.exists())
+
+    def test_another_repository_in_the_commit(self):
+        self.world.git("update-index", "--add", "--cacheinfo", f"160000,{self.world.git('rev-parse', 'HEAD')},part")
+        self.world.git("commit", "-q", "-m", "a part from elsewhere")
+        (self.world.checkout / "part").mkdir()
+        self.assertEqual(self.world.git("status", "--porcelain"), "")
+        self.refused("other bytes than the commit has, and git status does not say so: part\n")
+
     def test_git_does_not_answer(self):
         (self.world.checkout / ".git").rename(self.world.top / "elsewhere")
         self.refused("git status gives status 128: fatal: ")
@@ -390,6 +413,14 @@ class Refused(Candidate):
         self.world.git("add", "-A")
         self.world.git("commit", "-q", "-m", "attributes")
         self.refused("git archive gives other files than the commit has: vertex-v0.1.0/LICENSE")
+
+    def test_a_source_archive_with_other_bytes_than_the_commit(self):
+        self.world.write(self.world.checkout / ".git/info/attributes", "LICENSE text eol=crlf\n")
+        self.assertEqual(self.world.git("status", "--porcelain"), "")
+        self.refused("git archive gives other bytes than the commit has: vertex-v0.1.0/LICENSE\n")
+        self.world.git("config", "core.autocrlf", "true")
+        done = self.refused("git archive gives other bytes than the commit has: vertex-v0.1.0/.gitignore, vertex-v0.1.0/Cargo.toml, vertex-v0.1.0/LICENSE and ")
+        self.assertRegex(done.stderr, r"LICENSE and [1-9][0-9]* more\n$")
 
     def test_a_text_with_a_field_that_nothing_fills(self):
         self.world.write(self.world.checkout / "docs/release/release-notes.md", "{{version}} {{executable.size}}\n")
