@@ -1,0 +1,6 @@
+section: 4.4, 3
+why: A comment is not a token, so this is a program without functions.
+compiler: 1
+error: 1:1 missing-main
+compiler-stdout: empty
+output: none

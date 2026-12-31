@@ -1,0 +1,6 @@
+section: 2.3, 4.1
+why: `Value` and `value` are two names.
+compiler: 1
+error: 3:12 unknown-name
+compiler-stdout: empty
+output: none

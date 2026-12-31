@@ -1,0 +1,7 @@
+section: 6.2, 4.4
+why: An absent `main` is at 1:1 and is reported before any other checking error, here the unknown name on line 2.
+errors: 2
+compiler: 1
+error: 1:1 missing-main
+compiler-stdout: empty
+output: none

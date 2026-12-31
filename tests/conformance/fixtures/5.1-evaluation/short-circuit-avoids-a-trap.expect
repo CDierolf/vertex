@@ -1,0 +1,8 @@
+section: 5.1
+why: README "Bool short-circuit avoiding trap". The left operand decides, so 1 / 0 is not evaluated. main returns 3.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 3
+program-stdout: empty
+program-stderr: empty

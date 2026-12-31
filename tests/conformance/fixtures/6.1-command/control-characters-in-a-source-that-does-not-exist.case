@@ -1,0 +1,7 @@
+section: 6.3, 6.2
+why: The source cannot be read, and its path is escaped where the compiler quotes it (C5): the runner looks there for a control character, for the path's line feed and for its byte that is not UTF-8.
+argument: check
+argument: a\x1b[2J\x0ab\xff.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

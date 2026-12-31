@@ -1,0 +1,7 @@
+section: 6.2, 4.3
+why: In one body the closing brace comes last.
+errors: 2
+compiler: 1
+error: 2:13 unknown-name
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 4.2
+why: For `==` and `!=` the right operand is reported, whichever is meant.
+compiler: 1
+error: 2:13 type-mismatch
+compiler-stdout: empty
+output: none

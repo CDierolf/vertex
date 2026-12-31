@@ -1,0 +1,8 @@
+section: 5.2, 5.1
+why: Only the least value overflows: (min + 1) / -1 = max, whose low 8 bits are 255.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 255
+program-stdout: empty
+program-stderr: empty

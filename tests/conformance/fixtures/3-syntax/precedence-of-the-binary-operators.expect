@@ -1,0 +1,8 @@
+section: 3, 4.2
+why: 1: true || (false && false) is true. 2: (false == false) && false is false. 3 and 4: (1 < 2) == true and true == (1 < 2) are true, and the other grouping is a type error. 5: (1 + 2) < 4 is true. 6: (1 == 2) == false is true, and the other grouping is a type error. 7: (1 < 2) != (3 < 2) is true. 8: (3 - 1) >= (1 + 1) is true.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 100
+program-stdout: empty
+program-stderr: empty

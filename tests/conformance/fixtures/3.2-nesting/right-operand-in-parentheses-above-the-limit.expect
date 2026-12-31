@@ -1,0 +1,11 @@
+section: 3.2
+why: As above, but the last operand, at depth 128, is a parenthesised expression, whose `(` opens 129. 11 + 63*5 = 326 bytes and `1 + ` come before it: column 331.
+generate: 1 x fn main() -> i64 {\n    return\x20
+generate: 63 x 1 + (
+generate: 1 x 1 + (1)
+generate: 63 x )
+generate: 1 x \n}\n
+compiler: 1
+error: 2:331 syntax
+compiler-stdout: empty
+output: none

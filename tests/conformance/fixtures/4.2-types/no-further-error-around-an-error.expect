@@ -1,0 +1,6 @@
+section: 4.2
+why: The one error is at `true`. The sum and the parentheses have no type then, and cause no diagnostic, which would come first in source order.
+compiler: 1
+error: 2:13 type-mismatch
+compiler-stdout: empty
+output: none

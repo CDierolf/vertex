@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: The single character `_` is an invalid token wherever it appears.
+compiler: 1
+error: 2:9 invalid-token
+compiler-stdout: empty
+output: none

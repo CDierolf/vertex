@@ -1,0 +1,8 @@
+section: 5.1, 4.2
+why: Below, equal and above for each operator. The true ones add 1, 8, 32 and 64 in the first number, 2 and 1 in the second: `1 < 2`, `2 <= 2`, `3 > 2`, `2 >= 2`, `1 <= 2`, `3 >= 2`. 105 + 3 = 108.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 108
+program-stdout: empty
+program-stderr: empty

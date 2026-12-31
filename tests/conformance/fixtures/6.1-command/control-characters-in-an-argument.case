@@ -1,0 +1,9 @@
+section: 6.1, 6.2
+why: A usage error is status 2, and an argument that the compiler quotes is escaped (C5): the runner looks there for a control character, for the argument's line feed and for its byte that is not UTF-8.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: frob\x1b[2J\n\xe2\x80\xaeok\xff
+argument: \x07
+compiler: 2
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,13 @@
+section: 3.2
+why: The arguments of a call statement in the body have depth 2, and 126 parentheses put the 1 at 128. main returns 3.
+generate: 1 x fn f(a: i64) -> i64 { return a }\nfn main() -> i64 {\n    f(
+generate: 126 x (
+generate: 1 x 1
+generate: 126 x )
+generate: 1 x )\n    return 3\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 3
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: The output is the file the source was read from, through a link (C8).
+make: file real.vtx fn main() -> i64 { return 7 }\n
+make: symlink ok.vtx real.vtx
+argument: build
+argument: ok.vtx
+argument: -o
+argument: real.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

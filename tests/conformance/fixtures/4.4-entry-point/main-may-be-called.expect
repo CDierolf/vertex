@@ -1,0 +1,8 @@
+section: 4.4
+why: `main` is an ordinary function and may be called. The call is not reached, since the condition is false: main returns 7.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 7
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,6 @@
+section: 3.1
+why: `2` stands where `,`, `)` or an operator is required.
+compiler: 1
+error: 2:31 syntax
+compiler-stdout: empty
+output: none

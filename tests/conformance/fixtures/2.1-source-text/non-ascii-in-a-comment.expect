@@ -1,0 +1,8 @@
+section: 2.1, 2.2
+why: Code points above U+007F may appear inside comments, and a comment is not a token. main returns 7.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 7
+program-stdout: empty
+program-stderr: empty

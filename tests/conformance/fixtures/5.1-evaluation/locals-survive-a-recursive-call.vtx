@@ -1,0 +1,8 @@
+fn sum_to(n: i64) -> i64 {
+    let mut mine = n
+    if n == 0 { return 0 }
+    let rest = sum_to(n - 1)
+    mine = mine + rest
+    return mine
+}
+fn main() -> i64 { return sum_to(20) }

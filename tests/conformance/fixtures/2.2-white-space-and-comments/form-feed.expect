@@ -1,0 +1,7 @@
+section: 2.2, 6.2
+why: U+000C is a control character, not whitespace.
+bytes: 0c 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 20 72 65 74 75 72 6e 20 31 20 7d 0a
+compiler: 1
+error: 1:1 invalid-token
+compiler-stdout: empty
+output: none

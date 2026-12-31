@@ -1,0 +1,9 @@
+section: 6.3, 6.1
+why: Unreadable input is status 2, and `build` creates no file.
+argument: build
+argument: missing.vtx
+argument: -o
+argument: out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

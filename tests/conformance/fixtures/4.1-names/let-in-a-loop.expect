@@ -1,0 +1,8 @@
+section: 4.1, 5.1
+why: The body of a `while` is a block, and its `let` is a new binding in each iteration: 0*2 + 1*2 + 2*2 + 3*2 = 12.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 12
+program-stdout: empty
+program-stderr: empty

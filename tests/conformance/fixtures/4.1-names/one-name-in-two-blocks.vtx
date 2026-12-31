@@ -1,0 +1,14 @@
+fn main() -> i64 {
+    let mut total = 0
+    if true {
+        let a = 1
+        total = total + a
+    }
+    if false {
+        let a = false
+    } else {
+        let a = 20
+        total = total + a
+    }
+    return total
+}

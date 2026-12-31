@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: The usage error comes before the source is read (C3, C4), so the status is 2 and not 1.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: build
+argument: bad.vtx
+argument: -o
+argument: -out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,6 @@
+section: 3.1
+why: Only an identifier can be called: `(f)` is an expression, and the `(` after it stands where a terminator, `}` or an operator is required.
+compiler: 1
+error: 2:30 syntax
+compiler-stdout: empty
+output: none

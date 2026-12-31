@@ -1,0 +1,7 @@
+fn f(a: i64) -> i64 {
+    let min = -9223372036854775807 - 1
+    return min / -1
+}
+fn main() -> i64 {
+    return f(1 / 0)
+}
