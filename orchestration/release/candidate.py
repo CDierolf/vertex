@@ -1,10 +1,11 @@
 """Makes a release candidate of the `vertex` command from a clean commit.
 
-    python3 -I orchestration/release/candidate.py OUT
+    python3 -I orchestration/release/candidate.py OUT SOURCES
 
-It publishes and signs nothing, and needs no network. OUT is a directory that
-is not there yet, outside the checkout. It comes to exist last, whole, and
-only when all of this holds:
+It publishes and signs nothing, and needs no network. SOURCES is what
+orchestration/release/sources.py fetched. OUT is a directory that is not
+there yet, outside the checkout. It comes to exist last, whole, and only when
+all of this holds:
   - the checkout is a clean commit, before and after;
   - the recipe, run once, built the executable; linked again, with the
     linker's list of files switched on, it is the same file;
@@ -14,13 +15,25 @@ only when all of this holds:
     files are as the package installed them, and the C library's archive
     names that package's version. How old apt's lists are is not seen here:
     run `apt-get update` first;
+  - docs/release/c-library.json has that version, with the SHA-256 of the
+    archive, and SOURCES holds that version's source files and no other;
+  - linked from the pack of the link's inputs alone, it is the same file, and
+    no member of libc.a is in it that the record says is not linked. Whether
+    the record's open entries are accepted is not asked here: c_library.py;
   - the recipe's --check and --test and the conformance suite pass on the
     file unpacked from the finished archive, and that file, the one in the
     archive, the manifest and the conformance log all have one SHA-256.
 
 What OUT holds:
   vertex-vVERSION-x86_64-linux.tar.gz  the executable, LICENSE, NOTICE, the
-                     licence texts, and components.txt with the versions
+                     licence texts, components.txt with the versions, and how
+                     to verify and to relink it (VERIFY.md, RELINK.md)
+  vertex-vVERSION-source.tar.gz        Vertex's source, all of the commit
+  vertex-vVERSION-link-inputs.tar.xz   all that the linker read. It names this
+                     machine's directories, and one of rustc's that has
+                     another name each time: it is not the same file twice,
+                     and so neither is the manifest
+  glibc_...          the C library's source files, as they were fetched
   manifest.json      what it was made of, and what it passed
   conformance.log    what tests/conformance/run.py printed
   SHA256SUMS         of all these, and of the executable inside the archive
@@ -49,36 +62,44 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import components  # noqa: E402  (Python runs with -I, which leaves this directory out)
+import materials  # noqa: E402
 import packages  # noqa: E402
 import recipe  # noqa: E402
 from components import Refused, sha256  # noqa: E402
 
 ROOT = HERE.parents[1]
-USAGE = "usage: python3 -I orchestration/release/candidate.py OUT\n       OUT: a directory that is not there yet, outside the checkout"
+USAGE = "usage: python3 -I orchestration/release/candidate.py OUT SOURCES\n       OUT: a directory that is not there yet, outside the checkout\n"\
+        "       SOURCES: the directory that sources.py made"
 SETS = {"fixtures": "conformance fixtures", "two_errors": "two errors, never counted as conformance"}
 
 
-def make(out):
+def make(out, sources):
     """Makes the candidate at `out` and returns the executable's SHA-256."""
-    _may_be_made(out)
+    materials.may_be_made(out)
     commit = _commit()
     listing = components.read()
+    entry = materials.of_version(materials.installed().source_version)
+    texts = materials.source_files(sources, entry)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as scratch:
         scratch = pathlib.Path(scratch).resolve()
         stage = scratch / "candidate"
         stage.mkdir()
         version = components.version_of(ROOT)
         name = f"vertex-v{version}-x86_64-linux"
+        pack = scratch / f"vertex-v{version}-link-inputs.tar"
         _step("the recipe, once")
         built = recipe.build(ROOT)
         executable = _taken(built, commit, scratch / "vertex")
-        _step("the link again, for its list of files")
-        found, library = _components(built, scratch, listing)
+        _step("the link again, for its list of files and the pack of its inputs")
+        found, opened, library = _components(built, scratch, listing, pack, entry)
+        _step("the link from that pack alone")
+        library |= {"source_files": _copied(texts, entry, stage), "open": _from_pack(built, pack, opened, entry, scratch)}
+        beside = _beside(stage, pack, f"vertex-v{version}", commit)
         archive = stage / f"{name}.tar.gz"
         _pack(archive, name, _contents(executable, found, library, version, commit), _time_of(commit))
         unpacked = _unpacked(archive, name, scratch / "unpacked")
         _tested(unpacked, stage / "conformance.log")
-        manifest = _manifest(built, found, library, version, commit, unpacked, archive, stage / "conformance.log")
+        manifest = _manifest(built, found, library, version, commit, unpacked, archive, stage / "conformance.log") | beside
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         _sums(stage, f"{name}/vertex", built["sha-256"])
         _agree(stage, archive, name, built["sha-256"])
@@ -95,31 +116,15 @@ def _step(words):
     print(f"candidate: {words}", flush=True)
 
 
-def _may_be_made(out):
-    if out.exists() or out.is_symlink():
-        raise Refused(f"{out}: it is there already")
-    if not out.parent.is_dir():
-        raise Refused(f"{out.parent} is not a directory")
-    if out.parent.resolve().is_relative_to(ROOT):
-        raise Refused(f"{out} is inside the checkout")
-
-
-def _git(*words):
-    done = subprocess.run(["git", *words], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
-    if done.returncode != 0:
-        raise Refused(f"git {words[0]} gives status {done.returncode}: {done.stderr.strip()}")
-    return done.stdout
-
-
 def _commit(refusal="the checkout is not a clean commit"):
     """The commit that is checked out, with nothing changed or added."""
-    if changes := _git("status", "--porcelain", "--untracked-files=normal"):
+    if changes := materials.git("status", "--porcelain", "--untracked-files=normal").decode():
         raise Refused(f"{refusal}:\n{changes.rstrip()}")
-    return _git("rev-parse", "HEAD").strip()
+    return materials.git("rev-parse", "HEAD").decode().strip()
 
 
 def _time_of(commit):
-    return int(_git("show", "-s", "--format=%ct", commit))
+    return int(materials.git("show", "-s", "--format=%ct", commit))
 
 
 def _taken(built, commit, copy):
@@ -134,9 +139,10 @@ def _taken(built, commit, copy):
     return copy
 
 
-def _components(built, scratch, listing):
-    """The components of the link, and the C library's part of the manifest."""
-    again, files, found = components.of_release(ROOT, scratch, listing)
+def _components(built, scratch, listing, pack, entry):
+    """The components of the link, the files that the linker opened, and the
+    C library's part of the manifest."""
+    again, files, found = components.of_release(ROOT, scratch, listing, pack)
     if again["sha-256"] != built["sha-256"]:
         raise Refused(f"linked again, the executable is another file: {again['sha-256']}, and before {built['sha-256']}")
     opened = {pathlib.Path(path).resolve() for path in files}
@@ -146,7 +152,10 @@ def _components(built, scratch, listing):
                 raise Refused(f"{path}: not as the package {package.name} installed it")
         if (newest := packages.offered(package)) != package.version:
             raise Refused(f"{package.name} {package.version} is installed, and apt offers {newest}")
-    return found, _c_library(built, again, opened)
+    library = _c_library(built, again, opened)
+    if (library["source_version"], library["sha256"]) != (entry["version"], entry["libc_a"]):
+        raise Refused(f"libc.a is not the one on record for {entry['version']}: {library['source_version']}, sha-256 {library['sha256']}")
+    return found, files, library
 
 
 def _c_library(built, again, opened):
@@ -164,16 +173,47 @@ def _c_library(built, again, opened):
             "source_version": package.source_version, "banner": banner, "sha256": sha256(archive)}
 
 
+def _from_pack(built, pack, opened, entry, scratch):
+    """The C library's open entries, once the pack alone gives the same file."""
+    linker = components.toolchain_library(ROOT).parent / "bin/gcc-ld/ld.lld"
+    digest, members = materials.relinked(pack, opened, linker, scratch)
+    if digest != built["sha-256"]:
+        raise Refused(f"linked from the pack of its inputs, the executable is another file: {digest}, and before {built['sha-256']}")
+    return materials.open_entries(entry, members)
+
+
+def _copied(texts, entry, stage):
+    """Copies the C library's source files, and reads the copies again."""
+    for path in texts:
+        shutil.copyfile(path, stage / path.name)
+        if sha256(stage / path.name) not in {one["sha256"] for one in entry["files"]}:
+            raise Refused(f"{path}: it changed while the candidate was made")
+    return [_named(stage / path.name) for path in texts]
+
+
+def _beside(stage, pack, name, commit):
+    """Vertex's source and the link's inputs, for the manifest."""
+    source, inputs = stage / f"{name}-source.tar.gz", stage / f"{pack.stem}.tar.xz"
+    materials.vertex_source(commit, name, source, _time_of(commit))
+    materials.compressed(pack, inputs)
+    return {"source": _named(source), "link_inputs": _named(inputs)}
+
+
+def _named(path):
+    return {"file": path.name, "sha256": sha256(path), "bytes": path.stat().st_size}
+
+
 def _contents(executable, found, library, version, commit):
     """The archive's files: the name, the bytes and the mode of each."""
-    materials = ROOT / "docs/release"
+    directory = components.MATERIALS
     texts = sorted({text for one in found for text in one.texts})
     yield "vertex", executable.read_bytes(), 0o755
     yield "LICENSE", (ROOT / "LICENSE").read_bytes(), 0o644
-    yield "NOTICE", (materials / "NOTICE").read_bytes(), 0o644
+    for name in ("NOTICE", "RELINK.md", "VERIFY.md"):
+        yield name, (directory / name).read_bytes(), 0o644
     yield "components.txt", _inventory(found, library, version, commit).encode(), 0o644
     for text in texts:
-        yield text, (materials / text).read_bytes(), 0o644
+        yield text, (directory / text).read_bytes(), 0o644
 
 
 def _inventory(found, library, version, commit):
@@ -250,7 +290,7 @@ def _manifest(built, found, library, version, commit, executable, archive, log):
         "version": version,
         "commit": commit,
         "executable": {"file": f"{executable.parent.name}/vertex", "sha256": sha256(executable), "bytes": executable.stat().st_size},
-        "archive": {"file": archive.name, "sha256": sha256(archive), "bytes": archive.stat().st_size},
+        "archive": _named(archive),
         "toolchain": {"rustc": compiler, "cargo": cargo, "linker": built["linker"], "flags": built["flags"]},
         "c_library": library,
         "packages": [{"name": one.name, "version": one.version, "source": one.source, "source_version": one.source_version}
@@ -281,12 +321,12 @@ def _agree(stage, archive, name, digest):
 
 
 def main():
-    if len(sys.argv) != 2 or not sys.argv[1] or sys.argv[1].startswith("-"):
+    if len(sys.argv) != 3 or any(not word or word.startswith("-") for word in sys.argv[1:]):
         print(USAGE, file=sys.stderr)
         return 64
-    out = pathlib.Path(sys.argv[1]).absolute()
+    out, sources = (pathlib.Path(word).absolute() for word in sys.argv[1:])
     try:
-        digest = make(out)
+        digest = make(out, sources)
     except (Refused, recipe.Failed, packages.Unknown, OSError, tarfile.TarError) as reason:
         print(f"candidate: refused: {reason}", file=sys.stderr)
         return 1

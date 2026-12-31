@@ -19,6 +19,7 @@ import stand_ins  # noqa: E402  (Python runs with -I, which leaves this director
 from stand_ins import EXECUTABLE, digest  # noqa: E402
 
 NAME = "vertex-v0.1.0-x86_64-linux"
+SOURCE, INPUTS = "vertex-v0.1.0-source.tar.gz", "vertex-v0.1.0-link-inputs.tar.xz"
 RUN = HERE.parents[1] / "tests/conformance"
 
 
@@ -39,7 +40,8 @@ class Made(Candidate):
         self.said = done.stdout
 
     def test_its_files(self):
-        self.assertEqual(sorted(path.name for path in self.out.iterdir()), ["SHA256SUMS", "conformance.log", "manifest.json", f"{NAME}.tar.gz"])
+        self.assertEqual(sorted(path.name for path in self.out.iterdir()), [
+            "SHA256SUMS", "conformance.log", *sorted(self.world.files), "manifest.json", INPUTS, SOURCE, f"{NAME}.tar.gz"])
         self.assertEqual({path.stat().st_mode & 0o777 for path in self.out.iterdir()}, {0o644})
         self.assertEqual(self.out.stat().st_mode & 0o777, 0o755)
         self.assertEqual({path.name for path in self.world.top.iterdir()}, self.before | {"out"})
@@ -48,7 +50,7 @@ class Made(Candidate):
         with tarfile.open(self.out / f"{NAME}.tar.gz") as archive:
             entries = archive.getmembers()
             read = {entry.name.removeprefix(f"{NAME}/"): archive.extractfile(entry).read() for entry in entries}
-        self.assertEqual(sorted(read), ["LICENSE", "NOTICE", "components.txt", "licenses/gcc/COPYING3", "licenses/glibc/COPYING.LIB",
+        self.assertEqual(sorted(read), ["LICENSE", "NOTICE", "RELINK.md", "VERIFY.md", "components.txt", "licenses/gcc/COPYING3", "licenses/glibc/COPYING.LIB",
                                         "licenses/glibc/LICENSES-2.39", "vertex"])
         self.assertEqual((read["vertex"], read["LICENSE"], read["NOTICE"]), (EXECUTABLE, b"the licence\n", b"the notice\n"))
         self.assertEqual({(entry.name == f"{NAME}/vertex", entry.mode) for entry in entries}, {(True, 0o755), (False, 0o644)})
@@ -57,6 +59,26 @@ class Made(Candidate):
         for part in ("Vertex 0.1.0", self.world.git("rev-parse", "HEAD"), "glibc 2.39-0ubuntu8.14", "GCC's runtime files 13.3.0-6ubuntu2~24.04.2",
                      digest((self.world.top / "system/libc.a").read_bytes()), "source package glibc 2.39-0ubuntu8.14"):
             self.assertIn(part, words)
+
+    def named(self, name):
+        data = (self.out / name).read_bytes()
+        return {"file": name, "sha256": digest(data), "bytes": len(data)}
+
+    def test_the_c_librarys_sources_are_unchanged(self):
+        self.assertEqual({name: (self.out / name).read_bytes() for name in self.world.files}, self.world.files)
+
+    def test_the_source_of_vertex_is_the_commits(self):
+        with tarfile.open(self.out / SOURCE) as archive:
+            read = {entry.name: archive.extractfile(entry).read() for entry in archive.getmembers() if entry.isfile()}
+        listed = self.world.git("ls-tree", "-r", "--name-only", "HEAD").splitlines()
+        self.assertEqual(read, {f"vertex-v0.1.0/{name}": (self.world.checkout / name).read_bytes() for name in listed})
+
+    def test_the_links_inputs_are_a_directory_of_their_own(self):
+        with tarfile.open(self.out / INPUTS, "r:xz") as archive:
+            read = {entry.name: archive.extractfile(entry).read() for entry in archive.getmembers()}
+        system = self.world.top / "system"
+        self.assertEqual(read.pop("vertex-v0.1.0-link-inputs/response.txt").decode().split(), [f"{system}/{name}"[1:] for name in ("libc.a", "libgcc.a")])
+        self.assertEqual(read, {f"vertex-v0.1.0-link-inputs{system / name}": (system / name).read_bytes() for name in ("libc.a", "libgcc.a")})
 
     def test_the_manifest(self):
         archive = (self.out / f"{NAME}.tar.gz").read_bytes()
@@ -71,7 +93,11 @@ class Made(Candidate):
             "archive": {"file": f"{NAME}.tar.gz", "sha256": digest(archive), "bytes": len(archive)},
             "toolchain": {"rustc": "rustc 1.100.1 (stand-in)", "cargo": "cargo 1.100.1 (stand-in)",
                           "linker": "Linker: LLD 23.1.5 (stand-in)", "flags": "stand-in flags"},
-            "c_library": {"package": "libc6-dev", **glibc, "banner": stand_ins.BANNER, "sha256": libc},
+            "c_library": {"package": "libc6-dev", **glibc, "banner": stand_ins.BANNER, "sha256": libc,
+                          "source_files": [self.named(name) for name in self.world.files],
+                          "open": [{"id": "CVE-2026-145112", "accepted": None}]},
+            "source": self.named(SOURCE),
+            "link_inputs": self.named(INPUTS),
             "packages": [{"name": "libc6-dev", **glibc}, {"name": "libgcc-13-dev", **gcc}],
             "components": [{"name": "Vertex", "version": "0.1.0", "licence": "MIT"},
                            {"name": "glibc", "version": "2.39-0ubuntu8.14", "licence": "LGPL-2.1-or-later"},
@@ -84,13 +110,15 @@ class Made(Candidate):
         subprocess.run(["tar", "-xzf", f"{NAME}.tar.gz"], cwd=self.out, check=True)
         done = subprocess.run(["sha256sum", "--check", "--strict", "SHA256SUMS"], cwd=self.out, capture_output=True, text=True, check=False)
         self.assertEqual((done.returncode, done.stdout.splitlines()), (0, [
-            "conformance.log: OK", "manifest.json: OK", f"{NAME}.tar.gz: OK", f"{NAME}/vertex: OK"]))
+            "conformance.log: OK", *(f"{name}: OK" for name in sorted(self.world.files)), "manifest.json: OK",
+            f"{INPUTS}: OK", f"{SOURCE}: OK", f"{NAME}.tar.gz: OK", f"{NAME}/vertex: OK"]))
 
     def test_what_was_built_ran_under_limits_and_in_this_order(self):
         steps = [line.split() for line in self.world.capped_log.read_text(encoding="utf-8").splitlines()]
-        self.assertEqual([step[0] if len(step) == 1 else step[1] for step in steps[:4]], ["release-build.sh", "release-build.sh", "--check", "--test"])
-        self.assertRegex(steps[4][0], "python3")
-        self.assertEqual(len(steps), 5)
+        self.assertEqual([step[0] if len(step) == 1 else step[1] for step in steps[:5]], [
+            "release-build.sh", "release-build.sh", "@response.txt", "--check", "--test"])
+        self.assertRegex(steps[5][0], "python3")
+        self.assertEqual(len(steps), 6)
 
     def test_conformance_ran_on_the_file_from_the_archive(self):
         log = (self.out / "conformance.log").read_text(encoding="utf-8").splitlines()
@@ -102,8 +130,8 @@ class Made(Candidate):
 
     def test_the_same_commit_gives_the_same_archive(self):
         again = self.world.top / "again"
-        self.assertEqual(self.world.candidate(str(again)).returncode, 0)
-        for name in (f"{NAME}.tar.gz", "manifest.json"):
+        self.assertEqual(self.world.candidate(str(again), str(self.world.sources)).returncode, 0)
+        for name in (f"{NAME}.tar.gz", SOURCE, "manifest.json"):
             self.assertEqual((again / name).read_bytes(), (self.out / name).read_bytes(), name)
         self.assertEqual(gzip.open(again / f"{NAME}.tar.gz").read(5), b"verte")
 
@@ -134,6 +162,13 @@ class Refused(Candidate):
                 ("the second link gives another file", "linked again, the executable is another file"),
                 ("the linker writes no list", "the linker wrote no list"),
                 ("an archive that is not on the list", "system/libz.a: the package zlib1g-dev is not on the list"),
+                ("the linker writes no pack", "the linker wrote no pack of its inputs"),
+                ("the pack lacks a file", "system/libgcc.a: the pack of the link's inputs does not hold it as the linker opened it"),
+                ("the pack holds another C library", "system/libc.a: the pack of the link's inputs does not hold it as the linker opened it"),
+                ("the pack does not link", "cannot open an input"),
+                ("the linker names no member", "names no member of libc.a"),
+                ("the pack gives another file", "linked from the pack of its inputs, the executable is another file"),
+                ("the link takes a member with an open entry", "CVE-2026-145112: the record says that regex.o is not linked, and it is"),
                 ("--check refuses", "PT_INTERP"),
                 ("--test fails", "the tests fail"),
                 ("--test names another digest", "the command's tests ran on another file"),
@@ -157,7 +192,7 @@ class Refused(Candidate):
     def test_an_input_archive_that_is_not_what_it_says_even_if_the_output_is_the_same(self):
         for fault, words in (
                 ("the package's file was replaced", "system/libc.a: not as the package libc6-dev installed it"),
-                ("the installed C library is another version", "does not name the package's version, 2.39-0ubuntu8.12"),
+                ("the installed C library is another version", "has no record of glibc 2.39-0ubuntu8.12"),
                 ("the recipe names another C library", "the linker opened another libc.a than the recipe names"),
                 ("the C library changes between the links", "the linker opened another libc.a than the recipe names"),
                 ("the C library changes after the link", "the linker opened another libc.a than the recipe names"),
@@ -191,6 +226,57 @@ class Refused(Candidate):
         self.refused("licenses/gcc/COPYING3: its SHA-256 is not the one on the list")
         self.assertFalse(self.world.capped_log.exists())
 
+    def test_sources_that_are_not_those_of_the_c_library(self):
+        orig, sources = "glibc_2.39.orig.tar.xz", self.world.sources
+        self.refused("is not a directory", str(self.out), str(self.world.top / "none"))
+        for case, words, change in (
+                ("one is missing", f"{orig}: it is not there", lambda: (sources / orig).unlink()),
+                ("other bytes", f"{orig}: its SHA-256 is not the one on record", lambda: (sources / orig).write_bytes(b"another\n")),
+                ("one too many", "glibc_2.39-0ubuntu8.12.dsc: not a source file of 2.39-0ubuntu8.14",
+                 lambda: (sources / "glibc_2.39-0ubuntu8.12.dsc").write_bytes(b"old\n"))):
+            with self.subTest(case):
+                change()
+                self.refused(words)
+                (sources / "glibc_2.39-0ubuntu8.12.dsc").unlink(missing_ok=True)
+                (sources / orig).write_bytes(self.world.files[orig])
+        self.assertFalse(self.world.capped_log.exists())
+
+    def test_a_record_that_does_not_fit(self):
+        for case, words, change in (
+                ("the sources of another version", "is not of glibc 2.39-0ubuntu8.14", self.other_dsc(b"Version: 2.39-0ubuntu8.14", b"Version: 2.39-0ubuntu8.12")),
+                ("another source", "is not of glibc 2.39-0ubuntu8.14", self.other_dsc(b"Source: glibc", b"Source: musl")),
+                ("other patches", "does not name glibc_2.39-0ubuntu8.14.debian.tar.xz with the SHA-256 on record",
+                 self.other_dsc(digest(b"the patches\n").encode(), b"0" * 64)),
+                ("one more file", "names more.tar.xz, which is not on record", self.other_dsc(b"Files:", b" 00 1 more.tar.xz\nFiles:")),
+                ("no list", "does not name glibc_2.39.orig.tar.xz with", self.other_dsc(b"Checksums-Sha256:", b"Checksums-Sha1:")),
+                ("another libc.a", "libc.a is not the one on record for 2.39-0ubuntu8.14", lambda record: record["versions"][0].update(libc_a="0" * 64)),
+                ("a version that is not on record", "docs/release/c-library.json has no record of glibc 2.39-0ubuntu8.14",
+                 lambda record: record["versions"][0].update(version="2.39-0ubuntu8.13"))):
+            with self.subTest(case):
+                self.setUp()
+                self.world.change_record(change)
+                self.refused(words)
+
+    def other_dsc(self, old, new):
+        """A change of the record, for a description that says something else."""
+        def change(record):
+            [entry] = [one for one in record["versions"][0]["files"] if one["file"].endswith(".dsc")]
+            data = self.world.files[entry["file"]].replace(old, new)
+            (self.world.sources / entry["file"]).write_bytes(data)
+            entry.update(sha256=digest(data), bytes=len(data))
+        return change
+
+    def test_a_c_library_that_names_another_version_than_its_package(self):
+        self.world.change_record(self.other_dsc(b"Version: 2.39-0ubuntu8.14", b"Version: 2.39-0ubuntu8.12"))
+        self.world.change_record(lambda record: record["versions"][0].update(version="2.39-0ubuntu8.12"))
+        self.refused("does not name the package's version, 2.39-0ubuntu8.12", fault="the installed C library is another version")
+
+    def test_a_file_that_the_source_archive_would_leave_out(self):
+        self.world.write(self.world.checkout / ".gitattributes", "LICENSE export-ignore\n")
+        self.world.git("add", "-A")
+        self.world.git("commit", "-q", "-m", "attributes")
+        self.refused("git archive gives other files than the commit has: vertex-v0.1.0/LICENSE")
+
     def test_where_it_may_be_made(self):
         self.out.mkdir()
         inside, link = self.world.checkout / "target/out", self.world.top / "link"
@@ -199,7 +285,7 @@ class Refused(Candidate):
         for case, path, words in (("it is there", self.out, "it is there already"), ("no such parent", self.world.top / "no/out", "is not a directory"),
                                   ("in the checkout", inside, "inside the checkout"), ("in it by a link", link / "out", "inside the checkout")):
             with self.subTest(case):
-                self.refused(words, str(path))
+                self.refused(words, str(path), str(self.world.sources))
         self.assertFalse(self.world.capped_log.exists())
         self.assertEqual(list(self.out.iterdir()), [])
 
@@ -209,15 +295,15 @@ class Refused(Candidate):
 
 
 class Usage(Candidate):
-    def test_one_directory_and_nothing_else(self):
-        for words in (["", ""], ["--help"], ["-h"], ["a", "b"], [""]):
+    def test_two_directories_and_nothing_else(self):
+        for words in (["a"], ["--help"], ["-h", "b"], ["a", "b", "c"], [""], ["", "b"], ["a", ""]):
             with self.subTest(words):
                 done = self.world.candidate(*words)
                 self.assertEqual((done.returncode, done.stdout), (64, ""))
                 self.assertIn("usage: ", done.stderr)
 
     def test_a_relative_path_is_of_the_callers_directory(self):
-        self.assertEqual(self.world.candidate("here", cwd=self.world.top).returncode, 0)
+        self.assertEqual(self.world.candidate("here", "sources", cwd=self.world.top).returncode, 0)
         self.assertTrue((self.world.top / "here/manifest.json").is_file())
 
 

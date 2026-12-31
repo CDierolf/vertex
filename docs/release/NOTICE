@@ -14,6 +14,9 @@ The GNU C Library (glibc)
   later version: licenses/glibc/COPYING.LIB. Copyright (C) Free Software
   Foundation, Inc. Notices of other copyright owners whose code is in the
   library: licenses/glibc/LICENSES-2.39 or LICENSES-2.43, by its version.
+  You may change the library and link this executable with it again: RELINK.md.
+  The library's complete source, with the distribution's changes, Vertex's
+  source and the inputs of the link are files of the same release as this one.
 
 GCC's runtime files (libgcc, libgcc_eh, crtbeginS.o, crtendS.o)
   GNU General Public License, version 3 or later, with the GCC Runtime Library

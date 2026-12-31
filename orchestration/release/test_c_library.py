@@ -1,0 +1,140 @@
+"""Tests of the command that asks OSV about the C library, against a server
+of this test's own. The answers have the shape that OSV gave on 2026-12-31.
+"""
+
+import http.server
+import json
+import pathlib
+import sys
+import tempfile
+import threading
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import stand_ins  # noqa: E402  (Python runs with -I, which leaves this directory out)
+
+VERSION, PACKAGE = stand_ins.LIBC6, {"name": "glibc", "ecosystem": "Ubuntu:24.04:LTS"}
+REGEX = {"id": "UBUNTU-CVE-2026-145112", "upstream": ["CVE-2026-145112"], "affected": []}
+OTHER = {"id": "UBUNTU-CVE-2026-146837", "upstream": ["CVE-2026-146837"], "related": ["USN-9923-1"]}
+NOTICE = {"id": "USN-9923-1", "upstream": ["CVE-2026-146837", "UBUNTU-CVE-2026-146837"], "related": ["UBUNTU-CVE-2026-146837"]}
+
+
+class Osv(http.server.ThreadingHTTPServer):
+    """Answers by the version it is asked about, and keeps the questions."""
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), Answering)
+        self.answers, self.questions = {"0": {"vulns": [OTHER]}}, []
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+class Answering(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        question = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.questions.append(question)
+        answer = self.server.answers.get(question["version"], {})
+        if isinstance(answer, list):
+            answer = answer[int(question.get("page_token", "0"))]
+        self.send_response(503 if answer is None else 200)
+        self.end_headers()
+        self.wfile.write(answer if isinstance(answer, bytes) else json.dumps(answer).encode())
+
+    def log_message(self, *_):
+        pass
+
+
+class Asked(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.world, self.osv = stand_ins.World(scratch.name), Osv()
+        self.addCleanup(self.osv.server_close)
+        self.addCleanup(self.osv.shutdown)
+        self.world.change_record(lambda record: record.update(osv=f"http://127.0.0.1:{self.osv.server_port}/v1/query"))
+
+    def ask(self, status, *words, fault=""):
+        done = self.world.command("c_library.py", *words, fault=fault)
+        self.assertEqual(done.returncode, status, done.stdout + done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+        return done.stdout if status == 0 else done.stderr
+
+    def accept(self, words="by the owner on 2027-01-02"):
+        self.world.change_record(lambda record: record["versions"][0]["open"][0].update(accepted=words))
+
+    def test_no_entry(self):
+        said = self.ask(0)
+        self.assertEqual(said.splitlines(), [
+            "c-library: CVE-2026-145112: on record, and OSV no longer has it for this version",
+            f"c-library: glibc {VERSION}: OSV has no entry but those accepted on record"])
+        self.assertEqual(self.osv.questions, [{"version": "0", "package": PACKAGE}, {"version": VERSION, "package": PACKAGE}])
+
+    def test_an_entry_that_is_accepted(self):
+        self.osv.answers[VERSION] = {"vulns": [REGEX]}
+        self.accept()
+        self.assertEqual(self.ask(0).splitlines()[0], "c-library: CVE-2026-145112: accepted: by the owner on 2027-01-02")
+
+    def test_an_entry_that_is_not_accepted(self):
+        self.osv.answers[VERSION] = {"vulns": [REGEX]}
+        for words in ("", None):
+            with self.subTest(words):
+                self.accept(words)
+                self.assertEqual(self.ask(1), "c-library: refused:\nCVE-2026-145112: not accepted: regcomp\n")
+
+    def test_an_entry_that_is_not_on_record(self):
+        self.accept()
+        for name, entry in (("CVE-2026-146837", OTHER), ("CVE-2026-146837", NOTICE), ("USN-1-1", {"id": "USN-1-1"}),
+                            ("CVE-2026-1", {"id": "GHSA-x", "aliases": ["CVE-2026-1"]})):
+            with self.subTest(entry["id"]):
+                self.osv.answers[VERSION] = {"vulns": [REGEX, entry]}
+                self.assertEqual(self.ask(1), f"c-library: refused:\n{name}: OSV has it for glibc {VERSION}, and it is not on record\n")
+
+    def test_an_entry_on_a_later_page(self):
+        self.osv.answers[VERSION] = [{"vulns": [], "next_page_token": "1"}, {"next_page_token": "2"}, {"vulns": [OTHER]}]
+        self.assertIn("CVE-2026-146837", self.ask(1))
+        self.assertEqual([question.get("page_token") for question in self.osv.questions], [None, None, "1", "2"])
+
+    def test_pages_without_an_end(self):
+        self.osv.answers[VERSION] = [{"next_page_token": "0"}]
+        self.assertIn("more than 20 pages", self.ask(2))
+
+    def test_a_package_that_osv_does_not_know(self):
+        self.osv.answers["0"] = {}
+        self.assertIn("OSV has no entry on version 0 of glibc in Ubuntu:24.04:LTS, so it does not know the package", self.ask(2))
+
+    def test_no_answer_that_can_be_read(self):
+        for answer in (None, b"", b"<html>", b"[]", b"null", b'{"vulns": 1}', b'{"vulns": [1]}', b'{"vulns": [{}]}', b"\xff"):
+            for version in ("0", VERSION):
+                with self.subTest(answer=answer, version=version):
+                    self.osv.answers = {"0": {"vulns": [OTHER]}, version: answer}
+                    self.assertTrue(self.ask(2).startswith("c-library: nothing can be said: http://127.0.0.1:"))
+
+    def test_nobody_answers(self):
+        self.world.change_record(lambda record: record.update(osv="http://127.0.0.1:1/"))
+        self.assertIn("nothing can be said", self.ask(2))
+
+    def test_another_version_than_the_installed_one(self):
+        self.world.change_record(lambda record: record["versions"].append({**record["versions"][0], "version": "2.39-0ubuntu8.15"}))
+        self.osv.answers["2.39-0ubuntu8.15"] = {"vulns": [OTHER]}
+        self.assertIn("CVE-2026-146837", self.ask(1, "2.39-0ubuntu8.15"))
+        self.ask(0)
+
+    def test_a_version_that_is_not_on_record(self):
+        self.assertIn("no record of glibc 2.39-0ubuntu8.12", self.ask(1, "2.39-0ubuntu8.12"))
+        self.assertIn("no record of glibc 2.39-0ubuntu8.12", self.ask(1, fault="the installed C library is another version"))
+        self.assertEqual(self.osv.questions, [])
+
+    def test_a_version_that_is_not_for_a_release(self):
+        self.world.change_record(lambda record: record["versions"][0].update(ecosystem=None, open=None))
+        self.assertIn("it is not for a release", self.ask(2))
+        self.assertEqual(self.osv.questions, [])
+
+    def test_usage(self):
+        for words in (["a", "b"], ["--help"], [""]):
+            with self.subTest(words):
+                self.assertIn("usage: ", self.ask(64, *words))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -12,10 +12,12 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-COMMANDS = ("candidate.py", "components.py", "packages.py", "recipe.py")
+COMMANDS = ("candidate.py", "components.py", "materials.py", "packages.py", "recipe.py", "sources.py", "c_library.py")
 LIBC6, LIBGCC = "2.39-0ubuntu8.14", "13.3.0-6ubuntu2~24.04.2"
 BANNER = f"GNU C Library (Ubuntu GLIBC {LIBC6}) stable release version 2.39"
 EXECUTABLE = b"an executable\n"
+FILES = {"glibc_2.39.orig.tar.xz": b"the source\n", "glibc_2.39.orig.tar.xz.asc": b"its signature\n",
+         f"glibc_{LIBC6}.debian.tar.xz": b"the patches\n"}
 
 CAPPED = """#!/bin/sh
 echo "${1##*/} ${2:-}" >>"$WORLD/capped.log"
@@ -80,7 +82,7 @@ print("two errors, never counted as conformance: PASSED; 16 of 16 fixtures ran, 
 print(f"result: {word}; conformance fixtures {word}, two errors PASSED; on the official executable, sha-256 {last}")
 root = pathlib.Path(__file__).resolve().parents[2]
 if fault == "the archive changes during conformance":
-    [archive] = [path for path in world.rglob("vertex-v*.tar.gz")]
+    [archive] = [path for path in world.rglob("vertex-v*-linux.tar.gz")]
     other = vertex.parent / "other"
     other.mkdir()
     inside = other / archive.name.removesuffix(".tar.gz") / "vertex"
@@ -100,7 +102,15 @@ sys.exit(status)
 """
 
 TOOLS = """
+import io, tarfile
 name, words = pathlib.Path(sys.argv[0]).name, sys.argv[1:]
+def pack(path, files):
+    with tarfile.open(path, "w") as archive:
+        response = " ".join(str(file)[1:] for file in (libc, libgcc)).encode()
+        for inside, data in [("response.txt", response), *files.items()]:
+            entry = tarfile.TarInfo(f"{path.stem}/{inside}")
+            entry.size = len(data)
+            archive.addfile(entry, io.BytesIO(data))
 system, root = world / "system", world / "checkout"
 libc, libgcc = system / "libc.a", system / "libgcc.a"
 packages = {"libc6-dev": ("%s", "glibc"), "libgcc-13-dev": ("%s", "gcc-13"), "zlib1g-dev": ("1.3-1", "zlib")}
@@ -120,6 +130,14 @@ if name == "cc":
             files.append(system / "libz.a")
         if fault != "the linker writes no list":
             pathlib.Path(listed[0]).write_text(f"{out}{'-helper' if fault == 'the list is of another output' else ''}: " + " ".join(f"\\\\\\n {file}" for file in files) + "\\n")
+        for word in words:
+            if word.startswith("--reproduce=") and fault != "the linker writes no pack":
+                inputs = {str(file)[1:]: file.read_bytes() for file in (libc, libgcc)}
+                if fault == "the pack lacks a file":
+                    del inputs[str(libgcc)[1:]]
+                if fault == "the pack holds another C library":
+                    inputs[str(libc)[1:]] += b"other"
+                pack(pathlib.Path(word.partition("=")[2]), inputs)
         if fault == "the second link gives another file":
             data += b"other"
         if fault == "the C library changes after the link":
@@ -127,6 +145,16 @@ if name == "cc":
     elif fault == "the C library changes between the links":
         libc.write_bytes(libc.read_bytes() + b"changed")
     out.write_bytes(data)
+elif name == "ld.lld":
+    with open("response.txt") as file:
+        inputs = file.read().split()
+    if words != ["@response.txt", "--trace"] or not all(pathlib.Path(one).is_file() for one in inputs) or fault == "the pack does not link":
+        sys.exit("ld.lld: error: cannot open an input")
+    if fault != "the linker names no member":
+        print(f"{inputs[0]}(printf.o)")
+    if fault == "the link takes a member with an open entry":
+        print(f"{inputs[0]}(regex.o)")
+    pathlib.Path("vertex").write_bytes(b"another" if fault == "the pack gives another file" else %r)
 elif name == "rustc":
     print(world / "toolchain")
 elif name == "dpkg-query" and words[0] == "-S":
@@ -147,7 +175,7 @@ elif name == "apt-cache":
     version = packages[words[1]][0]
     newer = {"apt offers a newer C library": "libc6-dev", "apt offers a newer libgcc": "libgcc-13-dev"}.get(fault)
     print(f"{words[1]}:\\n  Installed: {version}\\n  Candidate: {version + '.1' if newer == words[1] else version}\\n  Version table:")
-""" % (LIBC6, LIBGCC, EXECUTABLE)
+""" % (LIBC6, LIBGCC, EXECUTABLE, EXECUTABLE)
 
 HEAD = """#!%s -I
 import hashlib, os, pathlib, subprocess, sys
@@ -167,18 +195,23 @@ class World:
 
     def __init__(self, top):
         self.top = pathlib.Path(top).resolve()
-        self.checkout, self.out = self.top / "checkout", self.top / "out"
+        self.checkout, self.out, self.sources = self.top / "checkout", self.top / "out", self.top / "sources"
         self.capped_log = self.top / "capped.log"
         self.environment = {**os.environ, "PATH": f"{self.top / 'bin'}:{os.environ['PATH']}", "WORLD": str(self.top), "FAULT": "",
                             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
                             **{f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER")
                                for what, value in (("NAME", "A Test"), ("EMAIL", "test@example.invalid"), ("DATE", "2026-12-31T12:00:00Z"))}}
-        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache"):
+        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache", "gcc-ld/ld.lld"):
             self.write(self.top / "bin" / name, HEAD + TOOLS, 0o755)
         self.write(self.top / "system/libc.a", BANNER + "\n")
         self.write(self.top / "system/libgcc.a", "libgcc\n")
         self.write(self.top / "system/libz.a", "zlib\n")
         (self.top / "toolchain").mkdir()
+        self.sources.mkdir()
+        listed = "".join(f" {digest(data)} {len(data)} {name}\n" for name, data in FILES.items())
+        self.files = {**FILES, f"glibc_{LIBC6}.dsc": f"Format: 3.0 (quilt)\nSource: glibc\nVersion: {LIBC6}\nChecksums-Sha256:\n{listed}Files:\n x\n".encode()}
+        for name, data in self.files.items():
+            (self.sources / name).write_bytes(data)
         self._checkout()
 
     def _checkout(self):
@@ -193,7 +226,14 @@ class World:
         for name, data in texts.items():
             self.write(self.checkout / "docs/release/licenses" / name, data)
         self.write(self.checkout / "docs/release/components.json", json.dumps(listing))
+        self.record = {"schema": 1, "package": "libc6-dev", "source": "glibc", "addresses": [], "osv": "", "versions": [
+            {"version": LIBC6, "libc_a": digest(f"{BANNER}\n".encode()), "files": [
+                {"file": name, "sha256": digest(data), "bytes": len(data)} for name, data in self.files.items()],
+             "ecosystem": "Ubuntu:24.04:LTS", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "members": ["regex.o"], "accepted": None}]}]}
+        self.write(self.checkout / "docs/release/c-library.json", json.dumps(self.record))
         self.write(self.checkout / "docs/release/NOTICE", "the notice\n")
+        self.write(self.checkout / "docs/release/VERIFY.md", "how to verify\n")
+        self.write(self.checkout / "docs/release/RELINK.md", "how to relink\n")
         self.write(self.checkout / "LICENSE", "the licence\n")
         self.write(self.checkout / "Cargo.toml", '[workspace.package]\nversion = "0.1.0"\n')
         self.write(self.checkout / ".gitignore", "/target/\n__pycache__/\n")
@@ -213,11 +253,21 @@ class World:
         path.write_text(text, encoding="utf-8")
         path.chmod(mode)
 
+    def change_record(self, change):
+        """Commits c-library.json as `change` leaves it."""
+        change(self.record)
+        self.write(self.checkout / "docs/release/c-library.json", json.dumps(self.record))
+        self.git("commit", "-q", "-a", "-m", "the record")
+
     def git(self, *words):
         return subprocess.run(["git", *words], cwd=self.checkout, env=self.environment, capture_output=True, text=True, check=True).stdout.strip()
 
     def candidate(self, *words, fault="", cwd=None):
-        """Runs candidate.py of the small checkout; without words, for `out`."""
-        command = [sys.executable, "-I", "-B", str(self.checkout / "orchestration/release/candidate.py"), *(words or (str(self.out),))]
+        """Runs candidate.py of the small checkout; without words, for `out`
+        with the sources in `sources`."""
+        return self.command("candidate.py", *(words or (str(self.out), str(self.sources))), fault=fault, cwd=cwd)
+
+    def command(self, name, *words, fault="", cwd=None):
+        command = [sys.executable, "-I", "-B", str(self.checkout / "orchestration/release" / name), *words]
         return subprocess.run(command, cwd=cwd or self.top, env={**self.environment, "FAULT": fault}, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, timeout=120, check=False)

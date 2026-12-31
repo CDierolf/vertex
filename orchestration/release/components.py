@@ -159,10 +159,10 @@ def toolchain_library(root):
     return pathlib.Path(done.stdout.rstrip("\n")).resolve()
 
 
-def of_release(root, scratch, listing):
+def of_release(root, scratch, listing, pack=None):
     """Links the release build again. Returns what the recipe says of it, the
-    files the linker opened, and their components."""
-    said, text = recipe.link(root, scratch)
+    files the linker opened, and their components. `pack` is recipe.link's."""
+    said, text = recipe.link(root, scratch, pack)
     output, files = linked(text)
     if pathlib.PurePath(output).name != "vertex":
         raise Refused(f"the linker's list is of another file: {output}")

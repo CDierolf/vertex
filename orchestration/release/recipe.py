@@ -18,14 +18,25 @@ class Failed(Exception):
 
 
 def run(root, *arguments, path=None):
-    """What the recipe says on standard output, under orchestration/capped."""
-    command = [str(root / "orchestration/capped"), str(root / "orchestration/release-build.sh"), *arguments]
+    """What the recipe says on standard output."""
     environment = dict(os.environ) if path is None else {**os.environ, "PATH": path}
-    done = subprocess.run(command, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                          errors="backslashreplace", env=environment, check=False)
+    return _limited(root, root, environment, str(root / "orchestration/release-build.sh"), *arguments)
+
+
+def relink(root, linker, directory):
+    """Links from an unpacked pack of the link's inputs, and from nothing
+    else. Returns what the linker says: a line for each file, and for each
+    member of an archive, that it takes."""
+    return _limited(root, directory, dict(os.environ), str(linker), "@response.txt", "--trace")
+
+
+def _limited(root, directory, environment, command, *arguments):
+    """What a command says on standard output, under orchestration/capped."""
+    done = subprocess.run([str(root / "orchestration/capped"), command, *arguments], cwd=directory, stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, errors="backslashreplace", env=environment, check=False)
     if done.returncode != 0:
         end = "\n".join((done.stdout + done.stderr).splitlines()[-40:])
-        raise Failed(f"{' '.join(('release-build.sh', *arguments))} gives status {done.returncode}:\n{end}")
+        raise Failed(f"{' '.join((pathlib.PurePath(command).name, *arguments))} gives status {done.returncode}:\n{end}")
     return done.stdout
 
 
@@ -42,9 +53,11 @@ def build(root, path=None):
     return said
 
 
-def link(root, scratch):
+def link(root, scratch, pack=None):
     """Builds it again with the linker's list of files switched on, which
     changes nothing in the file. Returns the recipe's lines, and the list.
+    At `pack`, when it is given, the linker writes a tar archive of all its
+    inputs with the words it was started with (LLD's --reproduce).
 
     The recipe takes `cc` from PATH, so another one goes before it there."""
     compiler = shutil.which("cc")
@@ -53,15 +66,19 @@ def link(root, scratch):
     listed, wrapper = scratch / "linked.d", scratch / "bin/cc"
     wrapper.parent.mkdir()
     real = shlex.quote(str(pathlib.Path(compiler).absolute()))
+    options = [f"--dependency-file={listed}", *([f"--reproduce={pack}"] if pack else [])]
+    added = " ".join(f"-Xlinker {shlex.quote(option)}" for option in options)
     wrapper.write_text(f"""#!/bin/sh
 case " $* " in *" -print-"*) exec {real} "$@" ;; esac
 if [ -e {shlex.quote(str(listed))} ]; then echo "cc: a second link in one build" >&2; exit 1; fi
-exec {real} "$@" -Xlinker --dependency-file={shlex.quote(str(listed))}
+exec {real} "$@" {added}
 """, encoding="utf-8")
     wrapper.chmod(0o755)
     said = build(root, path=f"{wrapper.parent}:{os.environ['PATH']}")
     if not listed.is_file():
         raise Failed("the linker wrote no list of the files it opened")
+    if pack and not pack.is_file():
+        raise Failed("the linker wrote no pack of its inputs")
     return said, listed.read_text(encoding="utf-8")
 
 

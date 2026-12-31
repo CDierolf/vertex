@@ -1,0 +1,150 @@
+"""Tests of the command that fetches the C library's sources, against a
+server of this test's own, and of the record that it fetches by.
+"""
+
+import contextlib
+import functools
+import http.server
+import json
+import pathlib
+import re
+import sys
+import tempfile
+import threading
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import stand_ins  # noqa: E402  (Python runs with -I, which leaves this directory out)
+
+RECORD = HERE.parents[1] / "docs/release/c-library.json"
+ORIG = "glibc_2.39.orig.tar.xz"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+@contextlib.contextmanager
+def served(directory):
+    """The address of a server for the files of a directory."""
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=directory)) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{server.server_port}"
+        server.shutdown()
+
+
+class Fetched(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.world = stand_ins.World(scratch.name)
+        self.first, self.second = self.world.top / "first", self.world.top / "second"
+        for directory in (self.first, self.second):
+            directory.mkdir()
+            for name, data in self.world.files.items():
+                (directory / name).write_bytes(data)
+        self.out = self.world.top / "fetched"
+        one, two = (self.enterContext(served(directory)) for directory in (self.first, self.second))
+        self.world.change_record(lambda record: record.update(addresses=[f"{one}/{{file}}", f"{two}/{{file}}?of={{version}}"]))
+        self.before = {path.name for path in self.world.top.iterdir()}
+
+    def fetch(self, *words):
+        return self.world.command("sources.py", *(words or (str(self.out),)))
+
+    def refused(self, words, *arguments):
+        done = self.fetch(*arguments)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertTrue(done.stderr.startswith("sources: refused: "), done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertIn(words, done.stderr)
+        self.assertEqual({path.name for path in self.world.top.iterdir()}, self.before)
+
+    def test_all_files_and_no_other(self):
+        done = self.fetch()
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, self.world.files)
+        self.assertEqual(done.stdout.splitlines()[-1], f"sources: glibc 2.39-0ubuntu8.14, 4 files in {self.out}")
+
+    def test_the_candidate_takes_them(self):
+        self.assertEqual(self.fetch().returncode, 0)
+        self.assertEqual(self.world.candidate(str(self.world.out), str(self.out)).returncode, 0)
+
+    def test_the_second_address_when_the_first_has_it_not_or_wrongly(self):
+        (self.first / ORIG).unlink()
+        (self.first / f"glibc_{stand_ins.LIBC6}.dsc").write_bytes(b"another\n")
+        done = self.fetch()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, self.world.files)
+        self.assertRegex(done.stdout, rf"(?m)^sources: {re.escape(ORIG)} not from http://\S+: HTTP Error 404")
+        self.assertRegex(done.stdout, r"(?m)^sources: \S+\.dsc not from http://\S+: another file$")
+
+    def test_other_bytes_from_every_address(self):
+        for data in (b"another\n", b"the source\nand more", b"the sourcE\n", b""):
+            for directory in (self.first, self.second):
+                (directory / ORIG).write_bytes(data)
+            with self.subTest(data):
+                self.refused(f"{ORIG}: no address has the file with the SHA-256 on record")
+
+    def test_from_no_address(self):
+        for directory in (self.first, self.second):
+            (directory / ORIG).unlink()
+        self.refused("404")
+
+    def test_a_c_library_that_is_not_on_record(self):
+        self.world.change_record(lambda record: record["versions"][0].update(version="2.39-0ubuntu8.13"))
+        self.refused("docs/release/c-library.json has no record of glibc 2.39-0ubuntu8.14")
+
+    def test_where_they_may_go(self):
+        self.refused("it is there already", str(self.first))
+        self.refused("inside the checkout", str(self.world.checkout / "sources"))
+        self.refused("is not a directory", str(self.world.top / "no/sources"))
+
+    def test_usage(self):
+        for words in (["a", "b"], ["--help"], [""]):
+            with self.subTest(words):
+                done = self.fetch(*words)
+                self.assertEqual((done.returncode, done.stdout), (64, ""))
+                self.assertIn("usage: ", done.stderr)
+
+
+class TheRecord(unittest.TestCase):
+    """docs/release/c-library.json as it is in this revision."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.record = json.loads(RECORD.read_text(encoding="utf-8"))
+
+    def test_the_release_and_the_development_host(self):
+        self.assertEqual([one["version"] for one in self.record["versions"]], ["2.39-0ubuntu8.14", "2.43-2ubuntu2.9"])
+        self.assertEqual((self.record["package"], self.record["source"]), ("libc6-dev", "glibc"))
+
+    def test_the_source_files_of_each_version(self):
+        for one in self.record["versions"]:
+            version, upstream = one["version"], one["version"].partition("-")[0]
+            with self.subTest(version):
+                self.assertEqual([file["file"] for file in one["files"]], [
+                    f"glibc_{version}.dsc", f"glibc_{upstream}.orig.tar.xz", f"glibc_{upstream}.orig.tar.xz.asc", f"glibc_{version}.debian.tar.xz"])
+                for digest in (one["libc_a"], *(file["sha256"] for file in one["files"])):
+                    self.assertRegex(digest, r"\A[0-9a-f]{64}\Z")
+                self.assertTrue(all(file["bytes"] > 0 for file in one["files"]))
+
+    def test_where_to_ask_for_each_version_that_a_release_may_link(self):
+        self.assertEqual([(one["ecosystem"], one["open_asked"]) for one in self.record["versions"]], [("Ubuntu:24.04:LTS", "2026-12-31"), (None, None)])
+        self.assertIsNone(self.record["versions"][1]["open"])
+        self.assertEqual(self.record["osv"], "https://api.osv.dev/v1/query")
+
+    def test_the_open_entries_wait_for_the_owner(self):
+        entries = self.record["versions"][0]["open"]
+        self.assertEqual([(one["id"], one["accepted"]) for one in entries], [
+            ("CVE-2016-20013", None), ("CVE-2026-121757", None), ("CVE-2026-145112", None)])
+        for one in entries:
+            for key in ("ubuntu", "about", "in_the_executable", "reached"):
+                self.assertTrue(one[key], f"{one['id']}: {key}")
+            self.assertTrue(all(re.fullmatch(r"[a-z0-9_-]+\.o", member) for member in one["members"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

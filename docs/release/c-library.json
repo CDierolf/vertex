@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "package": "libc6-dev",
+  "source": "glibc",
+  "addresses": [
+    "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/glibc/{version}/{file}"
+  ],
+  "osv": "https://api.osv.dev/v1/query",
+  "versions": [
+    {
+      "version": "2.39-0ubuntu8.14",
+      "of": "Ubuntu 24.04, the release's build host",
+      "digests_from": "the signed index (InRelease, Sources) of noble-updates and noble-security, read on 2026-12-31; libc_a from the package libc6-dev, whose own SHA-256 is in the same index",
+      "libc_a": "3f9afadbae3a820a7d2d91295daffdaff8d6c812eb681debd0b7f51ed7db2ca9",
+      "files": [
+        {
+          "file": "glibc_2.39-0ubuntu8.14.dsc",
+          "sha256": "9db037d32a855ec75008ffa69c049b6e6f9c554e51556afaf018f5ef63b7dcd1",
+          "bytes": 9391
+        },
+        {
+          "file": "glibc_2.39.orig.tar.xz",
+          "sha256": "f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926",
+          "bytes": 18520988
+        },
+        {
+          "file": "glibc_2.39.orig.tar.xz.asc",
+          "sha256": "2cce427ef7933c17379f5514e4f0ccf8dffae5bf8c72f0f7e0bf8b8401f34be5",
+          "bytes": 833
+        },
+        {
+          "file": "glibc_2.39-0ubuntu8.14.debian.tar.xz",
+          "sha256": "fa738c986c5d63cfa82f3f184f52e9b779dff5c914d26bf3af58bd79077b9b3c",
+          "bytes": 524016
+        }
+      ],
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "open_asked": "2026-12-31",
+      "open": [
+        {
+          "id": "CVE-2016-20013",
+          "ubuntu": "negligible, ignored",
+          "about": "sha256crypt and sha512crypt take time that grows with the square of the password's length",
+          "members": [
+            "sha256-crypt.o",
+            "sha512-crypt.o"
+          ],
+          "in_the_executable": "no: libc.a of this version has neither member",
+          "reached": "it is not there",
+          "accepted": null
+        },
+        {
+          "id": "CVE-2026-121757",
+          "ubuntu": "medium, deferred",
+          "about": "the converter from CP949 can read past the end of its input",
+          "members": [],
+          "in_the_executable": "no: glibc has this converter as a module of its own, a shared object outside libc.a. The code that loads such modules is in the executable",
+          "reached": "argued, not shown: no object linked into the executable refers to setlocale, newlocale, uselocale or iconv_open, so the locale stays C, for which no such module is loaded. Read from the objects linked with 2.43-2ubuntu2.9; for setlocale the preparation of 2026-12-23 found the same with 2.39-0ubuntu8.13",
+          "accepted": null
+        },
+        {
+          "id": "CVE-2026-145112",
+          "ubuntu": "medium, deferred",
+          "about": "regcomp and regexec can read freed memory and free it twice when an allocation fails",
+          "members": [
+            "regex.o"
+          ],
+          "in_the_executable": "no: libc.a has the member, and the link does not take it. Seen with 2.43-2ubuntu2.9; candidate.py checks it for each candidate",
+          "reached": "it is not there",
+          "accepted": null
+        }
+      ]
+    },
+    {
+      "version": "2.43-2ubuntu2.9",
+      "of": "the development host; not for a release",
+      "digests_from": "the signed index (InRelease, Sources) of its release's updates and security suites, read on 2026-12-31; libc_a from the installed package, which dpkg --verify finds unchanged",
+      "libc_a": "e40497ee886d5e52b0cc95c460563dd69ee869abe6148917847bda79320de271",
+      "files": [
+        {
+          "file": "glibc_2.43-2ubuntu2.9.dsc",
+          "sha256": "8aba6e16af8ccfdf52bbbbe6304f1a31020e9d3587933a4935ffe88c884723f5",
+          "bytes": 9078
+        },
+        {
+          "file": "glibc_2.43.orig.tar.xz",
+          "sha256": "d9c86c6b5dbddb43a3e08270c5844fc5177d19442cf5b8df4be7c07cd5fa3831",
+          "bytes": 20297012
+        },
+        {
+          "file": "glibc_2.43.orig.tar.xz.asc",
+          "sha256": "0a725eb20ceb526abf52d3129f03e0399afa0d97ffa1dd779bed42958ab23326",
+          "bytes": 1018
+        },
+        {
+          "file": "glibc_2.43-2ubuntu2.9.debian.tar.xz",
+          "sha256": "527606cbb3554357616563798dd2c5ee90c63a88c443b2a8e159bd88befe0963",
+          "bytes": 561288
+        }
+      ],
+      "ecosystem": null,
+      "open_asked": null,
+      "open": null
+    }
+  ]
+}

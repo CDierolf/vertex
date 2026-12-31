@@ -1,0 +1,106 @@
+"""Asks OSV whether a version of the C library has entries on its security
+that the owner has not accepted for a release.
+
+    python3 -I orchestration/release/c_library.py [VERSION]
+
+VERSION is the one that a release has linked; without it, the installed one.
+What was accepted, and what was not, is in docs/release/c-library.json.
+The answer is OSV's of this moment: it does not show that there is no defect.
+
+Exit status:
+  0  OSV has no entry but those accepted on record
+  1  refused: it has one that is not on record or not accepted, or the
+     version is not on record
+  2  nothing can be said: no answer, or none that can be read. OSV says "no
+     entry" of a package that it does not know, too. So it is asked about
+     version 0 as well, and with no entry for that one its answer counts for
+     nothing
+  64 usage
+"""
+
+import http.client
+import json
+import pathlib
+import sys
+import urllib.request
+
+sys.dont_write_bytecode = True
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import materials  # noqa: E402  (Python runs with -I, which leaves this directory out)
+import packages  # noqa: E402
+from components import Refused  # noqa: E402
+
+USAGE = "usage: python3 -I orchestration/release/c_library.py [VERSION]"
+SECONDS, PAGES = 60, 20
+
+
+class NoAnswer(Exception):
+    """Nothing can be said."""
+
+
+def check(version):
+    """Refuses, or returns what there is to say of the version."""
+    known, entry = materials.record(), materials.of_version(version)
+    if entry["ecosystem"] is None:
+        raise NoAnswer(f"the record names no place to ask about glibc {version}: it is not for a release")
+    ask = {"name": known["source"], "ecosystem": entry["ecosystem"]}
+    if not reported(known["osv"], "0", ask):
+        raise NoAnswer(f"OSV has no entry on version 0 of {ask['name']} in {ask['ecosystem']}, so it does not know the package")
+    there, on_record = reported(known["osv"], version, ask), {one["id"]: one for one in entry["open"]}
+    problems = [f"{name}: OSV has it for glibc {version}, and it is not on record" if name not in on_record
+                else f"{name}: not accepted: {on_record[name]['about']}"
+                for name in sorted(there) if name not in on_record or not on_record[name]["accepted"]]
+    if problems:
+        raise Refused("\n".join(problems))
+    return [f"{name}: accepted: {one['accepted']}" if name in there else f"{name}: on record, and OSV no longer has it for this version"
+            for name, one in on_record.items()]
+
+
+def reported(url, version, package):
+    """The names of OSV's entries on one version of a package."""
+    names, question = set(), {"version": version, "package": package}
+    for _ in range(PAGES):
+        request = urllib.request.Request(url, json.dumps(question).encode(), {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=SECONDS) as answer:
+                said = json.load(answer)
+            for one in said.get("vulns", []):
+                names |= _names(one)
+        except (OSError, http.client.HTTPException, ValueError, TypeError, AttributeError, KeyError) as reason:
+            raise NoAnswer(f"{url}: {type(reason).__name__}: {reason}") from reason
+        if not said.get("next_page_token"):
+            return names
+        question = {**question, "page_token": said["next_page_token"]}
+    raise NoAnswer(f"{url}: more than {PAGES} pages")
+
+
+def _names(one):
+    """An entry's CVE numbers, or its own name when it has none. A notice of
+    Ubuntu's (USN) has an entry of its own, and names the CVEs it is about."""
+    said = [one["id"], *one.get("upstream", []), *one.get("aliases", [])]
+    return {name.removeprefix("UBUNTU-") for name in said if name.removeprefix("UBUNTU-").startswith("CVE-")} or {one["id"]}
+
+
+def main():
+    words = sys.argv[1:]
+    if len(words) > 1 or any(not word or word.startswith("-") for word in words):
+        print(USAGE, file=sys.stderr)
+        return 64
+    try:
+        version = words[0] if words else materials.installed().source_version
+        for line in check(version):
+            print(f"c-library: {line}")
+    except (Refused, packages.Unknown) as reason:
+        print(f"c-library: refused:\n{reason}", file=sys.stderr)
+        return 1
+    except (NoAnswer, OSError) as reason:
+        print(f"c-library: nothing can be said: {reason}", file=sys.stderr)
+        return 2
+    print(f"c-library: glibc {version}: OSV has no entry but those accepted on record")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
