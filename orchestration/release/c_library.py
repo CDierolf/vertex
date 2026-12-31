@@ -7,7 +7,11 @@ VERSION is the one that a release has linked; without it, the installed one.
 With --rehearsal, an entry that is on record as not accepted is printed and
 does not stop it. Whatever else stops it stops a rehearsal too.
 An entry for which the distribution has a fix is refused, accepted or not:
-what was accepted is that there was none.
+what was accepted is that there was none. So is an entry on record that OSV
+does not return for the version: an answer that lacks what is known is not
+taken for good news. When OSV is right, a reviewed change takes it off the
+record. An entry that OSV leaves out and that nobody has put on record is
+not noticed.
 What was accepted, and what was not, is in docs/release/c-library.json.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
@@ -15,9 +19,9 @@ The daily look reads what is refused: the first line on standard error is
 `c-library: refused:`, and each line after it is one finding.
 
 Exit status:
-  0  OSV has no entry but those accepted on record
+  0  OSV has the entries on record, all accepted, and no other
   1  refused: it has one that is not on record, or is not accepted, or has a
-     fix by now; or the version is not on record
+     fix by now; or it lacks one that is; or the version is not on record
   2  nothing can be said: no answer, or none that can be read. OSV says "no
      entry" of a package that it does not know, too. So it is asked about
      version 0 as well, and with no entry for that one its answer counts for
@@ -59,12 +63,11 @@ def check(version, rehearsal=False):
     there, on_record = reported(known["osv"], version, ask), {one["id"]: one for one in entry["open"]}
     problems = [f"{name}: OSV has it for glibc {version}, and it is not on record" for name in sorted(set(there) - set(on_record))]
     problems += [f"{name}: there is a fix for it in {', '.join(sorted(there[name]))}" for name in on_record if there.get(name)]
+    problems += [f"{name}: on record, and OSV does not return it for glibc {version}" for name in on_record if name not in there]
     waiting = [f"{name}: not accepted: {one['about']}" for name, one in on_record.items() if name in there and not one["accepted"]]
     if problems or (waiting and not rehearsal):
         raise Refused("\n".join(problems + ([] if rehearsal else waiting)))
-    said = [f"{name}: accepted: {one['accepted']}" if name in there else f"{name}: on record, and OSV no longer has it for this version"
-            for name, one in on_record.items() if name not in there or one["accepted"]]
-    return waiting + said, len(waiting)
+    return waiting + [f"{name}: accepted: {one['accepted']}" for name, one in on_record.items() if one["accepted"]], len(waiting)
 
 
 def reported(url, version, package):
@@ -76,6 +79,8 @@ def reported(url, version, package):
         try:
             with urllib.request.urlopen(request, timeout=SECONDS) as answer:
                 said = json.load(answer)
+            if other := set(said) - {"vulns", "next_page_token"}:
+                raise ValueError(f"fields that are not known: {', '.join(sorted(other))}")
             for one in said.get("vulns", []):
                 for name in _names(one):
                     found.setdefault(name, set()).update(_fixes(one, package))
