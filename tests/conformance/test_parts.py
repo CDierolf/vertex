@@ -293,12 +293,12 @@ class NeedsTest(unittest.TestCase):
                 self.assertIs(run._available("/dev/full"), answer)
 
     def test_file_with_another_size_than_its_length(self):
-        """The file of the kernel does. Others of its content have their size,
-        and /dev/null has the size 0 and no content."""
-        with tempfile.NamedTemporaryFile() as plain:
+        """The file of the kernel does. Another with its content has a size,
+        one with the size 0 has no content, and /dev/null is no regular file."""
+        with tempfile.NamedTemporaryFile() as plain, tempfile.NamedTemporaryFile() as empty:
             plain.write(b"Linux\n")
             plain.flush()
-            for path, answer in ((run.NO_SIZE, True), (plain.name, False), ("/dev/null", False), ("/nothing", False)):
+            for path, answer in ((run.NO_SIZE, True), (plain.name, False), (empty.name, False), ("/dev/null", False), ("/nothing", False)):
                 with self.subTest(path), mock.patch.object(run, "NO_SIZE", path):
                     self.assertIs(run._available(path), answer)
 
