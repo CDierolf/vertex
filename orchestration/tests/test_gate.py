@@ -84,16 +84,9 @@ class TheGate(unittest.TestCase):
             (2, ("review", "wrote_any_of_change"), DELETE),
             (2, ("review", "continued_from_author_context"), True),
             (2, ("review", "continued_from_author_context"), 0),
-            (3, ("review", "sha"), NEXT),
             (3, ("review", "sha"), HEAD[:7]),
             (4, ("checks", "sha"), BASE),
             (4, ("checks", "jobs"), []),
-            (4, ("checks", "jobs"), [{"name": "Rust", "bucket": "fail"}]),
-            (4, ("checks", "jobs"), [{"name": "Rust", "bucket": "pending"}]),
-            (4, ("checks", "jobs"), [{"name": "Rust", "bucket": "skipping"}]),
-            (4, ("checks", "jobs"), [{"name": "Rust", "bucket": "pass"},
-                                     {"name": "Rust", "bucket": "pass"}]),
-            (4, ("checks", "jobs"), [{"bucket": "pass"}]),
             # Review R103-GPT-4, written before the fix: the caller hands the full
             # inventory of jobs CI defines; a job of it not reported is not a pass, and
             # a job reported outside it shows the inventory incomplete.
@@ -122,9 +115,35 @@ class TheGate(unittest.TestCase):
             (8, ("code", "no_second_computation_reason"), 1),
             (8, ("code", "is_code"), "yes"),
         ]
+        # One issue and no more: a case that breaks its line twice would still pass with
+        # one of the two checks gone (test_one_job_that_does_not_count says where it did).
         for line, path, value in cases:
             with self.subTest(line=line, path=path, value=value):
-                self.assertEqual(lines(changed(path, value)), [line])
+                issues = fastpath.gate_issues(changed(path, value))
+                self.assertEqual([issue["line"] for issue in issues], [line], issues)
+        self.assertEqual(lines(changed(("review", "sha"), NEXT)), [3])
+
+    def test_one_job_that_does_not_count(self):
+        # Moved here from test_each_line and completed, when mutant M17 survived in CI:
+        # since R103-GPT-4 those cases, which left "Task board" out, broke line 4 by the
+        # missing job alone, whatever the bucket was. Here every defined job is reported
+        # and one thing is wrong, and the issue is the one for that thing.
+        rust, board_job = {"name": "Rust", "bucket": "pass"}, {"name": "Task board"}
+        for bucket in ("fail", "pending", "skipping", "cancel", "PASS", "", True, None, ["pass"]):
+            record = changed(("checks", "jobs"), [rust, {**board_job, "bucket": bucket}])
+            with self.subTest(bucket=bucket):
+                self.assertEqual(fastpath.gate_issues(record), [
+                    {"line": 4, "issue": "CI job Task board did not pass"}])
+        self.assertEqual(fastpath.gate_issues(changed(("checks", "jobs"), [rust, board_job])),
+                         [{"line": 4, "issue": "CI job Task board did not pass"}])
+        whole = [rust, {**board_job, "bucket": "pass"}]
+        self.assertEqual(fastpath.gate_issues(changed(("checks", "jobs"), whole)), [])
+        for extra in (rust, {"name": "Rust", "bucket": "fail"}, {"bucket": "pass"},
+                      {"name": "", "bucket": "pass"}, {"name": 3, "bucket": "pass"}, "Rust"):
+            record = changed(("checks", "jobs"), [*whole, extra])
+            with self.subTest(extra=extra):
+                self.assertEqual(fastpath.gate_issues(record), [
+                    {"line": 4, "issue": "a CI job has no name, or one another job has"}])
 
     def test_whole_sections_missing(self):
         for section, line in (("review", 1), ("checks", 4), ("findings", 5), ("decisions", 6),
@@ -234,6 +253,11 @@ class TheGate(unittest.TestCase):
             code_change = changed(("changed_files",), [path])
             code_change["code"] = {"is_code": False}
             with self.subTest(path=path):
+                self.assertEqual(lines(code_change), [8])
+            # Written after the code, when mutant M38 survived in CI: documents beside the
+            # code do not make the change a change of documents.
+            code_change["changed_files"] = ["docs/handoffs/x.md", path, "README.md"]
+            with self.subTest(path=path, beside="documents"):
                 self.assertEqual(lines(code_change), [8])
         flagged = changed(("changed_files",), ["README.md"])
         flagged["code"] = {"is_code": True}
