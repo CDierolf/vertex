@@ -55,16 +55,22 @@ class Runner:
         arguments = [b"check", name]
         check = self._vertex(directory, arguments)
         said = _named("check", _compiler(check, fixture, name, arguments) + tree.changes(before, directory.entries()))
-        arguments = [b"build", name, b"-o", OUTPUT]
-        build = self._vertex(directory, arguments)
-        after = directory.entries()
-        built = [OUTPUT] if fixture.ran else []
-        said += _named("build", _compiler(build, fixture, name, arguments) + tree.changes(before, after, built))
+        build, faults = self._build(fixture, directory, before)
+        said += _named("build", faults)
         if fixture.error:
             if check.stderr != build.stderr:
                 said.append("check and build do not write the same on standard error")
             return said
-        return said + self._built(fixture, directory, OUTPUT, 0o022) + self._rebuilt(name, directory)
+        return said + self._built(fixture, directory, OUTPUT, 0o022) + self._rebuilt(fixture, directory)
+
+    def _build(self, fixture, directory, before):
+        """One `build` of the source, and what is wrong with it, its output
+        aside. `before` is what the directory held."""
+        arguments = [b"build", fixture.source_name, b"-o", OUTPUT]
+        build = self._vertex(directory, arguments)
+        built = [OUTPUT] if fixture.ran else []
+        return build, (_compiler(build, fixture, fixture.source_name, arguments)
+                       + tree.changes(before, directory.entries(), built))
 
     def _built(self, fixture, directory, output, umask):
         """The executable: its entry in the directory, its form, and what it
@@ -94,23 +100,22 @@ class Runner:
             said += _named(f"program {words}", self._run_program(path, directory, lost, stderr))
         return said
 
-    def _rebuilt(self, name, directory):
-        """The same command line again, after the first output is taken away."""
+    def _rebuilt(self, fixture, directory):
+        """The same command line again, after the first output is taken away.
+        It is held to what the first build is, and its output has the first's
+        bytes, so it is not looked into and run again."""
         path = directory.join(OUTPUT)
-        if not os.path.lexists(path):
-            return []
-        with open(path, "rb") as file:
-            first = file.read()
+        first = _content(path)
+        if first is None:
+            return []  # `_built` has said what is there instead
         os.unlink(path)
-        again = self._vertex(directory, [b"build", name, b"-o", OUTPUT])
-        if again.ending() != "exit status 0" or not os.path.lexists(path):
-            return [f"second build: {again.ending()}, and the first gave an output"]
-        with open(path, "rb") as file:
-            second = file.read()
-        if first != second:
+        _, faults = self._build(fixture, directory, directory.entries())
+        said = _named("second build", faults + _executable(path, OUTPUT, 0o022))
+        second = _content(path)
+        if second is not None and first != second:
             at = next((i for i, (a, b) in enumerate(zip(first, second)) if a != b), min(len(first), len(second)))
-            return [f"two builds of the same source differ: {len(first)} and {len(second)} bytes, first at {at}"]
-        return []
+            said.append(f"two builds of the same source differ: {len(first)} and {len(second)} bytes, first at {at}")
+        return said
 
     # ---- one command line
 
@@ -201,6 +206,15 @@ def _executable(path, output, umask):
     if mode & umask:
         said.append(f"{name}: its mode is {mode & PERMISSIONS:04o} under the umask {umask:03o}")
     return said
+
+
+def _content(path):
+    """The bytes of a regular file, or None where there is none. Nothing else
+    is opened: a FIFO would keep the runner waiting, and a link leads away."""
+    if not os.path.lexists(path) or not stat.S_ISREG(os.lstat(path).st_mode):
+        return None
+    with open(path, "rb") as file:
+        return file.read()
 
 
 def _ran(outcome, expected):

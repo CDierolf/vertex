@@ -109,7 +109,7 @@ Two things that the runner asks of a rejected source beyond its first header lin
 Two checks come from `README.md` and the board and not from the language's specification:
 
 - the ELF file of each program built, whose form `docs/architecture/compiler.md` describes;
-- two builds of the same source with the same command line, byte for byte the same.
+- two builds of the same source with the same command line, byte for byte the same. The second is made after the first output is taken away, and all that this page asks of the first build is asked of it too: the status, both streams, the directory, and that the output is a regular file with the owner's execute bit and no bit that the umask takes away. Its program is not looked into or run again, since it has the bytes of the first. An output that is not a regular file is not opened.
 
 ## One error in each, and the fixtures with two
 Section 6.2 of the specification says (line 394): "Each negative conformance fixture contains exactly one error". Every rejected source under `fixtures/` does.

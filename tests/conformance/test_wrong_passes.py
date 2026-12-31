@@ -21,7 +21,7 @@ ODD_SOURCE = PATH_CASE.replace("argument: a.vtx", "argument: a\\x1b[2J\\x0ab\\xf
 
 class SecondBuildTest(RunnerTest):
     """The first build, and what it built, are right in all of these but the
-    last. The second is held to what the first is (R125-GPT-1)."""
+    last two. The second is held to what the first is (R125-GPT-1)."""
 
     def setUp(self):
         super().setUp()
@@ -72,6 +72,10 @@ class SecondBuildTest(RunnerTest):
         """It is not opened: nobody writes to it, so that would never end."""
         self.assert_only("second-build-output-is-a-fifo",
                          "second build: 'out': the output path does not name a regular file")
+
+    def test_first_output_that_is_a_link(self):
+        """No second build is made: the fault is said once."""
+        self.assert_only("output-is-a-link", "build: 'out': the output path does not name a regular file")
 
     def test_first_output_that_is_a_fifo(self):
         self.assert_only("output-is-a-fifo", "build: 'out': the output path does not name a regular file")
