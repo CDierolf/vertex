@@ -19,7 +19,7 @@ Status: done ("Closing", below). At review: Accepted, in pull request #128: in f
 VTX-031 is done. RFC-0004 and `targets.md` are accepted in pull request #128, merged as `3c9bfb551c9315496ed695a21a1d7cfe205704cc` on 2026-12-31 at head `8eb90ed`; its reviews are in the board's entry. The numbers of comments, reviews and runs there are the coordinator's, not read on GitHub by the writer of this section. The header above and the sections below describe each step as it stood at its review.
 
 **What the change that closes the task settles**, documents only:
-- **ADR-0001's status line** says that RFC-0004 carries its direction, in the words "After acceptance" below gives.
+- **ADR-0001's status line** says that RFC-0004 carries its direction, in the words "After acceptance" below gives. It also names #126 as the pull request that accepted it, because "the pull request that sets this line" would now mean another one. The decision is not touched.
 - **RFC-0004 l.2 and `targets.md` l.3** said "in force when that pull request merges, and not before". It has merged, and they say so. Nothing else in either changes.
 - **The release gate** (R128-6) is in VTX-036's acceptance, with RFC-0004's and `targets.md`'s own words. VTX-011's entry, which R128-6 names too, is not changed: pull request #125 is open on it, and VTX-036 waits for VTX-011.
 - **The board and its table**: VTX-031 is done.
