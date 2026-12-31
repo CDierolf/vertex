@@ -1,0 +1,6 @@
+section: 4.2
+why: Unary `-` takes i64; the operand is reported, not the operator.
+compiler: 1
+error: 2:13 type-mismatch
+compiler-stdout: empty
+output: none

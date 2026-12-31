@@ -1,0 +1,8 @@
+section: 5.3
+why: 255 is the greatest status.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 255
+program-stdout: empty
+program-stderr: empty

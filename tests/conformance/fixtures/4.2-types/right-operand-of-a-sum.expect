@@ -1,0 +1,6 @@
+section: 4.2, 6.2
+why: `+` takes i64: the right operand is wrong. There are no conversions.
+compiler: 1
+error: 2:16 type-mismatch
+compiler-stdout: empty
+output: none

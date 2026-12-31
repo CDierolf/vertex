@@ -1,0 +1,7 @@
+section: 6.2
+why: Parsing is over before checking begins: the missing operand on line 3 is reported and not the mismatch on line 2.
+errors: 2
+compiler: 1
+error: 3:16 syntax
+compiler-stdout: empty
+output: none

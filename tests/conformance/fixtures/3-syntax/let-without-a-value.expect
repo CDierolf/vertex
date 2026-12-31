@@ -1,0 +1,6 @@
+section: 4.2, 3.1
+why: There is no declaration without a value: the terminator inserted after `i64` stands where `=` is required, at the byte after `i64`.
+compiler: 1
+error: 2:15 syntax
+compiler-stdout: empty
+output: none

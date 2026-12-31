@@ -1,0 +1,6 @@
+section: 3.1
+why: The grammar has no `mut` in a parameter: it stands where an identifier or `)` is required.
+compiler: 1
+error: 1:6 syntax
+compiler-stdout: empty
+output: none

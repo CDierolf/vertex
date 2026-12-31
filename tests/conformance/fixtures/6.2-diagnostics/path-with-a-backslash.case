@@ -1,0 +1,10 @@
+section: 6.2
+why: A backslash is written `\u{5c}`, so that one in the written path always begins an escape. The file has no `main`: 1:1.
+make: file a\x5cb.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: a\x5cb.vtx
+compiler: 1
+error: 1:1 missing-main
+path: a\u{5c}b.vtx
+compiler-stdout: empty
+after: unchanged

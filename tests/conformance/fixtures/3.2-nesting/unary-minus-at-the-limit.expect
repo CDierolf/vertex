@@ -1,0 +1,11 @@
+section: 3.2, 5.3
+why: The operand of a unary operator is one level deeper, so after 127 of them the 1 has depth 128. An odd number of negations of 1 is -1: status 255.
+generate: 1 x fn main() -> i64 {\n    return\x20
+generate: 127 x -
+generate: 1 x 1\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 255
+program-stdout: empty
+program-stderr: empty

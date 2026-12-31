@@ -1,0 +1,14 @@
+section: 3.2
+why: The body has depth 1 and each block is one level deeper than the one that holds it, so the 127th `if` block has depth 128. The call statement `f()` in it has no argument, so no block and no expression is deeper than 128. Its result is discarded, and main returns 6.
+open: where the error is reported when something too deep follows such a call. No fixture has that.
+generate: 1 x fn f() -> i64 { return 9 }\nfn main() -> i64 {\n
+generate: 127 x if true {\n
+generate: 1 x f()\n
+generate: 127 x }\n
+generate: 1 x return 6\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 6
+program-stdout: empty
+program-stderr: empty

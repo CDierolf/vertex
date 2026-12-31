@@ -1,0 +1,7 @@
+section: 6.2
+why: `integer-out-of-range` and `invalid-token` are found in one phase, so the first in source order is reported.
+errors: 2
+compiler: 1
+error: 2:12 integer-out-of-range
+compiler-stdout: empty
+output: none

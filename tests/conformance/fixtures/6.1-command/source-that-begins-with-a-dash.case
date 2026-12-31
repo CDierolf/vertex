@@ -1,0 +1,8 @@
+section: 6.1, 6.3
+why: An operand that begins with `-` is not a path (C3), although a file has that name.
+make: file -x.vtx fn main() -> i64 { return 7 }\n
+argument: check
+argument: -x.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

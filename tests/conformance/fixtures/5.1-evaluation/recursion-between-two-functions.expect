@@ -1,0 +1,8 @@
+section: 5.1, 4.1
+why: README "recursive calls". 14 is even and 7 is not: 1 + 0*2 = 1, and 7 is odd: + 4 = 5.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 5
+program-stdout: empty
+program-stderr: empty

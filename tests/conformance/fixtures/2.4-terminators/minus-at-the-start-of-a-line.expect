@@ -1,0 +1,6 @@
+section: 2.4, 3.1
+why: A terminator follows `a`, and `- 2` is not a call, so it cannot stand as a statement (D4).
+compiler: 1
+error: 4:9 syntax
+compiler-stdout: empty
+output: none

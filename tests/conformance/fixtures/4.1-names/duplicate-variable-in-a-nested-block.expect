@@ -1,0 +1,6 @@
+section: 4.1
+why: The third `let` is the second in its scope; the second shadows the outer x.
+compiler: 1
+error: 5:13 duplicate-declaration
+compiler-stdout: empty
+output: none

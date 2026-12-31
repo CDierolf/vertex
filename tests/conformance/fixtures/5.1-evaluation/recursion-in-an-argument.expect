@@ -1,0 +1,8 @@
+section: 5.1
+why: Ackermann's function: A(2, n) = 2n + 3, so A(2, 5) = 13.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 13
+program-stdout: empty
+program-stderr: empty

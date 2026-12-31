@@ -1,0 +1,11 @@
+section: 3.2
+why: The k-th `(` inside the argument list opens depth k + 2: the 127th opens 129. `    f(` is 6 bytes: column 6 + 127 = 133.
+generate: 1 x fn f(a: i64) -> i64 { return a }\nfn main() -> i64 {\n    f(
+generate: 127 x (
+generate: 1 x 1
+generate: 127 x )
+generate: 1 x )\n    return 3\n}\n
+compiler: 1
+error: 3:133 syntax
+compiler-stdout: empty
+output: none

@@ -1,0 +1,8 @@
+section: 4.2, 5.1
+why: `==` and `!=` take two i64 or two Bool. The true ones add 1, 4, 16 and 64: 85.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 85
+program-stdout: empty
+program-stderr: empty

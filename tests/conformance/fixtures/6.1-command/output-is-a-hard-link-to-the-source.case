@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: A hard link to the source is the same device and inode (C8).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: hardlink out ok.vtx
+argument: build
+argument: ok.vtx
+argument: -o
+argument: out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,10 @@
+section: 6.2
+why: The specification's own example: the six characters `\u{1b}` in a name are written `\u{5c}u{1b}`. The file has no `main`: 1:1.
+make: file \x5cu{1b}.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: \x5cu{1b}.vtx
+compiler: 1
+error: 1:1 missing-main
+path: \u{5c}u{1b}.vtx
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,8 @@
+section: 2.3
+why: `<-` is not a token, so `0<-1` is `0 < -1`, which is false. main returns 2.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 2
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,5 @@
+fn f() -> i64 {
+    let f = 1
+    return f
+}
+fn main() -> i64 { return f() }

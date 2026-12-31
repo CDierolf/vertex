@@ -1,0 +1,7 @@
+section: 6.2
+why: An absent `main` is a checking error, so the syntax error comes first although 1:1 is before it.
+errors: 2
+compiler: 1
+error: 2:12 syntax
+compiler-stdout: empty
+output: none

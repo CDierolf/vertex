@@ -1,0 +1,10 @@
+section: 6.2
+why: A colon is written unchanged; the header is text for a reader. The file has no `main`: 1:1.
+make: file a:1:1:\x20error[syntax]:\x20b.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: a:1:1:\x20error[syntax]:\x20b.vtx
+compiler: 1
+error: 1:1 missing-main
+path: a:1:1: error[syntax]: b.vtx
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,8 @@
+section: 2.3
+why: No word outside the list is reserved, and reserved words are case-sensitive. 1 + 2 + ... + 10 = 55.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 55
+program-stdout: empty
+program-stderr: empty

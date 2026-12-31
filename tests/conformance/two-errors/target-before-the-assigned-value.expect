@@ -1,0 +1,7 @@
+section: 6.2, 4.2
+why: The target of the assignment comes before the unknown name in its value.
+errors: 2
+compiler: 1
+error: 3:5 immutable-assignment
+compiler-stdout: empty
+output: none

@@ -1,0 +1,16 @@
+fn fns() -> i64 { return 1 }
+fn main() -> i64 {
+    let lets = 2
+    let mutable = 3
+    let iffy = 4
+    let elsewhere = 5
+    let whiles = 6
+    let returned = 7
+    let trueish = 8
+    let falsey = 9
+    let i640 = 10
+    let Boolean = 11
+    let i64_ = 12
+    return fns() + lets + mutable + iffy + elsewhere + whiles + returned +
+        trueish + falsey + i640 + Boolean + i64_
+}

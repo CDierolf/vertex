@@ -1,0 +1,6 @@
+section: 3.1
+why: `/` stands where an operand is required; it is not a unary operator.
+compiler: 1
+error: 2:16 syntax
+compiler-stdout: empty
+output: none

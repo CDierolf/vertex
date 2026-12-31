@@ -1,0 +1,8 @@
+section: 5.1, 4.2
+why: `&&` is true for one row of four and `||` for three: 8 for the first (true, true), 32 + 64 + 128 for the second, 232 together.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 232
+program-stdout: empty
+program-stderr: empty

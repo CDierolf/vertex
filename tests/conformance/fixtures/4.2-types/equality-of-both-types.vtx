@@ -1,0 +1,12 @@
+fn main() -> i64 {
+    let mut n = 0
+    if 2 == 2 { n = n + 1 }
+    if 2 == 3 { n = n + 2 }
+    if 2 != 3 { n = n + 4 }
+    if 2 != 2 { n = n + 8 }
+    if true == true { n = n + 16 }
+    if true == false { n = n + 32 }
+    if true != false { n = n + 64 }
+    if false != false { n = n + 128 }
+    return n
+}

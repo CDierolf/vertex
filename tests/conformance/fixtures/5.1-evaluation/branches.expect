@@ -1,0 +1,8 @@
+section: 5.1
+why: README "branches". The remainder by Euclid: 252 and 105 give 105 and 42, 42 and 21, 21 and 0; then the `else` adds 100: 121.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 121
+program-stdout: empty
+program-stderr: empty

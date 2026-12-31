@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: `0x10` is one invalid token: a literal has no prefix.
+compiler: 1
+error: 2:12 invalid-token
+compiler-stdout: empty
+output: none

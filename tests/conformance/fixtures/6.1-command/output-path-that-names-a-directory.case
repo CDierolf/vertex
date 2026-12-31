@@ -1,0 +1,10 @@
+section: 6.1, 6.3
+why: `.` names no file that can be written (ADR-0010, C7), and is an existing directory (C9).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+argument: build
+argument: ok.vtx
+argument: -o
+argument: .
+compiler: 2
+compiler-stdout: empty
+after: unchanged
