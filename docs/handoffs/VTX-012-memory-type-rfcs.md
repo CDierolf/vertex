@@ -7,7 +7,7 @@ Branch: `docs/VTX-012-accept-rfcs`. The RFCs merged as Proposed from `docs/VTX-0
 Base SHA: `8eb90ed35c615874cb804413b55fc5f237b2e3e0`, the head of pull request #128 (RFC-0004's acceptance) when this step began, which stands on `main` at `50e46b9`. The task's first base was `4b95dda`.
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it. The commits of this step, on `8eb90ed`: `1c9b22f96ca7195077578f21c8968105043c8cfc`, the three RFCs; `59067f717abea1bc35bfddbb2c09e3629fd7c461`, this handoff; `9219210525c05c8b7ff633829132e727d55a41c7`, the two edits the coordinator asked for after reading `59067f7`; then the one that holds this text. Any later commit is in the pull request.
 
-Status: Accepted, in pull request #PULL_REQUEST: in force when that pull request merges, and not before. That needs, at the exact final head, a specification guardian's report, ChatGPT's formal GitHub review, a reviewer agent's posted approving verdict and the report to the owner (GOVERNANCE.md, "Delegated engineering authority"). Which of them exist is on the pull request, not here. RFC-0004 is accepted no later than these RFCs (pull request #92, comment 7914475689, point 5), so pull request #128 merges first; if it changes before that, this branch takes the change, and the citations and the shared table are checked again.
+Status: Accepted, in pull request #130: in force when that pull request merges, and not before. That needs, at the exact final head, a specification guardian's report, ChatGPT's formal GitHub review, a reviewer agent's posted approving verdict and the report to the owner (GOVERNANCE.md, "Delegated engineering authority"). Which of them exist is on the pull request, not here. RFC-0004 is accepted no later than these RFCs (pull request #92, comment 7914475689, point 5), so pull request #128 merges first; if it changes before that, this branch takes the change, and the citations and the shared table are checked again.
 
 This step puts RFC-0001, RFC-0002 and RFC-0003 forward for acceptance. It is documents only: the three RFCs, one sentence of RFC-0004 and this handoff. It touches no board file, specification, decision, governance file or source, nor `targets.md`. One line is added, RFC-0003's open question 3 (l.103). So where the eighth revision's record below cites a line of RFC-0003 after l.102, that line is now one further down; every other line number in it still holds.
 
@@ -316,7 +316,7 @@ The owner's answers, as the coordinator reports them, and where each is recorded
 | 12 | RFC-0003's status (l.2), the owner list's second bullet (l.107) and item 12 (l.123); RFC-0001's header (l.6) |
 
 ## Next ready tasks and blockers
-**Before the merge:** pull request #128 merged; `PULL_REQUEST` replaced by the number in the three RFCs' status lines and in this handoff; the four things the status names, at the final head. No Owner decision of VTX-012 waits.
+**Before the merge:** pull request #128 merged; the four things the status names, at the final head. No Owner decision of VTX-012 waits.
 
 **What follows acceptance.** None is made by this change, and each is a reviewed change of its own (RFC-0003 l.111):
 1. `ROADMAP.md` gains the paragraph of RFC-0003 l.51 under its table and changes no row (answers 9 to 11).

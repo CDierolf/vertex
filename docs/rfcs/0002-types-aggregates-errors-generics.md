@@ -1,5 +1,5 @@
 # RFC-0002 — Types for v0.2: aggregates, errors and generics
-Status: Accepted, by the first row of `.claude/skills/vertex-rfc/SKILL.md`, with RFC-0001 and RFC-0003, in pull request #PULL_REQUEST: in force when that pull request merges, and not before. It merged as Proposed in pull request #93, as `1061dad`.
+Status: Accepted, by the first row of `.claude/skills/vertex-rfc/SKILL.md`, with RFC-0001 and RFC-0003, in pull request #130: in force when that pull request merges, and not before. It merged as Proposed in pull request #93, as `1061dad`.
 Task: VTX-012
 Author: Claude (Claude Code; implementer agent for VTX-012)
 Reviews: those RFC-0001's header lists, of the three RFCs together; none of this revision.
