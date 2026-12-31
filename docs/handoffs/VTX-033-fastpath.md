@@ -1,12 +1,22 @@
 # Engineering handoff: VTX-033, the harness fast path
 
 Task ID: VTX-033
-Primary: Claude (vertex-implementer agent)
-Reviewer: Claude reviewer agent. This is a same-vendor agent review, not an independent one. It requested changes at `ba5471d` (R103-1 to R103-4). The acceptance also asks for ChatGPT's cross-vendor review; the coordinator requests it.
-Branch: `feat/VTX-033-fastpath`
-Base SHA: `b8ce4aad342f21a6038f2b4a90e5e231c8bffaf4` (`main`, the board gains VTX-033)
-Head SHA: the code is `c802a32`, the tests `441e97c`, the manual `05d6e2c`. The head is the commit that adds this revision of the file, named in the report to the coordinator, since this file cannot hold its own SHA.
-Status: changes requested at `ba5471d`. This revision answers R103-2, R103-3 and R103-4, and the handoff's part of R103-1. Not pushed.
+Primary: Claude (vertex-implementer agent; since 2026-12-31 a session in the implementer's role)
+Reviewer: a Claude reviewer agent, same-vendor agent review, then ChatGPT's formal GitHub review of the same head (`GOVERNANCE.md`, "Review and merge"). Neither has seen this head.
+Branch: `feat/VTX-033-fastpath`, pull request #103
+Base SHA: `b8ce4aad342f21a6038f2b4a90e5e231c8bffaf4`; `main` at `50e46b99d7c9d94887d6653f38ed7b7ca2fd3f66` is merged in by `bb5036a`
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator, since this file cannot hold its own SHA. The code, tests and manual are @@CODEHEAD@@.
+Status: answers every finding of the reviews at `ba5471d` and the prober's report at `853b3dd`. Waits for the prober's second run, then for both reviews.
+
+## Who wrote what
+Claude wrote the change, except these parts, which are ChatGPT's. The branch starts from ChatGPT's archive, committed byte for byte in `df81878`, and `git blame -s -w -M -C -C -C` still gives that commit:
+- 73 of the @@LINES@@ lines of `orchestration/fastpath.py`, 50 of them not blank. The largest pieces are in `class Store`: `__init__`, `close`, `__enter__`, `__exit__` and the frame of `_transaction`. The others are single lines: the shebang, seven imports and `from __future__`, `ROOT`, the check of `slots` in `plan`, the signature and last lines of `main`, `return 2 if issues else 0` in `_gate`, and returns, `try`, `raise` and `continue` lines in other functions;
+- 12 of the lines of `orchestration/FASTPATH.md`: blank lines, code fences and `mkdir -p "$HOME/.local/state/vertex-fastpath"`;
+- one line of `orchestration/tests/test_cli.py`, `with self.subTest(path=path), self.assertRaises(ValueError):`.
+
+Blame finds text, not ideas: the shape of the program is the archive's too ("What was read, kept, changed and dropped"). ChatGPT's reviews also changed the program, as findings and not as code. `GOVERNANCE.md` therefore asks that the pull request name these parts and that a Claude reviewer that wrote none of them approve them in a posted verdict; then ChatGPT's formal review of the whole counts.
+
+**Where it was run.** Since #90 (`cc4eae2`, 2026-12-23) no agent runs an unmerged change with the other vendor's code on the owner's machine (`GOVERNANCE.md`, "Where a branch may run"). The suite was nevertheless run twice there on 2026-12-31, at `853b3dd` and at `bb5036a`, 104 tests, OK, under `orchestration/capped`, before the implementer checked that rule against this branch. It has not been run there since. The later results below are from CI.
 
 ## Scope and acceptance criteria
 The board object holds the full acceptance (issue #100). Each criterion, and where it is shown:
@@ -14,14 +24,14 @@ The board object holds the full acceptance (issue #100). Each criterion, and whe
 | Criterion | Shown by |
 |---|---|
 | reads `board.json` and never writes it | `test_cli Command.test_the_live_board_is_never_written` (bytes, mtime and inode unchanged after every action), `test_board TheRealBoard.test_live_board_validates_and_is_not_written` |
-| plans at most three tasks, never two with overlapping `allowed_paths`, never one the board does not mark ready | `test_plan` (25 tests), hand-written plans for the frozen real board |
-| claims, results and recovery in SQLite outside the repository; two failed rounds end in blocked | `test_store` (34 tests, among them two multi-process races), `test_cli StatePath` |
-| the vertex-merge gate over handed evidence, as advice only | `test_gate` (9 tests), `test_cli Command.test_gate_command` |
+| plans at most three tasks, never two with overlapping `allowed_paths`, never one the board does not mark ready | `test_plan` (32 tests), hand-written plans for the frozen real board |
+| claims, results and recovery in SQLite outside the repository; two failed rounds end in blocked | `test_store` (@@STORE@@ tests, among them three multi-process races), `test_cli StatePath` |
+| the vertex-merge gate over handed evidence, as advice only | `test_gate` (16 tests), `test_cli Command.test_gate_command`; nine lines since #90 |
 | no model, no code run, no network, no GitHub writes, no merge | `test_cli NoSideEffects` (static: allowed imports, forbidden names, `os` only for `umask`, one `sqlite3.connect`) |
-| board.json wins where it and the store disagree | `test_plan TheStoreAndTheBoard` (10 tests); a blocked claim is released only while `board.json` marks its task ready or in progress (`test_store ReleaseFromBlocked`, 6 tests) |
-| refuses every board `check_board.py` refuses; today's board passes both; every extra refusal listed | `test_board AgreementWithCheckBoard` (93 cases with both verdicts written by hand, 120 seeded random edits of the real board); the corpus's 49 cases beyond `check_board.py` are in FASTPATH.md, "The board", and below. They are examples of each kind, not every such board |
-| every claim in FASTPATH.md covered by a test or stated as not covered | FASTPATH.md names the test for each claim. All 42 tests it names exist, checked by a script against the test files' AST |
-| test first, against the real board | `ddf73ce`, see "Exact test commands" |
+| board.json wins where it and the store disagree | `test_plan TheStoreAndTheBoard` (14 tests); a blocked claim is released only while `board.json` marks its task ready or in progress (`test_store ReleaseFromBlocked`, 7 tests). A live lease keeps its lane and paths all the same (R103-GPT-1) |
+| refuses every board `check_board.py` refuses; today's board passes both; every extra refusal listed | `test_board AgreementWithCheckBoard` (97 cases with both verdicts written by hand, 120 seeded random edits of the real board); the corpus's 49 cases beyond `check_board.py` are in FASTPATH.md, "The board", and below. They are examples of each kind, not every such board |
+| every claim in FASTPATH.md covered by a test or stated as not covered | FASTPATH.md names the test for each claim. All @@NAMED@@ tests it names exist, and the counts it gives are right, checked by a script against the test files' syntax trees |
+| test first, against the real board | `ddf73ce`, `441e97c`, `887d354`, `8b76bec`; see "Exact test commands" |
 | the measurements #100 asks for, observed or not yet available | "Measurements" below |
 
 The following are not in this task: wiring into `checks.sh`, CI or the skills (`integration.patch` from the archive is not applied); VTX-027's decision; ChatGPT's review.
@@ -30,8 +40,8 @@ The following are not in this task: wiring into `checks.sh`, CI or the skills (`
 No language specification or ADR is involved. The task rests on:
 - `orchestration/PLAYBOOK.md`: at most three agents, and the task states.
 - `orchestration/check_board.py`: the board's rules.
-- `.claude/skills/vertex-merge/SKILL.md`: the eight gate lines.
-- `GOVERNANCE.md`: which files are the owner's.
+- `.claude/skills/vertex-merge/SKILL.md`: the nine gate lines, as they stand on `main` since #90.
+- `GOVERNANCE.md`: which files are the owner's, what the owner's approval is, whose review counts, and where a branch may run.
 - `CODE_REVIEW.md`.
 - Issues #100 and #99, read with `gh issue view`, read-only.
 
