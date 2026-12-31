@@ -44,7 +44,7 @@ echo $?
 
 The last line must print `0`. Where its output is not a terminal, `gh` prints nothing else when all is well.
 
-Leave no part of these commands out. The tag in them is what tells a release from a run of a changed workflow on some branch, and without `--bundle`, `gh` asks GitHub for the statement and wants a login.
+Leave no part of these commands out: without the tag, files from a run of a changed workflow on some branch would pass too, and without `--bundle`, `gh` asks GitHub for the statement and wants a login. Both commands show which workflow file, at which tag, made the files. They do not show who made the tag: who may make one is a rule that the project sets on GitHub.
 
 ## What the executable was made of, and what it passed
 
