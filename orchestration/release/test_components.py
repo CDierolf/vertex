@@ -106,6 +106,7 @@ class ALink(unittest.TestCase):
                 ("another package's", self.of(ZLIB, "libz.a"), "the package zlib1g-dev is not on the list"),
                 ("a listed name from another package", self.of(ZLIB, "elsewhere/libc.a"), "the package zlib1g-dev is not on the list"),
                 ("another file of a listed package", self.of(LIBC, "libresolv.a"), "no component of the package libc6-dev has this file"),
+                ("a listed name in another case", self.of(LIBC, "LIBC.A"), "no component of the package libc6-dev has this file"),
                 ("a listed name of no package", self.put(self.system / "opt/libc.a"), "it belongs to no package"),
                 ("a crate built with Vertex", self.put(self.target / "release/libserde-00.rlib"), "no component built in the checkout has this file"),
                 ("another crate of the toolchain", self.put(self.toolchain / "libgetopts-0123456789abcdef.rlib"), "no component of the toolchain has this file"),
