@@ -21,7 +21,7 @@ VTX-031 is done. RFC-0004 and `targets.md` are accepted in pull request #128, me
 **What the change that closes the task settles**, documents only:
 - **ADR-0001's status line** says that RFC-0004 carries its direction, in the words "After acceptance" below gives. It also names #126 as the pull request that accepted it, because "the pull request that sets this line" would now mean another one. The decision is not touched.
 - **RFC-0004 l.2 and `targets.md` l.3** said "in force when that pull request merges, and not before". It has merged, and they say so. Nothing else in either changes.
-- **The release gate** (R128-6) is in VTX-036's acceptance, with RFC-0004's and `targets.md`'s own words. VTX-011's entry, which R128-6 names too, is not changed: pull request #125 is open on it, and VTX-036 waits for VTX-011.
+- **The release gate** (R128-6) is in VTX-036's acceptance, with RFC-0004's own words. What follows it there, that the release's text says which tests of the memory-protection floor exist and which do not yet, is a requirement of VTX-036 and not of RFC-0004 or `targets.md`: the coordinator named it to the owner in the report of 2026-12-25. VTX-011's entry, which R128-6 names too, is not changed: pull request #125 is open on it, and VTX-036 waits for VTX-011.
 - **The board and its table**: VTX-031 is done.
 
 **What stays owed**, each by a reviewed change of its own:
@@ -33,7 +33,10 @@ VTX-031 is done. RFC-0004 and `targets.md` are accepted in pull request #128, me
 - the FFI task on the board, from the shared table's row. Its acceptance names the C layout's part of ADR-0005 l.34 (R128-7), which that row does not. It waits for RFC-0001 and RFC-0002 to be accepted;
 - R0 to R4 on the board: R0 waits for VTX-011, and the rest follow in the order "After acceptance" gives;
 - VTX-013's entry, amended as the shared table says;
-- decision 5's figure, which comes back to the owner before anything is bought.
+- decision 5's figure, which comes back to the owner before anything is bought;
+- the rest of what RFC-0004 l.66 lists as specification text needed later, each with the task that needs it, and its passages of `compiler.md`;
+- the release gate in VTX-011's entry, the other half of R128-6, once #125 has merged;
+- the second build host, and the harness work that keeps the records. Linux x86-64 stays "Tier 1 (provisional)" until both exist, and no task on the board names either as its work.
 
 **Sentences on RFC-0004's status that other open pull requests hold**, not changed here:
 - #125, `docs/handoffs/VTX-011-conformance.md`: "RFC-0004, which is Proposed and binds nothing until it is accepted". `main` does not have it.
