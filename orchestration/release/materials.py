@@ -13,6 +13,7 @@ is out: the daily look asks about that version, by the record on main.
 """
 
 import gzip
+import hashlib
 import io
 import json
 import lzma
@@ -110,21 +111,50 @@ def _described(directory, digests, version):
 
 def git(*words):
     """What git says, as bytes. A program that core.fsmonitor names is not
-    asked: git takes its word for which files have changed."""
-    done = subprocess.run(["git", "-c", "core.fsmonitor=false", *words], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, check=False)
+    asked: git takes its word for which files have changed. The modes in an
+    archive are git's usual ones, whatever tar.umask says."""
+    done = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "tar.umask=0002", *words], cwd=ROOT, stdin=subprocess.DEVNULL,
+                          capture_output=True, check=False)
     if done.returncode != 0:
         raise Refused(f"git {words[0]} gives status {done.returncode}: {done.stderr.decode(errors='backslashreplace').strip()}")
     return done.stdout
 
 
+def _blob(data):
+    """The name that git gives a file with these bytes."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
+
+
+def _committed(commit):
+    """The commit's files, each with git's name for its bytes."""
+    lines = git("ls-tree", "-r", "-z", commit).decode().split("\0")[:-1]
+    return {file: words.split()[2] for words, file in (line.split("\t", 1) for line in lines)}
+
+
+def _some(files):
+    return ", ".join(files[:3]) + (f" and {len(files) - 3} more" if len(files) > 3 else "")
+
+
+def as_committed(commit):
+    """Refuses a checkout with a file that has other bytes than the commit.
+    git status takes line ends or a filter's work for no change."""
+    changed = [file for file, blob in _committed(commit).items() if not (ROOT / file).is_file() or _blob((ROOT / file).read_bytes()) != blob]
+    if changed:
+        raise Refused(f"other bytes than the commit has, and git status does not say so: {_some(changed)}")
+
+
 def vertex_source(commit, name, path, time):
-    """Writes the commit's files, all of them, as a tar archive to `path`."""
+    """Writes the commit's files, all of them and as they are, as a tar
+    archive to `path`. .gitattributes, or git's settings on this machine, can
+    leave a file out or give it other line ends."""
     data = git("archive", "--format=tar", f"--prefix={name}/", commit)
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
-        held = {entry.name for entry in archive if not entry.isdir()}
-    files = git("ls-tree", "-r", "-z", "--name-only", commit).decode().split("\0")[:-1]
-    if other := held ^ {f"{name}/{file}" for file in files}:  # .gitattributes can leave a file out
-        raise Refused(f"git archive gives other files than the commit has: {', '.join(sorted(other))}")
+        held = {entry.name: _blob(archive.extractfile(entry).read()) for entry in archive if entry.isfile()}
+    files = {f"{name}/{file}": blob for file, blob in _committed(commit).items()}
+    if other := held.keys() ^ files.keys():
+        raise Refused(f"git archive gives other files than the commit has: {_some(sorted(other))}")
+    if changed := [file for file, blob in files.items() if held[file] != blob]:
+        raise Refused(f"git archive gives other bytes than the commit has: {_some(changed)}")
     with open(path, "xb") as file, gzip.GzipFile(filename="", mode="wb", fileobj=file, mtime=time) as packed:
         packed.write(data)
 

@@ -6,8 +6,8 @@ It publishes and signs nothing, and needs no network. SOURCES is what
 orchestration/release/sources.py fetched. OUT is a directory that is not
 there yet, outside the checkout. It comes to exist last, whole, and only when
 all of this holds:
-  - the checkout is a clean commit, before and after, and git is not told to
-    pass over changes in some file of it;
+  - the checkout is a clean commit, before and after, git is not told to pass
+    over changes in some file of it, and each file has the commit's bytes;
   - no Cargo configuration and no toolchain file lies where Cargo or rustup
     would find it outside the commit;
   - the recipe, run once, built the executable; linked again, with the
@@ -151,7 +151,9 @@ def _commit(refusal="the checkout is not a clean commit"):
     # A small letter: assumed unchanged. S: left out of the working tree
     if hidden := re.findall(r"^(?:[a-z]|S) (.*)$", materials.git("ls-files", "-v").decode(), re.M):
         raise Refused(f"git is told not to look for changes in {', '.join(hidden)}")
-    return materials.git("rev-parse", "HEAD").decode().strip()
+    commit = materials.git("rev-parse", "HEAD").decode().strip()
+    materials.as_committed(commit)
+    return commit
 
 
 def _time_of(commit):
