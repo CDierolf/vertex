@@ -778,7 +778,7 @@
       "status": "in_progress",
       "base_sha": "5ad30dd441ea48c29c5a6ba00df998f90cb80065",
       "branch": "docs/VTX-038-spec-questions",
-      "head_sha": null,
+      "head_sha": "5894222f00e6b660fdf47e08180ed16ee0a78357",
       "review": null,
       "blocker": null
     }
