@@ -43,7 +43,11 @@ FAULTS = ["lease_end_strict", "live_board_paths_only", "ended_ready_board_only",
           "gate_lists_every_issue", "gate_uppercase_head", "gate_any_path", "gate_empty_inventory_passes",
           "gate_doubled_job_passes", "gate_empty_later_holds", "gate_objects_read_always",
           "gate_whole_skill_governed", "gate_is_code_ignored", "gate_any_is_code", "gate_truthy_second",
-          "gate_blank_reason"]
+          "gate_blank_reason",
+          # a known login spelled otherwise (ca97527)
+          "gate_spelling_is_a_stranger", "gate_spelling_ignores_bot_suffix",
+          "gate_spelling_only_of_decisive_states", "gate_longer_name_is_a_spelling",
+          "gate_one_issue_per_review", "gate_spelling_keeps_other_issues"]
 CLAIM_FIELDS = "task owner generation head_sha base_sha status failed_rounds lease_until allowed_paths lease_expired"
 _CODE = {}
 
@@ -958,7 +962,7 @@ def batch_sequences(arg):
 
 
 def gate_lines(rc, out, err):
-    """(advice, lines) in the documented shape; anything else is a disagreement."""
+    """(advice, lines, issues) in the documented shape; anything else is a disagreement."""
     if "Traceback" in out + err or rc not in (0, 2):
         raise Diff("gate: crash, exit %d %s" % (rc, (err or out)[-300:]))
     d = js(out)
@@ -976,7 +980,61 @@ def gate_lines(rc, out, err):
     lines = {x["line"] for x in d["issues"]}
     if (d["advice"] == "BLOCKED") != (rc == 2) or (d["advice"] == "BLOCKED") != bool(lines):
         raise Diff("gate: %s with exit %d and lines %s" % (d["advice"], rc, sorted(lines)))
-    return d["advice"], lines
+    return d["advice"], lines, d["issues"]
+
+
+def check_spelled(e, issues, faults):
+    """Line 9 with a known login spelled otherwise: one issue for each, naming it, and no other."""
+    names = R.spelled(e, faults)
+    texts = [str(x["issue"]) for x in issues if x["line"] == 9]
+    want = len(names)
+    if "gate_spelling_keeps_other_issues" in faults and R.gate(e, faults | {"gate_spelling_is_a_stranger"})[0] >= {9}:
+        want += 1
+    owner = {}          # issue -> the login it is matched to; one login may name part of another
+
+    def match(name, seen):
+        for i, text in enumerate(texts):
+            if name in text and i not in seen:
+                seen.add(i)
+                if i not in owner or match(owner[i], seen):
+                    owner[i] = name
+                    return True
+        return False
+
+    if len(texts) != want or not all(match(n, set()) for n in names):
+        raise Diff("gate: line 9 with logins spelled otherwise %s: the issues are %s" % (names, texts))
+
+
+def count_logins(e, count):
+    reviews = e.get("formal_reviews") if isinstance(e, dict) else None
+    if not isinstance(reviews, list):
+        return
+    names = R.spelled(e)
+    known = (R.CHATGPT, R.CLAUDE, R.OWNER)
+    logins = [x.get("login") for x in reviews if isinstance(x, dict)]
+    if names:
+        count["login| cases with a known login spelled otherwise"] += 1
+        count["login| cases with %s distinct such logins" % min(len(names), 3)] += 1
+        if any(logins.count(n) > 1 for n in names):
+            count["login| cases where one such login reviews twice or more"] += 1
+    for i, x in enumerate(reviews):
+        if not isinstance(x, dict) or not isinstance(x.get("login"), str) or x["login"] in known:
+            continue
+        login, state = x["login"], x.get("state")
+        if login not in names:
+            if G.similar(login):
+                count["login| stranger with a similar name, state %s" % state] += 1
+            continue
+        person = next(k for k in known if R._bare(k, ()) == R._bare(login, ()))
+        kind = ("case" if login.lower() == person.lower() else
+                "[bot]" if login.replace("[bot]", "") == person.replace("[bot]", "") or
+                person + "[bot]" == login else "case and [bot]")
+        count["login| %s spelled otherwise in %s, state %s" % (person, kind, state)] += 1
+        if len(reviews) == 1:
+            count["login| place: the only review"] += 1
+        elif i in (0, len(reviews) - 1):
+            count["login| place: %s" % ("first" if i == 0 else "last")] += 1
+        count["login| %s the right login of that person" % ("beside" if person in logins else "without")] += 1
 
 
 def batch_gate(arg):
@@ -996,7 +1054,8 @@ def batch_gate(arg):
             count["gate change: " + label] += 1
         must, either = R.gate(e, frozenset(faults))
         try:
-            advice, lines = gate_lines(rc, out, err)
+            advice, lines, issues = gate_lines(rc, out, err)
+            count_logins(e, count)
             if (box.root / "state/never").exists():
                 raise Diff("gate: it made a store")
             for n in sorted(must - lines):
@@ -1004,6 +1063,9 @@ def batch_gate(arg):
                            % (n, advice, sorted(lines)))
             for n in sorted(lines - must - either):
                 raise Diff("gate: line %d is reported, the manual says it holds; the tool: %s" % (n, sorted(lines)))
+            if 9 in must and R.spelled(e, frozenset(faults)):
+                check_spelled(e, issues, frozenset(faults))
+                count["login| line 9 issues matched to their logins"] += 1
             count["gate verdict " + advice] += 1
             for n in must:
                 count["gate line %d expected to fail" % n] += 1
@@ -1362,9 +1424,13 @@ def self_check(args, out, check):
             started = time.monotonic()
             deadline = started + args.seconds          # for each fault by itself
             if fault is None:
-                pooled(pool, batch_sequences, 0, 10, faults, deadline, count, found, limit=args.clean)
-                pooled(pool, batch_gate, 0, 100, faults, deadline, count, found, limit=args.clean * 4)
-                pooled(pool, batch_validate, 0, 50, faults, deadline, count, found, limit=args.clean * 2)
+                # each part has its own time limit, so that none starves the others
+                for fn, size, limit in ((batch_gate, 100, args.clean * 20), (batch_validate, 50, args.clean * 2),
+                                        (batch_sequences, 10, args.clean)):
+                    pooled(pool, fn, 0, size, faults, time.monotonic() + args.seconds, count, found, limit=limit)
+                if not (count["sequences"] and count["gate cases"] and count["board cases"]):
+                    ok = False
+                    print("a part of the run without a fault checked nothing")
                 fixed_cases(box, count, found)
                 print("\n== no fault: %d sequences, %d gate cases, %d boards: %d kinds of disagreement =="
                       % (count["sequences"], count["gate cases"], count["board cases"], len(found)))
@@ -1443,7 +1509,8 @@ def main():
         put(found, "harness error in the store cases: " + traceback.format_exc()[-600:], 1, 0, {})
     print("\n== seeds ==\n  boards 0..%d, gate 0..%d, sequences 0..%d" % (nv - 1, ng - 1, ns - 1))
     print("== counts ==")
-    groups = (("rules decided since d56c446, how often each was reached", "new|"),
+    groups = (("logins spelled otherwise, and similar strangers", "login|"),
+              ("rules decided since d56c446, how often each was reached", "new|"),
               ("keys used again: scope | event | claim now | outcome", "key again |"),
               ("which paths a claim holds (per plan)", "paths |"), ("ready tasks that decide between the paths", "paths probe |"))
     for title, prefix in groups:
@@ -1458,7 +1525,7 @@ def main():
     print("\nkeys used again, totals:", reuse)
     print("\nother counts:")
     for k in sorted(count):
-        if not k.startswith(("new|", "key again |", "paths |", "paths probe |", "worker ")):
+        if not k.startswith(("login|", "new|", "key again |", "paths |", "paths probe |", "worker ")):
             print("  %7d  %s" % (count[k], k))
     if count["sequences"]:
         print("\ntime per 1,000 sequences: %.0f s wall on %d workers (%.0f s of worker time)"

@@ -120,8 +120,9 @@ jobs:
   # Probe for VTX-033, never merged. CI runs orchestration/tests/ here because no agent may run
   # them on the owner's machine (GOVERNANCE.md, "Where a branch may run"). The branch under test
   # is BRANCH; this probe adds the job and probe-033/ to it and nothing else, and says so below.
-  # Before this run nothing after 3720d83 had run anywhere. That the test of 5f2a353 fails without
-  # its fix, d5d1dd7, was known from reading alone; the defect M49 puts the old condition back.
+  # Before this run nothing after 4040c4d had run anywhere. That the tests of 6803c84, 5f89de8 and
+  # 80583b4 fail without their fixes is known from reading alone; the defects M56, M58 and M60 put
+  # the old code back.
   # A step runs also when one before it failed, so that one run says everything. The second job,
   # fastpath-probe2, is the prober's own, as its ci-job.yml has it, but for BRANCH.
   fastpath:
@@ -129,7 +130,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      BRANCH: 4040c4d82522e47b111133931376cc778f18e61b
+      BRANCH: eb06eb8b0ed607ad261f2ba839f8cb0c903c4aba
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -174,7 +175,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      BRANCH: 4040c4d82522e47b111133931376cc778f18e61b
+      BRANCH: eb06eb8b0ed607ad261f2ba839f8cb0c903c4aba
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

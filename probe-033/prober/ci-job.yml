@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      BRANCH: d56c4462ed2ff0238bd0e6feeeb50de5f5163f70   # set to the final head
+      BRANCH: ca97527e03198b0423cc7a5a4464764b32ba88d1   # set to the final head
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

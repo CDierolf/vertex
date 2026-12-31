@@ -1,6 +1,6 @@
 """Second computation of orchestration/fastpath.py, written from orchestration/FASTPATH.md
-at 08d84e3 and brought in line with the manual at d56c446, and from nothing of the
-implementation. Plain on purpose. ref2.py.v1 is the first version.
+at 08d84e3 and brought in line with the manual at d56c446 and then ca97527, and from nothing
+of the implementation. Plain on purpose. ref2.py.v1 and ref2.py.v2 are the earlier versions.
 
 Where the manual does not decide, the gate names the lines it leaves open. FAULTS are deliberate mistakes used to show that the
 comparison can flag them; an empty set is the reference."""
@@ -431,6 +431,38 @@ def _obj(e, name):
     return v if isinstance(v, dict) else {}
 
 
+def _bare(login, faults):
+    """A login without its case and without [bot]: what the three known ones are known by."""
+    if "gate_spelling_ignores_bot_suffix" not in faults:
+        low = login.lower()
+        if low.endswith("[bot]"):
+            login = login[:-5]
+    return login.lower()
+
+
+def spelled(e, faults=frozenset()):
+    """The logins that are a known one but for [bot] or case, each once."""
+    if "gate_spelling_is_a_stranger" in faults or not isinstance(e, dict):
+        return []
+    reviews = e.get("formal_reviews")
+    if not isinstance(reviews, list):
+        return []
+    known = (CHATGPT, CLAUDE, OWNER)
+    out = []
+    for x in reviews:
+        login = x.get("login") if isinstance(x, dict) else None
+        if not isinstance(login, str) or login in known:
+            continue
+        if "gate_spelling_only_of_decisive_states" in faults and x.get("state") in ("COMMENTED", "PENDING"):
+            continue
+        hit = any(_bare(login, faults) == _bare(k, faults) for k in known)
+        if "gate_longer_name_is_a_spelling" in faults:
+            hit = hit or any(_bare(login, faults).startswith(_bare(k, faults)) for k in known)
+        if hit and (login not in out or "gate_one_issue_per_review" in faults):
+            out.append(login)
+    return out
+
+
 def gate(e, faults=frozenset()):
     """(must, either): the lines that must be reported, and those the manual leaves open."""
     must, either = set(), set()
@@ -582,4 +614,6 @@ def gate(e, faults=frozenset()):
                     approved = True
         if blocked or not approved:
             must.add(9)
+    if first is None and spelled(e, faults):
+        must.add(9)
     return must, either - must

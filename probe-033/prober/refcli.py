@@ -57,8 +57,15 @@ def main(argv, root):
         except Exception:
             raise Refused("evidence")
         must, _ = R.gate(evidence)
+        names = R.spelled(evidence) if 9 in must else []
+        issues = []
+        for n in sorted(must):
+            if n == 9 and names:
+                issues += [{"line": 9, "issue": "%s is a known login spelled otherwise" % x} for x in names]
+            else:
+                issues.append({"line": n, "issue": "not met"})
         return out({"advice": "BLOCKED" if must else "CANDIDATE_ONLY",
-                    "issues": [{"line": n, "issue": "not met"} for n in sorted(must)],
+                    "issues": issues,
                     "warning": "advice"}, 2 if must else 0)
     tasks, board = [], Path(a.board) if a.board else root / "orchestration/tasks/board.json"
     if a.cmd not in ("event", "recover"):

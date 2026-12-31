@@ -12,8 +12,12 @@ here, and nothing of it was read except the manual.
    `f2315f3ec704392e92033faa414e22d110ca4c5787521db56b4b391916fc220d`, 2026-12-31T19:45:06Z.
 3. After that: `probe/run033.py` and `probe/gen033.py` of the first prober.
 4. Then the manual at `d56c4462ed2ff0238bd0e6feeeb50de5f5163f70` and its diff against `08d84e3`.
-   The present `ref2.py` (`b8d72d05cf85acd7...`) follows that manual, with no contact with the tool: nothing
+   The reference was then brought to that manual (`ref2.py.v2`), with no contact with the tool: nothing
    had been compared with it. The field names and output shapes are now the manual's.
+5. After the CI run on `4040c4d` (both calls passed, 0 disagreements, 540 sequences) and a
+   review: the manual at `ca97527e03198b0423cc7a5a4464764b32ba88d1` and its diff against
+   `d56c446`. `ref2.py` (`1b039a681bcef175...`) follows it; the version that ran in CI is kept as
+   `ref2.py.v2` (`b8d72d05...`). Again nothing of the branch was read but the manual.
 Never read: `fastpath.py`, `orchestration/tests/`, the handoff.
 
 **Caveat.** The tool's author wrote the manual's answers to the first version's 17 questions
@@ -72,14 +76,34 @@ real clock.
 - L481: a verdict SHA that is no full SHA, with good later commits: either.
 - L484 and L508: line 6 when `authors` is malformed: either.
 
+## The change at ca97527
+- L523-530: a login that is one of the three known ones but for `[bot]` or for case is malformed
+  evidence. Line 9 carries one issue for each such login, naming it, and no other issue of that
+  line. The harness matches issues to logins one to one, and holds that also where `authors` is
+  malformed ("no other issue of that line"). Any other login is a stranger's.
+- L444-448 (both names of a renamed file) and L274-281 (a refused file in WAL mode) ask nothing
+  of the program's output, as read here. The harness makes no WAL file with a log beside it.
+
+Left open by it, and not made: a login with `[bot]` twice or elsewhere than at the end; letters
+beyond ASCII that some case rules fold to a known one (a dotless i); which comes first when the
+list also holds an entry that is no review.
+
+In the self-check's clean run (12,000 gate cases): 2,319 had a known login spelled otherwise (465
+with two distinct ones, 41 with three, 378 with one repeated), each of the three logins in case,
+`[bot]` and both, in all five review states, first (639), last (1,276) and as the only review
+(370), beside the right login of that person (1,411) and without it (1,863, counted per review).
+Strangers with similar names: about 1,090 reviews, in all five states.
+
 ## Cases and counts
-Self-test (the wrapped reference, `refcli.py`, as the tool; Python 3.12.14): no fault, 300
-sequences, 1,200 gate cases and 600 boards with no disagreement; all 43 planted faults flagged.
-They are the 16 of the first version's kinds plus one or more for each newly decided rule that
+Self-test (the wrapped reference, `refcli.py`, as the tool; Python 3.12.14): no fault, 600
+sequences, 12,000 gate cases and 1,200 boards with no disagreement; all 49 planted faults flagged
+(282 s). Six of them are the login rule's: spelling ignored as a stranger's; letters only and not
+`[bot]`; only deciding review states looked at; a longer name taken for a spelling; one issue a
+review; other line 9 issues kept. They are the 16 of the first version's kinds plus one or more for each newly decided rule that
 changes a result (the names are `FAULTS` in `probe2.py`). Not planted: where the board is read
 from, and which commands read it.
 
-One normal run with the wrapped reference: 1,700 sequences (51,627 steps, 153,475 commands),
+One normal run with the wrapped reference, made before the change at ca97527: 1,700 sequences (51,627 steps, 153,475 commands),
 40,000 gate cases, 6,000 boards, 0 disagreements, 383 s, 123 s per 1,000 sequences on 4 workers.
 CI prints its own counts.
 
@@ -113,7 +137,13 @@ version: the wrapped reference's store is not SQLite, so the self-test skips the
 In the size check the wrapped reference itself times out on "one task, many paths" at 20,000 and
 up (its overlap is quadratic). A timeout is printed, not counted as a disagreement.
 
-**Time here:** self-check about 4 minutes, comparison about 6.5; more on a slower runner.
+**Time:** here the self-check takes about 5 minutes and the comparison about 6.5. The CI run on
+`4040c4d` compared 540 sequences, 12,400 gate cases and 4,600 boards, at 425 s per 1,000
+sequences. Expect about 8 minutes for the self-check there.
+
+**A flaw of the version that ran in CI.** In its self-check, the run without a fault spent its
+whole limit on 440 sequences and checked 0 gate cases and 0 boards. The comparison itself was not
+affected. Each part now has its own limit, and an empty part fails the self-check.
 
 ## What the generator cannot produce
 Concurrent processes and lock timeouts; a crash mid-transaction; network file systems; symlinks;

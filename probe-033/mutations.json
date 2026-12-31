@@ -370,8 +370,8 @@
  },
  {
   "name": "G3 the clock is read before the lock",
-  "old": "        self.db.execute(\"BEGIN IMMEDIATE\")\n        try:\n            yield _now(now)",
-  "new": "        now = _now(now)\n        self.db.execute(\"BEGIN IMMEDIATE\")\n        try:\n            yield now"
+  "old": "        self.db.execute(begin)\n        try:\n            yield _now(now)",
+  "new": "        now = _now(now)\n        self.db.execute(begin)\n        try:\n            yield now"
  },
  {
   "name": "G4a a defined job not reported passes",
@@ -768,5 +768,71 @@
   "old": "plan(board, store.claims(), args.slots)",
   "new": "plan(board, store.claims())",
   "noticed_by": "Command.test_ttl_and_slots_on_the_command_line"
+ },
+ {
+  "name": "M56 a known login in another spelling is a stranger's, as before the fix",
+  "old": "    if respelled:",
+  "new": "    if False:",
+  "noticed_by": "TheGate.test_a_known_login_in_another_spelling_is_malformed"
+ },
+ {
+  "name": "M56b another spelling is known only without \"[bot]\"",
+  "old": "    return LOGINS.get(login.lower().removesuffix(\"[bot]\"), login)",
+  "new": "    return LOGINS.get(login.lower(), login)",
+  "noticed_by": "TheGate.test_a_known_login_in_another_spelling_is_malformed"
+ },
+ {
+  "name": "M56c another case is not noticed",
+  "old": "    return LOGINS.get(login.lower().removesuffix(\"[bot]\"), login)",
+  "new": "    return LOGINS.get(login.removesuffix(\"[bot]\"), login)",
+  "noticed_by": "TheGate.test_a_known_login_in_another_spelling_is_malformed"
+ },
+ {
+  "name": "M56d only a request for changes in another spelling is malformed",
+  "old": "if _known_login(r[\"login\"]) != r[\"login\"]})",
+  "new": "if r[\"state\"] == \"CHANGES_REQUESTED\"\n                        and _known_login(r[\"login\"]) != r[\"login\"]})",
+  "noticed_by": "TheGate.test_a_known_login_in_another_spelling_is_malformed"
+ },
+ {
+  "name": "M56e a comment in another spelling is passed over",
+  "old": "if _known_login(r[\"login\"]) != r[\"login\"]})",
+  "new": "if r[\"state\"] not in (\"COMMENTED\", \"PENDING\")\n                        and _known_login(r[\"login\"]) != r[\"login\"]})",
+  "noticed_by": "TheGate.test_a_known_login_in_another_spelling_is_malformed"
+ },
+ {
+  "name": "M56f the issue does not name the login",
+  "old": "has a review by {login!r}: take",
+  "new": "has a review in another spelling: take",
+  "noticed_by": "TheGate.test_a_known_login_in_another_spelling_is_malformed"
+ },
+ {
+  "name": "M57 every login but the three is malformed",
+  "old": "if _known_login(r[\"login\"]) != r[\"login\"]})",
+  "new": "if r[\"login\"] not in (CHATGPT, CLAUDE, OWNER)})",
+  "noticed_by": "TheGate.test_an_approval_that_counts"
+ },
+ {
+  "name": "M58 nothing holds the counts together, as before the fix",
+  "old": "        with self._transaction(begin=\"BEGIN\"):",
+  "new": "        with contextlib.nullcontext():",
+  "noticed_by": "Stats.test_the_counts_are_of_one_moment"
+ },
+ {
+  "name": "M58b the counts take the write lock",
+  "old": "        with self._transaction(begin=\"BEGIN\"):",
+  "new": "        with self._transaction():",
+  "noticed_by": "Stats.test_reading_the_counts_takes_no_write_lock"
+ },
+ {
+  "name": "M59 a change does not take the write lock at once",
+  "old": "begin: str = \"BEGIN IMMEDIATE\") -> Iterator[int]:",
+  "new": "begin: str = \"BEGIN\") -> Iterator[int]:",
+  "noticed_by": "TheClockIsReadUnderTheLock.test_a_lease_that_ends_while_the_worker_waits_is_not_renewed"
+ },
+ {
+  "name": "M60 malformed authors are named before the logins, as before the fix",
+  "old": "    reviews = evidence.get(\"formal_reviews\")\n    if not isinstance(reviews, list) or not all(\n            isinstance(r, dict) and isinstance(r.get(\"login\"), str)\n            and isinstance(r.get(\"state\"), str) and r[\"state\"] in REVIEW_STATES for r in reviews):\n        return [\"formal_reviews must list GitHub's reviews, oldest first, with login and state\"]\n    respelled = sorted({r[\"login\"] for r in reviews if _known_login(r[\"login\"]) != r[\"login\"]})\n    if respelled:  # read as a stranger's, a vendor's request for changes would be passed over\n        return [f\"formal_reviews has a review by {login!r}: take the login from GitHub's REST API, \"\n                f\"which gives {_known_login(login)!r}\" for login in respelled]\n    if not _authors(evidence):\n        return [\"the evidence does not name who wrote the change\"]\n",
+  "new": "    if not _authors(evidence):\n        return [\"the evidence does not name who wrote the change\"]\n    reviews = evidence.get(\"formal_reviews\")\n    if not isinstance(reviews, list) or not all(\n            isinstance(r, dict) and isinstance(r.get(\"login\"), str)\n            and isinstance(r.get(\"state\"), str) and r[\"state\"] in REVIEW_STATES for r in reviews):\n        return [\"formal_reviews must list GitHub's reviews, oldest first, with login and state\"]\n    respelled = sorted({r[\"login\"] for r in reviews if _known_login(r[\"login\"]) != r[\"login\"]})\n    if respelled:  # read as a stranger's, a vendor's request for changes would be passed over\n        return [f\"formal_reviews has a review by {login!r}: take the login from GitHub's REST API, \"\n                f\"which gives {_known_login(login)!r}\" for login in respelled]\n",
+  "noticed_by": "TheGate.test_a_login_in_another_spelling_is_named_before_malformed_authors"
  }
 ]

@@ -267,8 +267,78 @@ def later_commits(rng, e):
                          "confirmation_posted": True}
 
 
+KNOWN = (CG, CL, OW)
+
+
+def spellings(k):
+    """The known login but for case, [bot], or both."""
+    base = k[:-5] if k.endswith("[bot]") else k
+    other = base if k.endswith("[bot]") else k + "[bot]"
+    cased = [k.lower(), k.upper(), k.swapcase(), k[0].swapcase() + k[1:], k[:-1] + k[-1].swapcase()]
+    out = [x for x in cased + [other, other.upper(), other.lower(), base + "[BOT]", base + "[Bot]"] if x != k]
+    return sorted(set(out))
+
+
+def strangers(k):
+    """Names that look like a known one and are not it."""
+    base = k[:-5] if k.endswith("[bot]") else k
+    tail = "[bot]" if k.endswith("[bot]") else ""
+    return [base + "-2" + tail, base + "x" + tail, base + "2", "x" + k, base[:-1] + tail, base[1:] + tail,
+            k + " ", " " + k, base.replace("-", "_") + "_" + tail, base + "(bot)", base + "-bot" + tail,
+            base + ".bot", k + "-review"]
+
+
+def similar(login):
+    return any(login in strangers(k) for k in KNOWN)
+
+
+def spelling(rng, e):
+    """Put reviews by a misspelled or a similar login into the list, beside or instead of the right one."""
+    if not isinstance(e.get("formal_reviews"), list):
+        e["formal_reviews"] = []
+    rs = e["formal_reviews"]
+    head = e.get("head_sha") if isinstance(e.get("head_sha"), str) else H
+    present = [x["login"] for x in rs if isinstance(x, dict) and x.get("login") in KNOWN]
+    person = rng.choice(present) if present and rng.random() < 0.6 else rng.choice(KNOWN)
+    stranger = rng.random() < 0.3
+
+    def one(login):
+        state = rng.choice(["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"])
+        x = review(login, state, rng.choice([head, head, H2]), rng.random() < 0.9)
+        if person == OW or rng.random() < 0.3:
+            x["confirmed_with_owner"] = rng.random() < 0.8
+        if rng.random() < (0.6 if stranger else 0.2):
+            x["brought_in_by_owner"] = True
+            x["wrote_any_of_change"] = rng.random() < 0.15
+        return x
+
+    pool = strangers(person) if stranger else spellings(person)
+    login = rng.choice(pool)
+    new = [one(login)]
+    if rng.random() < 0.15:
+        new.append(one(login))                       # the same login again
+    if rng.random() < 0.2:
+        new.append(one(rng.choice(spellings(rng.choice(KNOWN)))))
+    how = rng.choice(["alone", "first", "last", "last", "beside", "instead"])
+    if how == "alone":
+        rs[:] = new
+    elif how == "first":
+        rs[:0] = new
+    elif how == "beside":
+        right = one(person)
+        right["login"] = person
+        rs.extend([right] + new if rng.random() < 0.5 else new + [right])
+    elif how == "instead":
+        rs[:] = [x for x in rs if not (isinstance(x, dict) and x.get("login") == person)] + new
+    else:
+        rs.extend(new)
+    return ("stranger " if stranger else "spelling ") + how
+
+
 def mutate(rng, e):
     """Apply one change; return its label."""
+    if rng.random() < 0.2:
+        return spelling(rng, e)
     jobs = e.get("checks", {}).get("jobs") if isinstance(e.get("checks"), dict) else None
     if rng.random() < 0.16:
         return decided(rng, e)
