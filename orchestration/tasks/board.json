@@ -480,7 +480,7 @@
       "status": "in_progress",
       "base_sha": "3c9bfb5",
       "branch": "feat/VTX-011-conformance",
-      "head_sha": "fd1b3e3",
+      "head_sha": "4a4983a",
       "review": null,
       "blocker": null
     },
