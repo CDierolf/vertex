@@ -136,6 +136,7 @@ class Offered(Answers):
                 (LIBC.version, (LIBC.version, UPDATES + SECURITY + STATUS), ("2.39-0ubuntu8", RELEASE)),
                 (LIBC.version, (LIBC.version, SECURITY + STATUS)),
                 (LIBC.version, (LIBC.version, RELEASE + STATUS)),
+                (LIBC.version, (LIBC.version, STATUS + UPDATES)),
                 ("2.39-0ubuntu8.15", ("2.39-0ubuntu8.15", UPDATES), (LIBC.version, SECURITY + STATUS))):
             with self.subTest(candidate, table=table):
                 self.assertEqual(self.of(policy(candidate, *table)), candidate)
@@ -149,6 +150,7 @@ class Offered(Answers):
         words = "no repository that apt knows offers libc6-dev 2.39-0ubuntu8.14"
         self.refused(words, policy(LIBC.version, (LIBC.version, STATUS)))
         self.refused(words, policy(LIBC.version, (LIBC.version, STATUS), ("2.39-0ubuntu8.12", UPDATES), ("2.39-0ubuntu8", RELEASE)))
+        self.refused(words, policy(LIBC.version, ("2.39-0ubuntu8.15", UPDATES), (LIBC.version, STATUS)))
         self.refused(words, policy(LIBC.version))
 
     def test_lists_that_are_old(self):
@@ -194,14 +196,20 @@ class Offered(Answers):
                 self.refused("apt-config")
 
     def test_every_other_answer_is_none_that_is_known(self):
+        good = policy(LIBC.version, (LIBC.version, UPDATES + STATUS))
+        self.assertEqual(self.of(good), LIBC.version)
         for case, said, status in (
                 ("nothing", "", 0),
-                ("no candidate", "libc6-dev:\n  Installed: 2.39-0ubuntu8.14\n  Candidate: (none)\n", 0),
-                ("another version installed", "libc6-dev:\n  Installed: 2.39-0ubuntu8.12\n  Candidate: 2.39-0ubuntu8.14\n", 0),
-                ("no installed version", "libc6-dev:\n  Candidate: 2.39-0ubuntu8.14\n", 0),
-                ("an error", "libc6-dev:\n  Installed: 2.39-0ubuntu8.14\n  Candidate: 2.39-0ubuntu8.14\n", 100)):
-            with self.subTest(case), self.assertRaises(packages.Unknown):
-                self.of(said, status)
+                ("no candidate", good.replace("Candidate: 2.39-0ubuntu8.14", "Candidate: (none)"), 0),
+                ("two candidates", good.replace("  Version table:", "  Candidate: 2.39-0ubuntu8.15\n  Version table:"), 0),
+                ("another version installed", good.replace("Installed: 2.39-0ubuntu8.14", "Installed: 2.39-0ubuntu8.12"), 0),
+                ("no installed version", good.replace("  Installed: 2.39-0ubuntu8.14\n", ""), 0),
+                ("an error", good, 100)):
+            with self.subTest(case):
+                self.assertTrue(said != good or status)
+                with self.assertRaises(packages.Unknown) as caught:
+                    self.of(said, status)
+                self.assertIn(f"apt-cache policy libc6-dev gives status {status} and says: ", str(caught.exception))
 
 
 class ThisHost(unittest.TestCase):
