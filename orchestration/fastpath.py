@@ -36,7 +36,8 @@ TRANSITIONS = {  # event: (states that accept it, state after it; None keeps the
     "tests_started": (frozenset({"leased"}), "testing"),
     "tests_failed": (frozenset({"leased", "testing"}), "rework"),
     "tests_passed": (frozenset({"leased", "testing"}), "review"),
-    "review_changes_requested": (frozenset({"review"}), "rework"),
+    # In verification too: a second reviewer may refuse what the first approved.
+    "review_changes_requested": (frozenset({"review", "verification"}), "rework"),
     "review_approved_reported": (frozenset({"review"}), "verification"),
     "new_revision": (WORKING, "testing"),
     "reconcile_required": (WORKING, "needs_reconcile"),
@@ -272,10 +273,11 @@ def _refusal(item: dict, claim_status: str | None, taken: list, slots: int) -> s
     return None
 
 def _awaiting(by_id: dict[str, dict]) -> list[dict]:
-    """Tasks whose dependencies are done but which board.json does not yet mark ready."""
-    return [{"task": i, "status": t["status"], "allowed_paths": list(t["allowed_paths"])}
-            for i, t in sorted(by_id.items())
-            if t["status"] in ("backlog", "spec_required") and t.get("blocker") is None
+    """Tasks whose dependencies are done but which board.json does not yet mark ready,
+    each with its blocker, null when there is none."""
+    return [{"task": i, "status": t["status"], "blocker": t.get("blocker"),
+             "allowed_paths": list(t["allowed_paths"])} for i, t in sorted(by_id.items())
+            if t["status"] in ("backlog", "spec_required")
             and all(by_id[d]["status"] == "done" for d in t["depends_on"])]
 
 def plan(board: Any, claims: Any = (), slots: int = MAX_LANES, now: int | None = None) -> dict:
@@ -483,7 +485,8 @@ class Store:
     def transition(self, task_id: str, token: str, head: str, event: str, key: str, *,
                    now: int | None = None, next_head: str | None = None) -> str:
         """Records one event and returns the new state; renews the lease. A key seen
-        before for the same event returns the state recorded then, recording nothing."""
+        before for the same event returns the state recorded then, recording nothing.
+        A release ends the claim, and its token is refused from then on."""
         _text(task_id, "the task")
         _text(token, "the claim token")
         _sha(head, "head")
@@ -491,7 +494,7 @@ class Store:
         _check_key(key)
         with self._transaction(now) as now:
             row = next(iter(self._rows(task_id)), None)
-            if row is None or row["token"] != token:
+            if row is None or row["token"] != token or row["status"] == "released":
                 raise Refused("stale claim token")
             old = self.db.execute(
                 "SELECT task_id, generation, event, old_head, new_head, result_status "
@@ -558,6 +561,9 @@ OWNER_FILES = frozenset({"GOVERNANCE.md", "AGENTS.md", "CODE_REVIEW.md", "PILLAR
                          "CLAUDE.md", ".claude/skills/vertex-merge/SKILL.md",
                          ".claude/skills/vertex-review/SKILL.md",
                          ".claude/agents/vertex-reviewer.md"})
+CHATGPT, CLAUDE, OWNER = "vertex-chatgpt-bot[bot]", "vertex-claude-bot[bot]", "CDierolf"
+AUTHORS = frozenset({"claude", "chatgpt", "owner", "outsider"})
+REVIEW_STATES = frozenset({"APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "PENDING"})
 DECISION_DIRS = ("docs/specification/", "docs/decisions/", "docs/architecture/")
 FLAGS = (  # (gate line, section, key, the value the line needs, the issue otherwise)
     (1, "review", "posted", True, "the verdict is not posted on the pull request"),
@@ -574,6 +580,14 @@ FLAGS = (  # (gate line, section, key, the value the line needs, the issue other
 def _section(evidence: dict, name: str) -> dict:
     value = evidence.get(name)
     return value if isinstance(value, dict) else {}
+
+def _authors(evidence: dict) -> set[str]:
+    """Who wrote the change; empty when the evidence does not say it properly."""
+    names = evidence.get("authors")
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names) \
+            or len(set(names)) < len(names) or not set(names) <= AUTHORS:
+        return set()
+    return set(names)
 
 def _line1_verdict(evidence: dict, head: str, files: list) -> list[str]:
     review, issues = _section(evidence, "review"), []
@@ -640,9 +654,12 @@ def _line6_decisions(evidence: dict, head: str, files: list) -> list[str]:
     reserved = decisions.get("owner_reserved")
     if type(reserved) is not bool:
         issues.append("owner_reserved must be true or false")
-    if (reserved is True or any(p in OWNER_FILES for p in files)) \
-            and decisions.get("owner_approved_this_change") is not True:
-        issues.append("an owner-reserved change needs the owner's approval of exactly this change")
+    if (reserved is True or "outsider" in _authors(evidence)
+            or any(p in OWNER_FILES for p in files)) \
+            and (decisions.get("owner_approved_sha") != head
+                 or decisions.get("owner_approval_recorded") is not True):
+        issues.append("an owner-reserved or outsider's change needs the owner's recorded "
+                      "approval of exactly this head")
     return issues
 
 def _line8_evidence(evidence: dict, head: str, files: list) -> list[str]:
@@ -663,11 +680,42 @@ def _line8_evidence(evidence: dict, head: str, files: list) -> list[str]:
         issues.append("the handoff has neither a second computation nor the reason there is none")
     return issues
 
+def _approves(review: dict, evidence: dict, head: str) -> bool:
+    """Whether a reviewer's latest review approves the whole head and is not its author's."""
+    login, authors = review["login"], _authors(evidence)
+    if review["state"] != "APPROVED" or review.get("reviewed_sha") != head \
+            or review.get("covers_whole_change") is not True:
+        return False
+    if login == CHATGPT:  # the parts it supplied need the reviewer agent's approval as well
+        return "chatgpt" not in authors or (
+            authors != {"chatgpt"} and evidence.get("chatgpt_parts_approved") is True)
+    if login == CLAUDE or review.get("confirmed_with_owner") is not True:
+        return False  # Claude merges through this gate, and never on its own approval
+    if login == OWNER:
+        return "owner" not in authors
+    return review.get("brought_in_by_owner") is True and review.get("wrote_any_of_change") is False
+
+def _line9_approval(evidence: dict, head: str, files: list) -> list[str]:
+    if not _authors(evidence):
+        return ["the evidence does not name who wrote the change"]
+    reviews = evidence.get("formal_reviews")
+    if not isinstance(reviews, list) or not all(
+            isinstance(r, dict) and isinstance(r.get("login"), str)
+            and isinstance(r.get("state"), str) and r["state"] in REVIEW_STATES for r in reviews):
+        return ["formal_reviews must list GitHub's reviews, oldest first, with login and state"]
+    latest = {r["login"]: r for r in reviews if r["state"] not in ("COMMENTED", "PENDING")}
+    issues = [f"the latest review by {login} requests changes" for login, r in latest.items()
+              if r["state"] == "CHANGES_REQUESTED"
+              and (login in (CHATGPT, CLAUDE, OWNER) or r.get("brought_in_by_owner") is True)]
+    if not any(_approves(r, evidence, head) for r in latest.values()):
+        issues.append("no formal review that counts approves the whole change at the head")
+    return issues
+
 CHECKS = ((1, _line1_verdict), (3, _line3_revision), (4, _line4_ci), (5, _line5_findings),
-          (6, _line6_decisions), (8, _line8_evidence))
+          (6, _line6_decisions), (8, _line8_evidence), (9, _line9_approval))
 
 def gate_issues(evidence: Any) -> list[dict]:
-    """vertex-merge's eight gate lines over the evidence handed in; each issue names
+    """vertex-merge's nine gate lines over the evidence handed in; each issue names
     its line (0: unreadable). None is advice, not proof of anything on GitHub."""
     if not isinstance(evidence, dict):
         return [{"line": 0, "issue": "the evidence must be a JSON object"}]
