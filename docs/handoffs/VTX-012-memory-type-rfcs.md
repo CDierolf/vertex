@@ -5,14 +5,14 @@ Primary: Claude (implementer agent)
 Reviewer: of the change that accepts the RFCs, none when this was written; what it gets is on its pull request. The reviews of earlier heads are listed in RFC-0001's header and answered in the tables at the end; none is independent.
 Branch: `docs/VTX-012-accept-rfcs`. The RFCs merged as Proposed from `docs/VTX-012-memory-type-rfcs`, in pull request #93, as `1061dad`.
 Base SHA: `8eb90ed35c615874cb804413b55fc5f237b2e3e0`, the head of pull request #128 (RFC-0004's acceptance) when this step began, which stands on `main` at `50e46b9`. The task's first base was `4b95dda`.
-Head SHA: the coordinator is told it; a file cannot name the commit that holds it. The commits of this step, on `8eb90ed`: `1c9b22f96ca7195077578f21c8968105043c8cfc`, the three RFCs; then the one that holds this text. Any later commit is in the pull request.
+Head SHA: the coordinator is told it; a file cannot name the commit that holds it. The commits of this step, on `8eb90ed`: `1c9b22f96ca7195077578f21c8968105043c8cfc`, the three RFCs; `59067f717abea1bc35bfddbb2c09e3629fd7c461`, this handoff; `9219210525c05c8b7ff633829132e727d55a41c7`, the two edits the coordinator asked for after reading `59067f7`; then the one that holds this text. Any later commit is in the pull request.
 
 Status: Accepted, in pull request #PULL_REQUEST: in force when that pull request merges, and not before. That needs, at the exact final head, a specification guardian's report, ChatGPT's formal GitHub review, a reviewer agent's posted approving verdict and the report to the owner (GOVERNANCE.md, "Delegated engineering authority"). Which of them exist is on the pull request, not here. RFC-0004 is accepted no later than these RFCs (pull request #92, comment 7914475689, point 5), so pull request #128 merges first; if it changes before that, this branch takes the change, and the citations and the shared table are checked again.
 
-This step puts RFC-0001, RFC-0002 and RFC-0003 forward for acceptance. It is documents only: the three RFCs and this handoff. It touches no board file, specification, decision, governance file or source, nor RFC-0004 or `targets.md`. No line is added to or taken from an RFC, so the line numbers in the earlier record below still hold.
+This step puts RFC-0001, RFC-0002 and RFC-0003 forward for acceptance. It is documents only: the three RFCs, one sentence of RFC-0004 and this handoff. It touches no board file, specification, decision, governance file or source, nor `targets.md`. One line is added, RFC-0003's open question 3 (l.103). So where the eighth revision's record below cites a line of RFC-0003 after l.102, that line is now one further down; every other line number in it still holds.
 
 ## What this step changed
-**Status and acceptance.** The three status lines, RFC-0001's list of reviews (l.5) and who accepts (l.6), RFC-0002 l.6, and in RFC-0003 the title, l.2, l.7, l.35, l.75 and l.106 to l.108: the RFCs are accepted together, by the first row as GOVERNANCE.md has it since pull request #90 (`cc4eae2`). Decision 12's answer, "Rule on main at acceptance", therefore means #90's rule. RFC-0002 l.88 says VTX-031's B3 rests on "ABI", not that it waits for it.
+**Status and acceptance.** The three status lines, RFC-0001's list of reviews (l.5) and who accepts (l.6), RFC-0002 l.6, and in RFC-0003 the title, l.2, l.7, l.35, l.75 and l.107 to l.109: the RFCs are accepted together, by the first row as GOVERNANCE.md has it since pull request #90 (`cc4eae2`). Decision 12's answer, "Rule on main at acceptance", therefore means #90's rule. RFC-0002 l.88 says VTX-031's B3 rests on "ABI", not that it waits for it.
 
 **The points carried from pull request #93:**
 
@@ -22,13 +22,17 @@ This step puts RFC-0001, RFC-0002 and RFC-0003 forward for acceptance. It is doc
 | Guardian: `f(x: 1)` changes its error only if a label is not a matter of syntax | ADR-0003's L9 (specification l.160), still open | RFC-0002 l.196, as a condition |
 | Guardian: the amendments list left out what `compiler/ir/mod.rs` says of parameter slots | `compiler/ir/mod.rs` l.35–37, "slots hold the arguments, in order" | RFC-0002 l.190, for steps 1, 4 and 6 |
 | Guardian: l.51 said why modules may come at any time in other words than the owner was shown | comment 7913373460, "since it needs nothing from the memory model" | RFC-0003 l.51; "Its" in the next sentence became "v0.2's", which it meant |
-| Guardian and ChatGPT: say what P8 restricts, as the coordinator's reading | RFC-0001 l.225 | RFC-0003 l.106, which quotes it, and l.108; RFC-0001 l.6 |
+| Guardian and ChatGPT: say what P8 restricts, as the coordinator's reading | RFC-0001 l.225 | RFC-0003 l.107, which quotes it, and l.109; RFC-0001 l.6 |
 | ChatGPT, review 6447281528: the record that lets the runtime take a caller-frame place reference settles its provenance, bounds, non-escape and lack of access to other slots and descriptors, with negative verifier evidence | RT1 and RT3 (RFC-0003 l.39 to l.44), which cover none of it for a runtime function | RFC-0003 open question 2 (l.102), which stays open, and the rows of steps 4, 5 and 6 (l.27, l.28, l.31); RFC-0001 l.179. See "Which step is first" |
 | ChatGPT, the same review: T1's qualified guarantees apply to running out of memory | specification section 5.2; ADR-0005 T1 as ADR-0014's Y1 amends it | RFC-0001 M9 and M10 (l.43, l.44); RFC-0002 l.41 and l.154 |
 | R93-121: this handoff's specification lines had moved | `language-v0.1.md` and ADR-0005 at `8eb90ed` | "Specification and ADR references": C1 is l.293, O5 l.383, W2's text begins at l.408, and ADR-0005's sentence is l.81 |
-| `GOVERNANCE.md` read again on `main` | l.7 to l.13 | RFC-0001 l.6; RFC-0003 l.107 and l.108 |
+| `GOVERNANCE.md` read again on `main` | l.7 to l.13 | RFC-0001 l.6; RFC-0003 l.108 and l.109 |
 
 RFC-0002 l.183 also follows RFC-0004's third round: ADR-0005 l.34 is amended for a missing capability and for the C layout.
+
+**Added after the coordinator read `59067f7`:**
+- **RFC-0003, open question 3 (l.103):** the paragraph for `ROADMAP.md` puts user generics after their own RFC, and step 6 names RFC-0002's G. Whether G is that RFC or another is owed is not decided, and the question says so without favouring either.
+- **RFC-0004, the last sentence of l.7:** it said each of these RFCs is accepted by a change of its own. One pull request accepts all three. The edit is made here and not in pull request #128, whose head is under review.
 
 **What a guardian should weigh.** I read none of these as changing which programs are valid or what one does, and no owner's answer changes. Three limit what is claimed or what a later step may do:
 1. RFC-0001's memory-safety claim (l.179) now also depends on an answer to open question 2 before a runtime function is given a place reference. The hole was already named; the claim did not say so.
@@ -78,11 +82,12 @@ For this step: the files the table under "What this step changed" names, at `8eb
 ## Implementation and files changed
 This step, in bytes:
 
-| File | At `8eb90ed` | At `1c9b22f` |
+| File | At `8eb90ed` | At `9219210` |
 | --- | --- | --- |
 | `docs/rfcs/0001-memory-model.md` | 43,638 | 45,282 |
 | `docs/rfcs/0002-types-aggregates-errors-generics.md` | 44,012 | 45,193 |
-| `docs/rfcs/0003-v0.2-roadmap.md` | 45,181 | 47,283 |
+| `docs/rfcs/0003-v0.2-roadmap.md` | 45,181 | 47,769 |
+| `docs/rfcs/0004-target-independence.md` | 53,198 | 53,256 |
 
 What changed in each is under "What this step changed".
 
@@ -130,10 +135,10 @@ All are accepted when the pull request the status names merges, and proposed unt
 ## Exact test commands and observed results
 This step. The scripts and their outputs are kept outside the repository, in the coordinator's evidence folder (`vertex-evidence/VTX-012/accept/`), so a reviewer who has only the repository repeats them by reading. `<worktree>` is this branch's checkout.
 
-- **The expected changes, written before any edit.** `python3 -I expect.py <worktree>` holds 40 expected changes, each a line with the words it must gain and lose, and ten invariants. On `8eb90ed`: 0 of 40 pass and every invariant holds (`expect-base.txt`). After the edits: 40 of 40 pass and every invariant holds (`expect-after.txt`). The check finds words; it does not show that a sentence is right.
+- **The expected changes, written before any edit.** `python3 -I expect.py <worktree>` holds 44 expected changes, each a line with the words it must gain and lose, and ten invariants. On `8eb90ed`: 0 of 44 pass and every invariant holds (`expect-base.txt`). Four of the 44 were added for the second round and failed on `59067f7` before its edits (`expect-second-before.txt`). After the edits: 44 of 44 pass and every invariant holds (`expect-after.txt`). The check finds words; it does not show that a sentence is right.
 - **The citations.** `python3 -I citations.py <worktree> --handoff` prints each cited line beside its citation: the 19 line citations of the RFCs (none in RFC-0001, 17 in RFC-0002, 2 in RFC-0003; 17 distinct), 28 names and quotations cited without a line, and 24 references of this handoff. It fails for a line citation in an RFC that its table does not hold. On `8eb90ed` six fail (`citations-base.txt`): RFC-0002 l.190's new citation and five references of this handoff. After the edits none fails (`citations-after.txt`).
 - **Citations left as they are, pinned by their own words:** the shared table read from `git show 6eedd3c:docs/rfcs/target-independence.md`, under that commit's path; the texts "at `124df8d`", "at `06d2050`" and "at `c24bd2d`"; and the sizes at `6bb415c`. All are in this handoff's record of the eighth revision. No RFC cites a line of an old commit.
-- **The shared table,** from its heading to the next heading, in RFC-0003 and RFC-0004: 5,852 bytes each, sha256 `7d90262b0825866ddba4ce7f7e93b290741f11c3bb9f348488b48d8ce3c4a49c`, identical, and unchanged from `8eb90ed`.
+- **The shared table,** from its heading to the next heading, in RFC-0003 and RFC-0004: 5,852 bytes each, sha256 `7d90262b0825866ddba4ce7f7e93b290741f11c3bb9f348488b48d8ce3c4a49c`, identical, and unchanged from `8eb90ed`. That covers the whole section: its heading, the opening paragraph, the blank lines and the table. The table's own 16 lines are 5,219 bytes.
 - **The owner's sixteen items** in RFC-0003 are word for word those of `8eb90ed`.
 - `python3 -I orchestration/check_board.py` and `python3 -I orchestration/check_harness.py`: both exit 0.
 - `orchestration/checks.sh` builds the compiler, which this step does not change. If it is run on the final head, the result is reported with that head, not here.
@@ -255,8 +260,7 @@ No code was written, so the task has no tests of its own. The lowerings above ar
 - Open questions remain in each RFC: how an explicit discard is spelled, what a call with nothing to return gives, whether a form moves a whole variable into a `match`, the ABI of shared code's `T` (RFC-0002, 1, 6, 7 and 8), a place reference a runtime function receives (RFC-0003, 2), whether `match` becomes an expression, equality by declaration, L9.
 - The place-reference question left open at `06d2050` is answered in RT1, *Place references across blocks*. Not checked: whether a lowering of every v0.2 construct, rather than the four checked here, needs no other place reference kept; and whether the index checks a reference made again repeats are removed by any later pass.
 - Not decided: whether step 1's specification text will make a label a matter of syntax, for instance by the capitalisation question L9; RFC-0002 l.196 now states its example under that condition.
-- **Generics' "own RFC", for the coordinator.** The paragraph for `ROADMAP.md` (RFC-0003 l.51), and the question the owner answered on 2026-12-17, put user generics "after its own RFC". Step 6 (l.31) names RFC-0002's G as what decides them. Either RFC-0002 is that RFC or another is owed; the text does not say, and this step does not settle it.
-- RFC-0004 l.7 says each of these RFCs "is accepted by a change of its own"; the three are accepted by one change. RFC-0004 is not in this step's paths.
+- Not decided: which RFC is user generics' own (RFC-0003, open question 3).
 - Not checked: the issues' texts; whether a descriptor needs code for comparison as well as for destroying and copying; whether a numbering exists that a loop finds within ADR-0009's bound on size (a sketch is above, not proved); pointer reversal's bookkeeping for arrays of inline values, which the walk above leaves to the step; the reviewer agent's probe file.
 
 ## Review findings and resolution
@@ -314,12 +318,13 @@ The owner's answers, as the coordinator reports them, and where each is recorded
 ## Next ready tasks and blockers
 **Before the merge:** pull request #128 merged; `PULL_REQUEST` replaced by the number in the three RFCs' status lines and in this handoff; the four things the status names, at the final head. No Owner decision of VTX-012 waits.
 
-**What follows acceptance.** None is made by this change, and each is a reviewed change of its own (RFC-0003 l.110):
+**What follows acceptance.** None is made by this change, and each is a reviewed change of its own (RFC-0003 l.111):
 1. `ROADMAP.md` gains the paragraph of RFC-0003 l.51 under its table and changes no row (answers 9 to 11).
 2. Board tasks for steps 1 to 5. Step 1 waits for VTX-011, VTX-027 and VTX-031's R0 and R1; step 4 for step 3 and R2 to R4. The task whose record first lets the runtime take a caller-frame place reference has the answer to open question 2 as an acceptance criterion, before its code. A proposal for the five tasks was given to the coordinator with this change; it is not part of it.
 3. A board task for the modules RFC at any time, and one for the strings RFC after step 5 (answer 11).
 4. The FFI task, from the shared table's row, once RFC-0004 is accepted too. Its acceptance also names the C-layout part of amending ADR-0005 l.34 (RFC-0004 l.66; RFC-0002 l.183).
 5. VTX-013's board entry gains what the shared table's last row lists, P8's gate among it.
+6. RFC-0003's open question 3 is answered before step 6's record.
 
 ## Owner approval if applicable
 Sixteen matters, in one list: RFC-0003, "Owner decision". None waits for an answer. The answers accept no text, and each is as the coordinator reports the sessions (comments 7808288048, 7856168415 and 7913373460).
@@ -333,6 +338,7 @@ The owner may overrule any of it. The guardian's report says exactly what change
 - **14:** ADR-0004's requirement of no data-flow analysis is amended for the move rule.
 - **15:** the calling convention for aggregates and `inout`. It leaves open how shared code passes a `T` (RFC-0002, open question 8).
 - **4, its reference to P8,** which neither question to the owner showed. Quote it: "No claim for multicore or actor performance, and no decision for or against counted sharing, a collector or shared immutable storage, before these are measured under P1 to P7". It also asks for a prototype of any proposed reference type, and it binds VTX-013. That P8 is what "shows the need with evidence" makes measurable is the coordinator's reading, not something the owner approved.
+- **A question the RFCs leave open, on user generics:** RFC-0003's open question 3. The owner answered yes on 2026-12-17 to "generics, strings and modules each after its own RFC". Step 6 names RFC-0002's section G. The RFCs do not say whether G is that RFC or another is owed. Steps 1 to 5 do not depend on it.
 - **A known gap, not an owner decision:** RFC-0003's open question 2. Until a record answers it, no rule limits what a runtime function does with a reference into its caller's frame, so no step may give it one.
 
 3, 9, 10, 11 and 12 were answered, and 4 but for its reference to P8. VTX-031's Owner decision 11 (no 32-bit native target in v0.x until demand is shown), which these RFCs cite, was answered as recommended on 2026-12-17.
