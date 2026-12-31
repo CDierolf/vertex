@@ -126,7 +126,7 @@ class Gate(unittest.TestCase):
         GitHub.answers = {path: [(200, {}, json.dumps(value).encode())] for path, value in self.values.items()} | self.raw
         GitHub.asked = []
         variables = {"GH_TOKEN": TOKEN, "GITHUB_REPOSITORY": REPOSITORY, "GITHUB_API_URL": self.api} | changes
-        arguments = ["--commit", commit or self.commit] + (["--tag", tag] if tag else [])
+        arguments = ["--commit", commit or self.commit] + (["--tag", tag] if tag is not None else [])
         with contextlib.redirect_stdout(io.StringIO()) as out:
             status = gate.main(arguments, {name: value for name, value in variables.items() if value is not None})
         self.said = out.getvalue()
@@ -167,16 +167,16 @@ class Gate(unittest.TestCase):
     # The tag and the version.
 
     def test_a_tag_that_is_not_v_and_the_version(self):
-        for tag in ("v0.1.1", "0.1.0", "v0.1.0-rc.1", "v0.1", "vv0.1.0", "v9.9.9"):
+        for tag in ("", "v0.1.1", "0.1.0", "v0.1.0-rc.1", "v0.1", "vv0.1.0", "v9.9.9"):
             with self.subTest(tag):
                 self.refused("v0\\.1\\.0", tag=tag)
 
     def test_a_commit_whose_version_cannot_be_read(self):
-        for commit in (self.without_version, OTHER):
-            with self.subTest(commit):
+        for commit, reason in ((self.without_version, "names no version"), (OTHER, "cannot be read")):
+            with self.subTest(reason):
                 self.commit = commit
                 self.setUp()
-                self.unknown("Cargo.toml")
+                self.unknown(f"Cargo.toml {reason}")
 
     # The commit on main.
 
@@ -279,19 +279,22 @@ class Gate(unittest.TestCase):
     # The environment.
 
     def test_an_environment_that_does_not_wait_for_the_owner(self):
-        for name, environments in {
-            "none at all": [],
-            "only others": [environment("production", reviewer(OWNER))],
-            "no rule": [environment("release")],
-            "another rule": [{"name": "release", "protection_rules": [{"type": "wait_timer"}]}],
-            "a rule without reviewers": [{"name": "release", "protection_rules": [{"type": "required_reviewers", "reviewers": []}]}],
-            "somebody else": [environment("release", reviewer(CHATGPT))],
-            "the owner or somebody else": [environment("release", reviewer(OWNER), reviewer(CHATGPT))],
-            "a team": [environment("release", {"type": "Team", "reviewer": {"slug": OWNER}})],
-        }.items():
+        absent, nobody, others = "no environment release", "release has no required reviewer", "release waits for somebody else"
+        for name, reason, environments in (
+            ("none at all", absent, []),
+            ("only others", absent, [environment("production", reviewer(OWNER))]),
+            ("two", absent, [environment("release", reviewer(OWNER)), environment("Release")]),
+            ("no rule", nobody, [environment("release")]),
+            ("another rule", nobody, [{"name": "release", "protection_rules": [{"type": "wait_timer"}]}]),
+            ("an empty rule", nobody, [{"name": "release", "protection_rules": [{"type": "required_reviewers", "reviewers": []}]}]),
+            ("somebody else", others, [environment("release", reviewer(CHATGPT))]),
+            ("the owner or somebody else", others, [environment("release", reviewer(OWNER), reviewer(CHATGPT))]),
+            ("a team", others, [environment("release", {"type": "Team", "reviewer": {"slug": OWNER}})]),
+            ("a team with a login", others, [environment("release", reviewer(OWNER, "Team"))]),
+        ):
             with self.subTest(name):
                 self.values[self.environments] = {"total_count": len(environments), "environments": environments}
-                self.refused("environment release")
+                self.refused(reason)
 
     def test_the_environments_name_in_other_letters_is_the_same(self):
         self.values[self.environments]["environments"][0]["name"] = "Release"
@@ -393,7 +396,10 @@ class Gate(unittest.TestCase):
                     if wrong == "x" and place[-2:] in ((0, "merged_at"), ("user", "login")) and path == self.pulls:
                         continue
                     with self.subTest(path=path, place=place, wrong=wrong):
-                        self.assertIn(self.run_gate(), (REFUSED, UNKNOWN), self.said)
+                        # A list without an entry is only a shorter list.
+                        no_field = wrong == "missing" and isinstance(place[-1], str)
+                        allowed = (UNKNOWN,) if no_field else (REFUSED, UNKNOWN)
+                        self.assertIn(self.run_gate(), allowed, self.said)
                     tried += 1
         self.assertGreater(tried, 200)
 

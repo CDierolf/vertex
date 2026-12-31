@@ -208,7 +208,7 @@ def check_environment(github):
         if text_at(environment, "name").lower() == ENVIRONMENT  # GitHub ignores the case
     ]
     if len(found) != 1:
-        raise Refused(f"the environment {ENVIRONMENT} does not exist")
+        raise Refused(f"there is no environment {ENVIRONMENT}, or more than one")
     rules = at(found[0], "protection_rules")
     if not isinstance(rules, list):
         raise Unknown("an answer whose field protection_rules is no list")
