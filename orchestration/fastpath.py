@@ -712,8 +712,6 @@ def _known_login(login: str) -> str:
     return LOGINS.get(login.lower().removesuffix("[bot]"), login)
 
 def _line9_approval(evidence: dict, head: str, files: list) -> list[str]:
-    if not _authors(evidence):
-        return ["the evidence does not name who wrote the change"]
     reviews = evidence.get("formal_reviews")
     if not isinstance(reviews, list) or not all(
             isinstance(r, dict) and isinstance(r.get("login"), str)
@@ -723,6 +721,8 @@ def _line9_approval(evidence: dict, head: str, files: list) -> list[str]:
     if respelled:  # read as a stranger's, a vendor's request for changes would be passed over
         return [f"formal_reviews has a review by {login!r}: take the login from GitHub's REST API, "
                 f"which gives {_known_login(login)!r}" for login in respelled]
+    if not _authors(evidence):
+        return ["the evidence does not name who wrote the change"]
     latest = {r["login"]: r for r in reviews if r["state"] not in ("COMMENTED", "PENDING")}
     issues = [f"the latest review by {login} requests changes" for login, r in latest.items()
               if r["state"] == "CHANGES_REQUESTED"
