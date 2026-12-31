@@ -386,8 +386,9 @@ class TheGate(unittest.TestCase):
     def test_a_login_in_another_spelling_is_named_before_malformed_authors(self):
         for authors in (None, [], "claude", ["gpt"], ["claude", "claude"], [["claude"]], [1]):
             with self.subTest(authors=authors):
-                record = {**evidence(), "authors": authors, "formal_reviews": [
-                    formal(), formal("vertex-chatgpt-bot", "CHANGES_REQUESTED"), formal("cdierolf", "COMMENTED")]}
+                reviews = [formal(), formal("vertex-chatgpt-bot", "CHANGES_REQUESTED"),
+                           formal("cdierolf", "COMMENTED")]
+                record = {**evidence(), "authors": authors, "formal_reviews": reviews}
                 issues = fastpath.gate_issues(record)
                 self.assertEqual([issue["line"] for issue in issues], [9, 9])
                 for issue, login in zip(issues, ("cdierolf", "vertex-chatgpt-bot")):

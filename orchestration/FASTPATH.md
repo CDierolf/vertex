@@ -430,7 +430,7 @@ an event whose head is no full SHA, and a `new_revision` whose next head is miss
 caller writes. It prints `CANDIDATE_ONLY` (exit 0) or `BLOCKED` (exit 2), with each issue
 numbered by its line. That is advice about the evidence given. vertex-merge still checks every
 line against GitHub, and this program reads nothing from GitHub (`test_gate TheGate`,
-eighteen tests; `test_cli Command.test_gate_command`).
+nineteen tests; `test_cli Command.test_gate_command`).
 
 The lines are vertex-merge's as they stand since pull request #90, and vertex-merge is Claude's
 gate. So the merger is Claude, and Claude's own review never counts on line 9. Not covered: a
@@ -523,7 +523,8 @@ else neither approves nor blocks.
 A login that is `vertex-chatgpt-bot[bot]`, `vertex-claude-bot[bot]` or `CDierolf` but for `[bot]`
 or for upper and lower case is not anyone else's. It is malformed evidence, whatever the state
 of that review: line 9 blocks, with one issue for each such login, which names it, and no other
-issue of that line (`TheGate.test_a_known_login_in_another_spelling_is_malformed`). Any other
+issue of that line (`TheGate.test_a_known_login_in_another_spelling_is_malformed`,
+`TheGate.test_a_login_in_another_spelling_is_named_before_malformed_authors`). Any other
 login is a stranger's, however much it looks like one of the three.
 
 Unlike line 3, line 9 makes no exception for later commits that change only the board and the
