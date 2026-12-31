@@ -2,11 +2,11 @@
 
 Task ID: VTX-011
 Primary: Claude (a Claude agent, for the coordinator)
-Reviewer: a Claude reviewer agent (same vendor) approved f4b0370, with five suggestions that are taken here. On ca680eb it requested changes, for the one finding that a Claude specification guardian agent (same vendor) had made too. That finding and three smaller ones were corrected in 15cde5c. On that head the guardian agent asked for one more correction before the merge. On 2db5d02, which has it, the guardian agent found the change routine and the reviewer agent approved with suggestions, and ChatGPT, the other vendor, requested changes in its formal review: R125-GPT-1, corrected here. This head has no verdict yet and needs both reviews
+Reviewer: a Claude reviewer agent (same vendor) approved f4b0370, with five suggestions that are taken here. On ca680eb it requested changes, for the one finding that a Claude specification guardian agent (same vendor) had made too. That finding and three smaller ones were corrected in 15cde5c. On that head the guardian agent asked for one more correction before the merge. On 2db5d02, which has it, the guardian agent found the change routine and the reviewer agent approved with suggestions, and ChatGPT, the other vendor, requested changes in its formal review: R125-GPT-1, corrected in f329355. On f329355, the head that merged, the reviewer agent approved with four suggestions (R125-16 to R125-19), and ChatGPT approved in review 6578544541
 Branch: feat/VTX-011-conformance
 Base SHA: b1644a4, with `origin/main` merged in at fdd121e, ab179fa, cc4eae2, d5ff0db, 50e46b9 and 3c9bfb5, which the board names as the base
 Head SHA: the branch's head, which the report to the coordinator names
-Status: ready for review, as draft pull request #125. This agent pushed nothing; the coordinator does.
+Status: done. Merged as `85c8c00f2bc9cadadeb9855c9add774f9e463a58`, pull request #125. The board has the review record. What follows describes the task as it stood at its review, but for the lines that the change that sets it to done touches: this one, the reviewers, "Missing" in the evidence record, the reviewers' last findings and the next tasks.
 
 ## Scope and acceptance criteria
 | The board asks | Shown by |
@@ -104,7 +104,7 @@ ADR-0012 says of the ends that its fix leaves, issues #95 and #96 among them, th
 
 | | The question | The options | Record |
 | --- | --- | --- | --- |
-| 7 | The rule for the C library that is fixed in the file | adopt ChatGPT's answer to question 2, or make another rule. In short, the answer: each release names the library's exact version, source and patch digest; its security fixes are watched, and patched files are built, tested, signed and published promptly; a release that is affected waits for the fix, or for the owner's explicit acceptance of the risk | ADR-0015, condition 5 (line 259): "the owner's rule to make, as part of the release decision"; VTX-036 |
+| 7 | The rule for the C library that is fixed in the file | adopt ChatGPT's answer to question 2, or make another rule. In short, the answer: each release names the library's exact version, source and patch digest; its security fixes are watched, and patched files are built, tested, signed and published promptly; a release that is affected waits for the fix, or for the owner's explicit acceptance of the risk. A case is at hand: the C library that the evidence's file was linked with, 2.43-2ubuntu2.8, has had a security update since, 2.43-2ubuntu2.9, whose changelog names three fixes: CVE-2026-146837, CVE-2026-146838 and CVE-2026-148716. The recipe links the newer one and gives the same file, byte for byte (R125-15) | ADR-0015, condition 5 (line 259): "the owner's rule to make, as part of the release decision"; VTX-036 |
 | 8 | Licence handling | adopt ChatGPT's answer to the rest of question 5, or another. In short: the release comes with the licence texts and notices, glibc's exact sources and any patches, Vertex's complete source or linkable objects, and instructions to build and link it again with a changed glibc (LGPL 2.1, section 6). It claims no legal clearance | ADR-0015, "The answers" and "Decision authority"; VTX-036 |
 | 9 | Signing | adopt ChatGPT's answer to the rest of question 6, or another. In short: a protected GitHub Actions workflow builds the file from reviewed, tagged source. It comes with a SHA-256 manifest, a Sigstore/Cosign keyless signature bundle, a provenance attestation, and published instructions to verify them. Nothing unsigned or untested is published | the same; GOVERNANCE.md, last paragraph |
 | 10 | The contribution policy, which "remain[s] to be chosen before a release". `CONTRIBUTING.md` already invites pull requests ("open a PR and attach a handoff"), so (b) is closest to today | (a) reports only for now: no code from outside is taken until the owner says so, and `CONTRIBUTING.md` is changed to say it; (b) pull requests from outside are open, under the repository's MIT licence with nothing to sign, and the owner accepts each one, as GOVERNANCE.md reserves it today; (c) as (b), and each commit carries a sign-off by which its author states the right to give it (a "Developer Certificate of Origin"); (d) as (b), with a contributor licence agreement; (e) no choice now: the sentence is amended, so that a release does not wait for it. On what terms code from outside comes in is a legal matter in (b), (c) and (d) alike | `CONTRIBUTING.md`; GOVERNANCE.md, last paragraph, and "Delegated engineering authority" |
@@ -347,7 +347,7 @@ The fixtures themselves, on ordinary builds before this step:
 - **Do the fixtures notice a wrong compiler?** 28 defects planted one at a time in a scratch copy, at `1cffb12`: the conformance fixtures notice 26, among them a call without arguments that opens a level. One more is noticed by `two-errors/` alone (decision 3). The survivor is under "Known limitations", 2. Before that, at `042591e`, five in the trap: a trap that blocks no signal, or SIGXFSZ alone, that exits with 1 when its message is lost, or that writes it to standard output then. Each of these four fails all 19 trapping fixtures, on a further run and not on the ordinary one. The fifth, a trap that blocks SIGPIPE alone, is not noticed: it shows only under a limit on file size, and VTX-028's tests have it.
 
 ### The evidence record of the newest run
-RFC-0004 ("Tiers of targets and their evidence") lists what a record states, for each target and run. This is each item, read on the machine that ran the suite, but for two names that are withheld ("Missing", below):
+RFC-0004 ("Tiers of targets and their evidence") lists what a record states, for each target and run. This is each item, read on the machine that ran the suite, but for the CPU model and the distribution's name and version, which are withheld ("Missing", below):
 
 | Item | This run |
 | --- | --- |
@@ -360,7 +360,7 @@ RFC-0004 ("Tiers of targets and their evidence") lists what a record states, for
 | The artifacts' digests | the compiler: SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`. The 134 programs that it builds from the accepted fixtures: one SHA-256 each in `r125-gpt-1/14-programs-official.txt`, and over that list `e07d1ec93c31dbc41d9f7aaa613364e1de9f7ec10922c62ef8e29ab1e709a1bb`. The ordinary build gives the same 134 |
 | Date | 2026-12-31, 19:13 UTC |
 
-**Missing: the CPU model and the distribution's name.** Both are recorded on the machine, with the run's logs, and withheld here: this repository is public, and whether they are published is the owner's to decide. RFC-0004 asks for both, so by it this record is not complete without them. If the owner agrees, the change that sets VTX-011 to done adds them.
+**Missing: the CPU model, and the distribution's name and version.** They are recorded on the machine, with the run's logs, and withheld here: this repository is public, and whether they are published is the owner's to decide. RFC-0004 asks for the model and for the operating system with its version, and the table gives only the kernel's, so by it this record is not complete without them. The owner had not decided when VTX-011 was set to done. If the owner agrees, a later change adds them. A release needs a complete record of its own, for the executable that it publishes (VTX-036).
 
 **Missing too:** a comparison across two build hosts. Both hosts here are one machine, and CI, which is another host, does not print the digests of the programs it builds. The record asks for digests or for that comparison, so the item is there; but Tier 1 asks for identical bytes from two build hosts too, and that is why the RFC calls the target "Tier 1 (provisional)". Where records are kept is not decided either: it belongs to the harness work that follows VTX-027. **Left out:** the machine's name and the user's, which the record does not ask for.
 
@@ -427,7 +427,17 @@ Those of v0.1 are in the evidence. Of the fixtures, what the specification does 
 | --- | --- |
 | R125-GPT-1 (P2, blocking): the runner looks at the second build's status, at whether an output is there, and at its bytes, and at nothing else that it asks of the first. A second build that leaves the same bytes with mode 0644, writes to standard output, writes a warning or adds a file is PASSED. ChatGPT reproduced the four with a stand-in, and says that it has no evidence of a compiler that does any of this | Corrected in `46a9c40`, with a test for each of the four. Both builds go through one step now (`Runner._build`), so what is asked of one is asked of the other: the status, both streams, the directory, read again after the first output is taken away, and the output's kind and mode. An output that is no regular file is refused and not opened |
 
-The finding, and the correction that its review describes, are ChatGPT's. The code and the tests were written here from the review's text; ChatGPT also sent the coordinator a patch. This author did not see it or open the file it is in, and wrote the correction from the review's description alone, as the coordinator passed it on.
+**The reviews' other findings since 2db5d02**, none blocking, with their dispositions on pull request #125 (comments 8262426884 and 8263521347):
+
+| Finding | What is done |
+| --- | --- |
+| R125-10, R125-11 (P4): two limits of the runner that `FIXTURES.md` does not name, or not as wide as they are | VTX-037, a task of its own, which its pull request adds to the board; in `FIXTURES.md` |
+| R125-12 to R125-14 (P3, P3, P4): rules of the specification without a fixture, a source path unescaped in a diagnostic of `build`, and a failed fixture that `checks.sh` can leave unnamed | VTX-037 |
+| R125-15: the C library that the evidence's executable is linked with has had a security update in the distribution since | Named in question 7, the C library's rule, which waits for the owner. The recipe still gives the same file ("Which executable", and the reviewer agent's own build) |
+| R125-16 to R125-18 (P4): three rules of the runner that no test holds, two cases missing from "What a pass does not show", and an output that its owner may not read, which ends the runner with a traceback | VTX-037 |
+| R125-19 (P4): the evidence record did not say that the distribution's version is left out too | Said under "Missing", above |
+
+The finding R125-GPT-1, and the correction that its review describes, are ChatGPT's. The code and the tests were written here from the review's text; ChatGPT also sent the coordinator a patch. This author did not see it or open the file it is in, and wrote the correction from the review's description alone, as the coordinator passed it on.
 
 **Is there the same gap elsewhere?** Every place where the runner does something again, or later, was read against the first time:
 - **The first output, too, was opened without a look at what it is**, before the second build. A FIFO there was reported and then kept the runner waiting for ever. Corrected with the finding, and tested.
@@ -477,8 +487,8 @@ Found by the author before that:
 - Until `be069ab`, a run on a part of the fixtures would have read as passed. Decision 2 closes it.
 
 ## Next ready tasks and blockers
-1. A review of this head: a reviewer agent's, and the formal one of GOVERNANCE.md. CI on this head.
-2. The owner's answers to the questions of "What must reach the owner before v0.1 is released".
+1. The owner's answers to the questions of "What must reach the owner before v0.1 is released".
+2. VTX-037, the reviews' findings left open, in `tests/conformance/` and `checks.sh`.
 3. VTX-036, the release. Its file is run here if its SHA-256 is another.
 4. Whether to propose the ADR that amends O5, so that `two-errors/` can join the suite. It does not block v0.1's conformance.
 5. Issue #123, the wording of section 3.2. It does not block v0.1.
