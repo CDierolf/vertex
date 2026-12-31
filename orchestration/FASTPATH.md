@@ -53,18 +53,18 @@ orchestration/capped python3 -I orchestration/fastpath.py gate --evidence eviden
   need it, `plan` may have it, and `validate` and `gate` pass it over. A command that uses it
   creates it when it is not there. So a mistyped path reads as a store without claims, and the
   plan made with it knows of none.
-- `--slots` belongs to `plan` alone and `--ttl` to `claim` alone. Not covered: either option on
-  the command line; the tests give both values to the functions behind it.
+- `--slots` belongs to `plan` alone and `--ttl` to `claim` alone (`test_cli
+  Command.test_ttl_and_slots_on_the_command_line`).
 - **What it prints.** A command that succeeds prints one JSON object on standard output and
   exits 0. A refusal prints nothing there. It prints one line on standard error,
   `fastpath: refused: ...`, with no traceback, and exits 2 (`test_cli
   Command.test_refusals_print_one_line_and_no_traceback`). A gate whose advice is BLOCKED is no
   refusal: it prints its JSON object, with the numbered issues, and exits 2, without that line
   (`Command.test_gate_command`). Evidence that cannot be read as JSON is refused. A command line
-  that cannot be parsed, such as one with an unknown option, exits 2 as well, with a usage
-  message of several lines. Not covered: that message, evidence that is not JSON, that a BLOCKED
-  gate leaves standard error empty, and an id or a path with a line break in it, which a refusal
-  repeats as it is, so that it is more than one line.
+  that cannot be parsed, such as one with an option of another command, exits 2 as well, with a
+  usage message of several lines (`Command.test_ttl_and_slots_on_the_command_line`). Not covered:
+  evidence that is not JSON, that a BLOCKED gate leaves standard error empty, and an id or a path
+  with a line break in it, which a refusal repeats as it is, so that it is more than one line.
 - No action writes `board.json` (`test_cli Command.test_the_live_board_is_never_written`,
   `test_board TheRealBoard.test_live_board_validates_and_is_not_written`).
 - `--state` must lie outside this repository and outside every directory that has a `.git`, and
@@ -141,7 +141,8 @@ The table gives each kind:
 | a chain of 257 tasks; a chain of 1100 listed root first | the fast path refuses chains longer than 256 (`Limits.test_chain_limit_at_below_and_above`); check_board.py fails with RecursionError only for long chains listed deepest first |
 
 No case is refused by `check_board.py` and accepted by the fast path. Both the corpus and the
-random edits check that. JSON nested 100000 deep is refused with a `ValueError`
+random edits check that. The walk over the dependencies ends on a cycle, and refuses it
+(`Limits.test_the_walk_round_a_cycle_ends`). JSON nested 100000 deep is refused with a `ValueError`
 (`Limits.test_deep_json_is_refused_with_a_value_error`).
 
 The agreement holds under a UTF-8 locale. `check_board.py` fails when it prints a lone surrogate
@@ -255,11 +256,11 @@ Recovery.test_a_change_that_fails_half_way_is_not_kept`).
 
 - A task may be claimed when it is ready and unblocked, has no claim that is active or blocked,
   one of the three lanes is free, and its paths overlap nothing that holds a lane. The claim
-  returns a random token and stores the task's `allowed_paths` (`test_store Claims`, six tests).
+  returns a random token and stores the task's `allowed_paths` (`test_store Claims`, seven tests).
 - A claim is judged against what is held, not against what `plan` would start first. The plan's
   id order is advice, and the coordinator chooses. So a task that `plan` queues only behind
   tasks it planned before it may be claimed, and one of those may then find its lane or its
-  paths taken. Not covered: a claim out of the plan's order.
+  paths taken (`Claims.test_a_claim_is_judged_by_what_is_held_not_by_the_plan_s_order`).
 - A claim on a task `board.json` marks done keeps its lane until its lease ends
   (`Claims.test_three_lanes_then_none_then_one_when_done_and_the_lease_ends`).
 - Processes racing for the same file see each other's claims whole (`test_store Race`):
@@ -321,13 +322,12 @@ an event whose head is no full SHA, and a `new_revision` whose next head is miss
 
 - **The working states** are `leased`, `testing`, `rework`, `review` and `verification`.
   `needs_reconcile` is not one of them: a parked claim accepts no new event, and only a release
-  takes it further. `blocked` and `released` accept none either
-  (`Recovery.test_expired_claims_are_parked_and_never_taken_over`,
-  `Rounds.test_blocked_accepts_nothing`). Not covered: events other than `renew` on a parked
-  claim, and `new_revision`, `reconcile_required` and `renew` in each of the five states.
+  takes it further (`Rounds.test_what_every_working_state_accepts_and_a_parked_claim_does_not`).
+  `blocked` and `released` accept none either (`Rounds.test_blocked_accepts_nothing`,
+  `Recovery.test_a_released_claim_s_token_is_refused_with_an_old_key_too`).
 - Two failed rounds, of tests or of review in any mix, end the claim in `blocked`. Blocked
   accepts no event, and while the claim is blocked the task cannot be claimed again
-  (`test_store Rounds`, eight tests). The coordinator escalates, as the plan says, and
+  (`test_store Rounds`, nine tests). The coordinator escalates, as the plan says, and
   `board.json` decides what happens next: see "Recovery".
 - A change has two reviews (`GOVERNANCE.md`): the reviewer agent's, then the other vendor's. The
   store does not tell them apart. A request for changes by either is
@@ -342,7 +342,7 @@ an event whose head is no full SHA, and a `new_revision` whose next head is miss
   is refused: another event, another head or next head, another task, or a later claim of the
   same task, also when its event and head are the same. So name keys by the claim's generation,
   which `status` shows: `VTX-NNN:g1:r1:tests`, and `VTX-NNN:g2:r1:tests` for the next claim
-  (`test_store Idempotency`, six tests).
+  (`test_store Idempotency`, eight tests).
 - A replay's answer is the state then, not the state now. It renews no lease. It is given as
   long as the claim is the task's latest and not released: after a new head, once the lease has
   ended, while the claim is parked, and once it is blocked. A worker that wants to know whether
@@ -351,13 +351,16 @@ an event whose head is no full SHA, and a `new_revision` whose next head is miss
   `Idempotency.test_a_replay_of_the_event_that_blocked_the_claim`). After a release there is no
   replay: see "Recovery".
 - A refused event records nothing and uses up no key. The same key may be sent again, with the
-  same event or another, and is judged then as if it were new. A test shows it
-  for a change that failed half way (`Recovery.test_a_change_that_fails_half_way_is_not_kept`).
-  Not covered: a key sent again after a refusal.
-- Keys are 1 to 160 printable characters, and a space is not one of them. Those starting with
-  `claim:`, `release:` or `recovery:` are reserved (`Idempotency.test_keys`). A known gap: beyond
-  ASCII the program refuses only a lone surrogate, so the control characters U+0080 to U+009F
-  pass. Write keys in ASCII.
+  same event or another, and is judged then as if it were new
+  (`Idempotency.test_a_refused_event_leaves_its_key_free`). So it is after a change that failed
+  half way (`Recovery.test_a_change_that_fails_half_way_is_not_kept`).
+- A key is text of 1 to 160 characters. It holds no space (U+0020) and no control character,
+  which means what it means in a path: U+0000 to U+001F, DEL, and U+0080 to U+009F. A lone
+  surrogate is refused too. Any other character beyond ASCII is taken, a no-break space
+  included. A key that starts with `claim:`, `release:` or `recovery:` is reserved
+  (`Idempotency.test_keys`,
+  `Idempotency.test_a_key_holds_no_control_character_beyond_ascii_either`). Not covered: a lone
+  surrogate in a key.
 
 ## Recovery
 
