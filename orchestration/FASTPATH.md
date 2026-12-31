@@ -271,10 +271,10 @@ Recovery.test_a_change_that_fails_half_way_is_not_kept`).
 - Events are append-only: triggers refuse UPDATE and DELETE on the events table. The triggers
   guard against accidents, not against the file's owner.
 - The schema is version 1, and the file carries the application id `0x56545833` in its SQLite
-  header. The program accepts an existing file only if the following are exactly its own:
-  the version, the application id, and the text of every table, column, constraint and
-  trigger. Any other file is refused and left byte for byte as it was. The one exception is an SQLite file
-  in WAL mode whose writer left its log beside it: SQLite merges that log into the file when the
+  header. The program accepts an existing file only if the following are exactly its own: the
+  version, the application id, and the text of every table, column, constraint and trigger. Any
+  other file is refused and left byte for byte as it was. The one exception is an SQLite file in
+  WAL mode whose writer left its log beside it: SQLite merges that log into the file when the
   program opens and closes it, and what the database holds stays the same (not covered). An
   empty file is not refused: one of 0 bytes, or an SQLite file of version 0 that holds nothing,
   becomes a new store. A file that was there before keeps its mode, so make no empty file by
