@@ -47,6 +47,8 @@ WORDS = {PASSED: "PASSED", FAILED: "FAILED", INCOMPLETE: "INCOMPLETE", NOT_CONFO
 GRAVEST = (PASSED, NOT_CONFORMANCE, INCOMPLETE, FAILED)  # the last one decides
 FIXTURES, TWO_ERRORS, COUNTS = HERE / "fixtures", HERE / "two-errors", HERE / "counts.txt"
 SECONDS = 60.0
+# A file of the kernel that reports the size 0 and contains one line.
+NO_SIZE, ITS_CONTENT = "/proc/sys/kernel/ostype", b"Linux\n"
 
 
 def main():
@@ -151,6 +153,9 @@ def _available(need):
         return os.geteuid() != 0
     if need == "/dev/full":
         return os.path.exists(need) and stat.S_ISCHR(os.stat(need).st_mode)
+    if need == NO_SIZE:
+        path = pathlib.Path(need)
+        return path.is_file() and path.stat().st_size == 0 and path.read_bytes() == ITS_CONTENT
     return False
 
 

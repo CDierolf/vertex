@@ -56,7 +56,7 @@ Every other backslash stands for itself, so `\u{1b}` and `\x{e2}` are the text a
 | `section` | the sections of the specification that the fixture tests, the main one first |
 | `why` | how the expected result follows from the specification |
 | `open` | what the specification leaves open here, and the fixture does not assert |
-| `needs` | what the runner needs to run it: `an ordinary user` (not root) or `/dev/full`. Without it the fixture is skipped, counted and named |
+| `needs` | what the runner needs to run it: `an ordinary user` (not root), `/dev/full`, or `/proc/sys/kernel/ostype` (a file of the kernel that reports the size 0 and contains `Linux` and a line feed). Without it the fixture is skipped, counted and named |
 | `compiler` | the exit status of `vertex` (section 6.3) |
 | `compiler-stdout` | `empty` (section 6.2: `check`, `build` and a usage error write nothing there); `usage`, for `--help` and `-h`; or `/dev/full`, which connects it to that device and compares nothing |
 | `error` | with status 1: `LINE:COLUMN KIND` of the first header line on standard error |
@@ -113,7 +113,7 @@ Two things that the runner asks of a rejected source beyond its first header lin
 Two checks come from `README.md` and the board and not from the language's specification:
 
 - the ELF file of each program built, whose form `docs/architecture/compiler.md` describes;
-- two builds of the same source with the same command line, byte for byte the same. The second is made after the first output is taken away, and all that this page asks of the first build is asked of it too: the status, both streams, the directory, and that the output is a regular file with the owner's execute bit and no bit that the umask takes away. Its program is not looked into or run again, since it has the bytes of the first. An output that is not a regular file is not opened.
+- two builds of the same source with the same command line, byte for byte the same. The second is made after the first output is taken away, and all that this page asks of the first build is asked of it too: the status, both streams, the directory, and that the output is a regular file with the owner's read and execute bits and no bit that the umask takes away. Its program is not looked into or run again, since it has the bytes of the first. An output that is not a regular file is not opened.
 
 ## One error in each, and the fixtures with two
 Section 6.2 of the specification says (line 394): "Each negative conformance fixture contains exactly one error". Every rejected source under `fixtures/` does.
