@@ -151,6 +151,30 @@ class Asked(unittest.TestCase):
                 self.osv.answers[VERSION] = {"vulns": [REGEX, entry]}
                 self.assertEqual(self.ask(1), f"c-library: refused:\n{name}: OSV has it for glibc {VERSION}, and it is not on record\n")
 
+    # Finding CW-7: the line of the first two days was the same, so nobody was told of the fix.
+    def test_the_line_changes_on_the_day_that_what_it_says_does(self):
+        """An entry, then its fix, a second fix, and both withdrawn: by the
+        entry itself and by a notice of Ubuntu's, on record or not."""
+        def day(entry, *fixes):
+            events = [{"introduced": "0"}, *({"fixed": version} for version in fixes)]
+            return {**entry, "affected": [{"package": PACKAGE, "ranges": [{"type": "ECOSYSTEM", "events": events}]}]}
+        new, old = "CVE-2026-146837: ", "CVE-2026-145112: "
+        unknown = f"{new}OSV has it for glibc {VERSION}, and it is not on record"
+        fix, second = "there is a fix for it in 2.39-0ubuntu8.15", "there is a fix for it in 2.39-0ubuntu8.15, 2.39-0ubuntu8.16"
+        for case, first, entry, lines in (
+                ("not on record", [], OTHER, [unknown, f"{unknown}; {fix}", f"{unknown}; {second}", unknown]),
+                ("not on record, by a notice", [OTHER], NOTICE, [unknown, f"{unknown}; {fix}", f"{unknown}; {second}", unknown]),
+                ("on record", [], REGEX, ["", old + fix, old + second, ""])):
+            for words in ([], ["--rehearsal"]):
+                for fixes, line in zip(([], ["2.39-0ubuntu8.15"], ["2.39-0ubuntu8.16", "2.39-0ubuntu8.15"], []), lines, strict=True):
+                    with self.subTest(case, words=words, fixes=fixes):
+                        self.osv.answers[VERSION] = {"vulns": [*([] if entry is REGEX else [REGEX]), *first, day(entry, *fixes)]}
+                        waiting = [] if words else ["CVE-2026-145112: not accepted: regcomp"]
+                        if line or waiting:
+                            self.assertEqual(self.ask(1, *words).splitlines(), ["c-library: refused:", *([line] if line else []), *waiting])
+                        else:
+                            self.ask(0, *words)
+
     def test_an_entry_on_a_later_page(self):
         self.osv.answers[VERSION] = [{"vulns": [], "next_page_token": "1"}, {"next_page_token": "2"}, {"vulns": [OTHER]}]
         self.assertIn("CVE-2026-146837", self.ask(1))
@@ -170,6 +194,14 @@ class Asked(unittest.TestCase):
                 with self.subTest(answer=answer, version=version):
                     self.osv.answers = {"0": {"vulns": [OTHER]}, version: answer}
                     self.assertTrue(self.ask(2).startswith("c-library: nothing can be said: http://127.0.0.1:"))
+
+    def test_a_name_or_a_version_that_is_more_than_a_word(self):
+        """A line of the answer's own making could pass for one of ours."""
+        fixed = {"package": PACKAGE, "ranges": [{"type": "ECOSYSTEM", "events": [{"fixed": "1\nCVE-1: accepted"}]}]}
+        for entry in ({"id": "CVE-2027-1: not accepted"}, {"id": "X\nCVE-2027-1"}, {"id": ""}, {**OTHER, "affected": [fixed]}):
+            with self.subTest(entry["id"]):
+                self.osv.answers[VERSION] = {"vulns": [REGEX, entry]}
+                self.assertRegex(self.ask(2), r"^c-library: nothing can be said: \S+: ValueError: not one word: '[^\n]*'\n$")
 
     def test_nobody_answers(self):
         self.world.change_record(lambda record: record.update(osv="http://127.0.0.1:1/"))
