@@ -162,6 +162,8 @@ class ModeTest(RunnerTest):
             with self.subTest(mode):
                 self.add("a/replaces.case", shut.format(mode))
                 self.assertEqual(self.run_with(), 0, self.output)
+        self.add("a/replaces.case", shut.replace("make: mode sub {}\n", "make: directory sub/sub\nmake: mode sub/sub 0000\nmake: mode sub 0000\n"))
+        self.assertEqual(self.run_with(), 0, self.output)
         self.add("a/replaces.case", shut.format("0700"))
         self.assert_noticed("fills-and-shuts-a-subdirectory", "a/replaces", "vertex: 'sub/left-behind': new, a regular file",
                             "vertex: 'sub': its mode was 0700, is 0600")
