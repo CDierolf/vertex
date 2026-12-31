@@ -40,7 +40,7 @@ VTX-031 is done. RFC-0004 and `targets.md` are accepted in pull request #128, me
 
 **Sentences on RFC-0004's status that other open pull requests hold**, not changed here:
 - #125, `docs/handoffs/VTX-011-conformance.md`: "RFC-0004, which is Proposed and binds nothing until it is accepted". `main` does not have it.
-- #130, RFC-0004 l.7: that RFC-0001 to RFC-0003 are each accepted by a change of its own. That is about their status, not RFC-0004's.
+- RFC-0004 l.7, on `main`, says that RFC-0001 to RFC-0003 are each accepted by a change of its own. #130 accepts them together and corrects it. That is about their status, not RFC-0004's.
 
 I searched `main` at `3c9bfb5` for other sentences that call RFC-0004 or `targets.md` Proposed. Besides ADR-0001's, only records of earlier steps do, in this handoff and VTX-012's, and they stay as records. VTX-017's entry on the board speaks of "the tiers VTX-031 proposes and the owner accepts"; that says how they came about, and stays too. RFC-0003 l.91 has the FFI task wait for "VTX-031's RFC accepted", which is now met; the row is the shared table's and stays as it is.
 
