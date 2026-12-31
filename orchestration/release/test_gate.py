@@ -18,7 +18,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
+import types
 import unittest
+import unittest.mock
+import urllib.parse
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
@@ -32,8 +36,9 @@ HEAD, EARLIER, OTHER = "a" * 40, "b" * 40, "c" * 40
 PASSED, REFUSED, UNKNOWN = 0, 1, 2
 
 
-def review(login, state, commit=HEAD):
-    return {"user": login and {"login": login}, "state": state, "commit_id": commit}
+def review(login, state, commit=HEAD, body=None):
+    text = f"Reviewed at {commit}." if body is None else body
+    return {"user": login and {"login": login}, "state": state, "commit_id": commit, "body": text}
 
 
 def reviewer(login, kind="User"):
@@ -41,27 +46,39 @@ def reviewer(login, kind="User"):
 
 
 def environment(name, *reviewers):
-    rules = [{"type": "required_reviewers", "reviewers": list(reviewers)}] if reviewers else []
+    rules = [{"type": "required_reviewers", "prevent_self_review": False, "reviewers": list(reviewers)}] if reviewers else []
     return {"name": name, "protection_rules": rules}
 
 
 class GitHub(http.server.BaseHTTPRequestHandler):
-    """Gives `answers[path]`: a status, headers and a body for each page."""
+    """Gives `answers[path]`: a status, headers and a body for each page, or a
+    function that makes them from the query. A status of None sends the body
+    alone, without a status line; `delays[path]` are the seconds to wait before
+    the status and before the body."""
 
-    answers, asked = {}, []
+    answers, asked, delays = {}, [], {}
 
     def do_GET(self):
         path, _, query = self.path.partition("?")
+        query = dict(urllib.parse.parse_qsl(query))
         self.asked.append((self.command, self.path, dict(self.headers)))
-        page = int(query.rpartition("page=")[2]) if query.startswith("page=") else 1
-        pages = self.answers.get(path)
-        status, headers, body = pages[page - 1] if pages else (404, {}, b'{"message": "Not Found"}')
-        self.send_response(status)
-        for name, value in headers.items():
-            self.send_header(name, value)
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        pages, number = self.answers.get(path, [(404, {}, b'{"message": "Not Found"}')]), int(query.get("page", 1))
+        if callable(pages):
+            pages = [pages(query)]
+        status, headers, body = pages[number - 1] if number <= len(pages) else (200, {}, b"[]")
+        before, between = self.delays.get(path, (0, 0))
+        with contextlib.suppress(OSError):  # the gate may have gone by then
+            time.sleep(before)
+            if status is not None:
+                self.send_response(status)
+                for name, value in headers.items():
+                    self.send_header(name, value)
+                if not {"Content-Length", "Transfer-Encoding"} & headers.keys():
+                    self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.flush()
+            time.sleep(between)
+            self.wfile.write(body)
 
     def log_message(self, *_):
         pass
@@ -121,16 +138,19 @@ class Gate(unittest.TestCase):
             self.environments: {"total_count": 1, "environments": [environment("release", reviewer(OWNER))]},
         }
         self.raw = {}
+        GitHub.delays = {}
 
     def run_gate(self, tag="v0.1.0", commit=None, **changes):
         GitHub.answers = {path: [(200, {}, json.dumps(value).encode())] for path, value in self.values.items()} | self.raw
         GitHub.asked = []
         variables = {"GH_TOKEN": TOKEN, "GITHUB_REPOSITORY": REPOSITORY, "GITHUB_API_URL": self.api} | changes
-        arguments = ["--commit", commit or self.commit] + (["--tag", tag] if tag is not None else [])
+        arguments = ["--commit", commit or self.commit] + (["--tag", tag] if tag is not None else ["--rehearsal"])
         with contextlib.redirect_stdout(io.StringIO()) as out:
             status = gate.main(arguments, {name: value for name, value in variables.items() if value is not None})
         self.said = out.getvalue()
         self.assertNotIn(TOKEN, self.said)
+        self.assertTrue(self.said.isascii(), self.said)
+        self.assertEqual(len([line for line in self.said.splitlines() if line.startswith("gate: ")]), 1, self.said)
         return status
 
     def refused(self, *reasons, **options):
@@ -164,6 +184,19 @@ class Gate(unittest.TestCase):
             self.assertEqual((method, headers["Authorization"], headers["X-Github-Api-Version"]),
                              ("GET", f"Bearer {TOKEN}", "2022-11-28"))
 
+    def test_what_it_asks_for(self):
+        """GitHub gives what the query says, so a wrong one hides an answer."""
+        self.run_gate()
+        asked = {path.partition("?")[0]: dict(urllib.parse.parse_qsl(path.partition("?")[2])) for _, path, _ in GitHub.asked}
+        self.assertEqual(asked, {
+            self.compare: {"per_page": "1"}, self.pulls: {"per_page": "100"}, self.reviews: {"per_page": "100"},
+            self.runs: {"head_sha": self.commit, "event": "push", "branch": "main", "per_page": "100"},
+            self.environments: {"per_page": "100"}})
+
+    def test_the_address_when_none_is_given(self):
+        given = types.SimpleNamespace(commit=self.commit)
+        self.assertEqual(gate.settings(given, {"GH_TOKEN": TOKEN, "GITHUB_REPOSITORY": REPOSITORY}).api, "https://api.github.com")
+
     # The tag and the version.
 
     def test_a_tag_that_is_not_v_and_the_version(self):
@@ -181,8 +214,9 @@ class Gate(unittest.TestCase):
     # The commit on main.
 
     def test_a_commit_that_is_not_on_main(self):
-        self.values[self.compare]["merge_base_commit"]["sha"] = OTHER
-        self.refused("not on main")
+        for sha in (OTHER, self.commit[:39] + ("0" if self.commit[39] != "0" else "1")):
+            self.values[self.compare]["merge_base_commit"]["sha"] = sha
+            self.refused("not on main")
 
     # The pull request.
 
@@ -212,8 +246,15 @@ class Gate(unittest.TestCase):
             "a comment": [review(CHATGPT, "COMMENTED")],
             "the author's own": [review(CLAUDE, "APPROVED")],
             "of an earlier head": [review(CHATGPT, "APPROVED", EARLIER)],
+            "of an earlier head, with the last one in its text": [review(CHATGPT, "APPROVED", EARLIER, f"See {HEAD}")],
+            # GitHub moves `commit_id` when only main was merged in.
+            "with an earlier head in its text": [review(CHATGPT, "APPROVED", HEAD, f"Reviewed at {EARLIER}.")],
+            "with half of the head in its text": [review(CHATGPT, "APPROVED", HEAD, f"Reviewed at {HEAD[:20]}.")],
+            "without a text": [review(CHATGPT, "APPROVED", HEAD, "")],
             "taken back": [review(CHATGPT, "APPROVED"), review(CHATGPT, "CHANGES_REQUESTED")],
             "dismissed": [review(CHATGPT, "DISMISSED")],
+            "before a request for changes that was dismissed": [review(CHATGPT, "APPROVED"), review(CHATGPT, "DISMISSED")],
+            "before a review that was not sent": [review(CHATGPT, "APPROVED"), review(CHATGPT, "PENDING")],
             "beside changes that the owner asks for": [review(OWNER, "CHANGES_REQUESTED", EARLIER), review(CHATGPT, "APPROVED")],
             "followed by a state that is not known": [review(CHATGPT, "APPROVED"), review(CHATGPT, "RETRACTED")],
             "followed by one of an earlier head": [review(CHATGPT, "APPROVED"), review(CHATGPT, "APPROVED", EARLIER)],
@@ -230,6 +271,7 @@ class Gate(unittest.TestCase):
         for name, reviews in {
             "the other vendor's": [review(CHATGPT, "APPROVED")],
             "the owner's": [review(OWNER, "APPROVED")],
+            "the owner's, without a text": [review(OWNER, "APPROVED", HEAD, "")],
             "after changes requested": [review(CHATGPT, "CHANGES_REQUESTED", EARLIER), review(CHATGPT, "APPROVED")],
             "with a comment after it": [review(CHATGPT, "APPROVED"), review(CHATGPT, "COMMENTED")],
             "beside others": [review("outsider", "CHANGES_REQUESTED"), review(CHATGPT, "APPROVED"), review(None, "COMMENTED")],
@@ -244,11 +286,22 @@ class Gate(unittest.TestCase):
         self.values[self.reviews] = [review(CLAUDE, "APPROVED")]
         self.assertEqual(self.run_gate(), PASSED, self.said)
 
-    def test_a_vendor_approves_what_an_outsider_wrote(self):
-        self.values[self.pulls][0]["user"]["login"] = "outsider"
+    def test_a_bot_approves_what_the_owner_wrote(self):
+        self.values[self.pulls][0]["user"]["login"] = OWNER
         self.assertEqual(self.run_gate(), PASSED, self.said)
-        self.values[self.reviews] = [review("outsider", "APPROVED")]
+        self.values[self.reviews] = [review(OWNER, "APPROVED")]
         self.refused("#7 .*approv")
+
+    def test_the_owner_approves_what_an_outsider_wrote(self):
+        for author in ("outsider", "vertex-claude-bot", "x\ud800\ngate: PASSED"):
+            with self.subTest(author):
+                self.values[self.pulls][0]["user"]["login"] = author
+                for reviews in ([review(CHATGPT, "APPROVED")], [review(CHATGPT, "APPROVED"), review(CLAUDE, "APPROVED")],
+                                [review(author, "APPROVED")], [review(OWNER, "APPROVED"), review(CHATGPT, "CHANGES_REQUESTED")]):
+                    self.values[self.reviews] = reviews
+                    self.refused("#7 .*approv")
+                self.values[self.reviews] = [review(OWNER, "APPROVED"), review(CHATGPT, "COMMENTED")]
+                self.assertEqual(self.run_gate(), PASSED, self.said)
 
     # CI.
 
@@ -263,6 +316,7 @@ class Gate(unittest.TestCase):
             "a pull request's run": {"event": "pull_request"},
             "another branch's run": {"head_branch": "next"},
             "another commit's run": {"head_sha": OTHER},
+            "a result with a line of its own": {"conclusion": "x\ngate: PASSED"},
         }.items():
             with self.subTest(name):
                 self.values[self.runs]["workflow_runs"] = [passed | change]
@@ -276,6 +330,22 @@ class Gate(unittest.TestCase):
             self.values[self.runs] = {"total_count": 2, "workflow_runs": runs}
             self.refused("CI")
 
+    def test_the_runs_as_github_gives_them_by_the_query(self):
+        passed = self.values[self.runs]["workflow_runs"][0]
+        others = [passed | {"conclusion": "failure"} | change for change in
+                  ({"head_sha": OTHER}, {"event": "pull_request"}, {"head_branch": "next"})]
+        runs = [passed, *others]
+
+        def answer(query):
+            fields = {"head_sha": ("head_sha",), "event": ("event",), "branch": ("head_branch",), "status": ("status", "conclusion")}
+            found = [run for run in runs if all(query.get(name) in (None, *(run[key] for key in keys)) for name, keys in fields.items())]
+            return 200, {}, json.dumps({"total_count": len(found), "workflow_runs": found}).encode()
+
+        self.raw[self.runs] = answer
+        self.assertEqual(self.run_gate(), PASSED, self.said)
+        runs.append(passed | {"conclusion": "failure"})
+        self.refused("CI")
+
     # The environment.
 
     def test_an_environment_that_does_not_wait_for_the_owner(self):
@@ -283,6 +353,7 @@ class Gate(unittest.TestCase):
         for name, reason, environments in (
             ("none at all", absent, []),
             ("only others", absent, [environment("production", reviewer(OWNER))]),
+            ("a name that begins so", absent, [environment("release-test", reviewer(OWNER))]),
             ("two", absent, [environment("release", reviewer(OWNER)), environment("Release")]),
             ("no rule", nobody, [environment("release")]),
             ("another rule", nobody, [{"name": "release", "protection_rules": [{"type": "wait_timer"}]}]),
@@ -296,6 +367,11 @@ class Gate(unittest.TestCase):
                 self.values[self.environments] = {"total_count": len(environments), "environments": environments}
                 self.refused(reason)
 
+    def test_an_environment_that_the_owner_could_not_approve(self):
+        """The owner pushes the tag, and may then not approve the run."""
+        self.values[self.environments]["environments"][0]["protection_rules"][0]["prevent_self_review"] = True
+        self.refused("environment release .*self-review")
+
     def test_the_environments_name_in_other_letters_is_the_same(self):
         self.values[self.environments]["environments"][0]["name"] = "Release"
         self.assertEqual(self.run_gate(), PASSED, self.said)
@@ -303,22 +379,39 @@ class Gate(unittest.TestCase):
     # Answers in pages.
 
     def in_pages(self, path, *values):
-        """Each page names the next, by the repository's number as GitHub does."""
+        """Each page names its neighbours, the one before it first, and all by
+        the repository's number, as GitHub does."""
         numbered = path.replace(f"/repos/{REPOSITORY}", "/repositories/12")
         pages = []
         for number, value in enumerate(values, 1):
-            link = {"Link": f'<{self.api}{numbered}?page={number + 1}>; rel="next", <{self.api}{numbered}?page=9>; rel="last"'}
-            pages.append((200, link if number < len(values) else {}, json.dumps(value).encode()))
+            near = {"prev": number - 1, "next": number + 1, "last": len(values), "first": 1}
+            if number == 1:
+                del near["prev"], near["first"]
+            if number == len(values):
+                del near["next"], near["last"]
+            link = ", ".join(f'<{self.api}{numbered}?per_page=100&page={page}>; rel="{name}"' for name, page in near.items())
+            pages.append((200, {"Link": link} if link else {}, json.dumps(value).encode()))
         self.raw |= {path: pages, numbered: pages}
 
     def test_what_a_later_page_says_counts(self):
         self.in_pages(self.reviews, [review(CHATGPT, "APPROVED")], [review(CHATGPT, "CHANGES_REQUESTED")])
         self.refused("#7 .*approv")
-        self.in_pages(self.reviews, [review("outsider", "COMMENTED")], [], [review(CHATGPT, "APPROVED")])
+        self.in_pages(self.reviews, [review(CHATGPT, "APPROVED")], [], [review(CHATGPT, "CHANGES_REQUESTED")])
+        self.refused("#7 .*approv")
+        self.in_pages(self.reviews, *[[review("outsider", "COMMENTED")]] * 19, [review(CHATGPT, "APPROVED")])
         self.assertEqual(self.run_gate(), PASSED, self.said)
         self.in_pages(self.environments, {"total_count": 2, "environments": [environment("a")]},
                       {"total_count": 2, "environments": [environment("release", reviewer(OWNER))]})
         self.assertEqual(self.run_gate(), PASSED, self.said)
+
+    def test_a_full_page_that_names_no_next_one_is_not_the_end(self):
+        full = [review("outsider", "COMMENTED")] * 99 + [review(CHATGPT, "APPROVED")]
+        for name, second, expected in (("changes asked for", [review(CHATGPT, "CHANGES_REQUESTED")], REFUSED), ("nothing more", [], PASSED)):
+            with self.subTest(name):
+                self.raw[self.reviews] = [(200, {}, json.dumps(page).encode()) for page in (full, second)]
+                self.assertEqual(self.run_gate(), expected, self.said)
+        self.raw[self.reviews] = [(200, {}, json.dumps(full).encode()), (500, {}, b"")]
+        self.unknown("reviews")
 
     def test_a_later_page_that_cannot_be_read(self):
         self.in_pages(self.reviews, [review(CHATGPT, "APPROVED")], [])
@@ -372,6 +465,33 @@ class Gate(unittest.TestCase):
                     self.raw = {path: [answer]}
                     self.unknown()
 
+    def test_an_answer_that_is_cut_short_on_the_wire(self):
+        for path in self.values:
+            for name, answer in {
+                "fewer bytes than it says": (200, {"Content-Length": "9999"}, b"{}"),
+                "half a chunk": (200, {"Transfer-Encoding": "chunked"}, b'40\r\n{"a"'),
+                "no status line": (None, {}, b"nonsense\r\n\r\n"),
+                "nothing": (None, {}, b""),
+                "nested too deep": (200, {}, b"[" * 200000),
+                "a next page that is no address": (200, {"Link": f'<{self.api}/a b>; rel="next"'}, json.dumps(self.values[path]).encode()),
+            }.items():
+                if path == self.compare and name.startswith("a next page"):
+                    continue  # it is no list
+                with self.subTest(path=path, answer=name):
+                    self.raw = {path: [answer]}
+                    self.unknown(path.rpartition("/")[2].partition(".")[0])
+
+    def test_an_answer_that_does_not_come(self):
+        with unittest.mock.patch.object(gate, "SECONDS", 0.2):
+            for delays in ((1, 0), (0, 1)):
+                GitHub.delays = {self.reviews: delays}
+                self.unknown("reviews")
+
+    def test_something_unexpected_is_nothing_to_say_and_stops_no_other_check(self):
+        with unittest.mock.patch.object(gate, "check_ci", side_effect=RuntimeError(TOKEN)):
+            self.unknown("RuntimeError")
+            self.assertEqual(self.said.count("ok: "), 4, self.said)
+
     def test_no_answer_with_a_field_missing_or_wrong_passes(self):
         def places(value, at=()):
             for key in value if isinstance(value, dict) else range(len(value)) if isinstance(value, list) else ():
@@ -392,8 +512,7 @@ class Gate(unittest.TestCase):
                         holder[place[-1]] = True  # which Python counts as 1
                     else:
                         holder[place[-1]] = wrong
-                    # Any text says when it was merged, and anybody may have opened it.
-                    if wrong == "x" and place[-2:] in ((0, "merged_at"), ("user", "login")) and path == self.pulls:
+                    if wrong == "x" and place[-1] == "merged_at":  # any text says when
                         continue
                     with self.subTest(path=path, place=place, wrong=wrong):
                         # A list without an entry is only a shorter list.
@@ -409,7 +528,7 @@ class Gate(unittest.TestCase):
     # What the caller gives, and what is said.
 
     def test_a_missing_or_malformed_setting(self):
-        for name, value in (("GH_TOKEN", None), ("GH_TOKEN", ""), ("GH_TOKEN", f"{TOKEN}\n"),
+        for name, value in (("GH_TOKEN", None), ("GH_TOKEN", ""), ("GH_TOKEN", f"{TOKEN}\n"), ("GH_TOKEN", "two words"),
                             ("GITHUB_REPOSITORY", None), ("GITHUB_REPOSITORY", "vertex"),
                             ("GITHUB_REPOSITORY", "a/b/c"), ("GITHUB_REPOSITORY", "a/b?x")):
             with self.subTest(name=name, value=value):
@@ -430,12 +549,28 @@ class Gate(unittest.TestCase):
         self.refused("v0\\.1\\.0", "not on main", "#7 .*approv", "CI", tag="v2")
         self.assertRegex(self.said, "(?m)^unknown: .*environments")
 
-    def test_as_a_program(self):
-        """Its exit status, without a token, and of a wrong command line."""
-        for arguments in (["--commit", self.commit], [], ["--commit"], ["--tag", "v0.1.0"]):
-            done = subprocess.run([sys.executable, "-I", str(HERE / "gate.py"), *arguments], env={}, capture_output=True, text=True)
-            self.assertEqual(done.returncode, UNKNOWN, done.stderr)
-            self.assertNotIn("Traceback", done.stderr)
+    def as_a_program(self, *arguments, **variables):
+        done = subprocess.run([sys.executable, "-I", str(HERE / "gate.py"), *arguments], env=variables, capture_output=True, text=True)
+        self.assertNotIn("Traceback", done.stderr)
+        return done
+
+    def test_as_a_program_exactly_one_of_tag_and_rehearsal(self):
+        """A workflow that loses the tag must not get a rehearsal's pass."""
+        commit = ("--commit", self.commit)
+        for arguments in ((), ("--rehearsal",), ("--tag", "v0.1.0"), ("--commit", "--rehearsal"), commit, (*commit, "--tag"),
+                          (*commit, "--tag", "v0.1.0", "--rehearsal"), (*commit, "--tag", "", "--rehearsal")):
+            with self.subTest(arguments):
+                done = self.as_a_program(*arguments, GH_TOKEN=TOKEN, GITHUB_REPOSITORY=REPOSITORY, GITHUB_API_URL=self.api)
+                self.assertEqual((done.returncode, done.stdout), (UNKNOWN, ""))
+                self.assertIn("usage: ", done.stderr)
+
+    def test_as_a_program_that_can_say_nothing(self):
+        done = self.as_a_program("--commit", self.commit, "--rehearsal")
+        self.assertEqual((done.returncode, done.stderr), (UNKNOWN, ""))
+        GitHub.answers = {self.compare: [(200, {"Content-Length": "500"}, b"{}")]}
+        done = self.as_a_program("--commit", self.commit, "--tag", "v0.1.0", GH_TOKEN=TOKEN, GITHUB_REPOSITORY=REPOSITORY, GITHUB_API_URL=self.api)
+        self.assertEqual((done.returncode, done.stderr), (UNKNOWN, ""))
+        self.assertTrue(done.stdout.endswith("\ngate: NOTHING CAN BE SAID\n"), done.stdout)
 
 
 if __name__ == "__main__":
