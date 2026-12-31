@@ -130,6 +130,9 @@ pub struct Case {
     pub made: &'static str,
     pub injected: Option<&'static str>,
     pub injections: &'static str,
+    /// Whether `injected` and `injections` are compared. A test that reads
+    /// the injected calls in the log itself says `false`.
+    pub counted: bool,
 }
 
 impl Case {
@@ -146,6 +149,7 @@ impl Case {
             made: "",
             injected: None,
             injections: "1",
+            counted: true,
         }
     }
 
@@ -191,7 +195,7 @@ impl Case {
             && *out == "0"
             && error_holds
             && *made == self.made
-            && injection_holds;
+            && (injection_holds || !self.counted);
         (!holds).then(|| {
             format!(
                 "{} `{}`: found {fields:?}; expected status {}, nothing on standard output, \
@@ -261,6 +265,32 @@ pub fn check(environment: &str, marker: &str, cases: &[Case]) {
 
 /// [`check`] in `scratch`, where case N leaves its files in `cases/caseN`.
 pub fn check_in(scratch: &Scratch, environment: &str, marker: &str, cases: &[Case]) {
+    let printed = outcomes(scratch, environment, marker, cases);
+    let differences: Vec<String> = cases
+        .iter()
+        .zip(&printed)
+        .filter_map(|(case, fields)| {
+            let fields: Vec<&str> = fields.iter().map(String::as_str).collect();
+            case.difference(&fields)
+        })
+        .collect();
+    assert!(
+        differences.is_empty(),
+        "{} of {} cases differ:\n{}",
+        differences.len(),
+        cases.len(),
+        differences.join("\n")
+    );
+}
+
+/// Runs `cases` in `scratch` after `environment`, which ends by printing
+/// `marker`, and gives the fields each case printed.
+pub fn outcomes(
+    scratch: &Scratch,
+    environment: &str,
+    marker: &str,
+    cases: &[Case],
+) -> Vec<Vec<String>> {
     let mut script = PROLOGUE.to_owned();
     script.push_str(environment);
     for case in cases {
@@ -280,24 +310,13 @@ pub fn check_in(scratch: &Scratch, environment: &str, marker: &str, cases: &[Cas
         env!("CARGO_CRATE_NAME")
     );
     assert_eq!(status, Some(0), "standard error:\n{err}");
-    let printed: Vec<Vec<&str>> = out
+    let printed: Vec<Vec<String>> = out
         .lines()
         .filter_map(|line| line.strip_prefix("case\t"))
-        .map(|line| line.split('\t').collect())
+        .map(|line| line.split('\t').map(str::to_owned).collect())
         .collect();
     assert_eq!(printed.len(), cases.len(), "{out}");
-    let differences: Vec<String> = cases
-        .iter()
-        .zip(&printed)
-        .filter_map(|(case, fields)| case.difference(fields))
-        .collect();
-    assert!(
-        differences.is_empty(),
-        "{} of {} cases differ:\n{}",
-        differences.len(),
-        cases.len(),
-        differences.join("\n")
-    );
+    printed
 }
 
 /// The lines of the `strace` log `log` after its last `execve`: the
