@@ -1,12 +1,12 @@
 # Vertex language v0.1 — bootstrap specification
 
 Status: Accepted for the v0.1 bootstrap compiler.
-Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006, ADR-0008 and ADR-0018, the Claude coordinator for ADR-0009, ADR-0010, ADR-0012, ADR-0014 and ADR-0016. Each record names its own.
-Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012, ADR-0014, ADR-0016 and ADR-0018 in `docs/decisions/`.
+Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006, ADR-0008 and RFC-0005, the Claude coordinator for ADR-0009, ADR-0010, ADR-0012, ADR-0014 and ADR-0016. Each record names its own.
+Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012, ADR-0014 and ADR-0016 in `docs/decisions/`, and RFC-0005 in `docs/rfcs/`.
 
 This document and `grammar.ebnf` are normative.
-Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
-Where this document and an ADR disagree, that is a defect to report, not a choice for the implementer.
+Each rule names the decision it comes from, for example (D1) or (S5); the records hold the reasoning and the rejected alternatives.
+Where this document and a record disagree, that is a defect to report, not a choice for the implementer.
 This document deliberately excludes future web syntax.
 
 ## 1. Scope
