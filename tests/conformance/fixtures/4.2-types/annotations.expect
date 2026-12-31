@@ -1,0 +1,8 @@
+section: 4.2
+why: An annotation equal to the type of the value changes nothing. b is true, so main returns 6.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 6
+program-stdout: empty
+program-stderr: empty

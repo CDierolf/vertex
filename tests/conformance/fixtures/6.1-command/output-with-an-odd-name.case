@@ -1,0 +1,13 @@
+section: 6.1, 6.2
+why: A path is a sequence of bytes and need not be UTF-8 (section 6.2); the output has the name given.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+argument: build
+argument: ok.vtx
+argument: -o
+argument: o\x20u\xfft\x0a
+compiler: 0
+compiler-stdout: empty
+after: executable o\x20u\xfft\x0a
+program: 7
+program-stdout: empty
+program-stderr: empty

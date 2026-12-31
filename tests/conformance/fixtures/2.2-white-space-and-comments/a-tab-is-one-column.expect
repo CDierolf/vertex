@@ -1,0 +1,7 @@
+section: 6.2, 2.2
+why: The column counts bytes, so a tab is one: two tabs, `return 1` and a space are 11 bytes. A tab that the compiler shows in a further line of the diagnostic is escaped (rule 2).
+bytes: 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 0a 09 09 72 65 74 75 72 6e 20 31 20 40 0a 7d 0a
+compiler: 1
+error: 2:12 invalid-token
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+fn main() -> i64 {
+    let mut x = 0
+    return 1
+    x = 1 / 0
+    while true { x = 2 }
+}

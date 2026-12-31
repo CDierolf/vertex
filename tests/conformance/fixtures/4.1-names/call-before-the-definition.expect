@@ -1,0 +1,8 @@
+section: 4.1
+why: A function is visible in the whole file. half(84) = 42.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 42
+program-stdout: empty
+program-stderr: empty

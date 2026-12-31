@@ -1,0 +1,10 @@
+fn change(n: i64) -> i64 {
+    let mut m = n
+    m = m * 10
+    return m
+}
+fn main() -> i64 {
+    let mut x = 5
+    let y = change(x)
+    return y + x
+}

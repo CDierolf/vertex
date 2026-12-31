@@ -1,0 +1,6 @@
+section: 3, 3.1
+why: `return` always has an expression: `}` stands where one is required. No terminator is inserted after `return`.
+compiler: 1
+error: 3:1 syntax
+compiler-stdout: empty
+output: none

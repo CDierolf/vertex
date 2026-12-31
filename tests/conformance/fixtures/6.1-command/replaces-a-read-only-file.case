@@ -1,0 +1,15 @@
+section: 6.1
+why: An existing file is replaced (O1), by a rename and not by writing into it, so its own mode does not matter.
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file out an older output\n
+make: mode out 0444
+argument: build
+argument: ok.vtx
+argument: -o
+argument: out
+compiler: 0
+compiler-stdout: empty
+after: executable out
+program: 7
+program-stdout: empty
+program-stderr: empty

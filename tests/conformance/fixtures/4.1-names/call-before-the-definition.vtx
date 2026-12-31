@@ -1,0 +1,2 @@
+fn main() -> i64 { return half(84) }
+fn half(n: i64) -> i64 { return n / 2 }

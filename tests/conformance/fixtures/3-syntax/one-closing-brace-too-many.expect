@@ -1,0 +1,6 @@
+section: 3.1
+why: After a function the next token is `fn` or the end of the file.
+compiler: 1
+error: 4:1 syntax
+compiler-stdout: empty
+output: none

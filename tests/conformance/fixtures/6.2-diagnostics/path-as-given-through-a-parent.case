@@ -1,0 +1,11 @@
+section: 6.2
+why: The path is written as given on the command line, not resolved. The file has no `main`: 1:1.
+make: file bad.vtx fn f() -> i64 { return 0 }\n
+make: directory d
+argument: check
+argument: d/..//bad.vtx
+compiler: 1
+error: 1:1 missing-main
+path: d/..//bad.vtx
+compiler-stdout: empty
+after: unchanged

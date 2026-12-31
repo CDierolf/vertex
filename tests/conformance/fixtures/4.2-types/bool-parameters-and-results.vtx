@@ -1,0 +1,11 @@
+fn xor(a: Bool, b: Bool) -> Bool {
+    return a != b
+}
+fn main() -> i64 {
+    let mut n = 0
+    if xor(false, false) { n = n + 1 }
+    if xor(false, true) { n = n + 2 }
+    if xor(true, false) { n = n + 4 }
+    if xor(true, true) { n = n + 8 }
+    return n
+}

@@ -1,0 +1,6 @@
+section: 3.1
+why: The error is at the first token of the expression, the `!`, although a call follows it (D4).
+compiler: 1
+error: 3:5 syntax
+compiler-stdout: empty
+output: none

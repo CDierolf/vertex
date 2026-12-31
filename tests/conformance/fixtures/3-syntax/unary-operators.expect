@@ -1,0 +1,8 @@
+section: 3
+why: Unary operators bind tighter than every binary one and may be repeated. 1: (-3) + 5 = 2, not -8. 2: 4 - (-3) = 7. 3: -(-5) = 5. 4: -(2 + 3) = -5. 5: (!true) && false is false, where !(true && false) is true. 6: (!true) || true is true, where !(true || true) is false. 7: !!false is false.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 100
+program-stdout: empty
+program-stderr: empty

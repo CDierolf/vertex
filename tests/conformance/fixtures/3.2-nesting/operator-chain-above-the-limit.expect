@@ -1,0 +1,9 @@
+section: 3.2
+why: A chain of 128 operators of one level is too deep, with the error at the 128th. The first 1 is at column 12 and the k-th `+` at 14 + 4(k - 1): 14 + 508 = 522.
+generate: 1 x fn main() -> i64 {\n    return 1
+generate: 128 x \x20+ 1
+generate: 1 x \n}\n
+compiler: 1
+error: 2:522 syntax
+compiler-stdout: empty
+output: none

@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: `--output` is not of the form (C1).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: build
+argument: ok.vtx
+argument: --output
+argument: out
+compiler: 2
+compiler-stdout: empty
+after: unchanged

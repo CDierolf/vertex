@@ -1,0 +1,12 @@
+section: 2.1
+why: The first line is 30 bytes with its line break and `//` is 2, so 30 + 2 + 16777183 = 16777215 bytes. main returns 9.
+length: 16777215
+generate: 1 x fn main() -> i64 { return 9 }\n
+generate: 1 x //
+generate: 16777183 x a
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 9
+program-stdout: empty
+program-stderr: empty

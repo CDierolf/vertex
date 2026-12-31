@@ -1,0 +1,9 @@
+section: 2.2
+why: Any code point may appear in a comment, and NUL, VT, FF, ESC, DEL, U+0085, U+2028 and U+2029 are not line breaks, so every `return 1` is in the comment. main returns 2.
+bytes: 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 0a 20 20 20 20 2f 2f 20 00 20 07 20 0b 20 72 65 74 75 72 6e 20 31 20 0c 20 72 65 74 75 72 6e 20 31 20 1b 5b 32 4a 20 7f 20 c2 85 20 72 65 74 75 72 6e 20 31 20 e2 80 a8 20 72 65 74 75 72 6e 20 31 20 e2 80 a9 20 72 65 74 75 72 6e 20 31 0a 20 20 20 20 72 65 74 75 72 6e 20 32 0a 7d 0a
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 2
+program-stdout: empty
+program-stderr: empty

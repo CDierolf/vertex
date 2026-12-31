@@ -1,0 +1,6 @@
+section: 4.4, 6.2
+why: The signature rule applies to the first `main`, which is right; the second is a duplicate declaration, whatever its signature.
+compiler: 1
+error: 2:4 duplicate-declaration
+compiler-stdout: empty
+output: none

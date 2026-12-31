@@ -1,0 +1,8 @@
+section: 4.3
+why: Statements after a definitely-returning statement are accepted and generate no code, so 1 / 0 does not trap. main returns 1.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 1
+program-stdout: empty
+program-stderr: empty

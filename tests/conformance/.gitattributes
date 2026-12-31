@@ -1,0 +1,3 @@
+# The fixtures are compared byte by byte, and some hold carriage returns,
+# control characters or invalid UTF-8 on purpose: git changes no line break.
+*.vtx -text

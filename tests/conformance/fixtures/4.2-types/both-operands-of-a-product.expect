@@ -1,0 +1,6 @@
+section: 4.2
+why: Only the leftmost operand whose type is wrong is reported.
+compiler: 1
+error: 2:12 type-mismatch
+compiler-stdout: empty
+output: none

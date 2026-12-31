@@ -1,0 +1,10 @@
+section: 6.1, 6.3
+why: `--` begins with `-`, so it is not a path (C3), and the forms have no such word (C1).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: check
+argument: --
+argument: ok.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,6 @@
+section: 2.2, 3
+why: There are no block comments: after `1 /` an operand is required and `*` is found. `    return 1 /` is 14 bytes.
+compiler: 1
+error: 2:15 syntax
+compiler-stdout: empty
+output: none

@@ -1,0 +1,10 @@
+section: 6.2
+why: A line break in a name is escaped, so the header is one line. The file has no `main`: 1:1.
+make: file a\x0ab:1:1:\x20error[syntax]:\x20x\x0a.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: a\x0ab:1:1:\x20error[syntax]:\x20x\x0a.vtx
+compiler: 1
+error: 1:1 missing-main
+path: a\u{a}b:1:1: error[syntax]: x\u{a}.vtx
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,7 @@
+section: 6.2
+why: A further line of a diagnostic that shows the source line shows an ESC, a backspace and a U+2028 from the comment, and rule 2 escapes them there too. The error is the unknown name.
+bytes: 66 6e 20 6d 61 69 6e 28 29 20 2d 3e 20 69 36 34 20 7b 0a 20 20 20 20 72 65 74 75 72 6e 20 6d 69 73 73 69 6e 67 20 2f 2f 20 1b 5b 33 31 6d 20 08 20 e2 80 a8 20 65 6e 64 0a 7d 0a
+compiler: 1
+error: 2:12 unknown-name
+compiler-stdout: empty
+output: none
