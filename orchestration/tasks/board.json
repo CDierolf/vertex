@@ -762,6 +762,24 @@
       "head_sha": null,
       "review": null,
       "blocker": null
+    },
+    {
+      "id": "VTX-038",
+      "title": "Specification: the empty argument list, and silence on success",
+      "depends_on": [],
+      "allowed_paths": [
+        "docs/specification/",
+        "docs/decisions/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Two cases that VTX-011 found open in the accepted specification, issues #123 and #127, are put forward in one record, ADR-0018, by .claude/skills/vertex-rfc/SKILL.md: where the error is reported when something too deep follows a call without arguments at depth 128 (section 3.2, ADR-0008 N4), and whether check and build may write to standard error with status 0 (section 6.2, ADR-0010 C5). For each the record gives the question, the options against PILLARS.md's order, the evidence, a recommendation, the exact text before and after, and what changes for a user, for a second compiler and for the fixtures. The two answers can be accepted or refused apart. The compiler is compared with the proposed texts before they are put forward; if it does something else, that goes to the coordinator first, and no compiler code changes under this task. While the record is Proposed the specification, ADR-0008 and ADR-0010 are not edited. The acceptance applies the texts, by the first row of the skill's table: a specification guardian's report of exactly what changes for a user, both vendors' approval at the head that marks the record accepted, and the owner told, who may overrule it. Issues #120 and #122 are not part of this task. tests/conformance/ is not in its paths: until the acceptance has merged no fixture relies on either answer, and the words of FIXTURES.md, the runner and its tests that an acceptance changes are listed in the handoff for a change of their own. The task is done when the record is accepted with its texts, or refused, with the record saying why.",
+      "status": "in_progress",
+      "base_sha": "5ad30dd",
+      "branch": "docs/VTX-038-spec-questions",
+      "head_sha": null,
+      "review": null,
+      "blocker": null
     }
   ]
 }

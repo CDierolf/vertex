@@ -9,7 +9,7 @@ Decision evidence (PR and reviewed SHA): none yet
 Supersedes: none. Q1, once accepted, amends ADR-0008 N4, and Q2 amends ADR-0010 C5.
 
 ## Context
-VTX-011's conformance fixtures must not assume what the specification leaves open. Two such cases were found while they were written and reviewed, issues #123 and #127. Neither shows a fault in the compiler, and neither blocks v0.1.
+VTX-011's conformance fixtures, merged in pull request #125, must not assume what the specification leaves open. Two such cases were found while they were written and reviewed, issues #123 and #127. Neither shows a fault in the compiler, and neither blocks v0.1.
 
 ### Q1: a call without arguments at depth 128
 The question: **at a depth of 128, which token carries the error when something too deep follows a call without arguments?**
@@ -18,7 +18,9 @@ Section 3.2 says two things that do not fit together for the call `f()` at depth
 - "A source file in which a block or an expression is deeper than 128 is a syntax error (N3, N4)." An empty argument list holds no expression, so `f()` is valid there.
 - "A level is opened by a token: [...] the `(` of a parenthesised expression or of an argument list [...]", and the error is "at the first token in source order that opens a level deeper than 128". An empty list is not excepted, so the `(` of `f()` opens level 129.
 
-That `f()` is valid is settled for VTX-011 by the first sentence, the coordinator's ruling in its handoff ("Known limitations", 1). What stays open is the position of an error that comes later. In `f(); if true { }` at depth 128, the compiler reports the `{`. The second sentence, read by the letter, names the `(` of `f()`.
+For VTX-011 the coordinator ruled that the first sentence decides, so `f()` is valid there, and two fixtures have it. The fixtures' author disagreed: a compiler written from the second sentence would refuse it (`docs/handoffs/VTX-011-conformance.md`, "Known limitations", 1). Both agree that the position of a later error is open. In `f(); if true { }` at depth 128, the compiler reports the `{`. The second sentence, read by the letter, names the `(` of `f()`.
+
+Q1 settles the position, and removes the words that the disagreement rests on.
 
 ### Q2: other lines with status 0
 The question: **with status 0, may `vertex check` or `vertex build` write a line to standard error that is neither a diagnostic nor a warning?**
@@ -29,7 +31,7 @@ The question: **with status 0, may `vertex check` or `vertex build` write a line
 So `vertex: wrote out` after a successful build is not excluded. A test cannot tell such a line from a warning in the compiler's own words. VTX-011's runner therefore refuses any line, and has to call that a rule of its own.
 
 ## Requirements
-1. Every conforming compiler gives the same result for the same source: accepted, or an error of the same kind at the same position (ADR-0008, requirement 2; section 6.2).
+1. Every conforming compiler gives the same result for the same source: accepted, or an error of the same kind at the same position (ADR-0008, requirement 2; sections 3.1 and 6.2, O5).
 2. No valid program becomes invalid (ADR-0008 N3 and N5).
 3. A fixture can test the answer from outside the compiler.
 4. Nothing the command does today changes without a reason, this close to v0.1.
@@ -45,7 +47,7 @@ The columns follow the order of `PILLARS.md`.
 | (c) The `(` always opens one, and `f()` at depth 128 is an error | one position; makes valid programs invalid, against N3 | none | refuses programs that hold nothing too deep | the shortest rule; the compiler and two fixtures change | as (a) |
 | (d) Leave it | two readings stay | none | unchanged | a gap to explain in the fixtures | two compilers may differ and both conform |
 
-**The strongest case for another option** is (c)'s: a rule about one token, with no exception, is the easiest to state and to implement. CPython 3.13.7 works so. It accepts 200 nested parentheses round `1`, and 199 round `f()`, because its tokenizer counts every bracket. But Vertex's limit counts blocks and expressions, not brackets (N1), and N3 and N5 were accepted on that basis.
+**The strongest case for another option** is (c)'s: a rule about one token, with no exception, is the easiest to state and to implement. CPython 3.13.7 behaves so: it accepts 200 nested parentheses round `1`, and 199 round `f()`. That fits a limit that counts brackets; I did not read its source. But Vertex's limit counts blocks and expressions, not brackets (N1), and N3 and N5 were accepted on that basis.
 
 ### Q2
 | Option | Security and correctness | Performance | Developer experience | Maintainability | Independence |
@@ -70,13 +72,13 @@ What Q1 gives in a block of depth 128:
 | `f()` | none |
 | `f(); if true { }` | the `{` |
 | `x = f() + 1` | the `+` |
-| `f(1)` | the `(` |
+| `f(); g(1)` | the `(` of `g(1)` |
 | `f(;` and `f(,)` | the `(`, for the nesting, as in `x = (;` |
 
 In a block of depth 127, `f(;` is an error at the `;` and `f(,)` at the `,`, by section 3.1's general rule.
 
 ## The texts
-Each text to be replaced occurs once in its file on `main` at `3c9bfb5` (`check_texts.py`, below).
+Each text to be replaced occurs once in its file on `main` at `5ad30dd` (`check_texts.py`, below).
 
 **Q1: `docs/specification/language-v0.1.md`, section 3.2.** Before:
 
@@ -116,12 +118,12 @@ ADR-0010 C5 has the same sentence in its specification text, and Q2 amends it in
 - **For a user of v0.1:** nothing changes. No program becomes valid or invalid, no error moves, and the command writes what it writes today.
 - **For a second compiler:** it must report the position in Q1 and be silent under Q2, where today's text let it differ.
 - **For the compiler's code:** no change.
-- **For VTX-011's fixtures:** no expected result changes. The entries that call the two cases open can go, and the runner's rule on standard error becomes the specification's. Until the acceptance has merged, no fixture relies on either answer.
+- **For VTX-011's fixtures:** no expected result changes. What calls the two cases open can go: an entry in `FIXTURES.md`, two `open:` lines and some words of the runner and its tests. The runner's rule on standard error becomes the specification's. Until the acceptance has merged, no fixture relies on either answer.
 - **For a later version:** a warning or any other line on success needs a record that amends Q2.
-- **Outside Q2:** what other software writes in the same process. A dynamically linked `vertex` started with `LD_DEBUG=libs` exits with status 0 and has 8,793 bytes from the system's loader on standard error. The official command is linked statically (VTX-035).
+- **Outside Q2:** what other software writes in the same process. With `LD_DEBUG=libs`, `check` in a dynamically linked build exits with status 0, and the system's loader has written 3,982 bytes to standard error for it. The official command is linked statically (VTX-035).
 
 ## Validation
-Run by the author on 2026-12-31, on a debug build of `main` at `3c9bfb5`, through `orchestration/capped`. The scripts and outputs are in `vertex-evidence/VTX-038/`, outside the repository.
+Run by the author on 2026-12-31, on a debug build of `main` at `3c9bfb5`, through `orchestration/capped`. `compiler/` and `tools/` are the same at `5ad30dd`. The outputs are in `vertex-evidence/VTX-038/`, outside the repository, with the scripts; `probe.py`, `probe-123-next-token.py` and `check_texts.py` are in `vertex-evidence/spec-questions/`.
 
 **Q1.**
 - `model_argument_list.py` compares the compiler with a small model of sections 3, 3.1 and 3.2, for each of three wordings. Its input is every run of one to five tokens out of `f 1 ( ) , + * - ;` after `x = `, in blocks of depth 126, 127 and 128: 199,287 sources.
@@ -137,7 +139,8 @@ Run by the author on 2026-12-31, on a debug build of `main` at `3c9bfb5`, throug
 
 **Q2.**
 - Reading: `tools/cli/src/report.rs` writes to standard error in six places, and the command's start in `tools/cli/xfsz/src/lib.rs` in one. After each the status is 1, 2 or 3.
-- `probe_status_0.py`: 14 runs of `check` and `build` in different circumstances, among them unused names, an output that is replaced, closed standard streams and a source read from a pipe; and 268 runs over VTX-011's 134 fixtures with compiler status 0. Each had status 0 and wrote nothing.
+- `probe_status_0.py`: 14 runs of `check` and `build` in different circumstances, among them unused names, an output that is replaced, closed standard streams and a source read from a pipe; and `check` and `build` of the 134 programs among VTX-011's fixtures that a compiler must accept, 268 runs. Each had status 0 and wrote nothing.
 - The command's own tests require silence on success (`assert_success` in `tools/cli/tests/common/mod.rs`).
+- `other_tools.sh`: what `gcc`, `rustc` and `python3` do in the two cases. `loader.txt`: the run with `LD_DEBUG`.
 
-**After an acceptance**, VTX-011's successor can add negative fixtures for Q1: `f(); if true { }`, `x = f() + 1` and `f(;`, each at depth 128. Q2 needs no new fixture, since the runner asks it of every fixture with status 0.
+**After an acceptance**, a change to `tests/conformance/` can add negative fixtures for Q1: `f(); if true { }`, `x = f() + 1` and `f(;`, each at depth 128. Q2 needs no new fixture, since the runner asks it of every fixture with status 0.
