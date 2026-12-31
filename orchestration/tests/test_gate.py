@@ -381,6 +381,23 @@ class TheGate(unittest.TestCase):
                         self.assertIn(f"'{login}'", issues[0]["issue"])
                         self.assertIn("REST", issues[0]["issue"])
 
+    # The manual gives such a login its issue "and no other issue of that line". With malformed
+    # authors too, the line named the authors alone. Reviews that cannot be read come first.
+    def test_a_login_in_another_spelling_is_named_before_malformed_authors(self):
+        for authors in (None, [], "claude", ["gpt"], ["claude", "claude"], [["claude"]], [1]):
+            with self.subTest(authors=authors):
+                record = {**evidence(), "authors": authors, "formal_reviews": [
+                    formal(), formal("vertex-chatgpt-bot", "CHANGES_REQUESTED"), formal("cdierolf", "COMMENTED")]}
+                issues = fastpath.gate_issues(record)
+                self.assertEqual([issue["line"] for issue in issues], [9, 9])
+                for issue, login in zip(issues, ("cdierolf", "vertex-chatgpt-bot")):
+                    self.assertIn(f"'{login}'", issue["issue"])
+                    self.assertIn("REST", issue["issue"])
+                for reviews in (None, "APPROVED", [formal("vertex-chatgpt-bot"), {"login": "cdierolf"}]):
+                    issues = fastpath.gate_issues({**record, "formal_reviews": reviews})
+                    self.assertEqual([issue["line"] for issue in issues], [9])
+                    self.assertTrue(issues[0]["issue"].startswith("formal_reviews must list "))
+
     def test_malformed_evidence_is_blocked(self):
         for record in (None, [], "fake", 3, {}, {"head_sha": "a1"},
                        {"head_sha": HEAD.upper()}, changed(("head_sha",), DELETE),
