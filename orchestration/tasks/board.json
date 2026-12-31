@@ -764,7 +764,7 @@
       "status": "in_progress",
       "base_sha": "6e41ce0",
       "branch": "feat/VTX-036-release-package",
-      "head_sha": "c68ab07",
+      "head_sha": "6fe72f2",
       "review": null,
       "blocker": null
     }
