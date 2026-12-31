@@ -13,8 +13,35 @@ Head SHA: the coordinator is told it; a file cannot name the commit that holds i
 
 Any later commit is in the pull request.
 
-Status: Accepted, in pull request #128: in force when that pull request merges, and not before. That needs, at the exact final head, a specification guardian's report, ChatGPT's formal GitHub review, a reviewer agent's posted approving verdict and the report to the owner (GOVERNANCE.md, "Delegated engineering authority"). Which of them exist is on the pull request, not here.
+Status: done ("Closing", below). At review: Accepted, in pull request #128: in force when that pull request merges, and not before. That needs, at the exact final head, a specification guardian's report, ChatGPT's formal GitHub review, a reviewer agent's posted approving verdict and the report to the owner (GOVERNANCE.md, "Delegated engineering authority"). Which of them exist is on the pull request, not here.
 
+## Closing
+VTX-031 is done. RFC-0004 and `targets.md` are accepted in pull request #128, merged as `3c9bfb551c9315496ed695a21a1d7cfe205704cc` on 2026-12-31 at head `8eb90ed`; its reviews are in the board's entry. The numbers of comments, reviews and runs there are the coordinator's, not read on GitHub by the writer of this section. The header above and the sections below describe each step as it stood at its review.
+
+**What the change that closes the task settles**, documents only:
+- **ADR-0001's status line** says that RFC-0004 carries its direction, in the words "After acceptance" below gives.
+- **RFC-0004 l.2 and `targets.md` l.3** said "in force when that pull request merges, and not before". It has merged, and they say so. Nothing else in either changes.
+- **The release gate** (R128-6) is in VTX-036's acceptance, with RFC-0004's and `targets.md`'s own words. VTX-011's entry, which R128-6 names too, is not changed: pull request #125 is open on it, and VTX-036 waits for VTX-011.
+- **The board and its table**: VTX-031 is done.
+
+**What stays owed**, each by a reviewed change of its own:
+- `PROJECT.md` l.8, extended to every target of v0.x (7(a));
+- `ROADMAP.md`, for the Linux ARM64 backend at Tier 3 during v0.2 (4) and the order after the refactoring (3);
+- ADR-0005 l.35, with the first target on another OS, a time that rests on the coordinator's reading (7(b));
+- ADR-0005 l.34, in three parts: for a missing capability, with the first target that lacks one; for memory and the stack, with v0.2's step 4; for the C layout, with the FFI task's RFC;
+- spec §6.3's status for a missing signing tool, with the first target whose platform requires a signature;
+- the FFI task on the board, from the shared table's row. Its acceptance names the C layout's part of ADR-0005 l.34 (R128-7), which that row does not. It waits for RFC-0001 and RFC-0002 to be accepted;
+- R0 to R4 on the board: R0 waits for VTX-011, and the rest follow in the order "After acceptance" gives;
+- VTX-013's entry, amended as the shared table says;
+- decision 5's figure, which comes back to the owner before anything is bought.
+
+**Sentences on RFC-0004's status that other open pull requests hold**, not changed here:
+- #125, `docs/handoffs/VTX-011-conformance.md`: "RFC-0004, which is Proposed and binds nothing until it is accepted". `main` does not have it.
+- #130, RFC-0004 l.7: that RFC-0001 to RFC-0003 are each accepted by a change of its own. That is about their status, not RFC-0004's.
+
+I searched `main` at `3c9bfb5` for other sentences that call RFC-0004 or `targets.md` Proposed. Besides ADR-0001's, only records of earlier steps do, in this handoff and VTX-012's, and they stay as records. VTX-017's entry on the board speaks of "the tiers VTX-031 proposes and the owner accepts"; that says how they came about, and stays too. RFC-0003 l.91 has the FFI task wait for "VTX-031's RFC accepted", which is now met; the row is the shared table's and stays as it is.
+
+## The step that accepted RFC-0004
 This step puts RFC-0004 forward for acceptance. It is documents only.
 
 The first two rounds changed:
@@ -422,12 +449,12 @@ Owed, each by a reviewed change of its own:
 ADR-0001's acceptance (9) was owed too, and pull request #126 made it. Decision 5's figure comes back to the owner before anything is bought.
 
 After acceptance, checked against the board at `50e46b9`:
-- ADR-0001's status line, by the small pull request that records VTX-031 as done. It says "Its direction for targets after v0.1 is RFC-0004's to carry, which is Proposed." It should say: "Its direction for targets after v0.1 is carried by RFC-0004, accepted in pull request #128.";
+- ADR-0001's status line, by the small pull request that records VTX-031 as done. It says "Its direction for targets after v0.1 is RFC-0004's to carry, which is Proposed." It should say: "Its direction for targets after v0.1 is carried by RFC-0004, accepted in pull request #128." Done by that pull request ("Closing");
 - R0, which waits for VTX-011, still in the backlog; then R1;
 - then R2 and R3, which wait for R1 alone. VTX-028, which edited the trap routine that R2 moves, is done (`fad7ad5`, #115);
 - then R4. R2, R3 and R4 come before v0.2's step 4.
 
-For whoever writes a release's text: the release gate of Owner decision 1 (RFC l.187) reaches v0.1. A release that calls a target supported needs a Tier-1 record, and RFC l.58 calls Linux x86-64 "Tier 1 (provisional)" until a second build host and the harness work's records exist. VTX-036's text, the release artifact's, must follow RFC l.187 and l.58: "Tier 1 (provisional)", with the record of VTX-011's conformance run that l.58 names as the first.
+For whoever writes a release's text: the release gate of Owner decision 1 (RFC l.187) reaches v0.1. A release that calls a target supported needs a Tier-1 record, and RFC l.58 calls Linux x86-64 "Tier 1 (provisional)" until a second build host and the harness work's records exist. VTX-036's text, the release artifact's, must follow RFC l.187 and l.58: "Tier 1 (provisional)", with the record of VTX-011's conformance run that l.58 names as the first. VTX-036's acceptance says so since the change that closes this task.
 
 R1 needs `compiler/codegen/mod.rs`, which `compiler/lib.rs` l.30–32 reserves to the coordinator, and R1 and R4 edit `docs/architecture/compiler.md`. Also the coordinator's: tasks for R0 to R4 on the board; the FFI task, from the shared table's row; and VTX-013's entry amended as that table says. VTX-013 and VTX-032 depend on VTX-031; VTX-013 waits for VTX-011, VTX-012 and VTX-027 too, and VTX-032 for VTX-013 and VTX-016. RFC-0001 to RFC-0003 (VTX-012) can be put forward once this has merged.
 
