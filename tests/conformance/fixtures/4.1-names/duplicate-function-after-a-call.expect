@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: `one` is visible before its definitions, and after a duplicate declaration the name still refers to the first, which takes no argument. So the call is right, and the one error is the second declaration.
+compiler: 1
+error: 3:4 duplicate-declaration
+compiler-stdout: empty
+output: none
