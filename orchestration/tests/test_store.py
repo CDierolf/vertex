@@ -485,6 +485,18 @@ class Idempotency(StoreTest):
         self.assertEqual(self.store.transition("A", token, HEAD, "renew", "x" * 160, now=1001),
                          "leased")
 
+    def test_a_key_holds_no_control_character_beyond_ascii_either(self):
+        # Written before the fix: the manual called keys printable, and U+0080 to U+009F were
+        # let through. Review R103-3 found the same in paths, and it is one rule for both now.
+        token = self.claim()
+        for number in (*range(32), *range(127, 160)):
+            with self.subTest(char=hex(number)), self.assertRaises(ValueError):
+                self.store.transition("A", token, HEAD, "renew", f"k{chr(number)}1", now=1001)
+        for key in ("caf\u00e9:g1", "\u5de5\u4f5c:g1", "a\u00a0b"):
+            with self.subTest(key=key):
+                self.assertEqual(self.store.transition("A", token, HEAD, "renew", key, now=1001),
+                                 "leased")
+
 
 class Recovery(StoreTest):
     def test_expired_claims_are_parked_and_never_taken_over(self):
