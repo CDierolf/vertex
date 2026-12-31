@@ -109,8 +109,9 @@ def _described(directory, digests, version):
 
 
 def git(*words):
-    """What git says, as bytes."""
-    done = subprocess.run(["git", *words], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, check=False)
+    """What git says, as bytes. A program that core.fsmonitor names is not
+    asked: git takes its word for which files have changed."""
+    done = subprocess.run(["git", "-c", "core.fsmonitor=false", *words], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, check=False)
     if done.returncode != 0:
         raise Refused(f"git {words[0]} gives status {done.returncode}: {done.stderr.decode(errors='backslashreplace').strip()}")
     return done.stdout

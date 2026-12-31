@@ -14,11 +14,13 @@ all of this holds:
     linker's list of files switched on, it is the same file;
   - each file the linker opened belongs to a component that
     docs/release/components.json names, with its licence texts there;
-  - the packages those files come from are the ones a repository offers now,
-    by lists that the archive signed in the last two days
-    (`apt-get update --error-on=any` fetches them), their files are as the
-    package installed them, and the C library's archive names that package's
-    version;
+  - the packages those files come from are the newest that apt's lists have,
+    and the lists of the release's two pockets are ones that the archive
+    signed in the last four days (`apt-get update --error-on=any` fetches
+    them); their files are as the package installed them, and the C library's
+    archive names that package's version. Which repository a package is from
+    is not checked: one from somebody else's, under the archive's own names,
+    passes;
   - docs/release/c-library.json has that version, with the SHA-256 of the
     archive, and SOURCES holds that version's source files and no other;
   - linked from the pack of the link's inputs alone, it is the same file; and
@@ -180,7 +182,7 @@ def _components(built, scratch, listing, pack, entry):
             if pathlib.Path(path).resolve() in opened:
                 raise Refused(f"{path}: not as the package {package.name} installed it")
         if (newest := packages.offered(package)) != package.version:
-            raise Refused(f"{package.name} {package.version} is installed, and apt offers {newest}")
+            raise Refused(f"{package.name} {package.version} is installed, and a repository offers {newest}")
     library = _c_library(built, again, opened)
     if (library["source_version"], library["sha256"]) != (entry["version"], entry["libc_a"]):
         raise Refused(f"libc.a is not the one on record for {entry['version']}: {library['source_version']}, sha-256 {library['sha256']}")

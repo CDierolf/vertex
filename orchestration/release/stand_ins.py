@@ -57,7 +57,7 @@ if sys.argv[1:] == []:
     print("executable:", built)
     print("sha-256:", "0" * 64 if fault == "the recipe names another digest" else digest(built.read_bytes()))
     if fault == "texts change during the build, and back":
-        subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@example.invalid", "commit", "-q", "-a", "-m", "for a moment"], cwd=root, check=True)
+        subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@example.invalid", "commit", "-q", "-a", "-m", "for a moment"], cwd=root, capture_output=True, check=False)
     print("revision:", head + (" with 1 uncommitted or untracked file(s): NOT the revision alone" if fault == "the recipe saw a change" else ""))
     print("profile:", "debug" if fault == "another profile" else "release")
     print("toolchain: rustc 1.100.1 (stand-in); cargo 1.100.1 (stand-in)")
