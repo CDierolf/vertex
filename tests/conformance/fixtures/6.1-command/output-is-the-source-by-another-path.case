@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: The same file by another path: the device and inode decide (C8).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: directory d
+argument: build
+argument: ok.vtx
+argument: -o
+argument: d/../ok.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

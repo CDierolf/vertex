@@ -1,0 +1,9 @@
+section: 2.2
+why: A horizontal tab is whitespace wherever a space is. 5 + 6 = 11.
+bytes: 66 6e 09 6d 61 69 6e 28 09 29 09 2d 3e 09 69 36 34 09 7b 0a 09 72 65 74 75 72 6e 09 35 09 2b 09 36 09 0a 09 7d 09 0a
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 11
+program-stdout: empty
+program-stderr: empty

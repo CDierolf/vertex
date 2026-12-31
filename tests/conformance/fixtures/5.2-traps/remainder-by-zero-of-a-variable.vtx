@@ -1,0 +1,9 @@
+fn main() -> i64 {
+    let mut d = 2
+    let mut total = 0
+    while true {
+        total = total + 9 % d
+        d = d - 1
+    }
+    return total
+}

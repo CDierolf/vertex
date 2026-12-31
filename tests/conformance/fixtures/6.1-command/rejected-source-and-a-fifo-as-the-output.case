@@ -1,0 +1,13 @@
+section: 6.1, 6.3
+why: As for a directory: status 1, and the FIFO is as it was.
+make: file bad.vtx fn main() -> i64 { return @ }\n
+make: fifo out
+argument: build
+argument: bad.vtx
+argument: -o
+argument: out
+compiler: 1
+error: 1:27 invalid-token
+path: bad.vtx
+compiler-stdout: empty
+after: unchanged

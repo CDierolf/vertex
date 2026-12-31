@@ -1,0 +1,7 @@
+section: 6.2
+why: `=` stands where an identifier is required on line 2; the other error, a `return` without a value, is at the `}` on line 4.
+errors: 2
+compiler: 1
+error: 2:9 syntax
+compiler-stdout: empty
+output: none

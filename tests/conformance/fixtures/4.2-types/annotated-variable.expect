@@ -1,0 +1,6 @@
+section: 4.2
+why: The type of the initialiser must equal the annotation; the initialiser is reported.
+compiler: 1
+error: 2:19 type-mismatch
+compiler-stdout: empty
+output: none

@@ -1,0 +1,7 @@
+section: 4.2, 6.2
+why: The other way round: an operand that has a type is checked whatever is wrong beside it, but the unknown name comes first.
+errors: 2
+compiler: 1
+error: 2:12 unknown-name
+compiler-stdout: empty
+output: none

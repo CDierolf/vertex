@@ -1,0 +1,8 @@
+section: 3, 2.4
+why: Nothing separates two functions. 3 * 2 = 6.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 6
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,7 @@
+section: 6.2, 4.4
+why: Both are checking errors, and the unknown name in f comes before the name `main` in source order, whatever a compiler checks first.
+errors: 2
+compiler: 1
+error: 1:24 unknown-name
+compiler-stdout: empty
+output: none

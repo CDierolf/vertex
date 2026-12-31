@@ -1,0 +1,8 @@
+section: 4.3
+why: `if c B1 else B2` definitely returns when both blocks do. big(9) = 1, big(10) = 2: 1 * 10 + 2 = 12.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 12
+program-stdout: empty
+program-stderr: empty

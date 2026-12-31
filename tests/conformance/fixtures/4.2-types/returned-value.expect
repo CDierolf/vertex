@@ -1,0 +1,6 @@
+section: 4.2
+why: The expression of a `return` has the return type of the function. `1 < 2` starts at `1`.
+compiler: 1
+error: 2:12 type-mismatch
+compiler-stdout: empty
+output: none

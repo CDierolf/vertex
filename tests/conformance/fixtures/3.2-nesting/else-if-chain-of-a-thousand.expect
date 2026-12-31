@@ -1,0 +1,11 @@
+section: 3.2
+why: The clauses of an `else if` chain are side by side and add no depth (N2), whatever their number. Every condition is false, so the last block runs: 8.
+generate: 1 x fn main() -> i64 {\n    if false { }\n
+generate: 1000 x \x20   else if false { }\n
+generate: 1 x \x20   else { return 8 }\n    return 9\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 8
+program-stdout: empty
+program-stderr: empty

@@ -1,0 +1,9 @@
+fn main() -> i64 {
+    let a: i64 = 6
+    let b: Bool = a == 6
+    let mut c: i64 = 0
+    let mut d: Bool = false
+    d = b
+    if d { c = a }
+    return c
+}

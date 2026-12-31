@@ -1,0 +1,8 @@
+section: 4.4, 5.3
+why: The program starts at `main`, wherever it stands. The others would give 1 and 3.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 2
+program-stdout: empty
+program-stderr: empty

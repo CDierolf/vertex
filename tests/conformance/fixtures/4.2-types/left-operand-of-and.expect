@@ -1,0 +1,6 @@
+section: 4.2
+why: `&&` takes Bool; there is no implicit truthiness.
+compiler: 1
+error: 2:8 type-mismatch
+compiler-stdout: empty
+output: none

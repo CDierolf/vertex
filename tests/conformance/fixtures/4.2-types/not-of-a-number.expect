@@ -1,0 +1,6 @@
+section: 4.2
+why: The specification's own example: `return !5` has one error, at `5`. The `!5` that contains it has no type and is no second error.
+compiler: 1
+error: 2:13 type-mismatch
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 3.1
+why: No statement begins with `{`.
+compiler: 1
+error: 2:5 syntax
+compiler-stdout: empty
+output: none

@@ -1,0 +1,6 @@
+section: 4.1, 6.2
+why: README "duplicate declaration". The position is the name in the second declaration.
+compiler: 1
+error: 3:13 duplicate-declaration
+compiler-stdout: empty
+output: none

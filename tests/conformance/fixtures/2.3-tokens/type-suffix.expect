@@ -1,0 +1,6 @@
+section: 2.3, 6.2
+why: `1i64` is one run that starts with a digit, so one invalid token: a literal has no suffix.
+compiler: 1
+error: 2:12 invalid-token
+compiler-stdout: empty
+output: none

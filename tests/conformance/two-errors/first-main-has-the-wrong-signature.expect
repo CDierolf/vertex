@@ -1,0 +1,7 @@
+section: 4.4, 6.2
+why: The signature rule applies to the first `main`; the second is a duplicate, and comes later.
+errors: 2
+compiler: 1
+error: 1:4 main-signature
+compiler-stdout: empty
+output: none

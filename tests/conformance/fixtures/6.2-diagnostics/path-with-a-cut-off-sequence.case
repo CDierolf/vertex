@@ -1,0 +1,10 @@
+section: 6.2
+why: The specification's own example: the cut-off sequence E2 82 is written `\x{e2}\x{82}`, each byte on its own. The C3 A9 after it is `é`. The file has no `main`: 1:1.
+make: file \xe2\x82\xc3\xa9.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: \xe2\x82\xc3\xa9.vtx
+compiler: 1
+error: 1:1 missing-main
+path: \x{e2}\x{82}é.vtx
+compiler-stdout: empty
+after: unchanged

@@ -1,0 +1,9 @@
+section: 2.1, 4.4, 6.2
+why: 2 + 16777214 = 16777216 bytes: within the limit, so the four phases run and the one error is that there is no `main`.
+length: 16777216
+generate: 1 x //
+generate: 16777214 x a
+compiler: 1
+error: 1:1 missing-main
+compiler-stdout: empty
+output: none

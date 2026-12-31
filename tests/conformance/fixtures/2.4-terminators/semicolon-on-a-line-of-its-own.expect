@@ -1,0 +1,6 @@
+section: 3, 3.1
+why: A terminator is inserted after `1`, so the `;` is another one, where a statement is required (D3).
+compiler: 1
+error: 3:5 syntax
+compiler-stdout: empty
+output: none

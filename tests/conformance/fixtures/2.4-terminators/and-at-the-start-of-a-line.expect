@@ -1,0 +1,6 @@
+section: 2.4, 3.1
+why: A terminator is inserted after `true`, where `{` is required. It has the position of the byte immediately after `true`: `    if true` is 11 bytes.
+compiler: 1
+error: 2:12 syntax
+compiler-stdout: empty
+output: none
