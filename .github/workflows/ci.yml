@@ -116,3 +116,90 @@ jobs:
         run: python3 -I orchestration/check_board.py
       - name: Validate the agent harness
         run: python3 -I orchestration/check_harness.py
+
+  # Probe for VTX-033, never merged. CI runs orchestration/tests/ here because no agent may run
+  # them on the owner's machine (GOVERNANCE.md, "Where a branch may run"). The branch under test
+  # is BRANCH; this probe adds the job and probe-033/ to it and nothing else, and says so below.
+  # Before this run nothing after 4040c4d had run anywhere. That the tests of 6803c84, 5f89de8 and
+  # 80583b4 fail without their fixes is known from reading alone; the defects M56, M58 and M60 put
+  # the old code back.
+  # A step runs also when one before it failed, so that one run says everything. The second job,
+  # fastpath-probe2, is the prober's own, as its ci-job.yml has it, but for BRANCH.
+  fastpath:
+    name: Fast path tests (probe)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      BRANCH: eb06eb8b0ed607ad261f2ba839f8cb0c903c4aba
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: What runs, and on what
+        id: setup
+        run: |
+          python3 --version
+          python3 -I -c 'import sqlite3; print("SQLite", sqlite3.sqlite_version)'
+          git show --no-patch --format='probe  %H %s' HEAD
+          git show --no-patch --format='branch %H %s' "$BRANCH"
+          git merge-base --is-ancestor "$BRANCH" HEAD
+          git diff --stat "$BRANCH" HEAD
+          test -z "$(git diff --name-only "$BRANCH" HEAD -- . ':!probe-033' ':!.github/workflows/ci.yml')"
+          git worktree add -q --detach "$RUNNER_TEMP/branch" "$BRANCH"
+          mkdir "$RUNNER_TEMP/t33" "$RUNNER_TEMP/m33"
+          echo "tree of the branch:  $(git rev-parse "$BRANCH^{tree}")"
+          echo "its orchestration/:  $(git rev-parse "$BRANCH:orchestration")"
+      - name: The tests on the branch
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          cd "$RUNNER_TEMP/branch"
+          TMPDIR="$RUNNER_TEMP/t33" VERTEX_SECONDS=300 orchestration/capped \
+            python3 -I -B -m unittest discover -s orchestration/tests
+          git rev-parse HEAD 'HEAD^{tree}'
+          git status --short
+      - name: The defect M05e changes nothing
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          orchestration/capped python3 -I probe-033/equivalent_path.py \
+            "$RUNNER_TEMP/branch/orchestration/fastpath.py" probe-033/mutations.json
+      - name: The mutation check (fails on a survivor that is not argued)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          python3 -I probe-033/mutate_fastpath.py "$GITHUB_WORKSPACE" "$BRANCH" \
+            probe-033/mutations.json "$RUNNER_TEMP/m33" 3
+
+  fastpath-probe2:
+    name: Fast path, second computation (probe)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BRANCH: eb06eb8b0ed607ad261f2ba839f8cb0c903c4aba
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: What runs, and on what
+        run: |
+          python3 --version
+          python3 -I -c 'import sqlite3; print("SQLite", sqlite3.sqlite_version)'
+          git show --no-patch --format='probe  %H %s' HEAD
+          git show --no-patch --format='branch %H %s' "$BRANCH"
+          git merge-base --is-ancestor "$BRANCH" HEAD
+          test -z "$(git diff --name-only "$BRANCH" HEAD -- . ':!probe-033' ':!.github/workflows/ci.yml')"
+          (cd probe-033/prober && sha256sum -c SHA256SUMS)
+          git worktree add -q --detach "$RUNNER_TEMP/branch" "$BRANCH"
+      - name: The planted faults are flagged
+        run: |
+          VERTEX_SECONDS=900 orchestration/capped python3 -I probe-033/prober/probe2.py \
+            "$RUNNER_TEMP/branch/orchestration/fastpath.py" \
+            "$RUNNER_TEMP/branch/orchestration/check_board.py" "$(mktemp -d)" --self-check --seconds 90
+      - name: The comparison
+        if: success() || failure()
+        run: |
+          VERTEX_SECONDS=900 orchestration/capped python3 -I probe-033/prober/probe2.py \
+            "$RUNNER_TEMP/branch/orchestration/fastpath.py" \
+            "$RUNNER_TEMP/branch/orchestration/check_board.py" "$(mktemp -d)"
