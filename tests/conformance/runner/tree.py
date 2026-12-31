@@ -22,6 +22,8 @@ class Entry:
 
 _KINDS = {stat.S_IFREG: "a regular file", stat.S_IFDIR: "a directory", stat.S_IFLNK: "a symbolic link",
           stat.S_IFIFO: "a FIFO", stat.S_IFSOCK: "a socket"}
+# What the runner needs of a directory to read it and to work in it.
+_OWNER = stat.S_IRWXU
 
 
 class Directory:
@@ -78,13 +80,33 @@ class Directory:
 
     def entries(self):
         """The directory itself, as `.`, and every entry under it, by its
-        path from there."""
-        found = {b".": _entry(self.path)}
-        for parent, directories, files in os.walk(self.path):
-            for name in directories + files:
-                path = os.path.join(parent, name)
-                found[os.path.relpath(path, self.path)] = _entry(path)
+        path from there. A directory whose mode keeps its owner out is opened
+        for the time of the reading."""
+        found, opened = {b".": _entry(self.path)}, []
+        waiting = [(self.path, found[b"."].mode)]
+        try:
+            while waiting:
+                parent, mode = waiting.pop()
+                if mode & _OWNER != _OWNER:
+                    os.chmod(parent, mode | _OWNER)
+                    opened.append((parent, mode))
+                for name in os.listdir(parent):
+                    path = os.path.join(parent, name)
+                    entry = found[os.path.relpath(path, self.path)] = _entry(path)
+                    if entry.kind == _KINDS[stat.S_IFDIR]:
+                        waiting.append((path, entry.mode))
+        finally:
+            for path, mode in reversed(opened):
+                os.chmod(path, mode)
         return found
+
+    def changes(self, before, expected=()):
+        """What differs from an earlier reading, in words. The directory
+        itself then gets the mode it had, so that the next step finds it as
+        this one did, and the runner can work in it."""
+        after = self.entries()
+        os.chmod(self.path, before[b"."].mode)
+        return changes(before, after, expected)
 
 
 def _entry(path):

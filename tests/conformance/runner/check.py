@@ -54,7 +54,7 @@ class Runner:
         before = directory.entries()
         arguments = [b"check", name]
         check = self._vertex(directory, arguments)
-        said = _named("check", _compiler(check, fixture, name, arguments) + tree.changes(before, directory.entries()))
+        said = _named("check", _compiler(check, fixture, name, arguments) + directory.changes(before))
         build, faults = self._build(fixture, directory, before)
         said += _named("build", faults)
         if fixture.error:
@@ -70,7 +70,7 @@ class Runner:
         build = self._vertex(directory, arguments)
         built = [OUTPUT] if fixture.ran else []
         return build, (_compiler(build, fixture, fixture.source_name, arguments)
-                       + tree.changes(before, directory.entries(), built))
+                       + directory.changes(before, built))
 
     def _built(self, fixture, directory, output, umask):
         """The executable: its entry in the directory, its form, and what it
@@ -87,7 +87,7 @@ class Runner:
     def _run_program(self, path, directory, expected, stderr=Stderr.READ):
         before = directory.entries()
         outcome = process.run([path], directory.path, self.seconds, stderr=stderr)
-        return _ran(outcome, expected) + tree.changes(before, directory.entries())
+        return _ran(outcome, expected) + directory.changes(before)
 
     def _run_trap_again(self, path, directory, expected):
         """ADR-0005, "Validation": each trapping fixture is also run with
@@ -133,7 +133,7 @@ class Runner:
             outcome = self._vertex(directory, case.arguments, case.umask)
         built = [case.executable] if case.executable is not None else []
         said = _named("vertex", _compiler(outcome, case, case.path, case.arguments, case.stdout == "usage")
-                      + tree.changes(before, directory.entries(), built))
+                      + directory.changes(before, built))
         if built:
             said += self._built(case, directory, case.executable, case.umask)
         return said
