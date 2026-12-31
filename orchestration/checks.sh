@@ -81,6 +81,13 @@ counts '^Ran '
 check "conformance"   orchestration/capped python3 -I tests/conformance/run.py "$built"
 counts '^(conformance fixtures|two errors, never counted as conformance|result): '
 
+# The release package (VTX-036): its tests, on stand-ins, and the release
+# build linked once more, for the linker's own list of the files it opened:
+# each must belong to a component of docs/release/components.json. It comes
+# last, since it puts the file it links in the place of the one tested above.
+check "test of the release package" orchestration/capped python3 -I -B -m unittest discover -s orchestration/release
+counts '^(Ran |package: |linked: )'
+
 changes=$(git status --porcelain | wc -l | tr -d ' ')
 if [ "$changes" -eq 0 ]; then
     printf 'revision %s\n' "$(git rev-parse HEAD)"
