@@ -57,7 +57,8 @@ class Made(Candidate):
         self.assertEqual({(entry.uid, entry.gid, entry.uname, entry.gname, entry.mtime) for entry in entries}, {(0, 0, "", "", 1798718400)})
         words = read["components.txt"].decode()
         for part in ("Vertex 0.1.0", self.world.git("rev-parse", "HEAD"), "glibc 2.39-0ubuntu8.14", "GCC's runtime files 13.3.0-6ubuntu2~24.04.2",
-                     digest((self.world.top / "system/libc.a").read_bytes()), "source package glibc 2.39-0ubuntu8.14"):
+                     digest((self.world.top / "system/libc.a").read_bytes()), "source package glibc 2.39-0ubuntu8.14",
+                     *(name for name in read if name.startswith("licenses/"))):
             self.assertIn(part, words)
 
     def named(self, name):
@@ -117,6 +118,8 @@ class Made(Candidate):
         steps = [line.split() for line in self.world.capped_log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([step[0] if len(step) == 1 else step[1] for step in steps[:5]], [
             "release-build.sh", "release-build.sh", "@response.txt", "--check", "--test"])
+        for step in steps[3:5]:
+            self.assertTrue(step[2].endswith(f"/unpacked/{NAME}/vertex"), step)
         self.assertRegex(steps[5][0], "python3")
         self.assertEqual(len(steps), 6)
 
@@ -127,6 +130,13 @@ class Made(Candidate):
 
     def test_it_says_what_it_made(self):
         self.assertEqual(self.said.splitlines()[-2:], [f"sha-256: {digest(EXECUTABLE)}", f"candidate: {self.out}"])
+
+    # Review R136-3: a text was checked before the build and read again after it.
+    def test_the_texts_in_the_archive_are_the_ones_that_were_checked(self):
+        again = self.world.top / "again"
+        done = self.world.candidate(str(again), str(self.world.sources), fault="texts change during the build, and back")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((again / f"{NAME}.tar.gz").read_bytes(), (self.out / f"{NAME}.tar.gz").read_bytes())
 
     def test_the_same_commit_gives_the_same_archive(self):
         again = self.world.top / "again"
@@ -192,7 +202,9 @@ class Refused(Candidate):
     def test_an_input_archive_that_is_not_what_it_says_even_if_the_output_is_the_same(self):
         for fault, words in (
                 ("the package's file was replaced", "system/libc.a: not as the package libc6-dev installed it"),
+                ("libgcc's file was replaced", "system/libgcc.a: not as the package libgcc-13-dev installed it"),
                 ("the installed C library is another version", "has no record of glibc 2.39-0ubuntu8.12"),
+                ("apt has no lists", "no repository that apt knows offers libc6-dev 2.39-0ubuntu8.14"),
                 ("the recipe names another C library", "the linker opened another libc.a than the recipe names"),
                 ("the C library changes between the links", "the linker opened another libc.a than the recipe names"),
                 ("the C library changes after the link", "the linker opened another libc.a than the recipe names"),
@@ -203,6 +215,35 @@ class Refused(Candidate):
                 self.assertEqual({path.name for path in self.world.top.iterdir()}, self.before)
                 self.assertEqual((self.world.checkout / "target/x86_64-unknown-linux-gnu/release/vertex").read_bytes(), EXECUTABLE)
                 self.world.write(self.world.top / "system/libc.a", stand_ins.BANNER + "\n")
+
+    def test_lists_of_apt_that_are_old(self):
+        self.world.list("noble-security", days=3)
+        self.refused("apt's list of noble-security is of ")
+
+    # Review R136-2: Cargo and rustup read files outside the checkout, and the manifest showed nothing of them.
+    def test_a_file_outside_the_checkout_that_steers_the_build(self):
+        home = self.world.top / "home"
+        home.mkdir()
+        self.before |= {"home"}
+        for path in (home / ".cargo/config.toml", home / ".cargo/config", home / "elsewhere/config.toml", home / "elsewhere/config",
+                     self.world.top / ".cargo/config.toml", self.world.top / ".cargo/config",
+                     self.world.top / "rust-toolchain.toml", self.world.top / "rust-toolchain"):
+            with self.subTest(str(path.relative_to(self.world.top))):
+                self.world.write(path, "[profile.release]\nopt-level = 1\n")
+                where = {"CARGO_HOME": str(home / "elsewhere")} if "elsewhere" in str(path) else {"CARGO_HOME": ""}
+                done = self.world.candidate(HOME=str(home), **where)
+                self.assertEqual((done.returncode, done.stderr), (1, f"candidate: refused: {path}: it can steer the build, and is no part of the commit\n"))
+                self.assertFalse(self.world.capped_log.exists())
+                path.unlink()
+        self.assertEqual(self.world.candidate(HOME=str(home), CARGO_HOME=str(home / "elsewhere")).returncode, 0)
+
+    def test_a_file_that_git_is_told_not_to_look_at(self):
+        for flag, back in (("--assume-unchanged", "--no-assume-unchanged"), ("--skip-worktree", "--no-skip-worktree")):
+            with self.subTest(flag):
+                self.world.git("update-index", flag, "Cargo.toml")
+                self.refused("git is told not to look for changes in Cargo.toml")
+                self.world.git("update-index", back, "Cargo.toml")
+        self.assertFalse(self.world.capped_log.exists())
 
     def test_another_file_of_the_package_does_not_matter(self):
         self.assertEqual(self.world.candidate(fault="a document of the package is gone").returncode, 0)
@@ -267,9 +308,13 @@ class Refused(Candidate):
         return change
 
     def test_a_c_library_that_names_another_version_than_its_package(self):
-        self.world.change_record(self.other_dsc(b"Version: 2.39-0ubuntu8.14", b"Version: 2.39-0ubuntu8.12"))
-        self.world.change_record(lambda record: record["versions"][0].update(version="2.39-0ubuntu8.12"))
-        self.refused("does not name the package's version, 2.39-0ubuntu8.12", fault="the installed C library is another version")
+        for version, fault in (("2.39-0ubuntu8.12", "the installed C library is another version"),
+                               ("2.39-0ubuntu8.1", "the installed C library is a version that the banner's begins with")):
+            with self.subTest(version):
+                self.setUp()
+                self.world.change_record(self.other_dsc(b"Version: 2.39-0ubuntu8.14", f"Version: {version}".encode()))
+                self.world.change_record(lambda record: record["versions"][0].update(version=version))
+                self.refused(f"does not name the package's version, {version}: ", fault=fault)
 
     def test_a_file_that_the_source_archive_would_leave_out(self):
         self.world.write(self.world.checkout / ".gitattributes", "LICENSE export-ignore\n")
@@ -326,6 +371,34 @@ run._end(first, run._result("two errors, never counted as conformance", counts(1
         read = candidate.conformance(f"sha256: {'ab' * 32} /x/vertex (14 bytes)\n{said}")
         self.assertEqual((read["result"], read["sha256"], read["fixtures"]["passed"], read["two_errors"]["passed"]), ("PASSED", "ab" * 32, 440, 16))
         self.assertTrue(re.search("^conformance fixtures: PASSED; 440 of 440", said, re.M))
+
+    # Review R136-6: none of these was noticed when candidate.py took it as passed.
+    def test_words_that_do_not_say_that_all_passed(self):
+        import candidate
+        fixtures = "conformance fixtures: PASSED; {}; traps run again: 1 and 1\n"
+        errors = "two errors, never counted as conformance: PASSED; {}\n"
+        ends = "result: PASSED; conformance fixtures PASSED, two errors PASSED; on the official executable, sha-256 " + "ab" * 32 + "\n"
+        good = "3 of 3 fixtures ran, 3 passed, 0 failed, 0 skipped"
+        log = f"sha256: {'ab' * 32} /x/vertex (14 bytes)\n" + fixtures + errors + ends
+        self.assertEqual(candidate.conformance(log.replace("{}", good))["result"], "PASSED")
+        for bad in ("3 of 3 fixtures ran, 2 passed, 1 failed, 0 skipped", "0 of 0 fixtures ran, 0 passed, 0 failed, 0 skipped",
+                    "2 of 3 fixtures ran, 2 passed, 0 failed, 1 skipped"):
+            for first, second in ((bad, good), (good, bad)):
+                with self.subTest(first=first, second=second), self.assertRaises(candidate.Refused):
+                    candidate.conformance(log.replace("{}", first, 1).replace("{}", second))
+        with self.subTest("words after the last line"), self.assertRaises(candidate.Refused):
+            candidate.conformance(log.replace("{}", good) + "and one more\n")
+
+
+class TheRecipesWords(unittest.TestCase):
+    def test_the_c_library(self):
+        import recipe
+        digest_ = "ab" * 32
+        self.assertEqual(recipe.c_library({"C library": f"GNU C Library (X 2.39) stable; /a b/libc.a, sha-256 {digest_}"}),
+                         ("GNU C Library (X 2.39) stable", "/a b/libc.a", digest_))
+        for line in ("", f"musl; /libc.a, sha-256 {digest_}", f"GNU C Library (X) y; libc.a, sha-256 {digest_}", "GNU C Library (X) y; /libc.a, sha-256 ab"):
+            with self.subTest(line), self.assertRaises(recipe.Failed):
+                recipe.c_library({"C library": line})
 
 
 if __name__ == "__main__":

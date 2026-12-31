@@ -1,12 +1,26 @@
 """What dpkg and apt say of the packages that linked files come from. Reads
-only: it installs nothing, and `apt-get update` is for whoever wants the
-answer of `offered` to be of today.
+only: it installs nothing and fetches nothing. Run
+`apt-get update --error-on=any` first: without that option it gives status 0
+when a mirror cannot be reached, and leaves the old lists or none.
 """
 
 import dataclasses
+import datetime
+import email.utils
 import os
+import pathlib
 import re
 import subprocess
+
+
+# How far from now the date may lie that the archive signed into a list. In 33
+# days with two Christmases (December 2025 and 2026), looked at once a day,
+# neither pocket of noble's was ever older than 22 hours, and nothing says how
+# long a pocket may stay as it is. When nothing is published in one for longer
+# than this, `offered` gives no answer though apt fetched the list just now:
+# then there is no release until something is.
+OLDEST = datetime.timedelta(days=2)
+POCKETS = ("updates", "security")
 
 
 class Unknown(Exception):
@@ -50,13 +64,67 @@ def altered(package):
     return [path[1] for path in paths]
 
 
-def offered(package):
-    """The version that apt would install now, by the lists it has."""
+def offered(package, now=None):
+    """The version that apt would install now, by the lists it has.
+
+    Unknown, when no repository offers that version, and when the lists of
+    the release's two pockets are not there or not of these days. Without
+    lists apt names the installed version, from dpkg's own file, so its
+    answer alone lets every version pass. The list of the release itself is
+    not asked for its date: it never changes."""
     code, said, error = _ask("apt-cache", "policy", package.name)
     installed, candidate = (re.findall(rf"^  {word}: (\S+)$", said, re.M) for word in ("Installed", "Candidate"))
     if code != 0 or installed != [package.version] or len(candidate) != 1 or candidate == ["(none)"]:
         raise Unknown(f"apt-cache policy {package.name} gives status {code} and says: {(said + error).strip()}")
+    suites = _suites(said, candidate[0])
+    if not suites:
+        raise Unknown(f"no repository that apt knows offers {package.name} {candidate[0]}")
+    dates = _signed_dates()
+    for release in sorted({re.sub(r"-(updates|security|backports|proposed)\Z", "", suite) for suite in suites}):
+        for name in (f"{release}-{pocket}" for pocket in POCKETS):
+            _of_these_days(name, dates.get(name), now or datetime.datetime.now(datetime.timezone.utc))
     return candidate[0]
+
+
+def _suites(said, version):
+    """The suites from which a repository offers the version, by the table
+    that `apt-cache policy` prints."""
+    table = re.search(rf"^ (?:\*\*\*|   ) {re.escape(version)} -?\d+(?: \(phased \d+%\))?\n((?: {{6,}}.*\n?)*)", said, re.M)
+    return set(re.findall(r"^ +-?\d+ \S+ (\S+)/\S+ \S+ Packages$", table[1], re.M)) if table else set()
+
+
+def _signed_dates():
+    """The dates that Ubuntu's archive signed into the lists that apt has, by
+    the suite: the newest, when there are lists of a suite from two mirrors.
+    apt keeps an InRelease file only once its signature holds. The file's own
+    time is not looked at: it is the server's."""
+    code, said, error = _ask("apt-config", "shell", "DIRECTORY", "Dir::State::lists/d")
+    directory = re.fullmatch(r"DIRECTORY='(/.*)'\n", said)
+    if code != 0 or directory is None:
+        raise Unknown(f"apt-config gives status {code} and does not say where the lists are: {(said + error).strip()}")
+    dates = {}
+    for path in pathlib.Path(directory[1]).glob("*_InRelease"):
+        fields = dict(re.findall(r"^(Origin|Suite|Date): (.*)$", path.read_text(encoding="utf-8", errors="replace"), re.M))
+        date = _date(fields.get("Date", ""))
+        if fields.get("Origin") == "Ubuntu" and "Suite" in fields and date:
+            dates[fields["Suite"]] = max(date, dates.get(fields["Suite"], date))
+    return dates
+
+
+def _date(words):
+    try:
+        date = email.utils.parsedate_to_datetime(words)
+    except (ValueError, TypeError):
+        return None
+    return date if date.tzinfo else date.replace(tzinfo=datetime.timezone.utc)
+
+
+def _of_these_days(name, date, now):
+    advice = "run `apt-get update --error-on=any`"
+    if date is None:
+        raise Unknown(f"apt has no list of {name} from Ubuntu: {advice}")
+    if abs(now - date) > OLDEST:
+        raise Unknown(f"apt's list of {name} is of {date:%Y-%m-%d %H:%M} UTC, more than {OLDEST.days} days from now: {advice}")
 
 
 def _ask(*command):

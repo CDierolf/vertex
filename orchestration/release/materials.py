@@ -69,9 +69,15 @@ def source_files(directory, entry):
     other, and the description among them names the rest."""
     if not directory.is_dir():
         raise Refused(f"{directory} is not a directory")
-    digests = {one["file"]: one["sha256"] for one in entry["files"]}
-    problems = [f"{name}: not a source file of {entry['version']}"
-                for name in sorted({path.name for path in directory.iterdir()} - set(digests))]
+    if other := sorted({path.name for path in directory.iterdir()} - {one["file"] for one in entry["files"]}):
+        raise Refused("\n".join(f"{name}: not a source file of {entry['version']}" for name in other))
+    source_files_are(directory, entry)
+    return [directory / one["file"] for one in entry["files"]]
+
+
+def source_files_are(directory, entry):
+    """Refuses unless each of the source files is in `directory`."""
+    digests, problems = {one["file"]: one["sha256"] for one in entry["files"]}, []
     for name, digest in digests.items():
         if not (directory / name).is_file():
             problems.append(f"{name}: it is not there")
@@ -80,7 +86,6 @@ def source_files(directory, entry):
     if problems:
         raise Refused("\n".join(problems))
     _described(directory, digests, entry["version"])
-    return [directory / name for name in digests]
 
 
 def _described(directory, digests, version):

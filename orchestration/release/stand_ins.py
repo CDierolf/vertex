@@ -3,6 +3,8 @@ the commands themselves are copies of the real ones, and what they start is
 not. The word in FAULT makes one stand-in go wrong in one way.
 """
 
+import datetime
+import email.utils
 import hashlib
 import json
 import os
@@ -20,7 +22,7 @@ FILES = {"glibc_2.39.orig.tar.xz": b"the source\n", "glibc_2.39.orig.tar.xz.asc"
          f"glibc_{LIBC6}.debian.tar.xz": b"the patches\n"}
 
 CAPPED = """#!/bin/sh
-echo "${1##*/} ${2:-}" >>"$WORLD/capped.log"
+echo "${1##*/} ${2:-} ${3:-}" >>"$WORLD/capped.log"
 exec "$@"
 """
 
@@ -30,6 +32,9 @@ built = root / "target/x86_64-unknown-linux-gnu/release/vertex"
 if sys.argv[1:] == []:
     if fault == "the build fails":
         sys.exit("error: could not compile")
+    if fault == "texts change during the build, and back":
+        for text in ("LICENSE", "docs/release/NOTICE", "docs/release/RELINK.md", "docs/release/VERIFY.md", "docs/release/licenses/gcc/COPYING3"):
+            (root / text).write_text("for a moment")
     built.parent.mkdir(parents=True, exist_ok=True)
     built.unlink(missing_ok=True)
     archive = subprocess.run(["cc", "-print-file-name=libc.a"], capture_output=True, text=True, check=True).stdout.strip()
@@ -54,6 +59,8 @@ if sys.argv[1:] == []:
     if fault != "the recipe leaves a line out":
         print(f"check: {built}: linked statically, and entered at vertex_entry, 0x1")
 elif sys.argv[1] == "--check":
+    if fault == "texts change during the build, and back":
+        subprocess.run(["git", "checkout", "-q", "."], cwd=root, check=True)
     if fault == "--check refuses":
         sys.exit(f"check: {sys.argv[2]}: it names a program interpreter (PT_INTERP)")
     print(f"check: {sys.argv[2]}: linked statically, and entered at vertex_entry, 0x1")
@@ -117,6 +124,8 @@ packages = {"libc6-dev": ("%s", "glibc"), "libgcc-13-dev": ("%s", "gcc-13"), "zl
 owners = {"libc.a": "libc6-dev", "libgcc.a": "libgcc-13-dev", "libz.a": "zlib1g-dev"}
 if fault == "the installed C library is another version":
     packages["libc6-dev"] = ("2.39-0ubuntu8.12", "glibc")
+if fault == "the installed C library is a version that the banner's begins with":
+    packages["libc6-dev"] = ("2.39-0ubuntu8.1", "glibc")
 if name == "cc":
     if words[0].startswith("-print-file-name="):
         print(libc)
@@ -168,6 +177,9 @@ elif name == "dpkg":
     if fault == "the package's file was replaced" and words[1] == "libc6-dev":
         print(f"??5??????   {libc}")
         sys.exit(1)
+    if fault == "libgcc's file was replaced" and words[1] == "libgcc-13-dev":
+        print(f"??5??????   {libgcc}")
+        sys.exit(1)
     if fault == "a document of the package is gone" and words[1] == "libc6-dev":
         print("missing     /usr/share/doc/libc6-dev/copyright")
         sys.exit(1)
@@ -175,6 +187,12 @@ elif name == "apt-cache":
     version = packages[words[1]][0]
     newer = {"apt offers a newer C library": "libc6-dev", "apt offers a newer libgcc": "libgcc-13-dev"}.get(fault)
     print(f"{words[1]}:\\n  Installed: {version}\\n  Candidate: {version + '.1' if newer == words[1] else version}\\n  Version table:")
+    print(f" *** {version + '.1' if newer == words[1] else version} 500")
+    if fault != "apt has no lists":
+        print("        500 http://archive.example/ubuntu noble-updates/main amd64 Packages")
+    print("        100 /var/lib/dpkg/status")
+elif name == "apt-config":
+    print(f"DIRECTORY='{world}/lists/'")
 """ % (LIBC6, LIBGCC, EXECUTABLE, EXECUTABLE)
 
 HEAD = """#!%s -I
@@ -198,10 +216,11 @@ class World:
         self.checkout, self.out, self.sources = self.top / "checkout", self.top / "out", self.top / "sources"
         self.capped_log = self.top / "capped.log"
         self.environment = {**os.environ, "PATH": f"{self.top / 'bin'}:{os.environ['PATH']}", "WORLD": str(self.top), "FAULT": "",
+                            "HOME": str(self.top / "nobody"), "CARGO_HOME": "",
                             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
                             **{f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER")
                                for what, value in (("NAME", "A Test"), ("EMAIL", "test@example.invalid"), ("DATE", "2026-12-31T12:00:00Z"))}}
-        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache", "gcc-ld/ld.lld"):
+        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache", "apt-config", "gcc-ld/ld.lld"):
             self.write(self.top / "bin" / name, HEAD + TOOLS, 0o755)
         self.write(self.top / "system/libc.a", BANNER + "\n")
         self.write(self.top / "system/libgcc.a", "libgcc\n")
@@ -212,6 +231,8 @@ class World:
         self.files = {**FILES, f"glibc_{LIBC6}.dsc": f"Format: 3.0 (quilt)\nSource: glibc\nVersion: {LIBC6}\nChecksums-Sha256:\n{listed}Files:\n x\n".encode()}
         for name, data in self.files.items():
             (self.sources / name).write_bytes(data)
+        for suite in ("noble-updates", "noble-security"):
+            self.list(suite)
         self._checkout()
 
     def _checkout(self):
@@ -259,15 +280,20 @@ class World:
         self.write(self.checkout / "docs/release/c-library.json", json.dumps(self.record))
         self.git("commit", "-q", "-a", "-m", "the record")
 
+    def list(self, suite, days=0):
+        """The signed file of one of apt's lists, of so many days ago."""
+        date = email.utils.format_datetime(datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days))
+        self.write(self.top / f"lists/archive.example_ubuntu_dists_{suite}_InRelease", f"Origin: Ubuntu\nSuite: {suite}\nCodename: noble\nDate: {date}\n")
+
     def git(self, *words):
         return subprocess.run(["git", *words], cwd=self.checkout, env=self.environment, capture_output=True, text=True, check=True).stdout.strip()
 
-    def candidate(self, *words, fault="", cwd=None):
+    def candidate(self, *words, fault="", cwd=None, **variables):
         """Runs candidate.py of the small checkout; without words, for `out`
         with the sources in `sources`."""
-        return self.command("candidate.py", *(words or (str(self.out), str(self.sources))), fault=fault, cwd=cwd)
+        return self.command("candidate.py", *(words or (str(self.out), str(self.sources))), fault=fault, cwd=cwd, **variables)
 
-    def command(self, name, *words, fault="", cwd=None):
+    def command(self, name, *words, fault="", cwd=None, **variables):
         command = [sys.executable, "-I", "-B", str(self.checkout / "orchestration/release" / name), *words]
-        return subprocess.run(command, cwd=cwd or self.top, env={**self.environment, "FAULT": fault}, stdin=subprocess.DEVNULL,
+        return subprocess.run(command, cwd=cwd or self.top, env={**self.environment, "FAULT": fault, **variables}, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, timeout=120, check=False)

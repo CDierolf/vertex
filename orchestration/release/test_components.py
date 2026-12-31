@@ -123,6 +123,12 @@ class ALink(unittest.TestCase):
         one, two = self.of(ZLIB, "libz.a"), self.put(self.system / "libq.a")
         self.assertEqual(self.refused(one, two), [f"{one}: the package zlib1g-dev is not on the list", f"{two}: it belongs to no package"])
 
+    def test_two_files_with_one_name(self):
+        path = self.of(ZLIB, "elsewhere/libc.a")
+        with self.assertRaises(components.Refused) as caught:  # the stranger comes first here, and the listed one after it
+            components.check([path, *self.files], self.listing, self.target, self.toolchain, self.owners.get)
+        self.assertEqual(str(caught.exception), f"{path}: the package zlib1g-dev is not on the list")
+
     def test_a_file_is_followed_to_where_it_is(self):
         link = self.system / "link.a"
         link.symlink_to(self.system / "libc.a")
@@ -199,6 +205,17 @@ class TheMaterials(unittest.TestCase):
                 for text in one["texts"]:
                     self.assertIn(pathlib.PurePath(text["file"]).name, notice)
 
+    def test_a_text_that_differs_by_version_is_there_for_each(self):
+        kinds = {}
+        for text in self.texts:
+            if "version" in text:
+                name = pathlib.PurePath(text["file"]).name
+                self.assertTrue(name.endswith(f"-{text['version']}"), name)
+                kinds.setdefault(text["version"], set()).add(name.removesuffix(f"-{text['version']}"))
+        self.assertEqual(kinds, {"2.39": {"COPYING.LIB", "LICENSES"}, "2.43": {"COPYING.LIB", "LICENSES"}})
+        glibc = [text for one in self.components if one["name"] == "glibc" for text in one["texts"]]
+        self.assertEqual([text["file"] for text in glibc if "version" not in text], [])
+
     def test_the_toolchain_is_the_one_that_ci_installs(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r'RUST_TOOLCHAIN: "(.*)"', workflow), [self.listing["toolchain"]])
@@ -212,7 +229,8 @@ class TheMaterials(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes((MATERIALS / text["file"]).read_bytes())
                 (copy / "components.json").write_text(json.dumps(self.listing), encoding="utf-8")
-                self.assertEqual(components.read(copy), self.listing)
+                self.assertEqual(components.read(copy), (self.listing, {
+                    text["file"]: (MATERIALS / text["file"]).read_bytes() for text in self.texts}))
                 change(copy / "licenses/memchr/LICENSE-MIT")
                 with self.subTest(name), self.assertRaisesRegex(components.Refused, "licenses/memchr/LICENSE-MIT"):
                     components.read(copy)

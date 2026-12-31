@@ -6,15 +6,19 @@ It publishes and signs nothing, and needs no network. SOURCES is what
 orchestration/release/sources.py fetched. OUT is a directory that is not
 there yet, outside the checkout. It comes to exist last, whole, and only when
 all of this holds:
-  - the checkout is a clean commit, before and after;
+  - the checkout is a clean commit, before and after, and git is not told to
+    pass over changes in some file of it;
+  - no Cargo configuration and no toolchain file lies where Cargo or rustup
+    would find it outside the commit;
   - the recipe, run once, built the executable; linked again, with the
     linker's list of files switched on, it is the same file;
   - each file the linker opened belongs to a component that
     docs/release/components.json names, with its licence texts there;
-  - the packages those files come from are the ones apt offers now, their
-    files are as the package installed them, and the C library's archive
-    names that package's version. How old apt's lists are is not seen here:
-    run `apt-get update` first;
+  - the packages those files come from are the ones a repository offers now,
+    by lists that the archive signed in the last two days
+    (`apt-get update --error-on=any` fetches them), their files are as the
+    package installed them, and the C library's archive names that package's
+    version;
   - docs/release/c-library.json has that version, with the SHA-256 of the
     archive, and SOURCES holds that version's source files and no other;
   - linked from the pack of the link's inputs alone, it is the same file, and
@@ -41,7 +45,8 @@ What OUT holds:
 What was built is run through orchestration/capped, one step at a time.
 
 Exit status: 0 the candidate was made; 1 refused, with the reason on standard
-error, and OUT is not there; 64 usage.
+error, and nothing was put at OUT; 64 usage. When nobody reads the last lines
+on standard output, Python ends with 120, and OUT is there, whole.
 """
 
 import gzip
@@ -77,9 +82,9 @@ def make(out, sources):
     """Makes the candidate at `out` and returns the executable's SHA-256."""
     materials.may_be_made(out)
     commit = _commit()
-    listing = components.read()
+    listing, texts = components.read()
     entry = materials.of_version(materials.installed().source_version)
-    texts = materials.source_files(sources, entry)
+    given = materials.source_files(sources, entry)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as scratch:
         scratch = pathlib.Path(scratch).resolve()
         stage = scratch / "candidate"
@@ -93,10 +98,10 @@ def make(out, sources):
         _step("the link again, for its list of files and the pack of its inputs")
         found, opened, library = _components(built, scratch, listing, pack, entry)
         _step("the link from that pack alone")
-        library |= {"source_files": _copied(texts, entry, stage), "open": _from_pack(built, pack, opened, entry, scratch)}
+        library |= {"source_files": _copied(given, entry, stage), "open": _from_pack(built, pack, opened, entry, scratch)}
         beside = _beside(stage, pack, f"vertex-v{version}", commit)
         archive = stage / f"{name}.tar.gz"
-        _pack(archive, name, _contents(executable, found, library, version, commit), _time_of(commit))
+        _pack(archive, name, _contents(executable, found, library, version, commit, texts), _time_of(commit))
         unpacked = _unpacked(archive, name, scratch / "unpacked")
         _tested(unpacked, stage / "conformance.log")
         manifest = _manifest(built, found, library, version, commit, unpacked, archive, stage / "conformance.log") | beside
@@ -108,7 +113,7 @@ def make(out, sources):
         for path in stage.iterdir():
             path.chmod(0o644)
         stage.chmod(0o755)
-        os.rename(stage, out)  # fails when something is there by now
+        os.rename(stage, out)  # takes the place of an empty directory; fails when anything else is there by now
     return built["sha-256"]
 
 
@@ -120,6 +125,9 @@ def _commit(refusal="the checkout is not a clean commit"):
     """The commit that is checked out, with nothing changed or added."""
     if changes := materials.git("status", "--porcelain", "--untracked-files=normal").decode():
         raise Refused(f"{refusal}:\n{changes.rstrip()}")
+    # A small letter: assumed unchanged. S: left out of the working tree
+    if hidden := re.findall(r"^(?:[a-z]|S) (.*)$", materials.git("ls-files", "-v").decode(), re.M):
+        raise Refused(f"git is told not to look for changes in {', '.join(hidden)}")
     return materials.git("rev-parse", "HEAD").decode().strip()
 
 
@@ -182,13 +190,12 @@ def _from_pack(built, pack, opened, entry, scratch):
     return materials.open_entries(entry, members)
 
 
-def _copied(texts, entry, stage):
+def _copied(given, entry, stage):
     """Copies the C library's source files, and reads the copies again."""
-    for path in texts:
+    for path in given:
         shutil.copyfile(path, stage / path.name)
-        if sha256(stage / path.name) not in {one["sha256"] for one in entry["files"]}:
-            raise Refused(f"{path}: it changed while the candidate was made")
-    return [_named(stage / path.name) for path in texts]
+    materials.source_files_are(stage, entry)
+    return [_named(stage / path.name) for path in given]
 
 
 def _beside(stage, pack, name, commit):
@@ -203,17 +210,16 @@ def _named(path):
     return {"file": path.name, "sha256": sha256(path), "bytes": path.stat().st_size}
 
 
-def _contents(executable, found, library, version, commit):
-    """The archive's files: the name, the bytes and the mode of each."""
-    directory = components.MATERIALS
-    texts = sorted({text for one in found for text in one.texts})
+def _contents(executable, found, library, version, commit, texts):
+    """The archive's files: the name, the bytes and the mode of each. Those
+    that no list has a digest of are the commit's, and not the directory's."""
     yield "vertex", executable.read_bytes(), 0o755
-    yield "LICENSE", (ROOT / "LICENSE").read_bytes(), 0o644
+    yield "LICENSE", materials.git("show", f"{commit}:LICENSE"), 0o644
     for name in ("NOTICE", "RELINK.md", "VERIFY.md"):
-        yield name, (directory / name).read_bytes(), 0o644
+        yield name, materials.git("show", f"{commit}:docs/release/{name}"), 0o644
     yield "components.txt", _inventory(found, library, version, commit).encode(), 0o644
-    for text in texts:
-        yield text, (directory / text).read_bytes(), 0o644
+    for text in sorted({text for one in found for text in one.texts}):
+        yield text, texts[text], 0o644
 
 
 def _inventory(found, library, version, commit):

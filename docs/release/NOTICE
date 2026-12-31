@@ -11,9 +11,10 @@ component is offered under several licences, it has the MIT text.
 The GNU C Library (glibc)
   This executable uses the GNU C Library. The library and its use are covered
   by the GNU Lesser General Public License, version 2.1 or (at your option) any
-  later version: licenses/glibc/COPYING.LIB. Copyright (C) Free Software
-  Foundation, Inc. Notices of other copyright owners whose code is in the
-  library: licenses/glibc/LICENSES-2.39 or LICENSES-2.43, by its version.
+  later version: licenses/glibc/COPYING.LIB-2.39 or COPYING.LIB-2.43, by the
+  library's version. Copyright (C) Free Software Foundation, Inc. Notices of
+  other copyright owners whose code is in the library: LICENSES-2.39 or
+  LICENSES-2.43 in the same directory.
   You may change the library and link this executable with it again: RELINK.md.
   The library's complete source, with the distribution's changes, Vertex's
   source and the inputs of the link are files of the same release as this one.

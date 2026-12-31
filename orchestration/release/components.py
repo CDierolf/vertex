@@ -56,18 +56,21 @@ class Found:
 
 
 def read(materials=MATERIALS):
-    """The list, once every text on it is there with its SHA-256."""
+    """The list, and the bytes of every text on it, once each is there with
+    its SHA-256. Use those bytes: the file can be another one by then."""
     listing = json.loads((materials / "components.json").read_text(encoding="utf-8"))
-    problems = []
+    problems, texts = [], {}
     for text in (text for one in listing["components"] for text in one["texts"]):
         path = materials / text["file"]
         if not path.is_file():
             problems.append(f"{text['file']}: it is not there")
-        elif sha256(path) != text["sha256"]:
+            continue
+        texts[text["file"]] = path.read_bytes()
+        if hashlib.sha256(texts[text["file"]]).hexdigest() != text["sha256"]:
             problems.append(f"{text['file']}: its SHA-256 is not the one on the list")
     if problems:
         raise Refused("\n".join(problems))
-    return listing
+    return listing, texts
 
 
 def linked(text):
@@ -187,7 +190,7 @@ def sha256(path):
 def main():
     try:
         with tempfile.TemporaryDirectory(prefix="vertex-components-") as scratch:
-            said, files, found = of_release(ROOT, pathlib.Path(scratch).resolve(), read())
+            said, files, found = of_release(ROOT, pathlib.Path(scratch).resolve(), read()[0])
     except (Refused, recipe.Failed, packages.Unknown, OSError) as reason:
         print(f"components: refused:\n{reason}", file=sys.stderr)
         return 1
