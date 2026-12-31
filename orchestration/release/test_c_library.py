@@ -16,7 +16,8 @@ sys.path.insert(0, str(HERE))
 import stand_ins  # noqa: E402  (Python runs with -I, which leaves this directory out)
 
 VERSION, PACKAGE = stand_ins.LIBC6, {"name": "glibc", "ecosystem": "Ubuntu:24.04:LTS"}
-REGEX = {"id": "UBUNTU-CVE-2026-145112", "upstream": ["CVE-2026-145112"], "affected": []}
+REGEX = {"id": "UBUNTU-CVE-2026-145112", "upstream": ["CVE-2026-145112"], "affected": [
+    {"package": PACKAGE, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}]}]}]}
 OTHER = {"id": "UBUNTU-CVE-2026-146837", "upstream": ["CVE-2026-146837"], "related": ["USN-9923-1"]}
 NOTICE = {"id": "USN-9923-1", "upstream": ["CVE-2026-146837", "UBUNTU-CVE-2026-146837"], "related": ["UBUNTU-CVE-2026-146837"]}
 
@@ -90,6 +91,26 @@ class Asked(unittest.TestCase):
                 f"c-library: glibc {VERSION}: OSV has no entry but those on record. Not accepted: 1. A release stops here, and a rehearsal goes on"])
         self.accept()
         self.assertEqual(self.ask(0, "--rehearsal"), self.ask(0))
+
+    def test_an_entry_on_record_that_has_a_fix_by_now(self):
+        """By the entry itself, or by a notice of Ubuntu's that names it."""
+        fixed = {"package": PACKAGE, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "2.39-0ubuntu8.15"}]}]}
+        notice = {"id": "USN-1-1", "upstream": ["CVE-2026-145112", "UBUNTU-CVE-2026-145112"], "affected": [fixed]}
+        for accepted in ("by the owner on 2027-01-02", None):
+            self.accept(accepted)
+            for answer in ([{**REGEX, "affected": [fixed]}], [REGEX, notice], [notice, REGEX]):
+                self.osv.answers[VERSION] = {"vulns": answer}
+                for words in ([], ["--rehearsal"]):
+                    with self.subTest(accepted=accepted, words=words, first=answer[0]["id"]):
+                        self.assertIn("CVE-2026-145112: there is a fix for it in 2.39-0ubuntu8.15\n", self.ask(1, *words))
+
+    def test_a_fix_for_another_release_or_package_is_none(self):
+        self.accept()
+        for package in ({**PACKAGE, "ecosystem": "Ubuntu:26.04:LTS"}, {**PACKAGE, "ecosystem": "Ubuntu:Pro:24.04:LTS"}, {**PACKAGE, "name": "eglibc"}):
+            other = {"package": package, "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "2.43-2ubuntu2.9"}]}]}
+            self.osv.answers[VERSION] = {"vulns": [{**REGEX, "affected": [other, *REGEX["affected"]]}]}
+            with self.subTest(package):
+                self.assertIn("accepted: by the owner", self.ask(0))
 
     def test_what_stops_a_rehearsal_too(self):
         self.osv.answers[VERSION] = {"vulns": [REGEX, OTHER]}

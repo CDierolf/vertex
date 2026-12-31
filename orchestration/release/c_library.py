@@ -6,13 +6,15 @@ that the owner has not accepted for a release.
 VERSION is the one that a release has linked; without it, the installed one.
 With --rehearsal, an entry that is on record as not accepted is printed and
 does not stop it. Whatever else stops it stops a rehearsal too.
+An entry for which the distribution has a fix is refused, accepted or not:
+what was accepted is that there was none.
 What was accepted, and what was not, is in docs/release/c-library.json.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
 Exit status:
   0  OSV has no entry but those accepted on record
-  1  refused: it has one that is not on record or not accepted, or the
-     version is not on record
+  1  refused: it has one that is not on record, or is not accepted, or has a
+     fix by now; or the version is not on record
   2  nothing can be said: no answer, or none that can be read. OSV says "no
      entry" of a package that it does not know, too. So it is asked about
      version 0 as well, and with no entry for that one its answer counts for
@@ -52,29 +54,32 @@ def check(version, rehearsal=False):
     if not reported(known["osv"], "0", ask):
         raise NoAnswer(f"OSV has no entry on version 0 of {ask['name']} in {ask['ecosystem']}, so it does not know the package")
     there, on_record = reported(known["osv"], version, ask), {one["id"]: one for one in entry["open"]}
-    unknown = [f"{name}: OSV has it for glibc {version}, and it is not on record" for name in sorted(there - set(on_record))]
+    problems = [f"{name}: OSV has it for glibc {version}, and it is not on record" for name in sorted(set(there) - set(on_record))]
+    problems += [f"{name}: there is a fix for it in {', '.join(sorted(there[name]))}" for name in on_record if there.get(name)]
     waiting = [f"{name}: not accepted: {one['about']}" for name, one in on_record.items() if name in there and not one["accepted"]]
-    if unknown or (waiting and not rehearsal):
-        raise Refused("\n".join(unknown + ([] if rehearsal else waiting)))
+    if problems or (waiting and not rehearsal):
+        raise Refused("\n".join(problems + ([] if rehearsal else waiting)))
     said = [f"{name}: accepted: {one['accepted']}" if name in there else f"{name}: on record, and OSV no longer has it for this version"
             for name, one in on_record.items() if name not in there or one["accepted"]]
     return waiting + said, len(waiting)
 
 
 def reported(url, version, package):
-    """The names of OSV's entries on one version of a package."""
-    names, question = set(), {"version": version, "package": package}
+    """The names of OSV's entries on one version of a package, and for each
+    the versions that have a fix."""
+    found, question = {}, {"version": version, "package": package}
     for _ in range(PAGES):
         request = urllib.request.Request(url, json.dumps(question).encode(), {"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(request, timeout=SECONDS) as answer:
                 said = json.load(answer)
             for one in said.get("vulns", []):
-                names |= _names(one)
+                for name in _names(one):
+                    found.setdefault(name, set()).update(_fixes(one, package))
         except (OSError, http.client.HTTPException, ValueError, TypeError, AttributeError, KeyError) as reason:
             raise NoAnswer(f"{url}: {type(reason).__name__}: {reason}") from reason
         if not said.get("next_page_token"):
-            return names
+            return found
         question = {**question, "page_token": said["next_page_token"]}
     raise NoAnswer(f"{url}: more than {PAGES} pages")
 
@@ -84,6 +89,12 @@ def _names(one):
     Ubuntu's (USN) has an entry of its own, and names the CVEs it is about."""
     said = [one["id"], *one.get("upstream", []), *one.get("aliases", [])]
     return {name.removeprefix("UBUNTU-") for name in said if name.removeprefix("UBUNTU-").startswith("CVE-")} or {one["id"]}
+
+
+def _fixes(one, package):
+    """The versions of this very package and release that an entry calls fixed."""
+    return {event["fixed"] for affected in one.get("affected", []) if affected["package"].items() >= package.items()
+            for listed in affected.get("ranges", []) for event in listed["events"] if "fixed" in event}
 
 
 def main():
