@@ -40,7 +40,7 @@ A candidate is a directory with `vertex-v0.1.0-x86_64-linux.tar.gz`, `manifest.j
 ## Inventory by build host
 | | The development host | CI's runner, `ubuntu-24.04`, as it is | The runner, once its packages are updated |
 | --- | --- | --- | --- |
-| Seen in | a candidate made at `c08f057`, and this branch's tests | CI's logs of 2026-12-23; the coordinator reports the same C library for the last run | Ubuntu's signed index and the two packages, on 2026-12-31. Nothing was linked with them |
+| Seen in | a candidate made at `c08f057`, and this branch's tests | CI's log of `e47567e`, 2026-12-31 (run 53048036331): 40 files of 15 components, all on the list. `0aa4c69` gave the same (run 53043115845) | Ubuntu's signed index and the two packages, on 2026-12-31. Nothing was linked with them |
 | C library's package | `libc6-dev` 2.43-2ubuntu2.9 | `libc6-dev` 2.39-0ubuntu8.12 | `libc6-dev` 2.39-0ubuntu8.14 |
 | SHA-256 of `libc.a` | `e40497ee886d5e52b0cc95c460563dd69ee869abe6148917847bda79320de271` | `7f94d4d055e5a9f95328bcf9dc38ae42ee77bec6bb8284980f738860afef3b8f` | `3f9afadbae3a820a7d2d91295daffdaff8d6c812eb681debd0b7f51ed7db2ca9` |
 | Files from it | `rcrt1.o`, `crti.o`, `crtn.o`, `libc.a`; opened, and nothing taken: `libm.a`, `libm-2.43.a`, `libmvec.a`, `libpthread.a`, `libdl.a`, `librt.a`, `libutil.a` | the same, by the preparation of 2026-12-23, with `libm-2.39.a` | not seen |
@@ -48,7 +48,7 @@ A candidate is a directory with `vertex-v0.1.0-x86_64-linux.tar.gz`, `manifest.j
 | The executable | `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, 1,893,816 bytes | `644ec33f08150778052729dd00963805a8929cc85caf74eef29c957e8ff841a8`, 1,836,152 bytes | not known. The first run after an update prints it |
 
 - **The runner's C library is behind.** Ubuntu's fixed version for 24.04 is 2.39-0ubuntu8.14, published on 2026-12-23 (USN-9923-1), in `noble-updates` and `noble-security`. It fixes CVE-2026-146837, CVE-2026-146838 and CVE-2026-148716, the three that 2.43-2ubuntu2.9 fixes. The preparation's 8.13 is out of date too. Checked on 2026-12-31 against the notice, and against the archive's index, whose signature was verified.
-- **A candidate on the runner as it is: this file said at `0aa4c69` that it would be refused, and that was wrong.** It was an inference that nobody had tried. Without lists, or with old ones, apt names the installed version as the one it would install, and the code of `0aa4c69` passed that. It is refused now in each case: without lists, with lists older than two days, and with fresh ones, which offer 2.39-0ubuntu8.14. What lists the runner's image has was not seen; the tests print what apt says there.
+- **A candidate on the runner as it is: this file said at `0aa4c69` that it would be refused, and that was wrong.** It was an inference that nobody had tried. Without lists, or with old ones, apt names the installed version as the one it would install, and the code of `0aa4c69` passed that. It is refused now in each case: without lists, with lists older than two days, and with fresh ones, which offer 2.39-0ubuntu8.14. The runner's image has old lists: on `e47567e` the tests printed that its list of `noble-updates` is of 2026-11-29. So `0aa4c69` would have passed 8.12 there, by that list.
 - The release job has to run `apt-get update --error-on=any` and install the current packages first. Without that option the command gives status 0 when a mirror cannot be reached.
 - **The digest alone does not name the C library.** 2.43-2ubuntu2.8 and 2.43-2ubuntu2.9 give the same executable. So the version is read from the package, and the archive that the linker opened must name that version in its own banner.
 - Three entries for 2.39-0ubuntu8.14 have no fix (OSV, asked on 2026-12-31): CVE-2016-20013, CVE-2026-121757, CVE-2026-145112. A release with them waits for the owner's acceptance.
@@ -86,7 +86,7 @@ All on the development host.
   - At `1ed5cfb`, 133 were noticed. Ten were not. Six of those showed gaps in the tests, five of them in the new check of apt's lists, where three older cases had come to be refused for another reason than theirs. Each has a case in `cf6aa89` and is noticed there.
   - Four of the 43 remain, and none can change a result. The file that is tested is copied from the one built, and not unpacked: the archive is read again at the end, and must hold the same bytes. The second link may have another profile: it is the same recipe, whose profile was looked at. Two digests that the last look compares are compared before it as well.
   - The list and the logs are in `vertex-evidence/VTX-036/planted/r136/`.
-- **On CI's runner:** all checks passed on `0aa4c69`. Its numbers come with the next part. This head has not been there yet. A candidate has never been made there.
+- **On CI's runner:** all checks passed on `0aa4c69` (run 53043115845, 51 tests of the release package) and on `e47567e` (run 53048036331, 66 tests). A candidate has never been made there.
 
 ## Skipped tests and why
 None are skipped. Not covered: a host without dpkg and apt, where the check fails and says so; a toolchain other than 1.100.1; what happens when the command is killed: `OUT` is not there then, and a hidden directory beside it may stay.
