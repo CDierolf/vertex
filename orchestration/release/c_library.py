@@ -1,9 +1,11 @@
 """Asks OSV whether a version of the C library has entries on its security
 that the owner has not accepted for a release.
 
-    python3 -I orchestration/release/c_library.py [VERSION]
+    python3 -I orchestration/release/c_library.py [--rehearsal] [VERSION]
 
 VERSION is the one that a release has linked; without it, the installed one.
+With --rehearsal, an entry that is on record as not accepted is printed and
+does not stop it. Whatever else stops it stops a rehearsal too.
 What was accepted, and what was not, is in docs/release/c-library.json.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
@@ -32,7 +34,7 @@ import materials  # noqa: E402  (Python runs with -I, which leaves this director
 import packages  # noqa: E402
 from components import Refused  # noqa: E402
 
-USAGE = "usage: python3 -I orchestration/release/c_library.py [VERSION]"
+USAGE = "usage: python3 -I orchestration/release/c_library.py [--rehearsal] [VERSION]"
 SECONDS, PAGES = 60, 20
 
 
@@ -40,8 +42,9 @@ class NoAnswer(Exception):
     """Nothing can be said."""
 
 
-def check(version):
-    """Refuses, or returns what there is to say of the version."""
+def check(version, rehearsal=False):
+    """Refuses, or returns what there is to say of the version, and how many
+    entries are not accepted."""
     known, entry = materials.record(), materials.of_version(version)
     if entry["ecosystem"] is None:
         raise NoAnswer(f"the record names no place to ask about glibc {version}: it is not for a release")
@@ -49,13 +52,13 @@ def check(version):
     if not reported(known["osv"], "0", ask):
         raise NoAnswer(f"OSV has no entry on version 0 of {ask['name']} in {ask['ecosystem']}, so it does not know the package")
     there, on_record = reported(known["osv"], version, ask), {one["id"]: one for one in entry["open"]}
-    problems = [f"{name}: OSV has it for glibc {version}, and it is not on record" if name not in on_record
-                else f"{name}: not accepted: {on_record[name]['about']}"
-                for name in sorted(there) if name not in on_record or not on_record[name]["accepted"]]
-    if problems:
-        raise Refused("\n".join(problems))
-    return [f"{name}: accepted: {one['accepted']}" if name in there else f"{name}: on record, and OSV no longer has it for this version"
-            for name, one in on_record.items()]
+    unknown = [f"{name}: OSV has it for glibc {version}, and it is not on record" for name in sorted(there - set(on_record))]
+    waiting = [f"{name}: not accepted: {one['about']}" for name, one in on_record.items() if name in there and not one["accepted"]]
+    if unknown or (waiting and not rehearsal):
+        raise Refused("\n".join(unknown + ([] if rehearsal else waiting)))
+    said = [f"{name}: accepted: {one['accepted']}" if name in there else f"{name}: on record, and OSV no longer has it for this version"
+            for name, one in on_record.items() if name not in there or one["accepted"]]
+    return waiting + said, len(waiting)
 
 
 def reported(url, version, package):
@@ -84,21 +87,23 @@ def _names(one):
 
 
 def main():
-    words = sys.argv[1:]
+    rehearsal = sys.argv[1:2] == ["--rehearsal"]
+    words = sys.argv[2 if rehearsal else 1:]
     if len(words) > 1 or any(not word or word.startswith("-") for word in words):
         print(USAGE, file=sys.stderr)
         return 64
     try:
         version = words[0] if words else materials.installed().source_version
-        for line in check(version):
-            print(f"c-library: {line}")
+        lines, waiting = check(version, rehearsal)
     except (Refused, packages.Unknown) as reason:
         print(f"c-library: refused:\n{reason}", file=sys.stderr)
         return 1
     except (NoAnswer, OSError) as reason:
         print(f"c-library: nothing can be said: {reason}", file=sys.stderr)
         return 2
-    print(f"c-library: glibc {version}: OSV has no entry but those accepted on record")
+    end = f"those on record. Not accepted: {waiting}. A release stops here, and a rehearsal goes on" if waiting else "those accepted on record"
+    for line in (*lines, f"glibc {version}: OSV has no entry but {end}"):
+        print(f"c-library: {line}")
     return 0
 
 

@@ -82,6 +82,24 @@ class Asked(unittest.TestCase):
                 self.accept(words)
                 self.assertEqual(self.ask(1), "c-library: refused:\nCVE-2026-145112: not accepted: regcomp\n")
 
+    def test_a_rehearsal_goes_on_with_an_entry_that_is_not_accepted(self):
+        self.osv.answers[VERSION] = {"vulns": [REGEX]}
+        for words in (["--rehearsal"], ["--rehearsal", VERSION]):
+            self.assertEqual(self.ask(0, *words).splitlines(), [
+                "c-library: CVE-2026-145112: not accepted: regcomp",
+                f"c-library: glibc {VERSION}: OSV has no entry but those on record. Not accepted: 1. A release stops here, and a rehearsal goes on"])
+        self.accept()
+        self.assertEqual(self.ask(0, "--rehearsal"), self.ask(0))
+
+    def test_what_stops_a_rehearsal_too(self):
+        self.osv.answers[VERSION] = {"vulns": [REGEX, OTHER]}
+        self.assertEqual(self.ask(1, "--rehearsal"), f"c-library: refused:\nCVE-2026-146837: OSV has it for glibc {VERSION}, and it is not on record\n")
+        self.assertIn("no record of glibc", self.ask(1, "--rehearsal", "2.39-0ubuntu8.12"))
+        self.osv.answers[VERSION] = b"<html>"
+        self.assertIn("nothing can be said", self.ask(2, "--rehearsal"))
+        self.osv.answers["0"] = {}
+        self.assertIn("does not know the package", self.ask(2, "--rehearsal"))
+
     def test_an_entry_that_is_not_on_record(self):
         self.accept()
         for name, entry in (("CVE-2026-146837", OTHER), ("CVE-2026-146837", NOTICE), ("USN-1-1", {"id": "USN-1-1"}),
@@ -131,7 +149,7 @@ class Asked(unittest.TestCase):
         self.assertEqual(self.osv.questions, [])
 
     def test_usage(self):
-        for words in (["a", "b"], ["--help"], [""]):
+        for words in (["a", "b"], ["--help"], [""], ["--rehearsal", "a", "b"], ["--rehearsal", ""], ["a", "--rehearsal"], ["--rehearsal"] * 2):
             with self.subTest(words):
                 self.assertIn("usage: ", self.ask(64, *words))
 

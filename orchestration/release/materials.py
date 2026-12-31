@@ -157,4 +157,4 @@ def open_entries(entry, members):
                 for one in entry["open"] for member in one["members"] if member in members]
     if problems:
         raise Refused("\n".join(problems))
-    return [{"id": one["id"], "accepted": one["accepted"]} for one in entry["open"]]
+    return [{"id": one["id"], "about": one["about"], "accepted": one["accepted"]} for one in entry["open"]]

@@ -216,6 +216,12 @@ class TheMaterials(unittest.TestCase):
         glibc = [text for one in self.components if one["name"] == "glibc" for text in one["texts"]]
         self.assertEqual([text["file"] for text in glibc if "version" not in text], [])
 
+    def test_the_pages_are_of_this_version(self):
+        version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        for page in ("VERIFY.md", "RELINK.md"):
+            with self.subTest(page):
+                self.assertEqual(set(re.findall(r"vertex-v(\d+\.\d+\.\d+)", (MATERIALS / page).read_text(encoding="utf-8"))), {version})
+
     def test_the_toolchain_is_the_one_that_ci_installs(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r'RUST_TOOLCHAIN: "(.*)"', workflow), [self.listing["toolchain"]])

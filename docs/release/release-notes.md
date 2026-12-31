@@ -108,7 +108,7 @@ This is the record for this release. The tests ran on the executable that you do
 | The file of each program that the conformance tests build is read for these two properties | Yes |
 | Files made wrong on purpose, one with writable code and one with an executable stack, are refused | Yes |
 | The memory of a running program is looked at | **Not yet** |
-| The executable `vertex` itself is read for the same two properties | **Not yet** |
+| The executable `vertex` itself is read for the same two properties | Yes |
 
 ## Known limitations
 

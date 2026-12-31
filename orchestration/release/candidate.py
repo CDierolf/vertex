@@ -24,6 +24,8 @@ all of this holds:
   - linked from the pack of the link's inputs alone, it is the same file, and
     no member of libc.a is in it that the record says is not linked. Whether
     the record's open entries are accepted is not asked here: c_library.py;
+  - the file unpacked from the finished archive has no segment that can be
+    both written and executed, and says that its stack is not executable;
   - the recipe's --check and --test and the conformance suite pass on the
     file unpacked from the finished archive, and that file, the one in the
     archive, the manifest and the conformance log all have one SHA-256.
@@ -35,12 +37,19 @@ What OUT holds:
   vertex-vVERSION-source.tar.gz        Vertex's source, all of the commit
   vertex-vVERSION-link-inputs.tar.xz   all that the linker read. It names this
                      machine's directories, and one of rustc's that has
-                     another name each time: it is not the same file twice,
-                     and so neither is the manifest
+                     another name each time: it is not the same file twice
   glibc_...          the C library's source files, as they were fetched
-  manifest.json      what it was made of, and what it passed
+  manifest.json      what it was made of, what it passed and when, and on what
+                     machine, its processor included
+  release-notes.md   the release's text, docs/release/release-notes.md, with
+                     its fields filled from the manifest
   conformance.log    what tests/conformance/run.py printed
   SHA256SUMS         of all these, and of the executable inside the archive
+
+The manifest and the release's text name the machine's system, kernel and
+processor, and the link's inputs its directories. So a candidate made on
+somebody's own machine is for trying things there, and none of these files
+leaves it. The one that is published is made on GitHub's runner.
 
 What was built is run through orchestration/capped, one step at a time.
 
@@ -49,6 +58,7 @@ error, and nothing was put at OUT; 64 usage. When nobody reads the last lines
 on standard output, Python ends with 120, and OUT is there, whole.
 """
 
+import datetime
 import gzip
 import hashlib
 import io
@@ -67,8 +77,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import components  # noqa: E402  (Python runs with -I, which leaves this directory out)
+import host  # noqa: E402
 import materials  # noqa: E402
+import notes  # noqa: E402
 import packages  # noqa: E402
+import protection  # noqa: E402
 import recipe  # noqa: E402
 from components import Refused, sha256  # noqa: E402
 
@@ -83,7 +96,7 @@ def make(out, sources):
     materials.may_be_made(out)
     commit = _commit()
     listing, texts = components.read()
-    entry = materials.of_version(materials.installed().source_version)
+    entry, machine = materials.of_version(materials.installed().source_version), host.read()
     given = materials.source_files(sources, entry)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as scratch:
         scratch = pathlib.Path(scratch).resolve()
@@ -98,14 +111,21 @@ def make(out, sources):
         _step("the link again, for its list of files and the pack of its inputs")
         found, opened, library = _components(built, scratch, listing, pack, entry)
         _step("the link from that pack alone")
-        library |= {"source_files": _copied(given, entry, stage), "open": _from_pack(built, pack, opened, entry, scratch)}
+        library |= {"source_files": _copied(given, entry, stage), "open_asked": entry["open_asked"] or "no day: it is not for a release",
+                    "open": _from_pack(built, pack, opened, entry, scratch)}
         beside = _beside(stage, pack, f"vertex-v{version}", commit)
         archive = stage / f"{name}.tar.gz"
         _pack(archive, name, _contents(executable, found, library, version, commit, texts), _time_of(commit))
         unpacked = _unpacked(archive, name, scratch / "unpacked")
+        protected = protection.read(unpacked.read_bytes())
+        now = f"{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d, %H:%M} UTC"
         _tested(unpacked, stage / "conformance.log")
-        manifest = _manifest(built, found, library, version, commit, unpacked, archive, stage / "conformance.log") | beside
+        manifest = _manifest(built, found, library, version, commit, unpacked, archive, stage / "conformance.log") | beside | {"host": machine}
+        manifest["conformance"]["date"] = now
+        manifest["executable"]["protection"] = protected
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        text = materials.git("show", f"{commit}:docs/release/release-notes.md").decode()
+        (stage / "release-notes.md").write_text(notes.filled(text, manifest), encoding="utf-8")
         _sums(stage, f"{name}/vertex", built["sha-256"])
         _agree(stage, archive, name, built["sha-256"])
         if _commit(refusal="the checkout changed while the candidate was made") != commit:

@@ -4,6 +4,7 @@ candidate is, and everything that keeps one from coming to exist.
 
 import gzip
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -41,7 +42,7 @@ class Made(Candidate):
 
     def test_its_files(self):
         self.assertEqual(sorted(path.name for path in self.out.iterdir()), [
-            "SHA256SUMS", "conformance.log", *sorted(self.world.files), "manifest.json", INPUTS, SOURCE, f"{NAME}.tar.gz"])
+            "SHA256SUMS", "conformance.log", *sorted(self.world.files), "manifest.json", "release-notes.md", INPUTS, SOURCE, f"{NAME}.tar.gz"])
         self.assertEqual({path.stat().st_mode & 0o777 for path in self.out.iterdir()}, {0o644})
         self.assertEqual(self.out.stat().st_mode & 0o777, 0o755)
         self.assertEqual({path.name for path in self.world.top.iterdir()}, self.before | {"out"})
@@ -86,17 +87,22 @@ class Made(Candidate):
         libc = digest((self.world.top / "system/libc.a").read_bytes())
         glibc = {"version": "2.39-0ubuntu8.14", "source": "glibc", "source_version": "2.39-0ubuntu8.14"}
         gcc = {"version": "13.3.0-6ubuntu2~24.04.2", "source": "gcc-13", "source_version": "13.3.0-6ubuntu2~24.04.2"}
-        self.assertEqual(json.loads((self.out / "manifest.json").read_text(encoding="utf-8")), {
+        manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertRegex(manifest["conformance"].pop("date"), r"\A20\d\d-\d\d-\d\d, \d\d:\d\d UTC\Z")
+        host = manifest.pop("host")
+        self.assertEqual((sorted(host), host["execution"], host["kernel"]), (["cpu", "execution", "kernel", "os"], "native, bare", os.uname().release))
+        self.assertEqual(manifest, {
             "schema": 1,
             "version": "0.1.0",
             "commit": self.world.git("rev-parse", "HEAD"),
-            "executable": {"file": f"{NAME}/vertex", "sha256": digest(EXECUTABLE), "bytes": len(EXECUTABLE)},
+            "executable": {"file": f"{NAME}/vertex", "sha256": digest(EXECUTABLE), "bytes": len(EXECUTABLE),
+                           "protection": {"writable_and_executable_segments": 0, "executable_stack": False}},
             "archive": {"file": f"{NAME}.tar.gz", "sha256": digest(archive), "bytes": len(archive)},
             "toolchain": {"rustc": "rustc 1.100.1 (stand-in)", "cargo": "cargo 1.100.1 (stand-in)",
                           "linker": "Linker: LLD 23.1.5 (stand-in)", "flags": "stand-in flags"},
             "c_library": {"package": "libc6-dev", **glibc, "banner": stand_ins.BANNER, "sha256": libc,
                           "source_files": [self.named(name) for name in self.world.files],
-                          "open": [{"id": "CVE-2026-145112", "accepted": None}]},
+                          "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "accepted": None}]},
             "source": self.named(SOURCE),
             "link_inputs": self.named(INPUTS),
             "packages": [{"name": "libc6-dev", **glibc}, {"name": "libgcc-13-dev", **gcc}],
@@ -107,12 +113,26 @@ class Made(Candidate):
                             "fixtures": {"total": 440, "ran": 440, "passed": 440, "failed": 0, "skipped": 0},
                             "two_errors": {"total": 16, "ran": 16, "passed": 16, "failed": 0, "skipped": 0}}})
 
+    def test_the_releases_text(self):
+        """The real text, docs/release/release-notes.md, with every field filled."""
+        text = (self.out / "release-notes.md").read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"\{\{|\}\}")
+        for part in ("# Vertex v0.1.0\n", f"tar -xzf {NAME}.tar.gz\n", f"{digest(EXECUTABLE)}\n", "| 440 run, 440 passed, 0 failed, 0 skipped |",
+                     "| native, bare |", "| The executable `vertex` itself is read for the same two properties | Yes |", "libc6-dev 2.39-0ubuntu8.14", "had no fix from Ubuntu on 2026-12-31.", "\n- CVE-2026-145112: regcomp; not accepted\n",
+                     f"`{INPUTS}`", f"`{SOURCE}`", self.world.git("rev-parse", "HEAD")):
+            self.assertIn(part, text)
+
+    def test_a_run_under_a_hypervisor_names_it(self):
+        again = self.world.top / "again"
+        self.assertEqual(self.world.candidate(str(again), str(self.world.sources), fault="a hypervisor").returncode, 0)
+        self.assertIn("| native, under a hypervisor of the same ISA (microsoft) |", (again / "release-notes.md").read_text(encoding="utf-8"))
+
     def test_the_sums_hold_for_whoever_unpacks_it(self):
         subprocess.run(["tar", "-xzf", f"{NAME}.tar.gz"], cwd=self.out, check=True)
         done = subprocess.run(["sha256sum", "--check", "--strict", "SHA256SUMS"], cwd=self.out, capture_output=True, text=True, check=False)
         self.assertEqual((done.returncode, done.stdout.splitlines()), (0, [
             "conformance.log: OK", *(f"{name}: OK" for name in sorted(self.world.files)), "manifest.json: OK",
-            f"{INPUTS}: OK", f"{SOURCE}: OK", f"{NAME}.tar.gz: OK", f"{NAME}/vertex: OK"]))
+            "release-notes.md: OK", f"{INPUTS}: OK", f"{SOURCE}: OK", f"{NAME}.tar.gz: OK", f"{NAME}/vertex: OK"]))
 
     def test_what_was_built_ran_under_limits_and_in_this_order(self):
         steps = [line.split() for line in self.world.capped_log.read_text(encoding="utf-8").splitlines()]
@@ -125,7 +145,7 @@ class Made(Candidate):
 
     def test_conformance_ran_on_the_file_from_the_archive(self):
         log = (self.out / "conformance.log").read_text(encoding="utf-8").splitlines()
-        self.assertRegex(log[0], rf"\Asha256: {digest(EXECUTABLE)} /.*/unpacked/{NAME}/vertex \(14 bytes\)\Z")
+        self.assertRegex(log[0], rf"\Asha256: {digest(EXECUTABLE)} /.*/unpacked/{NAME}/vertex \({len(EXECUTABLE)} bytes\)\Z")
         self.assertTrue(log[-1].startswith("result: PASSED; "))
 
     def test_it_says_what_it_made(self):
@@ -141,7 +161,7 @@ class Made(Candidate):
     def test_the_same_commit_gives_the_same_archive(self):
         again = self.world.top / "again"
         self.assertEqual(self.world.candidate(str(again), str(self.world.sources)).returncode, 0)
-        for name in (f"{NAME}.tar.gz", SOURCE, "manifest.json"):
+        for name in (f"{NAME}.tar.gz", SOURCE, INPUTS):
             self.assertEqual((again / name).read_bytes(), (self.out / name).read_bytes(), name)
         self.assertEqual(gzip.open(again / f"{NAME}.tar.gz").read(5), b"verte")
 
@@ -179,6 +199,7 @@ class Refused(Candidate):
                 ("the linker names no member", "names no member of libc.a"),
                 ("the pack gives another file", "linked from the pack of its inputs, the executable is another file"),
                 ("the link takes a member with an open entry", "CVE-2026-145112: the record says that regex.o is not linked, and it is"),
+                ("an emulator", "how this machine runs cannot be said"),
                 ("--check refuses", "PT_INTERP"),
                 ("--test fails", "the tests fail"),
                 ("--test names another digest", "the command's tests ran on another file"),
@@ -198,6 +219,17 @@ class Refused(Candidate):
                 self.refused(words, fault=fault)
                 self.assertEqual({path.name for path in self.world.top.iterdir()}, self.before)
                 self.world.git("reset", "-q", "--hard")
+
+    def test_an_executable_with_too_few_protections_never_runs(self):
+        for fault, words in (("the executable has writable code", "segment 0 can be both written and executed"),
+                             ("the executable has an executable stack", "it has no PT_GNU_STACK, or several, or one that makes the stack executable"),
+                             ("the executable says nothing of its stack", "it has no PT_GNU_STACK, or several, or one that makes the stack executable"),
+                             ("the executable is cut short", "segment 0 goes past the end of the file")):
+            with self.subTest(fault):
+                self.world.capped_log.unlink(missing_ok=True)
+                self.refused(f"the executable from the archive: {words}", fault=fault)
+                self.assertNotRegex(self.world.capped_log.read_text(encoding="utf-8"), "--check|--test|run.py")
+                self.assertEqual({path.name for path in self.world.top.iterdir()}, self.before)
 
     def test_an_input_archive_that_is_not_what_it_says_even_if_the_output_is_the_same(self):
         for fault, words in (
@@ -321,6 +353,11 @@ class Refused(Candidate):
         self.world.git("add", "-A")
         self.world.git("commit", "-q", "-m", "attributes")
         self.refused("git archive gives other files than the commit has: vertex-v0.1.0/LICENSE")
+
+    def test_a_text_with_a_field_that_nothing_fills(self):
+        self.world.write(self.world.checkout / "docs/release/release-notes.md", "{{version}} {{executable.size}}\n")
+        self.world.git("commit", "-q", "-a", "-m", "the text")
+        self.refused("release-notes.md: {{executable.size}}: the manifest has no such value")
 
     def test_where_it_may_be_made(self):
         self.out.mkdir()

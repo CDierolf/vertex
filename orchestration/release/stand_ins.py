@@ -14,10 +14,21 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-COMMANDS = ("candidate.py", "components.py", "materials.py", "packages.py", "recipe.py", "sources.py", "c_library.py")
+CONFORMANCE = HERE.parents[1] / "tests/conformance"
+sys.path.append(str(CONFORMANCE))
+
+import stand_in  # noqa: E402  (Python runs with -I, which leaves that directory out)
+
+COMMANDS = ("candidate.py", "components.py", "materials.py", "packages.py", "recipe.py", "sources.py", "c_library.py", "host.py", "notes.py", "protection.py")
 LIBC6, LIBGCC = "2.39-0ubuntu8.14", "13.3.0-6ubuntu2~24.04.2"
 BANNER = f"GNU C Library (Ubuntu GLIBC {LIBC6}) stable release version 2.39"
-EXECUTABLE = b"an executable\n"
+OWN_FORM = {"kind": 3, "extra": [stand_in.PT_DYNAMIC]}
+EXECUTABLE = stand_in.elf(**OWN_FORM)
+# What the recipe and every link write instead, by the fault
+WRONG = {"the executable has writable code": stand_in.elf(load_flags=7, **OWN_FORM),
+         "the executable has an executable stack": stand_in.elf(stack_flags=7, **OWN_FORM),
+         "the executable says nothing of its stack": stand_in.elf(stack=False, **OWN_FORM),
+         "the executable is cut short": EXECUTABLE[:-1]}
 FILES = {"glibc_2.39.orig.tar.xz": b"the source\n", "glibc_2.39.orig.tar.xz.asc": b"its signature\n",
          f"glibc_{LIBC6}.debian.tar.xz": b"the patches\n"}
 
@@ -110,6 +121,7 @@ sys.exit(status)
 
 TOOLS = """
 import io, tarfile
+executable = %r.get(fault, %r)
 name, words = pathlib.Path(sys.argv[0]).name, sys.argv[1:]
 def pack(path, files):
     with tarfile.open(path, "w") as archive:
@@ -132,7 +144,7 @@ if name == "cc":
         sys.exit()
     out = pathlib.Path(words[words.index("-o") + 1])
     listed = [word.partition("=")[2] for word in words if word.startswith("--dependency-file=")]
-    data = %r
+    data = executable
     if listed:
         files = [root / "target/rustcAb/symbols.o", libc, libgcc]
         if fault == "an archive that is not on the list":
@@ -163,7 +175,7 @@ elif name == "ld.lld":
         print(f"{inputs[0]}(printf.o)")
     if fault == "the link takes a member with an open entry":
         print(f"{inputs[0]}(regex.o)")
-    pathlib.Path("vertex").write_bytes(b"another" if fault == "the pack gives another file" else %r)
+    pathlib.Path("vertex").write_bytes(b"another" if fault == "the pack gives another file" else executable)
 elif name == "rustc":
     print(world / "toolchain")
 elif name == "dpkg-query" and words[0] == "-S":
@@ -191,9 +203,13 @@ elif name == "apt-cache":
     if fault != "apt has no lists":
         print("        500 http://archive.example/ubuntu noble-updates/main amd64 Packages")
     print("        100 /var/lib/dpkg/status")
+elif name == "systemd-detect-virt":
+    said = {"an emulator": "qemu", "a hypervisor": "microsoft"}.get(fault, "none")
+    print(said)
+    sys.exit(said == "none")
 elif name == "apt-config":
     print(f"DIRECTORY='{world}/lists/'")
-""" % (LIBC6, LIBGCC, EXECUTABLE, EXECUTABLE)
+""" % (WRONG, EXECUTABLE, LIBC6, LIBGCC)
 
 HEAD = """#!%s -I
 import hashlib, os, pathlib, subprocess, sys
@@ -220,7 +236,7 @@ class World:
                             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
                             **{f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER")
                                for what, value in (("NAME", "A Test"), ("EMAIL", "test@example.invalid"), ("DATE", "2026-12-31T12:00:00Z"))}}
-        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache", "apt-config", "gcc-ld/ld.lld"):
+        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache", "apt-config", "systemd-detect-virt", "gcc-ld/ld.lld"):
             self.write(self.top / "bin" / name, HEAD + TOOLS, 0o755)
         self.write(self.top / "system/libc.a", BANNER + "\n")
         self.write(self.top / "system/libgcc.a", "libgcc\n")
@@ -250,10 +266,11 @@ class World:
         self.record = {"schema": 1, "package": "libc6-dev", "source": "glibc", "addresses": [], "osv": "", "versions": [
             {"version": LIBC6, "libc_a": digest(f"{BANNER}\n".encode()), "files": [
                 {"file": name, "sha256": digest(data), "bytes": len(data)} for name, data in self.files.items()],
-             "ecosystem": "Ubuntu:24.04:LTS", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "members": ["regex.o"], "accepted": None}]}]}
+             "ecosystem": "Ubuntu:24.04:LTS", "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "members": ["regex.o"], "accepted": None}]}]}
         self.write(self.checkout / "docs/release/c-library.json", json.dumps(self.record))
         self.write(self.checkout / "docs/release/NOTICE", "the notice\n")
         self.write(self.checkout / "docs/release/VERIFY.md", "how to verify\n")
+        self.write(self.checkout / "docs/release/release-notes.md", (HERE.parents[1] / "docs/release/release-notes.md").read_text(encoding="utf-8"))
         self.write(self.checkout / "docs/release/RELINK.md", "how to relink\n")
         self.write(self.checkout / "LICENSE", "the licence\n")
         self.write(self.checkout / "Cargo.toml", '[workspace.package]\nversion = "0.1.0"\n')
@@ -261,6 +278,8 @@ class World:
         self.write(self.checkout / "orchestration/capped", CAPPED, 0o755)
         self.write(self.checkout / "orchestration/release-build.sh", HEAD + RECIPE, 0o755)
         self.write(self.checkout / "tests/conformance/run.py", HEAD + RUNNER)
+        for name in ("__init__.py", "elf.py"):
+            self.write(self.checkout / "tests/conformance/runner" / name, (CONFORMANCE / "runner" / name).read_text(encoding="utf-8"))
         for name in COMMANDS:
             path = self.checkout / "orchestration/release" / name
             path.parent.mkdir(exist_ok=True)
