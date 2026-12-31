@@ -343,7 +343,7 @@ Every event names the claim's token, its current full head SHA and an idempotenc
 caller writes. It prints `CANDIDATE_ONLY` (exit 0) or `BLOCKED` (exit 2), with each issue
 numbered by its line. That is advice about the evidence given. vertex-merge still checks every
 line against GitHub, and this program reads nothing from GitHub (`test_gate TheGate`,
-sixteen tests; `test_cli Command.test_gate_command`).
+seventeen tests; `test_cli Command.test_gate_command`).
 
 The lines are vertex-merge's as they stand since pull request #90, and vertex-merge is Claude's
 gate. So the merger is Claude, and Claude's own review never counts on line 9. Not covered: a
@@ -400,7 +400,7 @@ integration PR's business.
 | 1 | the agent is `vertex-reviewer`, the verdict is APPROVED or APPROVED WITH NONBLOCKING SUGGESTIONS, and it is posted |
 | 2 | the reviewer wrote none of the change and was not continued from an author's context |
 | 3 | the verdict's SHA is the head; or later commits change nothing but the task's own board object and its own handoff, and the same reviewer confirmed the head in a posted comment. `after_review` and `task` are needed only then. Its own handoff is a file `docs/handoffs/<task>-*.md`. If `board.json` changed, `board_objects_changed` must be exactly `[<task>]`. Another task's object or handoff, a name that only begins like the task's, a subdirectory or another extension does not hold (`TheGate.test_a_reviewer_sha_and_a_head_that_differ_by_board_and_handoff_only`) |
-| 4 | `checks.sha` is the head. `checks.expected` names every job CI defines, each once. Every one of them is reported, each job reported is one of them, and each is in bucket `pass`. A skipped job does not pass, and a defined job not reported is not a pass (`TheGate.test_each_line`) |
+| 4 | `checks.sha` is the head. `checks.expected` names every job CI defines, each once. Every one of them is reported, each job reported is one of them, and each is in bucket `pass`. A skipped job does not pass, and a defined job not reported is not a pass (`TheGate.test_one_job_that_does_not_count`, `TheGate.test_each_line`) |
 | 5 | all three counts are the integer 0 |
 | 6 | a change under `docs/specification/`, `docs/decisions/` or `docs/architecture/` has its RFC or ADR and a guardian's report; a change the caller marks owner-reserved, or one touching `GOVERNANCE.md`, `AGENTS.md`, `CODE_REVIEW.md`, `PILLARS.md`, `LICENSE`, `CLAUDE.md`, the vertex-merge or vertex-review skill or the vertex-reviewer agent, or one with `outsider` among its `authors`, has the owner's approval of exactly this head: `owner_approved_sha` is the head and `owner_approval_recorded` is true. A rule about review or merging in another file (`orchestration/PLAYBOOK.md`, `.claude/README.md`, the command guard) is the caller's to mark (`TheGate.test_the_owners_approval_is_of_this_head_and_recorded`, `TheGate.test_an_outsiders_change_is_the_owners_to_accept`) |
 | 7 | the branch merges into today's `main` without conflict and CI ran on that combination |

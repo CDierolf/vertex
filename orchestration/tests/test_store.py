@@ -541,6 +541,17 @@ class Recovery(StoreTest):
             with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, "reason"):
                 self.store.release("A", reason, now=1004)
 
+    def test_a_row_read_before_another_change_is_not_written(self):
+        # Written after the code, when mutant M15 survived in CI. Every method reads the row
+        # it changes in the transaction it writes in, so only a direct call reaches this.
+        token = self.claim()
+        old = self.store._rows("A")[0]
+        self.store.transition("A", token, HEAD, "tests_started", "s1", now=1001)
+        before = self.store.claims()
+        with self.assertRaisesRegex(Refused, "changed meanwhile"):
+            self.store._swap(old, 1002, status="released")
+        self.assertEqual(self.store.claims(), before)
+
     def test_a_change_that_fails_half_way_is_not_kept(self):
         # Written after the code, with the list of defects (M40): the claim's row is
         # changed before the event is recorded, so a failure between them undoes both.
