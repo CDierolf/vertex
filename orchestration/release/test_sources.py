@@ -8,6 +8,7 @@ import http.server
 import json
 import pathlib
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -39,6 +40,25 @@ class Endless(Quiet):
             for _ in range(64):
                 self.wfile.write(bytes(1 << 20))
                 Endless.sent += 1
+
+
+class BrokenOff(Quiet):
+    """Ends in the middle of an answer that it sends in parts."""
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        self.wfile.write(b"ffff\r\nthe source")
+        self.close_connection = True
+
+
+class NoHttp(Quiet):
+    """Answers with something that is no HTTP."""
+
+    def do_GET(self):
+        self.wfile.write(b"the source\n")
 
 
 @contextlib.contextmanager
@@ -92,7 +112,7 @@ class Fetched(unittest.TestCase):
         done = self.fetch()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, self.world.files)
-        self.assertRegex(done.stdout, rf"(?m)^sources: {re.escape(ORIG)} not from http://\S+: HTTP Error 404")
+        self.assertRegex(done.stdout, rf"(?m)^sources: {re.escape(ORIG)} not from http://\S+: HTTPError: HTTP Error 404")
         self.assertRegex(done.stdout, r"(?m)^sources: \S+\.dsc not from http://\S+: another file$")
 
     def test_other_bytes_from_every_address(self):
@@ -107,6 +127,18 @@ class Fetched(unittest.TestCase):
         self.world.change_record(lambda record: record.update(addresses=[address]))
         self.refused("no address has the file with the SHA-256 on record")
         self.assertLess(Endless.sent, 32)
+
+    def test_an_answer_that_breaks_off_or_is_no_http(self):
+        for handler, words in ((BrokenOff, "IncompleteRead"), (NoHttp, "BadStatusLine")):
+            broken = self.enterContext(served(self.first, handler))
+            with self.subTest(words):
+                self.world.change_record(lambda record: record.update(addresses=[broken]))
+                self.refused("no address has the file with the SHA-256 on record")
+                self.assertIn(words, self.fetch().stderr)
+                with served(self.second) as whole:
+                    self.world.change_record(lambda record: record.update(addresses=[broken, f"{whole}/{{file}}"]))
+                    self.assertEqual(self.fetch().returncode, 0)
+                shutil.rmtree(self.out)
 
     def test_files_that_do_not_belong_together(self):
         """Each is the one on record, and the description names another."""

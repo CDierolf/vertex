@@ -1,8 +1,8 @@
 # Checking a release of `vertex`
 
-**Nothing of Vertex has been published or signed yet.** So the commands under "Who made the files" have not been run on a release of Vertex. In this form they were run on releases of other projects, on 31 December 2026, and refused another tag, another commit, another workflow and another file there. The other commands have been run on what this page describes.
+**When this file was written, no release of Vertex had been signed.** So the commands under "Who made the files" had not been run on a release of Vertex then. In this form they were run on releases of other projects, on 31 December 2026, and refused another tag, another commit, another workflow and another file there. The other commands were run on what this page describes.
 
-The names below are those of version 0.1.0.
+The names below are those of version 0.1.0. In another release its own version stands in their place, in the tag too.
 
 ## The files are the ones on the list
 
@@ -18,7 +18,7 @@ The second check covers the executable too, `vertex-v0.1.0-x86_64-linux/vertex`.
 
 ## Who made the files
 
-**Not run on Vertex yet.** The list, `SHA256SUMS`, is signed by the project's release workflow, at the release's tag. [cosign](https://github.com/sigstore/cosign) checks that. It was tried with version 3.1.7:
+The list, `SHA256SUMS`, is signed by the project's release workflow, at the release's tag. [cosign](https://github.com/sigstore/cosign) checks that. It was tried with version 3.1.7:
 
 ```sh
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
@@ -29,7 +29,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 
 It must print `Verified OK`.
 
-**Not run on Vertex yet.** A second statement says where the executable was built: by which workflow, from which commit, on GitHub's own machine. [GitHub's command line](https://cli.github.com) checks that, without a login. It was tried with version 2.106.0. The first line takes the commit from `manifest.json`, which is on the signed list:
+A second statement says where the executable was built: by which workflow, from which commit, on GitHub's own machine. [GitHub's command line](https://cli.github.com) checks that, without a login. It was tried with version 2.106.0. The first line takes the commit from `manifest.json`, which is on the signed list:
 
 ```sh
 commit=$(sed -n 's/^  "commit": "\([0-9a-f]*\)",$/\1/p' manifest.json)
@@ -55,7 +55,7 @@ Leave no part of these commands out: without the tag, files from a run of a chan
 
 ## Building it again
 
-Vertex's source, `vertex-v0.1.0-source.tar.gz`, has the recipe: `RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh`. It prints the SHA-256 of what it built. With the same Rust and the same versions of the packages in the manifest, that should be the released executable's. It was the same in several directories of one machine. Two machines have not been compared yet.
+Vertex's source, `vertex-v0.1.0-source.tar.gz`, has the recipe: `RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh`. It prints the SHA-256 of what it built. With the same Rust and the same versions of the packages in the manifest, that should be the released executable's. It was the same in several directories of one machine. When this file was written, no two machines had been compared.
 
 ## What this does not show
 

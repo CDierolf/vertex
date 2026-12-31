@@ -2,7 +2,7 @@
 
 The executable `vertex` holds code of the GNU C Library (glibc), which is under the GNU Lesser General Public License, version 2.1 or later. You may change that library and link the executable with it again, for your own use, and debug the result. Vertex's own terms (MIT) forbid none of it.
 
-What you need are files of the same release:
+What you need are files of the same release. The names here are those of version 0.1.0; in another release its own version stands in their place:
 
 | File | What it is |
 | --- | --- |

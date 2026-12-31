@@ -14,6 +14,7 @@ Exit status: 0; 1 refused, with the reason on standard error; 64 usage.
 """
 
 import hashlib
+import http.client
 import os
 import pathlib
 import sys
@@ -59,8 +60,8 @@ def _file(one, version, addresses):
                 print(f"sources: {one['file']} from {url}", flush=True)
                 return data
             problems.append(f"{url}: another file")
-        except OSError as reason:  # urllib's own errors are among these
-            problems.append(f"{url}: {reason}")
+        except (OSError, http.client.HTTPException) as reason:  # urllib's own errors are among the first
+            problems.append(f"{url}: {type(reason).__name__}: {reason}")
         print(f"sources: {one['file']} not from {problems[-1]}", flush=True)
     raise Refused("\n".join([f"{one['file']}: no address has the file with the SHA-256 on record", *problems]))
 
