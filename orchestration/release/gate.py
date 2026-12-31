@@ -39,7 +39,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PASSED, REFUSED, UNKNOWN = 0, 1, 2
 BOTS = {"vertex-claude-bot[bot]", "vertex-chatgpt-bot[bot]"}
 ENVIRONMENT = "release"
-API_VERSION = "2026-03-10"
+# The next version, 2026-03-10, has no `merge_commit_sha`. GitHub answers this
+# one until March 2028 and then with an error, which is never a pass.
+API_VERSION = "2022-11-28"
 SECONDS, MOST_PAGES = 30, 20
 
 

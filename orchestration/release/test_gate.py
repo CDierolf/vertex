@@ -162,7 +162,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(len(GitHub.asked), 5)
         for method, _, headers in GitHub.asked:
             self.assertEqual((method, headers["Authorization"], headers["X-Github-Api-Version"]),
-                             ("GET", f"Bearer {TOKEN}", "2026-03-10"))
+                             ("GET", f"Bearer {TOKEN}", "2022-11-28"))
 
     # The tag and the version.
 
