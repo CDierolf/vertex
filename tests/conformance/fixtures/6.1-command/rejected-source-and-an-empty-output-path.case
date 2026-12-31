@@ -1,0 +1,12 @@
+section: 6.1, 6.3
+why: An output path that names no file is an error about the output path, so the rejected source comes first (O7; ADR-0010, C7).
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: build
+argument: bad.vtx
+argument: -o
+argument:
+compiler: 1
+error: 1:27 invalid-token
+path: bad.vtx
+compiler-stdout: empty
+after: unchanged

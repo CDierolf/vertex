@@ -1,0 +1,11 @@
+section: 2.1, 2.2
+why: 30 + 16777186 = 16777216 bytes. Line breaks count as any byte does, and blank lines are whitespace. main returns 9.
+length: 16777216
+generate: 1 x fn main() -> i64 { return 9 }\n
+generate: 16777186 x \n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 9
+program-stdout: empty
+program-stderr: empty

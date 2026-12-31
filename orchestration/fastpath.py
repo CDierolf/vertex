@@ -101,14 +101,17 @@ def _now(now: int | None) -> int:
         raise ValueError("now must be an integer number of seconds")
     return int(time.time()) if now is None else now
 
+def _controls(text: str) -> bool:
+    """Whether text holds a control character, U+0000 to U+001F or U+007F to U+009F."""
+    return any(ord(c) < 32 or 127 <= ord(c) < 160 for c in text)
+
 def path_segments(path: Any) -> tuple[str, ...]:
     """A relative path's segments (a trailing / marks a directory); refuses /, \\,
     control characters, ., .. and empty segments. A lexical lock, not a sandbox."""
     _text(path, "an allowed path")
     parts = tuple((path[:-1] if path.endswith("/") else path).split("/"))
     if path.startswith("/") or "\\" in path or any(
-            part in ("", ".", "..") or any(ord(c) < 32 or 127 <= ord(c) < 160 for c in part)
-            for part in parts):
+            part in ("", ".", "..") or _controls(part) for part in parts):
         raise ValueError(f"invalid allowed path {path!r}")
     return parts
 
@@ -333,10 +336,12 @@ COLUMNS = ("task", "token", "owner", "generation", "version", "head_sha", "base_
 SHOWN = (*(c for c in COLUMNS if c not in ("token", "version", "ttl")), "allowed_paths")
 
 def _check_key(key: Any) -> str:
-    """An idempotency key: 1 to MAX_KEY printable characters, none reserved."""
+    """An idempotency key: 1 to MAX_KEY characters, no space, no control character as in
+    a path, and no reserved beginning."""
     if not isinstance(key, str) or not 1 <= len(key) <= MAX_KEY \
-            or any(ord(c) < 33 or ord(c) == 127 for c in key) or key.startswith(RESERVED_KEYS):
-        raise ValueError(f"an idempotency key is 1 to {MAX_KEY} printable characters, unreserved")
+            or " " in key or _controls(key) or key.startswith(RESERVED_KEYS):
+        raise ValueError(f"an idempotency key is 1 to {MAX_KEY} characters, unreserved, "
+                         "without spaces or control characters")
     return _text(key, "the idempotency key")
 
 def _event_head(event: Any, head: str, next_head: Any) -> str:
@@ -448,8 +453,9 @@ class Store:
 
     def claim(self, board: Any, task_id: str, owner: str, *, head: str, base: str,
               now: int | None = None, ttl: int = DEFAULT_TTL) -> str:
-        """Claims a ready task plan() would let start now; returns its token. A
-        released claim returns as its next generation, failed rounds kept."""
+        """Claims a ready task that may start beside what is held now, whatever plan() would
+        start first; returns its token. A released claim returns as its next generation,
+        failed rounds kept."""
         by_id = validate_board(board)
         if _text(task_id, "the task") not in by_id:
             raise ValueError(f"unknown task {task_id!r}")

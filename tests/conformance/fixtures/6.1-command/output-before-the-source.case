@@ -1,0 +1,11 @@
+section: 6.1, 6.3
+why: `-o` before the source is not of the form (C1).
+make: file ok.vtx fn main() -> i64 { return 7 }\n
+make: file bad.vtx fn main() -> i64 { return @ }\n
+argument: build
+argument: -o
+argument: out
+argument: ok.vtx
+compiler: 2
+compiler-stdout: empty
+after: unchanged

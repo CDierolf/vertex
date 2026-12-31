@@ -42,10 +42,29 @@ orchestration/capped python3 -I orchestration/fastpath.py --state "$S" status
 orchestration/capped python3 -I orchestration/fastpath.py gate --evidence evidence.json
 ```
 
-- The program prints JSON. It exits 0 on success. It exits 2 when an action is refused or the
-  gate's advice is BLOCKED, and it then prints one line, `fastpath: refused: ...`, with no
-  traceback (`test_cli Command.test_refusals_print_one_line_and_no_traceback`,
-  `Command.test_gate_command`).
+- `--board FILE` and `--state FILE` stand before the command, every other option after it.
+- **The board** is the file `--board` names. Without that option it is
+  `orchestration/tasks/board.json` of the checkout the program's own file lies in, not of the
+  current directory. `validate`, `plan`, `claim`, `release` and `status` read it. `event`,
+  `recover` and `gate` do not (`test_cli Command.test_validate_and_plan_on_the_frozen_board`,
+  `AsAProgram.test_python_runs_it_on_the_live_board`, `Command.test_an_event_reads_no_board`).
+  Not covered: another current directory, and that `recover` and `gate` read none.
+- **The store** is the file `--state` names. `claim`, `event`, `recover`, `release` and `status`
+  need it, `plan` may have it, and `validate` and `gate` pass it over. A command that uses it
+  creates it when it is not there. So a mistyped path reads as a store without claims, and the
+  plan made with it knows of none.
+- `--slots` belongs to `plan` alone and `--ttl` to `claim` alone (`test_cli
+  Command.test_ttl_and_slots_on_the_command_line`).
+- **What it prints.** A command that succeeds prints one JSON object on standard output and
+  exits 0. A refusal prints nothing there. It prints one line on standard error,
+  `fastpath: refused: ...`, with no traceback, and exits 2 (`test_cli
+  Command.test_refusals_print_one_line_and_no_traceback`). A gate whose advice is BLOCKED is no
+  refusal: it prints its JSON object, with the numbered issues, and exits 2, without that line
+  (`Command.test_gate_command`). Evidence that cannot be read as JSON is refused. A command line
+  that cannot be parsed, such as one with an option of another command, exits 2 as well, with a
+  usage message of several lines (`Command.test_ttl_and_slots_on_the_command_line`). Not covered:
+  evidence that is not JSON, that a BLOCKED gate leaves standard error empty, and an id or a path
+  with a line break in it, which a refusal repeats as it is, so that it is more than one line.
 - No action writes `board.json` (`test_cli Command.test_the_live_board_is_never_written`,
   `test_board TheRealBoard.test_live_board_validates_and_is_not_written`).
 - `--state` must lie outside this repository and outside every directory that has a `.git`, and
@@ -61,6 +80,33 @@ orchestration/capped python3 -I orchestration/fastpath.py gate --evidence eviden
   pass it, and only a reviewer reading the file would catch that.
 - Run as a program with `python3 -I`, it validates the live board (`test_cli
   AsAProgram.test_python_runs_it_on_the_live_board`).
+
+### What each command prints
+
+| Command | The fields of its JSON object |
+|---|---|
+| `validate` | `board`\*, the file read; `validated`, the number of tasks; `longest_chain` |
+| `plan` | `mode`\*, always `advice`; `lanes`, with `limit`, `in_use` and `free`; the lists `held`, `planned`, `queued`, `awaiting_authorization` and `disagreements` |
+| `claim` | `task`\*; `claimed`, always true; `token`; `note`\* |
+| `event` | `task`\*; `state`, the claim's state after the event; `head`, its head after the event. For a replay both are those recorded then |
+| `recover` | the list `claims`, after the parking when `--mark` is given; `warning`\* |
+| `release` | `task`\*; `state`, always `released` |
+| `status` | the lists `claims`, `disagreements` and `not_available`; `store`, with `claims_by_status`, `events_by_kind` and `failed_rounds`, which has `tests` and `review` for each task; `board`, with `lanes_in_use` and the numbers `ready`\*, `blocked`\*, `planned`\* and `awaiting_authorization`\* |
+| `gate` | `advice`, `CANDIDATE_ONLY` or `BLOCKED`; the list `issues`; `warning` |
+
+| List | The fields of an entry |
+|---|---|
+| `held` | `task`; `board_status`, null\* when the board has no such task; `allowed_paths`; `by`, which is `board` or `store` |
+| `planned` | `task`, `title`, `allowed_paths`, `primary`, `reviewer` |
+| `queued` | `task`, `reason` |
+| `awaiting_authorization` | `task`, `status`, `blocker`, `allowed_paths` |
+| `disagreements` | `task`; `store`, the claim's state; `board`, the task's status there, null when the board has no such task; `resolution` |
+| `claims` | `task`, `owner`\*, `generation`, `head_sha`, `base_sha`, `status`, `failed_rounds`, `lease_until` in seconds since 1970, `allowed_paths`, `lease_expired` |
+| `issues` | `line`, `issue` |
+
+`failed_rounds` of a claim counts its epoch; the one under `store` counts every epoch (see "The
+epoch rule"). `events_by_kind` counts the store's own entries too: `claimed`,
+`recovery_required` and `released`. A star marks what no test reads.
 
 ## The board
 
@@ -95,7 +141,8 @@ The table gives each kind:
 | a chain of 257 tasks; a chain of 1100 listed root first | the fast path refuses chains longer than 256 (`Limits.test_chain_limit_at_below_and_above`); check_board.py fails with RecursionError only for long chains listed deepest first |
 
 No case is refused by `check_board.py` and accepted by the fast path. Both the corpus and the
-random edits check that. JSON nested 100000 deep is refused with a `ValueError`
+random edits check that. The walk over the dependencies ends on a cycle, and refuses it
+(`Limits.test_the_walk_round_a_cycle_ends`). JSON nested 100000 deep is refused with a `ValueError`
 (`Limits.test_deep_json_is_refused_with_a_value_error`).
 
 The agreement holds under a UTF-8 locale. `check_board.py` fails when it prints a lone surrogate
@@ -114,19 +161,23 @@ covered: other locales.
 - Tasks in `in_progress`, `independent_review`, `validation` and `awaiting_approval` hold a lane
   and their paths. `blocked`, `backlog`, `spec_required` and `done` hold neither (`test_plan
   Lanes.test_open_tasks_hold_lanes_and_paths`, `Lanes.test_three_open_tasks_leave_no_lane`).
-- At most three lanes are in use, and fewer with `--slots` 1 or 2. Any other value is refused
-  (`Lanes.test_fewer_slots`).
+- At most three lanes are in use, and fewer with `plan --slots` 1 or 2. Any other value is
+  refused (`Lanes.test_fewer_slots`). It narrows that one plan: `claim` and `status` count with
+  three lanes always.
 - Ready tasks are taken in id order, whatever the order of the board. Each one is planned when
   a lane is free and its paths overlap nothing that holds a lane or was planned before it
   (`Lanes.test_three_at_most_in_id_order_whatever_the_board_order`). This is greedy. It does
   not search for the largest set of tasks that could run together. Ids are compared as text,
   character by character: `T10` comes before `T2`. The board's own ids are padded with zeros,
   so there it is the order of their numbers (`Lanes.test_ids_are_ordered_as_text`).
-- A queued task has one reason, the first of these that applies: a blocker; two failed rounds
-  in the store; no free lane; an overlap. An overlap names one task, the first in this order:
-  the board's open tasks, then the claims, then the tasks planned before it, each in id order
+- A queued task has one reason, the first of these that applies: `board.json records a blocker`;
+  `the store records two failed rounds: escalate`; `no free lane`; `allowed_paths overlap` and a
+  task's id. An overlap names one task, the first in this order: the board's open tasks, then
+  the claims, then the tasks planned before it, each in id order
   (`Lanes.test_one_reason_is_given_the_first_that_applies`,
-  `Lanes.test_an_overlap_names_one_task_open_then_claimed_then_planned`).
+  `Lanes.test_an_overlap_names_one_task_open_then_claimed_then_planned`). An open task with a
+  claim is one holder and stands among the open tasks, whichever of its paths is met. Not
+  covered: one met only through the paths its claim stored.
 - Two paths overlap when one is the other or lies under it, compared by whole segments and
   case-sensitively: `docs/rfcs/` overlaps `docs/rfcs/0001.md` and not `docs/rfcs-old/`
   (`test_plan Overlap.test_by_whole_segments`).
@@ -203,9 +254,13 @@ The store is one SQLite file. Each change happens in one `BEGIN IMMEDIATE` trans
 that fails half way is not kept (`test_store
 Recovery.test_a_change_that_fails_half_way_is_not_kept`).
 
-- A task may be claimed only when `plan` would let it start now: it is ready, unblocked, not
-  already claimed, a lane is free, and its paths overlap nothing that holds a lane. The claim
-  returns a random token and stores the task's `allowed_paths` (`test_store Claims`, six tests).
+- A task may be claimed when it is ready and unblocked, has no claim that is active or blocked,
+  one of the three lanes is free, and its paths overlap nothing that holds a lane. The claim
+  returns a random token and stores the task's `allowed_paths` (`test_store Claims`, seven tests).
+- A claim is judged against what is held, not against what `plan` would start first. The plan's
+  id order is advice, and the coordinator chooses. So a task that `plan` queues only behind
+  tasks it planned before it may be claimed, and one of those may then find its lane or its
+  paths taken (`Claims.test_a_claim_is_judged_by_what_is_held_not_by_the_plan_s_order`).
 - A claim on a task `board.json` marks done keeps its lane until its lease ends
   (`Claims.test_three_lanes_then_none_then_one_when_done_and_the_lease_ends`).
 - Processes racing for the same file see each other's claims whole (`test_store Race`):
@@ -218,13 +273,16 @@ Recovery.test_a_change_that_fails_half_way_is_not_kept`).
 - The schema is version 1, and the file carries the application id `0x56545833` in its SQLite
   header. The program accepts an existing file only if the following are exactly its own:
   the version, the application id, and the text of every table, column, constraint and
-  trigger. Any other file is refused and left byte for byte as it was. This covers:
+  trigger. Any other file is refused and left byte for byte as it was. An empty file is not
+  refused: one of 0 bytes, or an SQLite file of version 0 that holds nothing, becomes a new store.
+  A file that was there before keeps its mode, so make no empty file by hand that others can
+  read. Not covered: those two, and the mode they keep. What is refused:
   - a later version;
   - a file with other tables;
   - a version-1 file missing a trigger;
   - one with an extra table or index, or another application id;
   - one with an altered constraint;
-  - one with no tables;
+  - a version-1 file with no tables;
   - a file that is not SQLite.
 
   (`test_store Schema`, eight tests.)
@@ -244,7 +302,12 @@ Recovery.test_a_change_that_fails_half_way_is_not_kept`).
 
 ## Rounds
 
-Every event names the claim's token, its current full head SHA and an idempotency key.
+Every event names the claim's token, its current head and an idempotency key. A head, a base
+and a next head are full SHAs: 40 characters from `0` to `9` and `a` to `f`, in lower case.
+`claim` refuses any other `--head` or `--base` (`test_store Claims.test_arguments`), and `event`
+any other `--head`. `--next-head` is needed with `new_revision`, is refused when it is the
+current head, and is refused with every other event (`Rounds.test_order_of_events`). Not covered:
+an event whose head is no full SHA, and a `new_revision` whose next head is missing or is none.
 
 | Event | Accepted in | State after |
 |---|---|---|
@@ -257,9 +320,14 @@ Every event names the claim's token, its current full head SHA and an idempotenc
 | `reconcile_required` | any working state | needs_reconcile |
 | `renew` | any working state | unchanged |
 
+- **The working states** are `leased`, `testing`, `rework`, `review` and `verification`.
+  `needs_reconcile` is not one of them: a parked claim accepts no new event, and only a release
+  takes it further (`Rounds.test_what_every_working_state_accepts_and_a_parked_claim_does_not`).
+  `blocked` and `released` accept none either (`Rounds.test_blocked_accepts_nothing`,
+  `Recovery.test_a_released_claim_s_token_is_refused_with_an_old_key_too`).
 - Two failed rounds, of tests or of review in any mix, end the claim in `blocked`. Blocked
   accepts no event, and while the claim is blocked the task cannot be claimed again
-  (`test_store Rounds`, eight tests). The coordinator escalates, as the plan says, and
+  (`test_store Rounds`, nine tests). The coordinator escalates, as the plan says, and
   `board.json` decides what happens next: see "Recovery".
 - A change has two reviews (`GOVERNANCE.md`): the reviewer agent's, then the other vendor's. The
   store does not tell them apart. A request for changes by either is
@@ -274,7 +342,7 @@ Every event names the claim's token, its current full head SHA and an idempotenc
   is refused: another event, another head or next head, another task, or a later claim of the
   same task, also when its event and head are the same. So name keys by the claim's generation,
   which `status` shows: `VTX-NNN:g1:r1:tests`, and `VTX-NNN:g2:r1:tests` for the next claim
-  (`test_store Idempotency`, six tests).
+  (`test_store Idempotency`, eight tests).
 - A replay's answer is the state then, not the state now. It renews no lease. It is given as
   long as the claim is the task's latest and not released: after a new head, once the lease has
   ended, while the claim is parked, and once it is blocked. A worker that wants to know whether
@@ -282,14 +350,25 @@ Every event names the claim's token, its current full head SHA and an idempotenc
   (`Idempotency.test_a_replay_is_answered_with_the_state_recorded_then`,
   `Idempotency.test_a_replay_of_the_event_that_blocked_the_claim`). After a release there is no
   replay: see "Recovery".
-- Keys are 1 to 160 printable characters. Those starting with `claim:`, `release:` or
-  `recovery:` are reserved (`Idempotency.test_keys`).
+- A refused event records nothing and uses up no key. The same key may be sent again, with the
+  same event or another, and is judged then as if it were new
+  (`Idempotency.test_a_refused_event_leaves_its_key_free`). So it is after a change that failed
+  half way (`Recovery.test_a_change_that_fails_half_way_is_not_kept`).
+- A key is text of 1 to 160 characters. It holds no space (U+0020) and no control character,
+  which means what it means in a path: U+0000 to U+001F, DEL, and U+0080 to U+009F. A lone
+  surrogate is refused too. Any other character beyond ASCII is taken, a no-break space
+  included. A key that starts with `claim:`, `release:` or `recovery:` is reserved
+  (`Idempotency.test_keys`,
+  `Idempotency.test_a_key_holds_no_control_character_beyond_ascii_either`). Not covered: a lone
+  surrogate in a key.
 
 ## Recovery
 
-- Each accepted event renews the lease, which lasts 600 seconds by default. `--ttl` takes 1 to
-  86400 and refuses any other value; it does not clamp it
-  (`Recovery.test_a_lease_is_renewed_by_every_event`, `Claims.test_arguments`).
+- A claim's lease lasts as many seconds as `claim --ttl` says, 600 without it. The option takes 1
+  to 86400 and refuses any other value; it does not clamp it (`Claims.test_arguments`). Each
+  accepted event renews the lease by the claim's own length, counted from the event;
+  `reconcile_required` does too. An event cannot give another length
+  (`Recovery.test_a_lease_is_renewed_by_every_event`).
 - Leases are counted in whole seconds of the wall clock, rounded down, and a lease has ended at
   its `lease_until`: one of 10 seconds taken in second 1000 is live through second 1009
   (`Recovery.test_a_lease_is_counted_in_whole_seconds_and_has_ended_at_its_end`).
@@ -399,12 +478,12 @@ integration PR's business.
 |---|---|
 | 1 | the agent is `vertex-reviewer`, the verdict is APPROVED or APPROVED WITH NONBLOCKING SUGGESTIONS, and it is posted |
 | 2 | the reviewer wrote none of the change and was not continued from an author's context |
-| 3 | the verdict's SHA is the head; or later commits change nothing but the task's own board object and its own handoff, and the same reviewer confirmed the head in a posted comment. `after_review` and `task` are needed only then. Its own handoff is a file `docs/handoffs/<task>-*.md`. If `board.json` changed, `board_objects_changed` must be exactly `[<task>]`. Another task's object or handoff, a name that only begins like the task's, a subdirectory or another extension does not hold (`TheGate.test_a_reviewer_sha_and_a_head_that_differ_by_board_and_handoff_only`) |
-| 4 | `checks.sha` is the head. `checks.expected` names every job CI defines, each once. Every one of them is reported, each job reported is one of them, and each is in bucket `pass`. A skipped job does not pass, and a defined job not reported is not a pass (`TheGate.test_one_job_that_does_not_count`, `TheGate.test_each_line`) |
+| 3 | the verdict's SHA is the head; or later commits change nothing but the task's own board object and its own handoff, and the same reviewer confirmed the head in a posted comment. `after_review` and `task` are needed only then. Its own handoff is a file `docs/handoffs/<task>-*.md`. If `board.json` changed, `board_objects_changed` must be exactly `[<task>]`. It is not read when `board.json` did not change. An empty list of later files does not hold. Another task's object or handoff, a name that only begins like the task's, a subdirectory or another extension does not hold (`TheGate.test_a_reviewer_sha_and_a_head_that_differ_by_board_and_handoff_only`) |
+| 4 | `checks.sha` is the head. `checks.expected` names every job CI defines, each once. Every one of them is reported, each job reported is one of them, and each is in bucket `pass`. A skipped job does not pass, and a defined job not reported is not a pass. An empty inventory, no job at all, and a job reported twice, though it passed both times, block too (`TheGate.test_one_job_that_does_not_count`, `TheGate.test_each_line`) |
 | 5 | all three counts are the integer 0 |
-| 6 | a change under `docs/specification/`, `docs/decisions/` or `docs/architecture/` has its RFC or ADR and a guardian's report; a change the caller marks owner-reserved, or one touching `GOVERNANCE.md`, `AGENTS.md`, `CODE_REVIEW.md`, `PILLARS.md`, `LICENSE`, `CLAUDE.md`, the vertex-merge or vertex-review skill or the vertex-reviewer agent, or one with `outsider` among its `authors`, has the owner's approval of exactly this head: `owner_approved_sha` is the head and `owner_approval_recorded` is true. A rule about review or merging in another file (`orchestration/PLAYBOOK.md`, `.claude/README.md`, the command guard) is the caller's to mark (`TheGate.test_the_owners_approval_is_of_this_head_and_recorded`, `TheGate.test_an_outsiders_change_is_the_owners_to_accept`) |
+| 6 | a change under `docs/specification/`, `docs/decisions/` or `docs/architecture/` has its RFC or ADR and a guardian's report; a change the caller marks owner-reserved, or one touching `GOVERNANCE.md`, `AGENTS.md`, `CODE_REVIEW.md`, `PILLARS.md`, `LICENSE`, `CLAUDE.md`, the `SKILL.md` of vertex-merge or vertex-review or the vertex-reviewer agent, or one with `outsider` among its `authors`, has the owner's approval of exactly this head: `owner_approved_sha` is the head and `owner_approval_recorded` is true. A rule about review or merging in another file (`orchestration/PLAYBOOK.md`, `.claude/README.md`, the command guard, any other file of those two skills) is the caller's to mark (`TheGate.test_the_owners_approval_is_of_this_head_and_recorded`, `TheGate.test_an_outsiders_change_is_the_owners_to_accept`) |
 | 7 | the branch merges into today's `main` without conflict and CI ran on that combination |
-| 8 | for code, the handoff says which expected results came first, argues its mutation survivors, and has a second computation or the reason there is none; a change counts as code if any file lies outside `docs/`, is not Markdown, and is neither `LICENSE` nor `board.json`, whatever `is_code` says |
+| 8 | for code, the handoff says which expected results came first, argues its mutation survivors, and has a second computation or the reason there is none; a change counts as code if any file lies outside `docs/`, is not Markdown, and is neither `LICENSE` nor `board.json`, whatever `is_code` says. `is_code` must be true or false, and true makes documents alone count as code. `second_computation` counts only when it is true; anything else needs the reason, and white space is none (`TheGate.test_code_follows_the_changed_files`, `TheGate.test_each_line`; not covered: a `second_computation` that is neither true nor false) |
 | 9 | someone who may approve the change approved it whole, at the head, in their latest formal review, and no latest review by either vendor, the owner or a reviewer the owner brought in requests changes. See below |
 
 **Line 9.** `authors` names who wrote the change: `claude`, `chatgpt`, `owner` or `outsider`,
@@ -426,10 +505,13 @@ A standing request for changes blocks beside any approval
 else neither approves nor blocks. Unlike line 3, line 9 makes no exception for later commits
 that change only the board and the handoff: the approval names the head as it is now.
 
-Evidence that is not an object, or that has no list of changed files, gets line 0. A head that
-is not a full SHA gets line 3. A field that a line needs blocks that line if it is missing or
-of the wrong type (`TheGate.test_each_line`, `TheGate.test_whole_sections_missing`,
-`TheGate.test_line_9_malformed`, `TheGate.test_malformed_evidence_is_blocked`).
+Three things are looked at first, in this order, and the first that is wrong is the only issue
+given: evidence that is not an object gets line 0, a head that is not a full SHA gets line 3,
+and a list of changed files that is missing, empty or holds an invalid path gets line 0
+(`TheGate.test_malformed_evidence_is_blocked` shows that each is blocked; not covered: by which
+line). A field that a line needs blocks that line if it is missing or of the wrong type
+(`TheGate.test_each_line`, `TheGate.test_whole_sections_missing`,
+`TheGate.test_line_9_malformed`).
 
 ## Limits
 

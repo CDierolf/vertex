@@ -93,6 +93,16 @@ jobs:
         run: orchestration/release-build.sh
       - name: Test of the release build
         run: orchestration/release-build.sh --test target/x86_64-unknown-linux-gnu/release/vertex
+      # Conformance (VTX-011), on the file the recipe built and on no other, as
+      # orchestration/checks.sh runs it: the tests of the runner on stand-ins,
+      # then on that file and on the ordinary build that "Test" left, and then
+      # every fixture. The runner's last line names the file by its SHA-256.
+      - name: Test of the conformance runner
+        run: python3 -I tests/conformance/test_runner.py
+      - name: Test of what is conformance
+        run: python3 -I tests/conformance/test_official.py target/x86_64-unknown-linux-gnu/release/vertex target/debug/vertex
+      - name: Conformance
+        run: python3 -I tests/conformance/run.py target/x86_64-unknown-linux-gnu/release/vertex
 
   board:
     name: Task board
@@ -106,47 +116,3 @@ jobs:
         run: python3 -I orchestration/check_board.py
       - name: Validate the agent harness
         run: python3 -I orchestration/check_harness.py
-
-  # Probe for VTX-033, never merged. CI runs orchestration/tests/ here because no agent may run
-  # them on the owner's machine (GOVERNANCE.md, "Where a branch may run"). The branch under test
-  # is BRANCH; this probe adds the job and probe-033/ to it and nothing else, and says so below.
-  fastpath:
-    name: Fast path tests (probe)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      BRANCH: 3720d8385daa6d8fa76abeb304049e89bd0f7fd2
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-      - name: What runs, and on what
-        run: |
-          python3 --version
-          python3 -I -c 'import sqlite3; print("SQLite", sqlite3.sqlite_version)'
-          git show --no-patch --format='probe  %H %s' HEAD
-          git show --no-patch --format='branch %H %s' "$BRANCH"
-          git merge-base --is-ancestor "$BRANCH" HEAD
-          git diff --stat "$BRANCH" HEAD
-          test -z "$(git diff --name-only "$BRANCH" HEAD -- . ':!probe-033' ':!.github/workflows/ci.yml')"
-          git worktree add -q --detach "$RUNNER_TEMP/branch" "$BRANCH"
-          mkdir "$RUNNER_TEMP/t33" "$RUNNER_TEMP/m33"
-          echo "tree of the branch:  $(git rev-parse "$BRANCH^{tree}")"
-          echo "its orchestration/:  $(git rev-parse "$BRANCH:orchestration")"
-      - name: The tests on the branch
-        run: |
-          cd "$RUNNER_TEMP/branch"
-          TMPDIR="$RUNNER_TEMP/t33" VERTEX_SECONDS=300 orchestration/capped \
-            python3 -I -B -m unittest discover -s orchestration/tests
-          git rev-parse HEAD 'HEAD^{tree}'
-          git status --short
-      - name: The defect M05e changes nothing
-        run: |
-          orchestration/capped python3 -I probe-033/equivalent_path.py \
-            "$RUNNER_TEMP/branch/orchestration/fastpath.py" probe-033/mutations.json
-      - name: The mutation check (fails on a survivor that is not argued)
-        run: |
-          python3 -I probe-033/mutate_fastpath.py "$GITHUB_WORKSPACE" "$BRANCH" \
-            probe-033/mutations.json "$RUNNER_TEMP/m33" 3

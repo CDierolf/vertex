@@ -1,0 +1,10 @@
+section: 6.2
+why: Spaces and characters outside ASCII are written unchanged (rule 3). The file has no `main`: 1:1.
+make: file a\x20b\x20é日本.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: a\x20b\x20é日本.vtx
+compiler: 1
+error: 1:1 missing-main
+path: a b é日本.vtx
+compiler-stdout: empty
+after: unchanged

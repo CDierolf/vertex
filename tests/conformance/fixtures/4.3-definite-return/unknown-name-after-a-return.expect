@@ -1,0 +1,6 @@
+section: 4.3
+why: A dead statement is name-checked (ADR-0004, S6).
+compiler: 1
+error: 3:5 unknown-name
+compiler-stdout: empty
+output: none

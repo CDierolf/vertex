@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from support import (BASE, BOARD, HEAD, NEXT, ORCHESTRATION, REPO, board,
                      fastpath, frozen_board, task)
@@ -145,6 +146,39 @@ class Command(unittest.TestCase):
                 status, out, _ = run(*common, *argv)
                 self.assertEqual(status, 0)
                 self.assertNotIn(token, json.dumps(out))
+
+    def test_ttl_and_slots_on_the_command_line(self):
+        # Written after the code: the other tests give both values to the functions alone.
+        common = ["--board", self.board, "--state", self.state]
+        claim = ["claim", "--task", "A", "--worker", "w", "--head", HEAD, "--base", BASE]
+        clock = mock.Mock(time=lambda: 1000.0)
+        with mock.patch.object(fastpath, "time", clock):
+            status, out, err = run(*common, *claim, "--ttl", "0")
+            self.assertEqual((status, out), (2, None))
+            self.assertRegex(err, r"\Afastpath: refused: the lease must last .+\n\Z")
+            token = run(*common, *claim, "--ttl", "100")[1]["token"]
+            self.assertEqual(run(*common, "status")[1]["claims"][0]["lease_until"], 1100)
+            clock.time = lambda: 1050.0
+            renew = ["event", "--task", "A", "--token", token, "--head", HEAD, "--kind", "renew",
+                     "--key", "r1"]
+            status, out, err = run(*common, *renew, "--ttl", "5")
+            self.assertEqual((status, out), (2, None))
+            self.assertIn("unrecognized arguments: --ttl 5", err)
+            self.assertEqual(run(*common, *renew)[0], 0)
+            self.assertEqual(run(*common, "status")[1]["claims"][0]["lease_until"], 1150)
+        status, out, _ = run("--board", self.board, "plan", "--slots", "1")
+        self.assertEqual((status, out["lanes"]["limit"]), (0, 1))
+        self.assertEqual([p["task"] for p in out["planned"]], ["A"])
+        self.assertEqual(out["queued"], [{"task": "B", "reason": "no free lane"}])
+        out = run(*common, "plan", "--slots", "1")[1]  # with the claim on A in the store
+        self.assertEqual(out["lanes"], {"limit": 1, "in_use": 1, "free": 0})
+        self.assertEqual(out["queued"], [{"task": "B", "reason": "no free lane"}])
+        status, out, err = run("--board", self.board, "plan", "--slots", "4")
+        self.assertEqual((status, out), (2, None))
+        self.assertRegex(err, r"\Afastpath: refused: slots must be .+\n\Z")
+        status, out, err = run(*common, *claim, "--slots", "1")
+        self.assertEqual((status, out), (2, None))
+        self.assertIn("unrecognized arguments: --slots 1", err)
 
     def test_an_event_reads_no_board(self):
         # The prober's P11: the claim's own lease and head decide, not a board.json.

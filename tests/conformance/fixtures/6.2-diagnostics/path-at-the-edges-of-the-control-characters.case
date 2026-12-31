@@ -1,0 +1,10 @@
+section: 6.2
+why: U+0001, U+001F, U+007F, U+0080 and U+009F are escaped. Their neighbours U+0020, U+007E and U+00A0 (C2 A0) are not in the table. The file has no `main`: 1:1.
+make: file \x01\x1f\x20~\x7f\xc2\x80\xc2\x9f\xc2\xa0.vtx fn f() -> i64 { return 0 }\n
+argument: check
+argument: \x01\x1f\x20~\x7f\xc2\x80\xc2\x9f\xc2\xa0.vtx
+compiler: 1
+error: 1:1 missing-main
+path: \u{1}\u{1f} ~\u{7f}\u{80}\u{9f}\xc2\xa0.vtx
+compiler-stdout: empty
+after: unchanged

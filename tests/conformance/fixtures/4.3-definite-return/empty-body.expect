@@ -1,0 +1,6 @@
+section: 4.3, 6.2
+why: README "missing reachable return". An empty body does not return; the closing brace is reported.
+compiler: 1
+error: 1:17 missing-return
+compiler-stdout: empty
+output: none

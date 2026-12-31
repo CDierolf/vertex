@@ -1,0 +1,14 @@
+fn main() -> i64 {
+    let x = 1
+    let mut seen = 0
+    if true {
+        let x = x + 10
+        seen = seen + x
+        if true {
+            let x = x * 2
+            seen = seen + x
+        }
+        seen = seen + x
+    }
+    return seen + x
+}

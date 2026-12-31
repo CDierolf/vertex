@@ -1,0 +1,8 @@
+section: 4.5
+why: Unused functions, parameters and variables are not reported, and there are no warnings. main returns 4.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 4
+program-stdout: empty
+program-stderr: empty

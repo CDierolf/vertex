@@ -1,0 +1,6 @@
+section: 4.2
+why: `1 < 2 < 3` parses as `(1 < 2) < 3`, whose left operand is Bool. That operand starts at its first token, the 1. `    if ` is 7 bytes.
+compiler: 1
+error: 2:8 type-mismatch
+compiler-stdout: empty
+output: none

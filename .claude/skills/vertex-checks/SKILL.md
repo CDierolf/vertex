@@ -20,6 +20,12 @@ runs, each with limits, and prints one line for each plus the revision:
 | no doctests | `orchestration/capped orchestration/check_doctests.sh`: `cargo test --doc --workspace --locked` must report 0 doctests in every crate, none filtered out (ADR-0011: every code block in a doc comment is tagged `text`) |
 | task board | `python3 -I orchestration/check_board.py` |
 | harness | `python3 -I orchestration/check_harness.py` |
+| static lint | `orchestration/release-build.sh --lint`: clippy on the static build, since the ordinary build leaves the entry point out |
+| release build | `orchestration/release-build.sh`, the one recipe for the official command (ADR-0015, option A): it builds the file, checks that it is linked statically and entered at `vertex_entry`, and prints its path, its SHA-256 and what built it |
+| test of the release build | `orchestration/release-build.sh --test FILE`: the command's own tests, started on that file |
+| test of the conformance runner | `python3 -I tests/conformance/test_runner.py`: the runner's tests, on stand-ins for `vertex` and for the recipe |
+| test of what is conformance | `python3 -I tests/conformance/test_official.py FILE target/debug/vertex`: the runner takes the official file, and not an ordinary build, a stripped file or one entered elsewhere |
+| conformance | `python3 -I tests/conformance/run.py FILE`: every fixture of `tests/conformance/` on the official file. Status 4 and `NOT CONFORMANCE` mean that all passed on something else, which is no conformance result |
 
 CI runs the same commands (`.github/workflows/ci.yml`). A revision is reported with what this printed, including the test counts and the SHA, never with "the tests pass".
 

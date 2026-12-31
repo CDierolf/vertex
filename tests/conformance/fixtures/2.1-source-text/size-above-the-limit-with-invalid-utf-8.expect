@@ -1,0 +1,9 @@
+section: 2.1, 6.2
+why: 1 + 16777216 = 16777217 bytes, the first of them FF. Whatever it contains, a longer file has the one error `source-too-large` (Z2, Z3).
+length: 16777217
+generate: 1 x \xff
+generate: 16777216 x a
+compiler: 1
+error: 1:1 source-too-large
+compiler-stdout: empty
+output: none

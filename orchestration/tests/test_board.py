@@ -290,6 +290,22 @@ class Limits(unittest.TestCase):
                     by_id = fastpath.validate_board(board(*tasks))
                     self.assertEqual(fastpath.longest_chain(by_id), length)
 
+    def test_the_walk_round_a_cycle_ends(self):
+        # Written after the code, when mutant M10c was stopped by the memory limit alone: a
+        # walk that misses a cycle never comes back to a test that expects the refusal.
+        class Counted(dict):
+            looked_up = 0
+
+            def __getitem__(self, key):
+                self.looked_up += 1
+                if self.looked_up > 100:
+                    raise AssertionError("the walk goes round the cycle")
+                return super().__getitem__(key)
+
+        by_id = Counted(A=task("A", deps=["B"]), B=task("B", deps=["A"]))
+        with self.assertRaisesRegex(ValueError, "a dependency cycle through"):
+            fastpath.longest_chain(by_id)
+
     def test_deep_json_is_refused_with_a_value_error(self):
         check = CheckBoard()
         self.addCleanup(check.close)

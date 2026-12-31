@@ -1,0 +1,11 @@
+section: 3.2, 5.3
+why: The statements of a block are side by side and add no depth (N2). 1000 - 3*256 = 232.
+generate: 1 x fn main() -> i64 {\n    let mut x = 0\n
+generate: 1000 x \x20   x = x + 1\n
+generate: 1 x \x20   return x\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 232
+program-stdout: empty
+program-stderr: empty

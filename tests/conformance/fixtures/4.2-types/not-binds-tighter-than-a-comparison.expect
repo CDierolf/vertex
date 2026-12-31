@@ -1,0 +1,6 @@
+section: 3, 4.2
+why: `!1 < 2` is `(!1) < 2`, whose `!` has an i64 operand. Read as `!(1 < 2)` the program would be valid.
+compiler: 1
+error: 2:9 type-mismatch
+compiler-stdout: empty
+output: none

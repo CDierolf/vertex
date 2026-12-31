@@ -1,0 +1,10 @@
+fn main() -> i64 {
+    if -3 + 5 != 2 { return 1 }
+    if 4 - -3 != 7 { return 2 }
+    if --5 != 5 { return 3 }
+    if -(2 + 3) != 0 - 5 { return 4 }
+    if !true && false { return 5 }
+    if !(!true || true) { return 6 }
+    if !!false { return 7 }
+    return 100
+}

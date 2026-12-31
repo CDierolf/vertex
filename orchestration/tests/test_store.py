@@ -92,6 +92,23 @@ class Claims(StoreTest):
             self.claim("A")
         self.assertEqual(len(self.store.claims()), 1)
 
+    def test_a_claim_is_judged_by_what_is_held_not_by_the_plan_s_order(self):
+        # Written after the code: the plan's id order is advice, and the coordinator may
+        # claim what the plan queues behind a task that nobody has claimed yet.
+        value = board(task("A", ["docs/rfcs/"]), task("B", ["docs/rfcs/b.md"]), task("C"),
+                      task("D"), task("E"))
+        result = fastpath.plan(value)
+        self.assertEqual(ids_of(result["planned"]), ["A", "C", "D"])
+        self.assertEqual(result["queued"], [{"task": "B", "reason": "allowed_paths overlap A"},
+                                            {"task": "E", "reason": "no free lane"}])
+        self.assertTrue(self.claim("E", value=value))
+        self.assertTrue(self.claim("B", value=value))
+        with self.assertRaisesRegex(Refused, "allowed_paths overlap B"):
+            self.claim("A", value=value)
+        self.assertTrue(self.claim("C", value=value))
+        with self.assertRaisesRegex(Refused, "no free lane"):
+            self.claim("D", value=value)
+
     def test_arguments(self):
         bad = [dict(head="a" * 39), dict(head="A" * 40), dict(base="g" * 40),
                dict(ttl=0), dict(ttl=86401), dict(ttl=True), dict(owner=""),
@@ -326,6 +343,40 @@ class Rounds(StoreTest):
         with self.assertRaisesRegex(ValueError, "unknown event"):
             self.store.transition("A", token, HEAD, "merged", "k7", now=1003)
 
+    def reached(self, state):
+        """A new store whose claim on A is in the state; the store and the claim's token."""
+        store = fastpath.Store(":memory:")
+        self.addCleanup(store.close)
+        token = store.claim(self.board, "A", "w", head=HEAD, base=BASE, now=1000)
+        for number, event in enumerate(self.WAYS[state]):
+            store.transition("A", token, HEAD, event, f"way{number}", now=1001)
+        self.assertEqual(store.claims()[0]["status"], state)
+        return store, token
+
+    WAYS = {"leased": [], "testing": ["tests_started"], "rework": ["tests_failed"],
+            "review": ["tests_passed"],
+            "verification": ["tests_passed", "review_approved_reported"],
+            "needs_reconcile": ["reconcile_required"]}
+
+    def test_what_every_working_state_accepts_and_a_parked_claim_does_not(self):
+        # Written after the code: FASTPATH.md's table says "any working state" three times.
+        working = ("leased", "testing", "rework", "review", "verification")
+        for state in working:
+            for event, after in (("new_revision", "testing"), ("renew", state),
+                                 ("reconcile_required", "needs_reconcile")):
+                with self.subTest(state=state, event=event):
+                    store, token = self.reached(state)
+                    self.assertEqual(store.transition(
+                        "A", token, HEAD, event, "k", now=1002,
+                        next_head=NEXT if event == "new_revision" else None), after)
+        store, token = self.reached("needs_reconcile")
+        for event in ("tests_started", "tests_failed", "tests_passed", "review_changes_requested",
+                      "review_approved_reported", "new_revision", "reconcile_required", "renew"):
+            with self.subTest(state="needs_reconcile", event=event), \
+                    self.assertRaisesRegex(Refused, "needs_reconcile does not accept"):
+                store.transition("A", token, HEAD, event, f"k-{event}", now=1002,
+                                 next_head=NEXT if event == "new_revision" else None)
+
 
 class Idempotency(StoreTest):
     def test_the_same_key_twice_records_once(self):
@@ -355,6 +406,22 @@ class Idempotency(StoreTest):
         with self.assertRaisesRegex(Refused, "idempotency key"):
             self.store.transition("A", token, HEAD, "new_revision", "r1", now=1006,
                                   next_head=LATER)
+
+    def test_a_refused_event_leaves_its_key_free(self):
+        # Written after the code: a refusal records nothing, its key included, so the same
+        # key is judged anew, with the same event or another.
+        token = self.claim()
+        before = (self.store.claims(), self.store.stats())
+        with self.assertRaisesRegex(Refused, "does not accept"):
+            self.store.transition("A", token, HEAD, "review_approved_reported", "k1", now=1001)
+        with self.assertRaisesRegex(Refused, "stale head"):
+            self.store.transition("A", token, NEXT, "tests_passed", "k2", now=1002)
+        self.assertEqual((self.store.claims(), self.store.stats()), before)
+        self.assertEqual(self.store.transition("A", token, HEAD, "tests_started", "k2", now=1003),
+                         "testing")
+        self.store.transition("A", token, HEAD, "tests_passed", "k3", now=1004)
+        self.assertEqual(self.store.transition("A", token, HEAD, "review_approved_reported", "k1",
+                                               now=1005), "verification")
 
     def test_a_replay_is_answered_with_the_state_recorded_then(self):
         # The prober's P9, P9b and P16: also after a new head, once the lease has ended,
@@ -417,6 +484,18 @@ class Idempotency(StoreTest):
                 self.store.transition("A", token, HEAD, "renew", key, now=1001)
         self.assertEqual(self.store.transition("A", token, HEAD, "renew", "x" * 160, now=1001),
                          "leased")
+
+    def test_a_key_holds_no_control_character_beyond_ascii_either(self):
+        # Written before the fix: the manual called keys printable, and U+0080 to U+009F were
+        # let through. Review R103-3 found the same in paths, and it is one rule for both now.
+        token = self.claim()
+        for number in (*range(32), *range(127, 160)):
+            with self.subTest(char=hex(number)), self.assertRaises(ValueError):
+                self.store.transition("A", token, HEAD, "renew", f"k{chr(number)}1", now=1001)
+        for key in ("caf\u00e9:g1", "\u5de5\u4f5c:g1", "a\u00a0b"):
+            with self.subTest(key=key):
+                self.assertEqual(self.store.transition("A", token, HEAD, "renew", key, now=1001),
+                                 "leased")
 
 
 class Recovery(StoreTest):

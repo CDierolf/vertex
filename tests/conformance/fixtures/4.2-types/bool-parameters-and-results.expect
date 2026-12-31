@@ -1,0 +1,8 @@
+section: 4.2, 5.1
+why: xor is true for exactly one true argument. The true ones add 2 and 4: 6.
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 6
+program-stdout: empty
+program-stderr: empty
