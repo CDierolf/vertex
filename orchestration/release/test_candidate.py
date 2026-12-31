@@ -240,6 +240,8 @@ class Refused(Candidate):
                 ("the package's file was replaced", "system/libc.a: not as the package libc6-dev installed it"),
                 ("libgcc's file was replaced", "system/libgcc.a: not as the package libgcc-13-dev installed it"),
                 ("the installed C library is another version", "has no record of glibc 2.39-0ubuntu8.12"),
+                ("libc.a is of another package", "system/libc.a is not of the package libc6-dev: Package(name='zlib1g-dev'"),
+                ("libc.a is of no package", "system/libc.a is not of the package libc6-dev: None"),
                 ("apt has no lists", "no repository that apt knows offers libc6-dev 2.39-0ubuntu8.14"),
                 ("the recipe names another C library", "the linker opened another libc.a than the recipe names"),
                 ("the C library changes between the links", "the linker opened another libc.a than the recipe names"),

@@ -11,6 +11,9 @@ what was accepted is that there was none.
 What was accepted, and what was not, is in docs/release/c-library.json.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
+The daily look reads what is refused: the first line on standard error is
+`c-library: refused:`, and each line after it is one finding.
+
 Exit status:
   0  OSV has no entry but those accepted on record
   1  refused: it has one that is not on record, or is not accepted, or has a

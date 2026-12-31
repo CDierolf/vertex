@@ -7,7 +7,9 @@ docs/release/c-library.json is the record of the C library. For each version
 that may be linked it has the SHA-256 of its libc.a, those of its source
 files, taken from the distribution's signed index, and the entries on its
 security that have no fix. A version that is not there is refused: somebody
-adds it first, in a change that is reviewed.
+adds it first, in a change that is reviewed. The entry of the newest release's
+version stays, also when the distribution has moved on, until a newer release
+is out: the daily look asks about that version, by the record on main.
 """
 
 import gzip

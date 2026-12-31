@@ -138,6 +138,8 @@ if fault == "the installed C library is another version":
     packages["libc6-dev"] = ("2.39-0ubuntu8.12", "glibc")
 if fault == "the installed C library is a version that the banner's begins with":
     packages["libc6-dev"] = ("2.39-0ubuntu8.1", "glibc")
+if fault == "libc.a is of another package":
+    owners["libc.a"] = "zlib1g-dev"
 if name == "cc":
     if words[0].startswith("-print-file-name="):
         print(libc)
@@ -189,6 +191,8 @@ elif name == "ld.lld":
 elif name == "rustc":
     print(world / "toolchain")
 elif name == "dpkg-query" and words[0] == "-S":
+    if fault == "libc.a is of no package" and words[1] == str(libc):
+        sys.exit(f"dpkg-query: no path found matching pattern {libc}")
     owner = owners[pathlib.Path(words[1]).name]
     print(f"{owner}:amd64: {words[1]}")
 elif name == "dpkg-query":
