@@ -9,17 +9,20 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import pathlib
 import re
 import sys
 import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import components  # noqa: E402  (Python runs with -I, which leaves this directory out)
+import recipe  # noqa: E402
 from packages import Package  # noqa: E402
 
 ROOT = HERE.parents[1]
@@ -168,6 +171,26 @@ class UpstreamVersion(unittest.TestCase):
                 self.assertEqual(components.upstream(version), upstream)
 
 
+class Steered(unittest.TestCase):
+    """Review R136-10: the checkout itself and every directory above it."""
+
+    def test_every_directory_from_the_checkout_upwards(self):
+        with tempfile.TemporaryDirectory() as top, mock.patch.dict(os.environ, {"CARGO_HOME": f"{top}/none"}):
+            root = pathlib.Path(top).resolve() / "a/b/checkout"
+            root.mkdir(parents=True)
+            recipe.unsteered(root)
+            for directory in (root, *root.parents[:3]):
+                for name in (".cargo/config.toml", ".cargo/config", "rust-toolchain.toml", "rust-toolchain"):
+                    with self.subTest(directory=directory.name, name=name):
+                        path = directory / name
+                        path.parent.mkdir(exist_ok=True)
+                        path.write_text("", encoding="utf-8")
+                        with self.assertRaises(recipe.Failed) as caught:
+                            recipe.unsteered(root)
+                        self.assertEqual(str(caught.exception), f"{path}: it can steer the build, and is no part of the commit")
+                        path.unlink()
+
+
 class TheMaterials(unittest.TestCase):
     """docs/release/ as it is in this revision."""
 
@@ -216,6 +239,9 @@ class TheMaterials(unittest.TestCase):
         self.assertEqual(kinds, {"2.39": {"COPYING.LIB", "LICENSES"}, "2.43": {"COPYING.LIB", "LICENSES"}})
         glibc = [text for one in self.components if one["name"] == "glibc" for text in one["texts"]]
         self.assertEqual([text["file"] for text in glibc if "version" not in text], [])
+        # Review R136-10: in 2.43's archive COPYING.LIB is a link, and whoever takes that member alone gets no text
+        self.assertEqual({text["member"] for text in glibc}, {
+            "glibc-2.39/COPYING.LIB", "glibc-2.39/LICENSES", "glibc-2.43/COPYING.LESSERv2", "glibc-2.43/LICENSES"})
 
     def test_the_pages_are_of_this_version(self):
         version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]

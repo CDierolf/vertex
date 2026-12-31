@@ -56,6 +56,8 @@ if sys.argv[1:] == []:
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
     print("executable:", built)
     print("sha-256:", "0" * 64 if fault == "the recipe names another digest" else digest(built.read_bytes()))
+    if fault == "texts change during the build, and back":
+        subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@example.invalid", "commit", "-q", "-a", "-m", "for a moment"], cwd=root, check=True)
     print("revision:", head + (" with 1 uncommitted or untracked file(s): NOT the revision alone" if fault == "the recipe saw a change" else ""))
     print("profile:", "debug" if fault == "another profile" else "release")
     print("toolchain: rustc 1.100.1 (stand-in); cargo 1.100.1 (stand-in)")
@@ -71,7 +73,7 @@ if sys.argv[1:] == []:
         print(f"check: {built}: linked statically, and entered at vertex_entry, 0x1")
 elif sys.argv[1] == "--check":
     if fault == "texts change during the build, and back":
-        subprocess.run(["git", "checkout", "-q", "."], cwd=root, check=True)
+        subprocess.run(["git", "reset", "-q", "--hard", "HEAD~1"], cwd=root, check=True)
     if fault == "--check refuses":
         sys.exit(f"check: {sys.argv[2]}: it names a program interpreter (PT_INTERP)")
     print(f"check: {sys.argv[2]}: linked statically, and entered at vertex_entry, 0x1")
@@ -185,6 +187,8 @@ elif name == "ld.lld":
         sys.exit()
     if fault != "the linker names no member":
         print(f"{inputs[0]}(printf.o)")
+    if fault == "another archive has a member with that name":
+        print(f"{inputs[1]}(regex.o)")
     if fault == "the link takes a member with an open entry":
         print(f"{inputs[0]}(regex.o)")
     pathlib.Path("vertex").write_bytes(b"another" if fault == "the pack gives another file" else executable)
@@ -199,6 +203,8 @@ elif name == "dpkg-query":
     package = words[-1].partition(":")[0]
     version, source = packages[package]
     print(package, version, source, version, sep="\\t")
+elif name == "dpkg" and words[0] == "--compare-versions":
+    os.execv("/usr/bin/dpkg", ["dpkg", *words])
 elif name == "dpkg":
     if fault == "the package's file was replaced" and words[1] == "libc6-dev":
         print(f"??5??????   {libc}")
@@ -217,6 +223,8 @@ elif name == "apt-cache":
     if fault != "apt has no lists":
         print("        500 http://archive.example/ubuntu noble-updates/main amd64 Packages")
     print("        100 /var/lib/dpkg/status")
+    if fault == "apt is told to leave a newer C library" and words[1] == "libc6-dev":
+        print("     2.39-0ubuntu8.15 -1\\n        500 http://archive.example/ubuntu noble-security/main amd64 Packages")
 elif name == "systemd-detect-virt":
     said = {"an emulator": "qemu", "a hypervisor": "microsoft"}.get(fault, "none")
     print(said)

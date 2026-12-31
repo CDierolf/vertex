@@ -157,7 +157,8 @@ class Made(Candidate):
         again = self.world.top / "again"
         done = self.world.candidate(str(again), str(self.world.sources), fault="texts change during the build, and back")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual((again / f"{NAME}.tar.gz").read_bytes(), (self.out / f"{NAME}.tar.gz").read_bytes())
+        for name in (f"{NAME}.tar.gz", SOURCE):
+            self.assertEqual((again / name).read_bytes(), (self.out / name).read_bytes(), name)
 
     def test_the_same_commit_gives_the_same_archive(self):
         again = self.world.top / "again"
@@ -246,8 +247,9 @@ class Refused(Candidate):
                 ("the recipe names another C library", "the linker opened another libc.a than the recipe names"),
                 ("the C library changes between the links", "the linker opened another libc.a than the recipe names"),
                 ("the C library changes after the link", "the linker opened another libc.a than the recipe names"),
-                ("apt offers a newer C library", "libc6-dev 2.39-0ubuntu8.14 is installed, and apt offers 2.39-0ubuntu8.14.1"),
-                ("apt offers a newer libgcc", "libgcc-13-dev 13.3.0-6ubuntu2~24.04.2 is installed, and apt offers")):
+                ("apt offers a newer C library", "libc6-dev 2.39-0ubuntu8.14 is installed, and a repository offers 2.39-0ubuntu8.14.1"),
+                ("apt offers a newer libgcc", "libgcc-13-dev 13.3.0-6ubuntu2~24.04.2 is installed, and a repository offers"),
+                ("apt is told to leave a newer C library", "libc6-dev 2.39-0ubuntu8.14 is installed, and a repository offers 2.39-0ubuntu8.15")):
             with self.subTest(fault):
                 self.refused(words, fault=fault)
                 self.assertEqual({path.name for path in self.world.top.iterdir()}, self.before)
@@ -255,7 +257,7 @@ class Refused(Candidate):
                 self.world.write(self.world.top / "system/libc.a", stand_ins.BANNER + "\n")
 
     def test_lists_of_apt_that_are_old(self):
-        self.world.list("noble-security", days=3)
+        self.world.list("noble-security", days=5)
         self.refused("apt's list of noble-security is of ")
 
     # Review R136-2: Cargo and rustup read files outside the checkout, and the manifest showed nothing of them.
@@ -282,6 +284,25 @@ class Refused(Candidate):
                 self.refused("git is told not to look for changes in Cargo.toml")
                 self.world.git("update-index", back, "Cargo.toml")
         self.assertFalse(self.world.capped_log.exists())
+
+    # Review R136-9: the program says that no file has changed, and git takes its word.
+    def test_a_program_that_tells_git_what_has_changed(self):
+        self.world.write(self.world.top / "says-nothing-changed", "#!/bin/sh\nprintf 'token\\0'\n", 0o755)
+        self.world.git("config", "core.fsmonitor", str(self.world.top / "says-nothing-changed"))
+        self.world.git("status")
+        self.world.write(self.world.checkout / "LICENSE", "changed\n")
+        self.assertEqual(self.world.git("status", "--porcelain"), "")
+        self.refused("the checkout is not a clean commit:\n M LICENSE")
+        self.assertFalse(self.world.capped_log.exists())
+
+    def test_git_does_not_answer(self):
+        (self.world.checkout / ".git").rename(self.world.top / "elsewhere")
+        self.refused("git status gives status 128: fatal: ")
+        self.assertFalse(self.world.capped_log.exists())
+
+    def test_a_member_of_that_name_in_another_archive_does_not_matter(self):
+        done = self.world.candidate(fault="another archive has a member with that name")
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_another_file_of_the_package_does_not_matter(self):
         self.assertEqual(self.world.candidate(fault="a document of the package is gone").returncode, 0)

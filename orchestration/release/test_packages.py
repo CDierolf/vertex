@@ -155,8 +155,8 @@ class Offered(Answers):
 
     def test_lists_that_are_old(self):
         for suite, other in (("noble-updates", "noble-security"), ("noble-security", "noble-updates")):
-            for date, fresh in (("Tue, 29 Dec 2026 18:00:00 UTC", True), ("Tue, 29 Dec 2026 17:59:59 UTC", False), ("Sun, 29 Nov 2026 18:00:00 UTC", False),
-                                ("Sat, 02 Jan 2027 18:00:00 UTC", True), ("Sat, 02 Jan 2027 18:00:01 UTC", False)):
+            for date, fresh in (("Sun, 27 Dec 2026 18:00:00 UTC", True), ("Sun, 27 Dec 2026 17:59:59 UTC", False), ("Sun, 29 Nov 2026 18:00:00 UTC", False),
+                                ("Mon, 04 Jan 2027 18:00:00 UTC", True), ("Mon, 04 Jan 2027 18:00:01 UTC", False)):
                 with self.subTest(suite, date=date):
                     self.list(suite, date)
                     self.list(other, "Thu, 31 Dec 2026 17:00:00 UTC")
@@ -164,6 +164,37 @@ class Offered(Answers):
                         self.assertEqual(self.of(policy(LIBC.version, (LIBC.version, UPDATES))), LIBC.version)
                     else:
                         self.refused(f"apt's list of {suite} is of ")
+
+    # Review R136-7: around 1 May 2026 nothing was published in one pocket for 74 hours, and in the other for 69.
+    def test_a_pocket_that_stood_still_for_as_long_as_any_was_seen_to(self):
+        self.list("noble-updates", "Mon, 28 Dec 2026 15:40:00 UTC")
+        self.assertEqual(self.of(policy(LIBC.version, (LIBC.version, UPDATES))), LIBC.version)
+
+    def test_an_old_list_may_be_the_newest_there_is(self):
+        self.list("noble-updates", "Sun, 27 Dec 2026 17:59:59 UTC")
+        self.refused("is of 2026-12-27 17:59 UTC, more than 4 days from now: run `apt-get update --error-on=any`; if the date stays, "
+                     "nothing has been published in noble-updates since, and there is no release until something is")
+
+    # Review R136-8: each of these passed.
+    def test_a_newer_version_that_apt_is_told_to_leave(self):
+        pinned = "        900 http://archive.example/ubuntu noble/main amd64 Packages\n"
+        table = policy(LIBC.version, ("2.39-0ubuntu8.15", UPDATES + SECURITY), (LIBC.version, pinned + STATUS), ("2.39-0ubuntu8.9", RELEASE))
+        for said in (table, table.replace("  Version table:", f"  Package pin: {LIBC.version}\n  Version table:"),
+                     table.replace("8.15 500", "8.15 -1"), table.replace("8.15 500", "8.15 500 (phased 0%)")):
+            with self.subTest(said):
+                self.assertEqual(self.of(said), "2.39-0ubuntu8.15")
+        self.assertEqual(self.of(policy(LIBC.version, (LIBC.version, UPDATES), ("2.39-0ubuntu8.15", UPDATES), ("2.39-0ubuntu8.114", UPDATES),
+                                        ("2.39-0ubuntu8.20", UPDATES))), "2.39-0ubuntu8.114")
+
+    def test_an_older_version_that_apt_would_install(self):
+        self.assertEqual(self.of(policy("2.39-0ubuntu8", (LIBC.version, STATUS), ("2.39-0ubuntu8", RELEASE))), "2.39-0ubuntu8")
+
+    def test_dpkg_does_not_say_which_version_is_newer(self):
+        table = policy(LIBC.version, ("2.39-0ubuntu8.15", UPDATES), (LIBC.version, UPDATES + STATUS))
+        for answer in (("", "dpkg: error\n", 2), ("", "dpkg: warning: version has bad syntax\n", 1), ("words\n", "", 0)):
+            with self.subTest(answer):
+                self.answer("dpkg", *answer)
+                self.refused("dpkg --compare-versions 2.39-0ubuntu8.15 gt 2.39-0ubuntu8.14 gives status", table)
 
     def test_a_suite_from_two_places_is_as_new_as_the_newer(self):
         self.list("noble-security", "Sun, 29 Nov 2026 18:00:00 UTC", name="another")
