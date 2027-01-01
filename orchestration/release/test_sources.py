@@ -3,6 +3,7 @@ server of this test's own, and of the record that it fetches by.
 """
 
 import contextlib
+import fnmatch
 import functools
 import http.server
 import json
@@ -191,9 +192,28 @@ class TheRecord(unittest.TestCase):
             with self.subTest(version):
                 self.assertEqual([file["file"] for file in one["files"]], [
                     f"glibc_{version}.dsc", f"glibc_{upstream}.orig.tar.xz", f"glibc_{upstream}.orig.tar.xz.asc", f"glibc_{version}.debian.tar.xz"])
-                for digest in (one["libc_a"], *(file["sha256"] for file in one["files"])):
-                    self.assertRegex(digest, r"\A[0-9a-f]{64}\Z")
+                for file in one["files"]:
+                    self.assertRegex(file["sha256"], r"\A[0-9a-f]{64}\Z")
                 self.assertTrue(all(file["bytes"] > 0 for file in one["files"]))
+
+    def test_every_file_that_may_be_linked_from_a_package_has_its_digest(self):
+        """Review R136-8. components.json has the names, and the records the digests, of the same files."""
+        listed = {name: one["files"] for one in json.loads((RECORD.parent / "components.json").read_text(encoding="utf-8"))["components"] for name in one.get("packages", ())}
+        entries = [one for name in ("c-library.json", "gcc.json") for one in json.loads((RECORD.parent / name).read_text(encoding="utf-8"))["versions"]]
+        self.assertEqual([(one["package"]["name"], one["package"]["version"]) for one in entries], [
+            ("libc6-dev", "2.39-0ubuntu8.14"), ("libc6-dev", "2.43-2ubuntu2.9"), ("libgcc-13-dev", "13.3.0-6ubuntu2~24.04.2"), ("libgcc-15-dev", "15.2.0-16ubuntu1")])
+        self.assertEqual({one["package"]["name"] for one in entries}, set(listed))
+        for one in entries:
+            package = one["package"]
+            with self.subTest(package["name"], version=package["version"]):
+                self.assertEqual([[name for name in package["linked"] if fnmatch.fnmatchcase(name, pattern)] for pattern in listed[package["name"]]],
+                                 [[pattern.replace("2.*", package["version"].partition("-")[0])] for pattern in listed[package["name"]]])
+                self.assertEqual(len(package["linked"]), len(listed[package["name"]]))
+                for digest in (package["sha256"], *package["linked"].values()):
+                    self.assertRegex(digest, r"\A[0-9a-f]{64}\Z")
+                self.assertIn("signed index", one["digests_from"])
+                self.assertNotIn("installed", one["digests_from"])
+        self.assertEqual([one["version"] for one in self.record["versions"]], [one["package"]["version"] for one in entries[:2]])
 
     def test_where_to_ask_for_each_version_that_a_release_may_link(self):
         self.assertEqual([(one["ecosystem"], one["open_asked"]) for one in self.record["versions"]], [("Ubuntu:24.04:LTS", "2026-12-31"), (None, None)])

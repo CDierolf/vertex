@@ -287,6 +287,37 @@ class Refused(Candidate):
                 self.assertEqual((self.world.checkout / "target/x86_64-unknown-linux-gnu/release/vertex").read_bytes(), EXECUTABLE)
                 self.world.write(self.world.top / "system/libc.a", stand_ins.BANNER + "\n")
 
+    # Review R136-8: dpkg and apt say the same of a package under these names from anybody's repository.
+    def test_a_file_of_a_package_that_is_not_the_one_on_record(self):
+        libc, libgcc = "system/libc.a, of the package libc6-dev 2.39-0ubuntu8.14: ", "system/libgcc.a, of the package libgcc-13-dev 13.3.0-6ubuntu2~24.04."
+        other, unknown = "its SHA-256 is not the one on record, and is ", "no record has its SHA-256"
+        for case, words, fault, change in (
+                ("a foreign libgcc under the right name and version", [f"{libgcc}2: {other}{digest(b'foreign')}"], "",
+                 lambda: self.world.write(self.world.top / "system/libgcc.a", "foreign")),
+                ("another libc.a", [libc + other], "", lambda: self.linked("c-library.json", {"libc.a": "0" * 64})),
+                ("an old libgcc, and no list has a newer one", [f"{libgcc}1: {unknown}"], "the installed libgcc is an old version", lambda: None),
+                ("libgcc.a without a digest", [f"{libgcc}2: {unknown}"], "", lambda: self.linked("gcc.json", {"libgcc_eh.a": "0" * 64})),
+                ("the digest is another package's", [f"{libgcc}2: {unknown}"], "",
+                 lambda: self.world.change_record(lambda record: record["versions"][0]["package"].update(name="libgcc-15-dev"), "gcc.json")),
+                ("a file beside libc.a without one", [f"system/crti.o, of the package libc6-dev 2.39-0ubuntu8.14: {unknown}"], "the linker opens a start file too", lambda: None),
+                ("each is named", [libc + other, f"{libgcc}2: {unknown}"], "", lambda: [self.linked(name, {"libc.a": "0" * 64}) for name in ("c-library.json", "gcc.json")])):
+            with self.subTest(case):
+                self.setUp()
+                change()
+                said = self.refused(words[0], fault=fault).stderr
+                self.assertEqual([word for word in words if word not in said], [])
+
+    def linked(self, name, digests):
+        """Commits a record with these digests for the first package in it."""
+        self.world.change_record(lambda record: record["versions"][0]["package"].update(linked=digests), name)
+
+    def test_a_c_library_that_is_replaced_by_another_one_on_record(self):
+        """Its files are on record. The source files and the open entries are the first one's."""
+        newer = digest(f"{stand_ins.BANNER}\n".replace("ubuntu8.14", "ubuntu8.15").encode())
+        package = {"name": "libc6-dev", "version": "2.39-0ubuntu8.15", "sha256": "0" * 64, "linked": {"libc.a": newer}}
+        self.world.change_record(lambda record: record["versions"].append({**record["versions"][0], "version": package["version"], "package": package}))
+        self.refused("libc.a is of glibc 2.39-0ubuntu8.15 now, and was of 2.39-0ubuntu8.14", fault="the C library is a newer one by the time of the build")
+
     def test_lists_of_apt_that_are_old(self):
         self.world.list("noble-security", days=5)
         self.refused("apt's list of noble-security is of ")
@@ -454,7 +485,6 @@ class Refused(Candidate):
                  self.other_dsc(digest(b"the patches\n").encode(), b"0" * 64)),
                 ("one more file", "names more.tar.xz, which is not on record", self.other_dsc(b"Files:", b" 00 1 more.tar.xz\nFiles:")),
                 ("no list", "does not name glibc_2.39.orig.tar.xz with", self.other_dsc(b"Checksums-Sha256:", b"Checksums-Sha1:")),
-                ("another libc.a", "libc.a is not the one on record for 2.39-0ubuntu8.14", lambda record: record["versions"][0].update(libc_a="0" * 64)),
                 ("a version that is not on record", "docs/release/c-library.json has no record of glibc 2.39-0ubuntu8.14",
                  lambda record: record["versions"][0].update(version="2.39-0ubuntu8.13"))):
             with self.subTest(case):

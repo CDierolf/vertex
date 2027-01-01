@@ -45,6 +45,9 @@ with open(world / "left.log", "a") as log:
 if sys.argv[1:] == []:
     if fault == "the build fails":
         sys.exit("error: could not compile")
+    if fault == "the C library is a newer one by the time of the build":
+        path = world / "system/libc.a"
+        path.write_text(path.read_text().replace("ubuntu8.14", "ubuntu8.15"))
     if fault == "the sources change during the build":
         (world / "sources/glibc_2.39.orig.tar.xz").write_text("another source\\n")
     if fault == "texts change during the build, and back":
@@ -139,13 +142,17 @@ def pack(path, files):
 system, root = world / "system", world / "checkout"
 libc, libgcc = system / "libc.a", system / "libgcc.a"
 packages = {"libc6-dev": ("%s", "glibc"), "libgcc-13-dev": ("%s", "gcc-13"), "zlib1g-dev": ("1.3-1", "zlib")}
-owners = {"libc.a": "libc6-dev", "libgcc.a": "libgcc-13-dev", "libz.a": "zlib1g-dev"}
+owners = {"libc.a": "libc6-dev", "crti.o": "libc6-dev", "libgcc.a": "libgcc-13-dev", "libz.a": "zlib1g-dev"}
 if fault == "the installed C library is another version":
     packages["libc6-dev"] = ("2.39-0ubuntu8.12", "glibc")
 if fault == "the installed C library is a version that the banner's begins with":
     packages["libc6-dev"] = ("2.39-0ubuntu8.1", "glibc")
 if fault == "libc.a is of another package":
     owners["libc.a"] = "zlib1g-dev"
+if fault == "the installed libgcc is an old version":
+    packages["libgcc-13-dev"] = ("13.3.0-6ubuntu2~24.04.1", "gcc-13")
+if b"ubuntu8.15" in libc.read_bytes():
+    packages["libc6-dev"] = ("2.39-0ubuntu8.15", "glibc")
 if name == "cc":
     if words[0].startswith("-print-file-name="):
         print(libc)
@@ -157,6 +164,8 @@ if name == "cc":
         files = [root / "target/rustcAb/symbols.o", libc, libgcc]
         if fault == "an archive that is not on the list":
             files.append(system / "libz.a")
+        if fault == "the linker opens a start file too":
+            files.append(system / "crti.o")
         if fault != "the linker writes no list":
             pathlib.Path(listed[0]).write_text(f"{out}{'-helper' if fault == 'the list is of another output' else ''}: " + " ".join(f"\\\\\\n {file}" for file in files) + "\\n")
         for word in words:
@@ -276,6 +285,7 @@ class World:
         self.write(self.top / "system/libc.a", BANNER + "\n")
         self.write(self.top / "system/libgcc.a", "libgcc\n")
         self.write(self.top / "system/libz.a", "zlib\n")
+        self.write(self.top / "system/crti.o", "crti\n")
         (self.top / "toolchain").mkdir()
         self.sources.mkdir()
         listed = "".join(f" {digest(data)} {len(data)} {name}\n" for name, data in FILES.items())
@@ -291,19 +301,23 @@ class World:
         text = {name: {"file": f"licenses/{name}", "sha256": digest(data.encode())} for name, data in texts.items()}
         listing = {"schema": 1, "toolchain": "1.100.1", "components": [
             {"name": "Vertex", "from": "checkout", "licence": "MIT", "files": ["symbols.o"], "texts": []},
-            {"name": "glibc", "from": "package", "packages": ["libc6-dev"], "licence": "LGPL-2.1-or-later", "files": ["libc.a"], "texts": [
+            {"name": "glibc", "from": "package", "packages": ["libc6-dev"], "licence": "LGPL-2.1-or-later", "files": ["libc.a", "crti.o"], "texts": [
                 text["glibc/COPYING.LIB"], {**text["glibc/LICENSES-2.39"], "version": "2.39"}, {**text["glibc/LICENSES-2.43"], "version": "2.43"}]},
             {"name": "GCC's runtime files", "from": "package", "packages": ["libgcc-13-dev"], "licence": "GPL-3.0-or-later",
              "files": ["libgcc.a"], "texts": [text["gcc/COPYING3"]]}]}
         for name, data in texts.items():
             self.write(self.checkout / "docs/release/licenses" / name, data)
         self.write(self.checkout / "docs/release/components.json", json.dumps(listing))
-        self.record = {"schema": 1, "package": "libc6-dev", "source": "glibc", "addresses": [], "osv": "", "versions": [
-            {"version": LIBC6, "libc_a": digest(f"{BANNER}\n".encode()), "files": [
+        library = {"name": "libc6-dev", "version": LIBC6, "sha256": "0" * 64, "linked": {"libc.a": digest(f"{BANNER}\n".encode())}}
+        gcc = {"name": "libgcc-13-dev", "version": LIBGCC, "sha256": "0" * 64, "linked": {"libgcc.a": digest(b"libgcc\n")}}
+        self.records = {"gcc.json": {"schema": 1, "versions": [{"package": gcc}]}}
+        self.records["c-library.json"] = {"schema": 1, "package": "libc6-dev", "source": "glibc", "addresses": [], "osv": "", "versions": [
+            {"version": LIBC6, "package": library, "files": [
                 {"file": name, "sha256": digest(data), "bytes": len(data)} for name, data in self.files.items()],
              "ecosystem": "Ubuntu:24.04:LTS", "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "fixed_by_glibc": "abc, on a day",
                                                                                              "not_linked": ["regex.o"], "not_referred_to": ["regcomp", "regexec"], "accepted": None}]}]}
-        self.write(self.checkout / "docs/release/c-library.json", json.dumps(self.record))
+        for name, record in self.records.items():
+            self.write(self.checkout / "docs/release" / name, json.dumps(record))
         self.write(self.checkout / "docs/release/NOTICE", "the notice\n")
         self.write(self.checkout / "docs/release/VERIFY.md", "how to verify\n")
         self.write(self.checkout / "docs/release/release-notes.md", (HERE.parents[1] / "docs/release/release-notes.md").read_text(encoding="utf-8"))
@@ -329,10 +343,10 @@ class World:
         path.write_text(text, encoding="utf-8")
         path.chmod(mode)
 
-    def change_record(self, change):
-        """Commits c-library.json as `change` leaves it."""
-        change(self.record)
-        self.write(self.checkout / "docs/release/c-library.json", json.dumps(self.record))
+    def change_record(self, change, name="c-library.json"):
+        """Commits one of the records as `change` leaves it."""
+        change(self.records[name])
+        self.write(self.checkout / "docs/release" / name, json.dumps(self.records[name]))
         self.git("commit", "-q", "-a", "-m", "the record")
 
     def list(self, suite, days=0):
