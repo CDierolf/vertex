@@ -807,6 +807,26 @@
       "head_sha": "5894222f00e6b660fdf47e08180ed16ee0a78357",
       "review": null,
       "blocker": null
+    },
+    {
+      "id": "VTX-050",
+      "title": "The release recipe links nothing that an earlier build left",
+      "depends_on": [
+        "VTX-035"
+      ],
+      "allowed_paths": [
+        "orchestration/release-build.sh",
+        "tools/cli/tests/release_recipe.rs"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #137: orchestration/release-build.sh told Cargo to forget vertex-cli alone, so a crate whose source was changed, built and put back with its old time was taken for fresh, and the executable held the changed code under the name of a revision that does not. The recipe links nothing that an earlier build left for its target and profile, whatever Cargo takes for fresh; a changed libc.a still reaches the executable, as review finding R121-1 on pull request #121 asked; and the recipe's environment (env -i, its own target directory) stays as it is. Nothing is removed through a symbolic link, and a removal that fails stops the recipe. Tests first, in tools/cli/tests/release_recipe.rs. Since its stand-ins build nothing, the issue's steps are also run by hand on the real recipe in a scratch clone, before and after the fix, with the SHA-256s in the handoff. The executable of a fresh checkout is the same bytes as before the change. The handoff says what the removal does not cover, and what it costs each run of the recipe. Not part of this task: orchestration/release/, where VTX-036 clears the same directory on its own side. The task is done when its pull request has merged; the coordinator closes issue #137.",
+      "status": "in_progress",
+      "base_sha": "5d0b809404036f17f02027c7f182733c9cb7a455",
+      "branch": "fix/VTX-050-recipe-forgets-old-builds",
+      "head_sha": "838bf04a86c44304b9765c950bf50f2421a3c9c8",
+      "review": null,
+      "blocker": null
     }
   ]
 }
