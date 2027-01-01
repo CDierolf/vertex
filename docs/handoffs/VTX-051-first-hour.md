@@ -206,19 +206,19 @@ Place 9 adds lines to standard error. `tools/cli/tests/many.rs` and `tools/cli/t
 
 ## Implementation and files changed
 
-- `README.md`: rewritten. New: "A first look" with what to know before writing a program, "Try it", "Status", "What is meant to set Vertex apart" and "How the work is done". Gone: the list of design goals, whose content is in the aims, and the paragraph on the native emitter of pull request #16, which called its review independent. Kept as they were: the paragraph on the release recipe, the commands for work on the compiler, the diagram and the roadmap table.
+- `README.md`: rewritten. New: "A first look" with what to know before writing a program, "Try it", "Status", "What is meant to set Vertex apart" and "How the work is done". Gone: the list of design goals, whose content is in the aims; the paragraph after it, which said that security, production readiness and performance "will be established by evidence"; the paragraph on the native emitter of pull request #16, which called its review independent; and the links to `PROJECT.md` and `CODE_REVIEW.md`, which `AGENTS.md` names. Kept as they were: the paragraph on the release recipe, the commands for work on the compiler, the diagram and the roadmap table.
 - `orchestration/tasks/board.json` and `orchestration/tasks/README.md`: the entry VTX-051 and its row.
 - This handoff.
 
 ## Exact test commands and observed results
 
-All on `0dbb9a461cc9dc648376f3e613b52ff9d6b32457`, which has main at `e9b0691` (#136) merged in. The commits after it change this handoff only.
+All on `d97e56879523b6e830543febac6c35a2822d8720`, which has main at `e9b0691` (#136) merged in. The commit after it changes this handoff only. The same was run before on `0dbb9a4`, the README before review R139, with the same results.
 
 - **The README's steps**, taken out of the file by a script and run in a fresh clone of that commit, in order, through `orchestration/capped`: status 0, and the last line printed is `120`. The clone came from this repository's working copy and not from GitHub, and `rustup toolchain install` was left out, since the toolchain was there.
-- **`orchestration/checks.sh`**, with two build jobs and two test threads: 16 of 16 checks pass.
+- **`orchestration/checks.sh`**, with two build jobs and two test threads: 16 of 16 checks pass. They ran in two lanes side by side, from a copy of the script outside the repository that only chooses the checks by name; on `84ca35c` the script itself ran as it is, and passed.
 - **Conformance**, in those checks and once by hand: `440 of 440 fixtures ran, 440 passed, 0 failed, 0 skipped`, and apart from them `16 of 16`, on the official executable, SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`.
 - **The CI run that the README links**, 53061488177, is on main at `5d0b809`. GitHub's public interface says that its step "Conformance" passed. Its log was not read, since that needs a login. The step fails unless every fixture passes and their numbers are those of `tests/conformance/counts.txt`, which are 440 and 16 at that commit.
-- **Links**: 43 in `README.md`; the 10 to the web answered 200, and the files and headings of the others exist.
+- **Links**: 48 different ones in `README.md`; the 12 to the web answered 200, and the files and headings of the others exist.
 - **The messages** in the tables were printed by the official command built from the base SHA.
 
 ## Skipped tests and why
@@ -231,13 +231,22 @@ The README tells a reader to run a script of this repository and to put a direct
 
 ## Known limitations and outstanding questions
 
-- The README says what is open today: #130, #137, #103 and the list of what v0.1 misses. Whoever closes one of them changes that line.
+- The README says what is open today: #130, #137, #138, #103 and the list of what v0.1 misses. Whoever closes one of them changes that line.
 - The conformance numbers change when #135 merges.
 - The steps were tried on one machine, by an agent that knows other compilers.
 
 ## Review findings and resolution
 
-None yet.
+Review R139, a same-vendor agent review of `84ca35c`: changes requested. All six findings are taken, in `d97e568` and in this file.
+
+| Finding | Resolution |
+| --- | --- |
+| R139-1 (P2, blocks): "Still missing before v0.1" left out what the records ask for, a licence condition among it | Fixed. The list has six items, and each record is linked. #137 is a condition by ChatGPT's review of #136, which asks for a clean rebuild "before an artifact can be published"; I read that review. The row above the list says "licence texts" |
+| R139-2: the table of aims does not cover strings and the standard library | Fixed: "how far the larger aims are" |
+| R139-3: "Self-hosting" had no record | Fixed: the roadmap is linked |
+| R139-4: not every message names the file, the line and the column | Fixed: "wrong in the program" |
+| R139-5: who reviews was told too shortly | Fixed, in GOVERNANCE.md's words: at the exact head, by the vendor that did not write it, or by the owner or a reviewer whom the owner brings in |
+| R139-6: this file did not name everything that is gone, and the pull request's description gave the wrong SHA for the checks | Fixed here. The description is the coordinator's; the SHA is above |
 
 ## Next ready tasks and blockers
 
