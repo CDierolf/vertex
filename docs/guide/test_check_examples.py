@@ -16,6 +16,7 @@ import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from itertools import permutations, product
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "check_examples.py"
@@ -107,16 +108,30 @@ class CheckExamples(unittest.TestCase):
         self.assertEqual(self.check(page(BUILD) + other)[0], 1)
 
     def test_a_signal_fails_unless_the_page_shows_the_status(self):
-        killed = "kill -TERM $$\n"
-        for program, after, expected in (
-                (killed, "", 1), (killed, "$ echo $?\n143\n", 0),
-                (killed, "$ ./a\n$ echo $?\n143\n", 1), (killed, "$ echo $?\n143\n$ ./a\n", 1),
-                # A program may have that status by itself, which is no signal.
-                ("exit 143\n", "", 0), ("exit 143\n", "$ echo $?\n143\n", 0)):
-            with self.subTest(program=program, after=after):
-                status, output = self.check(page(START + after, program))
-                self.assertEqual(status, expected, output)
-                self.assertEqual("./a: ended by signal 15" in output, expected == 1)
+        for number, before in product((9, 11, 15), ("", "printed before it\n")):
+            program = f"cat <<'END'\n{before}END\nkill -{number} $$\n"
+            once, status_shown = "$ ./a\n" + before, f"$ echo $?\n{128 + number}\n"
+            for session, expected in ((once, 1), (once + status_shown, 0),
+                                      (once + once + status_shown, 1), (once + status_shown + once, 1)):
+                with self.subTest(number=number, session=session):
+                    status, output = self.check_here(
+                        page("$ vertex build a.vtx -o a\n" + session, program))
+                    self.assertEqual(status, expected, output)
+                    self.assertEqual(f"./a: ended by signal {number}," in output, expected == 1)
+
+    def test_a_status_above_128_is_not_a_signal_by_itself(self):
+        for number, shown in product((137, 139, 143), (False, True)):
+            with self.subTest(number=number, shown=shown):
+                session = START + (f"$ echo $?\n{number}\n" if shown else "")
+                self.assertEqual(self.check_here(page(session, f"exit {number}\n"))[0], 0)
+
+    def test_the_lines_have_to_be_in_their_order(self):
+        lines = ("first\n", "second\n", "third\n")
+        for order in permutations(lines):
+            with self.subTest(order=order):
+                status, output = self.check_here(
+                    page(START + "".join(order), "echo first\necho second\necho third\n"))
+                self.assertEqual(status, 0 if order == lines else 1, output)
 
     def test_a_signal_that_ends_the_compiler_fails(self):
         self.vertex.write_text("#!/bin/sh\nkill -TERM $$\n", encoding="utf-8")
