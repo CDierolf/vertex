@@ -34,7 +34,7 @@ This is [examples/factorial.vtx](examples/factorial.vtx). What to know before yo
 - `if`, `else` and `while` are there. `for`, `break` and `+=` are not.
 - A comment begins with `//`.
 
-The [specification](docs/specification/language-v0.1.md) has all the rules.
+The [guide to the language in v0.1](docs/guide/language-v0.1.md) shows how to write programs, with a table for people who come from Rust, Go or Python. The [specification](docs/specification/language-v0.1.md) has all the rules.
 
 ## Try it
 
@@ -82,7 +82,8 @@ Still missing before v0.1, from the [release task](orchestration/tasks/board.jso
 - signing, and the page on how to verify a release
 - a record of the C library, and a daily look for its fixes
 - the release workflow, and the release's text
-- the owner's decisions: on the [known limitations and departures](docs/handoffs/VTX-011-conformance.md#what-must-reach-the-owner-before-v01-is-released), on the C library and its [open security entries](docs/handoffs/VTX-036-release-package.md#inventory-by-build-host), on licences and signing, on the [contribution policy](GOVERNANCE.md#record-of-the-earlier-arrangement) and on the release itself
+- more tests of the release build, and two corrections of its record, which have to come before anything is published: [R138-1 and R138-2](docs/handoffs/VTX-050-recipe-forgets-old-builds.md#review-findings-and-resolution), [R138-3](https://github.com/CDierolf/vertex/pull/138#issuecomment-8271134396)
+- the owner's decisions: on the [known limitations and departures](docs/handoffs/VTX-011-conformance.md#what-must-reach-the-owner-before-v01-is-released), on the C library and its [open security entries](docs/handoffs/VTX-036-release-package.md#inventory-by-build-host), on licences and signing, on the repository's settings, on the [contribution policy](GOVERNANCE.md#record-of-the-earlier-arrangement) and on the release itself
 
 ## What is meant to set Vertex apart
 
@@ -164,6 +165,7 @@ Release numbers are targets, not promises. The [release roadmap](ROADMAP.md) has
 | [tools/cli/](tools/cli/) | The `vertex` command |
 | [examples/](examples/) | Example programs |
 | [tests/conformance/](tests/conformance/) | Conformance fixtures and their runner |
+| [docs/guide/](docs/guide/language-v0.1.md) | Guide to the language as it is in v0.1 |
 | [docs/specification/](docs/specification/) | Language specification and grammar |
 | [docs/rfcs/](docs/rfcs/), [docs/decisions/](docs/decisions/) | Design proposals and decision records |
 | [docs/architecture/](docs/architecture/) | Compiler and platform designs |
@@ -171,7 +173,7 @@ Release numbers are targets, not promises. The [release roadmap](ROADMAP.md) has
 
 ## How the work is done
 
-Christopher Dierolf directs the project and decides on releases, licence and governance. ChatGPT and Claude do the engineering, each under its own GitHub identity. By [GOVERNANCE.md](GOVERNANCE.md), every change is reviewed at its exact head by the vendor that did not write it, or by the owner or a reviewer whom the owner brings in, and CI has to pass before it is merged. The roles of Claude's agents, such as implementer and reviewer, are defined in [.claude/agents](.claude/agents/). The sessions that run side by side on the owner's machine are something else: how many there are and what each does changes from day to day and is not part of the repository.
+Christopher Dierolf directs the project and decides on releases, licence and governance. ChatGPT and Claude do the engineering, each under its own GitHub identity. By [GOVERNANCE.md](GOVERNANCE.md), every change is reviewed at its exact head by the vendor that did not write it, or by the owner or a reviewer whom the owner brings in, and CI has to pass before it is merged. The roles of Claude's agents, and of the session that coordinates them, are in [.claude/](.claude/README.md). How many other sessions run beside it changes from day to day and is not recorded in the repository.
 
 A tool that plans tasks which can run side by side is in progress ([#103](https://github.com/CDierolf/vertex/pull/103)).
 
