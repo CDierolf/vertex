@@ -210,6 +210,9 @@ class Refused(Candidate):
                 ("a function with an open entry is called",
                  "CVE-2026-145112: the record says that nothing linked refers to regexec, and this does: libgcc.a(one.o), main.o"),
                 ("the linker does not say what refers to a symbol", "the linker does not say what refers to __libc_start_main"),
+                ("the C library lacks a function on record", "CVE-2026-145112: libc.a has no regexec, and the record does not say so"),
+                ("the C library lacks a member on record", "CVE-2026-145112: libc.a has no regex.o, and the record does not say so"),
+                ("the C library's members cannot be listed", "file format not recognized"),
                 ("an emulator", "how this machine runs cannot be said"),
                 ("--check refuses", "PT_INTERP"),
                 ("--test fails", "the tests fail"),
@@ -230,6 +233,23 @@ class Refused(Candidate):
                 self.refused(words, fault=fault)
                 self.assertEqual({path.name for path in self.world.top.iterdir()}, self.before)
                 self.world.git("reset", "-q", "--hard")
+
+    # Review MT-3: the linker says nothing of a name it does not know, so a misspelt one switched its check off.
+    def test_a_name_on_record_that_the_c_library_does_not_have(self):
+        def names(linked, referred, absent):
+            self.world.change_record(lambda record: record["versions"][0]["open"][0].update(
+                not_linked=linked, not_referred_to=referred, not_in_libc_a=absent))
+        for linked, referred, absent, words in (
+                (["regex.o"], ["regexecc"], [], "libc.a has no regexecc, and the record does not say so"),
+                (["regexx.o"], ["regexec"], [], "libc.a has no regexx.o, and the record does not say so"),
+                (["regex.o"], ["regexec"], ["regexec"], "the record says that libc.a has no regexec, and it has"),
+                (["regex.o"], ["regexec"], ["regex.o"], "the record says that libc.a has no regex.o, and it has"),
+                (["regex.o"], ["regexec"], ["crypt"], "not_in_libc_a has crypt, and neither of the two lists has it")):
+            with self.subTest(words):
+                names(linked, referred, absent)
+                self.refused(f"CVE-2026-145112: {words}")
+        names(["regex.o", "sha256-crypt.o"], ["regexec", "crypt"], ["sha256-crypt.o", "crypt"])
+        self.assertEqual(self.world.candidate().returncode, 0)
 
     def test_an_executable_with_too_few_protections_never_runs(self):
         for fault, words in (("the executable has writable code", "segment 0 can be both written and executed"),

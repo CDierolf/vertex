@@ -179,8 +179,12 @@ elif name == "ld.lld":
     if words != (["@response.txt", "-o", "asked", *(f"--trace-symbol={one}" for one in asked)] if asked else ["@response.txt", "--trace"]) or not all(pathlib.Path(one).is_file() for one in inputs) or fault == "the pack does not link":
         sys.exit("ld.lld: error: cannot open an input")
     if asked:
-        for one in asked:
-            print(f"<internal>: reference to {one}\\n{inputs[0]}(some.o): lazy definition of {one}")
+        known = {"__libc_start_main": "libc-start.o", "regcomp": "regex.o", "regexec": "regex.o"}
+        if fault == "the C library lacks a function on record":
+            del known["regexec"]
+        for one in asked:  # of a name that no input has, it says nothing
+            if one in known:
+                print(f"<internal>: reference to {one}\\n{inputs[0]}({known[one]}): lazy definition of {one}")
         if fault != "the linker does not say what refers to a symbol":
             print("rcrt1.o: reference to __libc_start_main")
         if fault == "a function with an open entry is called":
@@ -194,6 +198,10 @@ elif name == "ld.lld":
     if fault == "the link takes a member with an open entry":
         print(f"{inputs[0]}(regex.o)")
     pathlib.Path("vertex").write_bytes(b"another" if fault == "the pack gives another file" else executable)
+elif name == "ar":
+    if words[0] != "t" or not pathlib.Path(words[1]).is_file() or fault == "the C library's members cannot be listed":
+        sys.exit("ar: file format not recognized")
+    print("libc-start.o\\nprintf.o" + ("" if fault == "the C library lacks a member on record" else "\\nregex.o"))
 elif name == "rustc":
     print(world / "toolchain")
 elif name == "dpkg-query" and words[0] == "-S":
@@ -260,7 +268,7 @@ class World:
                             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
                             **{f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER")
                                for what, value in (("NAME", "A Test"), ("EMAIL", "test@example.invalid"), ("DATE", "2026-12-31T12:00:00Z"))}}
-        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache", "apt-config", "systemd-detect-virt", "gcc-ld/ld.lld"):
+        for name in ("cc", "rustc", "dpkg-query", "dpkg", "apt-cache", "apt-config", "systemd-detect-virt", "ar", "gcc-ld/ld.lld"):
             self.write(self.top / "bin" / name, HEAD + TOOLS, 0o755)
         self.write(self.top / "system/libc.a", BANNER + "\n")
         self.write(self.top / "system/libgcc.a", "libgcc\n")
