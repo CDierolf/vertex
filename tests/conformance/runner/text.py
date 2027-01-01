@@ -69,8 +69,9 @@ def has_raw_line_feed(written, argument):
     argument's line after it. The characters to be escaped, raw or as rules 1
     and 2 write them, the backslash and U+FFFD are left out of the comparison.
     One that the argument begins or ends with is not told from the end of a
-    line; and one is missed in an argument that is quoted in part, or that has
-    another character spelled wrongly on those lines."""
+    line; and one is missed in an argument that is quoted in part, that has
+    anything else put into its text on those lines, such as an indentation, or
+    that has another character spelled wrongly there."""
     if b"\n" not in argument:
         return False
     lines = _plain(_WRITTEN.sub(b"", written))

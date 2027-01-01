@@ -1,0 +1,11 @@
+section: 3.2
+why: The 127th `if` block has depth 128. In it the `(` of `f()` opens no level, since the next token is `)` (Q1), and the `{` of one more `if` opens 129. Two lines and 127 lines come before this one, and `f(); if true ` has 13 bytes: line 130, column 14.
+generate: 1 x fn f() -> i64 { return 9 }\nfn main() -> i64 {\n
+generate: 127 x if true {\n
+generate: 1 x f(); if true { }\n
+generate: 127 x }\n
+generate: 1 x return 6\n}\n
+compiler: 1
+error: 130:14 syntax
+compiler-stdout: empty
+output: none

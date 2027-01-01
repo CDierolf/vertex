@@ -28,7 +28,7 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-028 | A file-size limit ends a trapping program with 153 instead of 70 | VTX-025 | Claude / Claude reviewer agent | done |
 | VTX-030 | A start in secure-execution mode without /dev/null: the statically linked command with an entry point of its own, measured for the owner's decision | VTX-025 | Claude / Claude reviewer agent | done |
 | VTX-029 | A test that runs a program with standard error closed can read the shell's 126 as the program's status | VTX-022 | Claude / Claude reviewer agent | done |
-| VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024, VTX-025, VTX-026, VTX-028, VTX-030, VTX-034, VTX-035 | Claude / Claude reviewer agent | in_progress |
+| VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024, VTX-025, VTX-026, VTX-028, VTX-030, VTX-034, VTX-035 | Claude / Claude reviewer agent | done |
 | VTX-027 | Harness: executable gates, the smallest first step | VTX-011 | Claude / Claude reviewer agent | backlog |
 | VTX-012 | Memory/type system RFCs | None | Claude / Claude reviewer agent | in_progress |
 | VTX-031 | Target independence: the boundaries between what is shared and what belongs to a CPU, a platform ABI, an executable format and an operating system | None | Claude / Claude reviewer agent | done |
@@ -41,4 +41,8 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-033 | Harness fast path: dependency-aware planning of up to three non-overlapping tasks, durable claims and bounded rework, and an advisory merge-gate check (issue #100) | None | Claude / Claude reviewer agent | backlog |
 | VTX-034 | A limit on open files and standard error's state: the owner's ruling on issue #102 recorded, with section 6.3's text | VTX-025 | Claude / Claude reviewer agent | done |
 | VTX-035 | Issue #78 fixed by ADR-0015's option A: ADR-0011 X3 amended first, then the statically linked command with an entry point of its own and its release recipe | VTX-026, VTX-030, VTX-034 | Claude / Claude reviewer agent | done |
-| VTX-036 | The v0.1 release artifact: the signed executable, its licence materials and its C library named and tracked | VTX-011, VTX-035 | Claude / Claude reviewer agent | backlog |
+| VTX-036 | The v0.1 release artifact: the signed executable, its licence materials and its C library named and tracked | VTX-011, VTX-035 | Claude / Claude reviewer agent | in_progress |
+| VTX-037 | Conformance follow-ups: the findings R125-10 to R125-14 and R125-16 to R125-18 of the reviews of VTX-011 | VTX-011 | Claude / Claude reviewer agent | in_progress |
+| VTX-038 | RFC-0005: the empty argument list, and silence on success | None | Claude / Claude reviewer agent | in_progress |
+| VTX-050 | The release recipe links nothing that an earlier build left | VTX-035 | Claude / Claude reviewer agent | in_progress |
+| VTX-051 | A newcomer's first hour with Vertex, before v0.1 | None | Claude / Claude reviewer agent | in_progress |
