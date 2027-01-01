@@ -162,10 +162,11 @@ def git(*words):
     asked: git takes its word for which files have changed. A commit is not
     shown in the place of another (git replace). The modes in an archive are
     git's usual ones, whatever tar.umask says. No list outside the checkout
-    hides an added file (core.excludesFile). Of the caller's variables git
-    gets two: GIT_DIR and others like it would name another repository."""
+    hides an added file (core.excludesFile), and a changed mode is a change
+    (core.fileMode). Of the caller's variables git gets two: GIT_DIR and
+    others like it would name another repository."""
     environment = {name: os.environ[name] for name in ("PATH", "HOME") if name in os.environ} | {"LC_ALL": "C"}
-    settings = [word for one in ("core.fsmonitor=false", "core.excludesFile=/dev/null", "tar.umask=0002") for word in ("-c", one)]
+    settings = [word for one in ("core.fsmonitor=false", "core.fileMode=true", "core.excludesFile=/dev/null", "tar.umask=0002") for word in ("-c", one)]
     done = subprocess.run(["git", "--no-replace-objects", *settings, *words], cwd=ROOT, env=environment, stdin=subprocess.DEVNULL, capture_output=True, check=False)
     if done.returncode != 0:
         raise Refused(f"git {words[0]} gives status {done.returncode}: {done.stderr.decode(errors='backslashreplace').strip()}")
