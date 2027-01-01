@@ -157,7 +157,9 @@ class Worktrees(unittest.TestCase):
                 # From below the root, where Git lists what is there and no more.
                 (copy / "below").mkdir()
 
-                self.assert_refused(self.mutate(copy / "below"), copy, "told not to look for changes in 'file'")
+                # By the configuration it is both files, and the first is named.
+                named = "'file', one of 1" if commands else "'earlier', one of 2"
+                self.assert_refused(self.mutate(copy / "below"), copy, f"told not to look for changes in {named}")
 
 
 if __name__ == "__main__":
