@@ -105,6 +105,10 @@ fn a_checkout_as_it_was_committed_is_the_revision_alone() {
             "echo /notes >.git/info/exclude && echo mine >notes",
         ),
         (
+            "attributes of the revision, and a file whose line ends they leave as they are",
+            "echo '* -text' >.gitattributes && printf 'good\\r\\n' >compiler/lib.rs && commit",
+        ),
+        (
             "marked files that are not changed",
             "git update-index --skip-worktree compiler/lib.rs &&
              git update-index --assume-unchanged compiler/lib.rs .gitignore",
@@ -258,6 +262,45 @@ fn a_change_is_told_whatever_git_makes_of_the_file() {
         ),
     ];
     hold(&changes, true, 1);
+}
+
+#[test]
+fn a_change_is_told_whatever_attributes_lie_in_the_checkout() {
+    // No revision has them, and the checkout ignores them, so that they are
+    // not told of themselves.
+    let changes = [
+        ("text=auto", "printf 'good\\r\\n' >compiler/lib.rs"),
+        (
+            "filter=same",
+            "git config --global filter.same.clean 'echo good' && echo evil >compiler/lib.rs",
+        ),
+        (
+            "ident",
+            "echo '$Id$' >compiler/lib.rs && commit && echo '$Id: evil $' >compiler/lib.rs",
+        ),
+        (
+            "working-tree-encoding=UTF-16",
+            "printf '\\376\\377\\0g\\0o\\0o\\0d\\0\\n' >compiler/lib.rs",
+        ),
+    ];
+    for (hidden, staged) in [(false, ""), (true, " && git add . 2>.git/said")] {
+        let cases: Vec<_> = changes
+            .iter()
+            .flat_map(|change| [(".", change), ("compiler", change)])
+            .map(|(place, (attribute, change))| {
+                let change = format!(
+                    "echo .gitattributes >.git/info/exclude && {change} &&
+                     echo '* {attribute}' >{place}/.gitattributes{staged}"
+                );
+                (format!("{attribute} in {place}{staged}"), change)
+            })
+            .collect();
+        let cases: Vec<(&str, &str)> = cases
+            .iter()
+            .map(|(what, change)| (&**what, &**change))
+            .collect();
+        hold(&cases, hidden, 1);
+    }
 }
 
 #[test]

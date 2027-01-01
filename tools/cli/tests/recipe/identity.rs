@@ -139,13 +139,17 @@ fn checks_with(stand_ins: &str) -> Done {
                 printf '#!/bin/sh\n. "%s/case"\necho "${0##*/} $*" >>"%s/calls"\nexit "${capped_status:-0}"\n' "$1" "$1" >"$1/$name"
                 chmod 755 "$1/$name"
             done
-            exec "$1/tree/orchestration/checks.sh"
+            exec env "$2" "$1/tree/orchestration/checks.sh"
         "#;
         let mut shell = Command::new("/bin/sh");
-        shell.args(["-c", text, "sh"]).arg(top);
+        shell.args(["-c", text, "sh"]).arg(top).arg(SIGNALS);
         shell
     })
 }
+
+/// For `env`: a shell cannot trap a signal that was ignored when it started,
+/// as INT is in a job in the background and HUP under `nohup`.
+const SIGNALS: &str = "--default-signal=HUP,INT,TERM";
 
 /// The checks, in order: one that is taken out is missed here.
 const IN_ORDER: [&str; 17] = [
@@ -232,12 +236,41 @@ fn checks_names_no_revision_that_is_not_its_own() {
 }
 
 #[test]
-fn checks_that_are_stopped_leave_no_log_and_go_no_further() {
-    let stopped = r#"[ "$1" != orchestration/check_doctests.sh ] || kill -TERM $PPID"#;
-    let done = checks_with(stopped);
-    let (status, out, err, calls) = seen(&done);
-    assert_eq!((status, err.as_str()), (Some(1), ""), "{out}");
-    assert!(calls.ends_with("check_doctests.sh\n"), "{calls}");
+fn checks_shows_what_git_warns_of_beside_the_revision() {
+    let done = checks_with("during='echo \"warning: could not open a directory\" >&2'");
+    let (status, out, ..) = seen(&done);
+    assert_eq!(status, Some(0), "{out}");
+    let wanted = "\n      warning: could not open a directory\nrevision 0123456789abcdef0123456789abcdef01234567\n";
+    assert!(out.ends_with(wanted), "{out}");
+}
+
+#[test]
+fn a_stop_leaves_nothing_behind_and_names_no_revision() {
+    // `done_by` requires that no temporary file is left.
+    for signal in ["HUP", "INT", "TERM"] {
+        let in_git = format!("during='kill -{signal} $PPID'");
+        let recipe = done_by("tree", &in_git, |top| {
+            let mut env = Command::new("env");
+            env.arg(SIGNALS)
+                .arg(top.join("tree/orchestration/release-build.sh"))
+                .arg("--revision");
+            env
+        });
+        let wanted = (
+            Some(1),
+            String::new(),
+            "release build: stopped\n".to_owned(),
+            "",
+        );
+        assert_eq!(seen(&recipe), wanted, "{signal}");
+
+        let in_a_check =
+            format!("[ \"$1\" != orchestration/check_doctests.sh ] || kill -{signal} $PPID");
+        let checks = checks_with(&in_a_check);
+        let (status, out, err, calls) = seen(&checks);
+        assert_eq!((status, err.as_str()), (Some(1), ""), "{signal}: {out}");
+        assert!(calls.ends_with("check_doctests.sh\n"), "{signal}: {calls}");
+    }
 }
 
 #[test]

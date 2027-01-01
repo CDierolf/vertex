@@ -238,6 +238,12 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build(),
         ),
         case(
+            "a git that cannot leave the attributes in the checkout out",
+            "old=1",
+            NO_CHANGES_TOLD,
+            calls_to_build(),
+        ),
+        case(
             "a stop while git looks for changes",
             "during='kill -TERM $PPID'",
             "release build: stopped\n",
