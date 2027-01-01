@@ -45,3 +45,4 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-037 | Conformance follow-ups: the findings R125-10 to R125-14 and R125-16 to R125-18 of the reviews of VTX-011 | VTX-011 | Claude / Claude reviewer agent | in_progress |
 | VTX-038 | RFC-0005: the empty argument list, and silence on success | None | Claude / Claude reviewer agent | in_progress |
 | VTX-050 | The release recipe links nothing that an earlier build left | VTX-035 | Claude / Claude reviewer agent | in_progress |
+| VTX-056 | The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller | VTX-035 | Claude / Claude reviewer agent | in_progress |
