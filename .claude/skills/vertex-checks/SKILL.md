@@ -11,7 +11,7 @@ runs, each with limits, and prints one line for each plus the revision:
 
 | Check | Command |
 | --- | --- |
-| before cargo | `orchestration/check_before_cargo.sh`, which asks git and builds nothing: nothing is tracked under the root's `target/`, since Cargo takes a build output that comes with the checkout as fresh when git writes it after the sources, as it writes `target/` after `compiler/`, and then does not compile the sources it stands for; there is no Cargo configuration, tracked at any depth or present at the root, since Cargo reads one before it runs the test of the sources that refuses it; and there is no toolchain file, `rust-toolchain.toml` or `rust-toolchain`, tracked at any depth or present at the root, since rustup reads one before it starts Cargo |
+| before cargo | `orchestration/check_before_cargo.sh`, which asks git and builds nothing: first, git names the root of the script's own checkout as its top level, since it would otherwise say what another checkout tracks; nothing is tracked under the root's `target/`, since Cargo takes a build output that comes with the checkout as fresh when git writes it after the sources, as it writes `target/` after `compiler/`, and then does not compile the sources it stands for; there is no Cargo configuration, tracked at any depth or present at the root, since Cargo reads one before it runs the test of the sources that refuses it; and there is no toolchain file, `rust-toolchain.toml` or `rust-toolchain`, tracked at any depth or present at the root, since rustup reads one before it starts Cargo |
 | format | `cargo fmt --all --check` |
 | lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | test | `cargo test --workspace --locked` |
@@ -20,12 +20,18 @@ runs, each with limits, and prints one line for each plus the revision:
 | no doctests | `orchestration/capped orchestration/check_doctests.sh`: `cargo test --doc --workspace --locked` must report 0 doctests in every crate, none filtered out (ADR-0011: every code block in a doc comment is tagged `text`) |
 | task board | `python3 -I orchestration/check_board.py` |
 | harness | `python3 -I orchestration/check_harness.py` |
+| test of the mutation tool | `python3 -I orchestration/test_mutate.py`: `orchestration/mutate.py` changes and puts back its own worktree and no other, tried in scratch repositories with a stand-in for Cargo |
 | static lint | `orchestration/release-build.sh --lint`: clippy on the static build, since the ordinary build leaves the entry point out |
 | release build | `orchestration/release-build.sh`, the one recipe for the official command (ADR-0015, option A): it builds the file, checks that it is linked statically and entered at `vertex_entry`, and prints its path, its SHA-256 and what built it |
 | test of the release build | `orchestration/release-build.sh --test FILE`: the command's own tests, started on that file |
 | test of the conformance runner | `python3 -I tests/conformance/test_runner.py`: the runner's tests, on stand-ins for `vertex` and for the recipe |
 | test of what is conformance | `python3 -I tests/conformance/test_official.py FILE target/debug/vertex`: the runner takes the official file, and not an ordinary build, a stripped file or one entered elsewhere |
 | conformance | `python3 -I tests/conformance/run.py FILE`: every fixture of `tests/conformance/` on the official file. Status 4 and `NOT CONFORMANCE` mean that all passed on something else, which is no conformance result |
+| test of the guide's check | `python3 -I docs/guide/test_check_examples.py`: the tests of the script that the next check runs, on a stand-in for `vertex` |
+| examples of the guide | `python3 -I docs/guide/check_examples.py FILE docs/guide/language-v0.1.md COUNT`: each of the guide's examples, on the official file, prints what the guide shows |
+| test of the release package | `python3 -I -B -m unittest discover -s orchestration/release`: the tests of the release package, on stand-ins, and the release build linked once more, each file that the linker opened being a part of a component of `docs/release/components.json`. It comes last, since it puts the file it links in the place of the one tested before |
+
+When "before cargo" fails, `checks.sh` stops there with status 1, since nothing is built in a checkout that this check refuses. After any other check fails, the ones after it still run, and the status at the end is 1.
 
 CI runs the same commands (`.github/workflows/ci.yml`). A revision is reported with what this printed, including the test counts and the SHA, never with "the tests pass".
 

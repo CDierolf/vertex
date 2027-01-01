@@ -279,7 +279,7 @@ Branch `docs/VTX-051-guide`, which has the first change merged in. It is reviewe
 - The links in `README.md` (52 different ones) and in the guide (22), headings included: all good.
 - Not run again: the README's steps in a fresh clone. No line of them changed since they ran on `7602600`.
 
-The guide and its script were run the same way on `2f4805c`, before that merge, and have not changed since.
+The guide and its script were run the same way on `2f4805c`, before that merge. The guide's examples and the script have not changed since.
 
 **How the examples are checked.**
 
@@ -297,7 +297,7 @@ What remains trusted is the compiler: a program from the page is compiled and ru
 
 The tests were written first. On the script before review R051, as it is at `9de6e5d`, 5 of the 9 tests of this change fail, among them one in which a page ran `touch`. Then twelve defects were planted in copies of the new script: eleven were noticed. The twelfth took out the test whether `VERTEX` may be executed, and makes no difference to the status: starting the file then fails, with status 2 as well.
 
-**There is no second computation.** The script works out no answer of its own: it says whether what a program prints is, letter by letter, what the page shows. What the programs print comes from the compiler, which this change leaves as it is, and its tasks have their own second computations, such as the one in the handoff of VTX-009.
+**There is no second computation.** For the guide's seven sessions the script works out no answer of its own: it says whether what a program prints is, letter by letter, what the page shows. What the programs print comes from the compiler, which this change leaves as it is, and some of its tasks have second computations of their own, such as the one of all fixtures in the handoff of VTX-011.
 
 Neither `orchestration/checks.sh` nor CI runs the script or its tests yet. That is VTX-055. Until then a message that changes makes the guide wrong without anybody noticing.
 
