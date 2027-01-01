@@ -114,7 +114,7 @@ This is the record for this release. The tests ran on the executable that you do
 
 **Programs that you build**
 
-- A program that uses up its stack, by very deep recursion for example, is usually ended by the system with a segmentation fault. The language does not define what happens then.
+- A program that uses up its stack is usually ended by the system with a segmentation fault. The language does not define what happens then. Deep recursion does it, and **the longer a function is, the fewer calls deep it can go**: each value that it works out has a place of its own on the stack. `ulimit -s` sets how large the stack may become, in the shell that starts the program.
 - The message of a failed division does not say where in the source it happened.
 
 **The command `vertex`**
