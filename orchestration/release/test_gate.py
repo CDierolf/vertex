@@ -52,7 +52,7 @@ def environment(name, *reviewers):
 
 class GitHub(http.server.BaseHTTPRequestHandler):
     """Gives `answers[path]`: a status, headers and a body for each page, or a
-    function that makes them from the query. A status of None sends the body
+    function that makes the three from the query. A status of None sends the body
     alone, without a status line; `delays[path]` are the seconds to wait before
     the status and before the body."""
 
@@ -64,8 +64,9 @@ class GitHub(http.server.BaseHTTPRequestHandler):
         self.asked.append((self.command, self.path, dict(self.headers)))
         pages, number = self.answers.get(path, [(404, {}, b'{"message": "Not Found"}')]), int(query.get("page", 1))
         if callable(pages):
-            pages = [pages(query)]
-        status, headers, body = pages[number - 1] if number <= len(pages) else (200, {}, b"[]")
+            status, headers, body = pages(query)
+        else:
+            status, headers, body = pages[number - 1] if number <= len(pages) else (200, {}, b"[]")
         before, between = self.delays.get(path, (0, 0))
         with contextlib.suppress(OSError):  # the gate may have gone by then
             time.sleep(before)
@@ -311,6 +312,16 @@ class Gate(unittest.TestCase):
                 self.values[self.reviews] = [review(OWNER, "APPROVED"), review(CHATGPT, "COMMENTED")]
                 self.assertEqual(self.run_gate(), PASSED, self.said)
 
+    def test_an_approval_of_the_owners_that_no_longer_counts_on_what_an_outsider_wrote(self):
+        self.values[self.pulls][0]["user"]["login"] = "outsider"
+        for name, owners in {
+            "of an earlier head": [review(OWNER, "APPROVED", EARLIER)],
+            "dismissed": [review(OWNER, "APPROVED"), review(OWNER, "DISMISSED")],
+        }.items():
+            with self.subTest(name):
+                self.values[self.reviews] = [*owners, review(CHATGPT, "APPROVED"), review(CLAUDE, "APPROVED")]
+                self.refused("#7 was opened by outsider, and the owner has not approved")
+
     # CI.
 
     def test_a_commit_that_ci_did_not_pass(self):
@@ -412,6 +423,23 @@ class Gate(unittest.TestCase):
         self.in_pages(self.environments, {"total_count": 2, "environments": [environment("a")]},
                       {"total_count": 2, "environments": [environment("release", reviewer(OWNER))]})
         self.assertEqual(self.run_gate(), PASSED, self.said)
+
+    def test_the_reviews_as_github_cuts_them_into_pages(self):
+        """By the query, 30 to a page if it does not say how many; and here no
+        page names the next one."""
+        reviews = []
+
+        def answer(query):
+            size, number = min(int(query.get("per_page", 30)), 100), int(query.get("page", 1))
+            return 200, {}, json.dumps(reviews[size * (number - 1):size * number]).encode()
+
+        self.raw[self.reviews] = answer
+        for count in (101, 150, 200, 201, 250, 350):
+            with self.subTest(count):
+                reviews[:] = [review(CHATGPT, "APPROVED")] + [review("outsider", "COMMENTED")] * (count - 1)
+                self.assertEqual(self.run_gate(), PASSED, self.said)
+                reviews[-1] = review(CHATGPT, "CHANGES_REQUESTED")
+                self.refused("#7 .*asks for changes")
 
     def test_a_full_page_that_names_no_next_one_is_not_the_end(self):
         full = [review("outsider", "COMMENTED")] * 99 + [review(CHATGPT, "APPROVED")]
