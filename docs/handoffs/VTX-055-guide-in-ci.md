@@ -2,11 +2,11 @@
 
 Task ID: VTX-055
 Primary: Claude (Claude Code; the developer experience session)
-Reviewer: none yet when this is written
+Reviewer: a Claude reviewer agent that wrote none of it, a same-vendor agent review: approved `4192d9a9cf5444a927c2e810272a6858c68a98ba` with suggestions. What came after that SHA has no review when this is written, and ChatGPT's formal review is still to come
 Branch: `test/VTX-055-guide-in-ci`
 Base SHA: `26d8c17fc6a0c37a86873a94085ce26e0de4dcc5`, the head of #142; `main` at `3e12c7a` (#142) has the same tree and is merged in
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
-Status: ready for review.
+Status: the suggestions are taken. It waits for #143 (VTX-056), which changes `orchestration/checks.sh` and merges first.
 
 ## Scope and acceptance criteria
 `docs/guide/language-v0.1.md` shows seven programs with what they print. `orchestration/checks.sh` and CI now run them with the official command, so a message that changes fails the check until the guide is changed too. Before CI may run the script, the reviews of #142 asked for this:
@@ -29,6 +29,7 @@ Section 6.2 of the specification: the wording of messages is not normative. The 
 - `docs/guide/check_examples.py`, and its tests in `docs/guide/test_check_examples.py`. The stand-in for `vertex` in the tests now makes a shell script of the program on the page, so each test shows what its program does.
 - `orchestration/checks.sh`: two checks after the conformance, which take the file that the recipe built.
 - `.github/workflows/ci.yml`: one step, "Examples of the guide", after "Conformance", in a commit of its own.
+- `.claude/skills/vertex-checks/SKILL.md`: three rows of its table, for these two checks and for the test of the release package (VTX-036).
 - `docs/handoffs/VTX-051-first-hour.md`, the board entry with its row, and this file.
 
 Three things that nobody had asked for came out of the tests:
@@ -42,36 +43,40 @@ None.
 ## Exact test commands and observed results
 Everything that was built ran through `orchestration/capped`, with two build jobs and two test threads.
 
-**`orchestration/checks.sh` on `67cb172182a8e3539d71db2b1afcab6594d5c51c`**, a clean tree: 18 of 18 checks pass, the two new ones among them. The commit after it adds this file and changes nothing else.
+**`orchestration/checks.sh` on `67cb172182a8e3539d71db2b1afcab6594d5c51c`**, a clean tree: 18 of 18 checks pass, the two new ones among them. The reviewer ran it on `4192d9a`, with the same result. It has not run on the commits after that one, and has to once `main` with #143 is merged in.
 
 - Conformance: 491 of 491 fixtures, and apart from them 17 of 17 sources with two errors.
 - The official command: SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, as on `main`.
-- "test of the guide's check": 17 tests, in 7 seconds. "examples of the guide": `7 of 7 examples print what language-v0.1.md shows`.
+- "test of the guide's check": 17 tests, in 7 seconds; they are 22 since. "examples of the guide": `7 of 7 examples print what language-v0.1.md shows`.
+
+**On `659cf7ceb1153f7173c4d64a5a885932ec22ac9b`**, which has all three suggestions: the script's 22 tests pass, `check_board.py` and `check_harness.py` pass, and the guide's examples are 7 of 7 with the same official command, which was not built again, since nothing that goes into it has changed. The commit after it changes this file only.
 
 **The step in CI**, its two lines taken out of `ci.yml` and run by `bash -e`: the same results.
 
 **Tests first.**
 
 - R051-13: the tests of `ef84ae9` on the script of `26d8c17`: 6 of 10 fail.
-- The others: the tests of this change on the script of `ef84ae9`, which has the number and nothing else: 6 of 17 fail, in 94 places. The tests for R051-14 pass there, as they should: the script was right and only unguarded.
+- The others: the tests of `4192d9a` on the script of `ef84ae9`, which has the number and nothing else: 6 of 17 fail, in 94 places. The tests for R051-14 pass there, as they should: the script was right and only unguarded.
+- R055-2: its two tests on the script of `4192d9a`: both fail, in 4 places. The three tests for R055-1 pass there, for the same reason.
 
 **With the official command**, on copies of the guide:
 
 - one word of a message changed: that example fails, `6 of 7`, status 1, and the two lines that differ are printed;
 - a program with `while true { }` whose page shows `(stopped after 20 seconds)`, as in R051-11: it fails, status 1;
-- 6 or 8 in the place of 7: refused, status 2.
+- 6 or 8 in the place of 7: refused, status 2;
+- a recursion without an end, as in R055-2: it fails, `./a: ended by signal 11`, and passes when the page shows `echo $?` and 139 after it.
 
-**Planted defects.** 45 single changes, each in a copy of the script, with the tests run on it: 42 were noticed. They hold the ones that the review of `811ad66` describes. The three others:
+**Planted defects**, in the script of `659cf7c`: 59 single changes, each in a copy, with the tests run on it. 56 were noticed. They hold the ones that the review of `811ad66` describes and the seven of R055-1. The three others:
 
 - without the test whether `VERTEX` may be executed, starting it fails, with status 2 as well;
 - a time limit of 10 seconds instead of 20, and a limit of 4,096 bytes instead of 65,536. Both values are choices, and the tests set their own.
 
-A first round, on `d07928d`, left eight: these three and five more. Three of the five came from the number of examples, which now catches an open last block and a page without examples as well. So the tests for fences give the number that would let a dropped example pass, and a condition that had become superfluous is gone. The other two showed what was missing: a test of standard input, and the rule of one program in a session.
+Before that, on `d07928d`, 37 of 45 were noticed. Three of the eight others came from the number of examples, which now catches an open last block and a page without examples as well. So the tests for fences give the number that would let a dropped example pass, and a condition that had become superfluous is gone. Two showed what was missing: a test of standard input, and the rule of one program in a session. On `e79e5f6` it was 42 of 45, without a wrong example among right ones in the list; the reviewer found that gap.
 
 ## Skipped tests and why
 - **No second computation.** For the guide's seven sessions the script works out no answer of its own: it compares what the official command and its programs print with the page. The compiler is as it was.
 - **The step in CI has not run yet** when this is written. Its two commands were run here as they stand in the file, by `bash -e`.
-- **Python 3.12**, which the runner has by default, was not tried here. 3.13.7 and 3.14.4 were.
+- **Python 3.12**, which the runner has by default, was not tried by the author. The reviewer ran both commands of the step with 3.12.14, on `4192d9a`: they pass. Here it was 3.13.7, and 3.14.4 for the 17 tests of that time.
 
 ## Correctness/security review notes
 - **A change to a Markdown page cannot run a command in CI.** No shell runs, four forms of a command are accepted, and the whole page is read and accepted before the first one starts. What remains trusted is the compiler, and the programs that it builds: a v0.1 program can only calculate.
@@ -81,10 +86,17 @@ A first round, on `d07928d`, left eight: these three and five more. Three of the
 - An eighth example that is not in a fence, such as one indented by four spaces or in `<pre>`, is still not seen. The seven cannot become that unnoticed, since their number would change.
 - Whoever adds an example to the guide changes the number in `orchestration/checks.sh` and in `.github/workflows/ci.yml`.
 - VTX-052 changes the message in line 3:5 of `broken.vtx`. From now on, its change has to bring the guide's line with it, or this check fails.
-- `.claude/skills/vertex-checks/SKILL.md` lists the checks in a table. The two new ones are not in it, and neither is the test of the release package (VTX-036). The file is outside this task's paths.
 
 ## Review findings and resolution
-None yet on this change. The findings of #142 that it takes are in the first table.
+The review of `4192d9a`: approved, nothing blocks. The coordinator asked for all three suggestions before the merge.
+
+| Finding | Resolution |
+| --- | --- |
+| R055-1: no test had a wrong example among right ones, so a script that runs only the first one passed them all; an inexact comparison and a shared directory went unnoticed as well | The three tests that the reviewer wrote are in. Each of the seven defects fails at least one |
+| R055-2: a program that crashes passed when the page did not ask for its status | A command that a signal ended fails its example, unless the next command is `echo $?`. The script goes by how the program ended, and not by the number: a program may return 143 by itself, and passes. The same holds for the compiler |
+| R055-3: three checks were missing in the table of `.claude/skills/vertex-checks/SKILL.md` | The three rows are in, and the path is in the task's entry on the board. Nothing else in that file has changed |
+
+The findings of #142 that this change takes are in the first table.
 
 ## Next ready tasks and blockers
 - #143 (VTX-056) adds a check to `orchestration/checks.sh` and a step to the workflow as well. Whichever merges second merges `main` first.
