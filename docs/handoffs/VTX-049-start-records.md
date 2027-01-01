@@ -1,12 +1,12 @@
 # Engineering handoff
 
-Task ID: VTX-049, its first step: the records. ADR-0019, which amends ADR-0012's W4
+Task ID: VTX-049, its first step: the records. RFC-0006, which amends ADR-0012's W4
 Primary: Claude (the session vertex-architecture)
-Reviewer: none yet
+Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's report on 4df9d60 is answered here; it confirms the next head
 Branch: `docs/VTX-049-start-records`
 Base SHA: `6e41ce0` (`main`)
 Head SHA: the branch's head, which the report to the coordinator names
-Status: ADR-0019 is Proposed. No code, no test and no specification text changes on this branch. Nothing is pushed. The pull request does not merge before the owner has had the report on it.
+Status: RFC-0006 is marked Accepted in this pull request and is in force when it merges, with both vendors' approval of the exact final head. No code, no test and no specification text changes on this branch. Nothing is pushed. The pull request does not merge before the owner has had the report on it.
 
 ## Scope and acceptance criteria
 The record that has to stand before a line of `tools/cli/xfsz/src/lib.rs` changes, because a test pins that file and W4 says that a byte that differs is an amendment. It answers one question: what the command's start does where a policy refuses `fcntl`, or `poll` fails, and `/dev/null` cannot be put on a closed descriptor. Today the Rust runtime then aborts. Issue #96, the line in eight pieces, goes with it.
@@ -21,7 +21,7 @@ The board entry of VTX-049 has the acceptance for both steps.
 - VTX-011's handoff, questions 2 (a) to (c), 2 (e) and 4.
 
 ## Implementation and files changed
-- `docs/decisions/0019-start-without-fcntl-or-poll.md`, new: the decision, the table of the start's paths, the cases that decide the design, what gets worse, what stays, the whole new text of `lib.rs` as a diff, the safety argument where it changes, and each sentence of another record that becomes false.
+- `docs/rfcs/0006-start-without-fcntl-or-poll.md`, new, in the order of `docs/rfcs/TEMPLATE.md`: the decision, the table of the start's paths, the cases that decide the design, what gets worse, what stays, the whole new text of `lib.rs` as a diff, the safety argument where it changes, and each sentence of another record that becomes false.
 - One pointer in each of four records. Each says that the command is as before until the implementing step merges:
   - ADR-0011: one new item, line 735, under X3's "Amended since acceptance". Later lines move by one.
   - ADR-0012: the ends of lines 460 and 1027. No line moves.
@@ -31,7 +31,7 @@ The board entry of VTX-049 has the acceptance for both steps.
 - This handoff.
 
 ## Decisions (accepted vs proposed)
-All proposed, in ADR-0019:
+All in RFC-0006, in force when this pull request merges:
 - **After `poll` has reported a descriptor, a refused `fcntl` no longer stops the start.** It closes the number and fills it.
 - **After `poll` has failed, the start does what the runtime would do next**, by the same calls, and adds only the placeholder where the runtime would abort.
 - **After `poll` has failed and `fcntl` is refused too, it touches nothing.** This is where a start that works today could break.
@@ -39,10 +39,12 @@ All proposed, in ADR-0019:
 - **The line goes out in one `write`**, from a buffer of fixed size.
 - **The new pinned text**, whole.
 
-The coordinator decided the open points of the design after a second Claude session had derived the ends on its own (`VTX-049/second-view.md` in the evidence folder). Not decided here, and the owner's: whether v0.1 waits for this change.
+The coordinator decided that the record is an RFC, as `AGENTS.md` asks where a security boundary changes, and that the question on `fcntl` which W4 withdrew is not put again as one that holds the record. The owner is told of it by name.
+
+The coordinator decided the open points of the design after a second Claude session had derived the ends on its own (`VTX-049/second-view.md` in the evidence folder). Not decided here, and the owner's: whether v0.1 takes this change, and whether it waits for it. The implementing step does not merge before the owner has said so, unless v0.1 is built from a commit before it.
 
 ## Exact test commands and observed results
-The programs that were measured are built from the pinned text by the release recipe's flags. A build from an empty target folder gave the same two files. They were built when three comments still said ADR-0018 and one was worded otherwise. The text as it is now was built again in the same folder: `cmp` finds no difference, debug or release.
+The programs that were measured are built from the pinned text by the release recipe's flags. A build from an empty target folder gave the same two files. They were built when the comments had another number for this record and one was worded otherwise. The text as it is now, which says RFC-0006, was built again in the same folder: `cmp` finds no difference, debug or release.
 
 All runs on the programs ended on 2026-12-31 at 19:00. `v2/check-all.sh` in the evidence folder compares them with what had been written down before:
 
@@ -54,19 +56,31 @@ All runs on the programs ended on 2026-12-31 at 19:00. `v2/check-all.sh` in the 
 | `VTX-026-end.py`, debug and release | the end cases | 36 each, none differs |
 | `lie_check.py` | a false and a true `fcntl` at low limits | the numbers of "What gets worse", 2 |
 
-The numbers are in ADR-0019, "Validation". Each set was run once on this text (`run-all.sh`), and every row of it is in the numbers. What had been expected wrongly is written beside the expectations, in `EXPECTED.txt` and `EXPECTED-text.txt`. Two jobs of the secure-execution set copied a source file into one folder at the same moment, and one of them said so; each of the four files of that set has all its rows.
+The numbers are in RFC-0006, "Validation". Each set was run once on this text (`run-all.sh`), and every row of it is in the numbers. What had been expected wrongly is written beside the expectations, in `EXPECTED.txt` and `EXPECTED-text.txt`. Two jobs of the secure-execution set copied a source file into one folder at the same moment, and one of them said so; each of the four files of that set has all its rows.
+
+**After the guardian's report** (`v4/` in the evidence folder):
+
+| Script | What it does | Result |
+| --- | --- | --- |
+| `abc/abc.py` | the guardian's three cases, F1 (a) to (c), with `strace` and seccomp filters, 27 states and four command lines | (a) 81 of 81 working starts end with 159, release; (b) 36 of 108 with `close(0)` killed, and 76 of 76 with `close(3)` killed; (c) 9 end with 2 where it was 1. All three are as the guardian said |
+| `all/run.sh`, `run-f.sh`, `minimal.py` | the search: faults of six calls, for the start alone, for the runtime alone, always, or at the Nth call; up to three at once | 796,176 starts a build. No single fault changes a working start. Faults that last change one only under a false `EBADF` at a low limit |
+| `f2/` | `build` with `-o` a link to the closed descriptor 1, `poll` and `fcntl` failing | both commands put the executable in place of the link, and end with 0 |
+
+- *A first run of the search is not used.* Its tracer followed one thread, and the command works in a second one. It was stopped, and every set was run again with all threads followed.
+- *A second correction.* The tracer's false answer of `poll` was lost by the C compiler, because it was written through a pointer of another type. The 69,336 starts a build that use it were run again, and replace the others.
+- *Expected first.* `all/EXPECTED.md` was written before the runs. What it lacked is added at its end: the record's item 7, and the two cases by count after the record's table of every call.
 
 On the text of this branch:
 
 | Command | Result |
 | --- | --- |
-| The extraction and `git apply` that ADR-0019 gives, then `sha256sum tools/cli/xfsz/src/lib.rs` | `bf782e3a…`, as the record says; 590 lines, 23,903 bytes |
+| The extraction and `git apply` that RFC-0006 gives, then `sha256sum tools/cli/xfsz/src/lib.rs` | `540887f2…`, as the record says; 590 lines, 23,903 bytes |
 | The part of `lib.rs` from the entry point's comment to the end, before and after | the same SHA-256 |
 | `rustfmt --check --edition 2024` on the new text; in a copy of the workspace with it, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo doc` with `-D warnings` | pass |
 | `cargo test --workspace --locked --no-fail-fast` in that copy, with the pinned copy and the counts' lines brought up to date and the twelve tests of `feat/VTX-049-start-recovers` at `97470db` | 799 pass, 1 fails: the test of W4's old row B, which the implementing step removes |
-| In that copy, debug and release: `cargo test -p vertex-cli --locked --no-fail-fast --test start_calls --test start_recovers --test start_mutation_cases`, the files as at `e858021` | 13 of 13, 12 of 12 and 6 of 7 in both builds: the one is the same old test |
+| In that copy, debug and release: `cargo test -p vertex-cli --locked --no-fail-fast --test start_calls --test start_recovers --test start_mutation_cases`, the files as at `e858021` | 13 of 13, 12 of 12 and 6 of 7 in both builds: the one is the same old test. Run when the text's comments still said ADR-0019; the program is the same |
 | The same in debug on five wrong starts made from this text: `fcntl` asked where `poll` reports none, or where `/dev/null` opens; asked before `/dev/null` is opened; `F_GETFL` in place of `F_GETFD` after a failed `poll`, or both | each fails a test of `start_calls.rs`. The second is noticed only by the test that requirement 1 names |
-| `quotes.py` (evidence folder, `VTX-049/`): 61 quotations looked for in the lines they cite, at `6e41ce0` | all found |
+| `quotes.py` (evidence folder, `VTX-049/`): 79 quotations looked for in the lines they cite, at `6e41ce0` | all found |
 | `nm -D --undefined-only` on ordinary builds of today's sources and of the new text | the same names, 83 in debug and 82 in release |
 | `/usr/bin/python3 -I orchestration/check_board.py` | "Validated 37 tasks; dependency graph is acyclic." |
 | `/usr/bin/python3 -I orchestration/check_harness.py` | "Validated 5 agents, 9 skills, the settings and the command guard." |
@@ -79,7 +93,9 @@ On the text of this branch:
 ## Correctness/security review notes
 Where a reviewer's time is best spent:
 1. **Case 1 of the record.** `close` may be called only on a number that `poll` has reported. After a failed `poll` the start must not call it on 0, 1 or 2 at all.
-2. **"What gets worse", 1 and 2**, the two ways in which a start that works today ends otherwise. Whether that price is right is the question of this record.
+2. **"What gets worse"**, the ways in which a start that works today ends otherwise, and the table of every call after it: whether a case is missing. Whether that price is right is the question of this record.
+   - 4 to 7: a fault that hits one of two equal calls and spares the other. A start that looks before the runtime does cannot know that the runtime will see something else. A second `poll` was weighed and not taken, for the reasons under 4.
+   - 8: false answers. In one case the start closes an open output.
    - 1: two faults at once, one of them by count; 484 rows, some with all three descriptors usable. The author holds the price right, because a seccomp filter cannot count.
    - 2: a false `EBADF` at a limit of nine open files or fewer; 210 of 486 and 36 of 850 rows a build. Here a success can become a crash. A variant that makes it rarer was built and measured on these rows alone. The coordinator decided against it, for the reasons in the record.
 3. **The safety argument for `close` of a number that may not be open**, and for what is kept by `mem::forget`.
@@ -89,18 +105,30 @@ Where a reviewer's time is best spent:
 The author of the text also chose and wrote the runs. The second Claude session's tests are the one check that did not start from the text. Neither is an independent review.
 
 ## Known limitations and outstanding questions
-- ADR-0019, "What stays" and "Not established by this record".
-- A failed `poll` with a refused `fcntl` leaves a closed descriptor closed, today and after. The record reads section 6.3's "still as it was" as allowing it, and nobody else has looked at that reading.
+- RFC-0006, "What stays" and "Not established by this record".
+- A failed `poll` with a refused `fcntl` leaves a closed descriptor closed, today and after. The record reads section 6.3's "still as it was" as allowing it when the source is opened. The guardian found that it does not hold in `build` while the output path is looked at. That is so today as well, and the record names it as a departure. It needs an issue of its own.
 - The false `EBADF`: a debug build ends with 134 where the release build gives 2, and where descriptor 2 is open it writes the standard library's line, which is new. Today's row G has the same difference between the builds.
 
 ## Review findings and resolution
-None yet. Corrections made while the record was written:
+The specification guardian's report on 4df9d60 (a same-vendor agent report):
+
+| Finding | Resolution |
+| --- | --- |
+| F1: "What gets worse" lacks three cases | Run, and named as items 4, 5 and 6. The search for more of the kind gave 7 and 8, and a table goes through every call. Requirement 1, row B7 and the owner's list follow |
+| F2: section 6.3 is read too widely for `build` | "What stays" names the departure, traced in both commands |
+| F3: the authority lines follow the old arrangement | Status, authority and the board entry ask for both vendors' approval of the exact final head |
+| F4: the form | The record is an RFC. ADR-0019 is free again |
+| F5: sentences missing from "What the records then read" | Rows 1 to 6, 17, 24 to 26, 28 and 30. The report's "row 18" is now 24 to 26 and its "row 21" is 30 |
+| F6: the `fcntl` question, and the second pull request | "Owner decision" and "Implementation dependencies" |
+| Its advice: rows B6 and G, and the count in `--help` | In the table, and in item 1 |
+
+Corrections made while the record was written:
 - The author's page for the owner said that every other error of `poll` makes the runtime crash. After `EINTR` it asks again. The second session found it. The page is corrected, and the start now asks again too.
 - The first prototype closed a `/dev/null` that had landed on another number after a failed `poll`, a `close` that today's command does not make. It keeps it now.
 - The record did not say that the standard library writes its own line in case 2. The second session's test found it.
 - The record, and a comment in the text, said that the start asks `fcntl` "as the runtime" does. The runtime asks of one number and fills it before it asks of the next. vertex-review's notes on the first twelve tests found it (T49-5). Looking at what follows from it led to "What gets worse", 2, which the record had not named.
 - From the same notes: that the start asks `fcntl` nothing in an ordinary start stands beside requirement 1 now (T49-1), and the record says that only one old test goes (T49-3).
-- The number was 0018 first. RFC-0005 leaves that one unused.
+- The record was ADR-0018, then ADR-0019, before it became an RFC. RFC-0005 leaves 0018 unused; 0019 is free.
 - The first prototype put the line together by `format!`, which takes memory from the heap three times. It takes none now.
 
 ## Next ready tasks and blockers
@@ -108,8 +136,8 @@ None yet. Corrections made while the record was written:
 - **The implementing step**, on `feat/VTX-049-start-recovers`, which merges these records in. In this order:
   1. the tests are written: 25 in `start_recovers.rs` and `start_calls.rs`, with the harness that they share with the older file in `start_cases/`. What is left is to see them pass on the text there;
   2. after the acceptance: `lib.rs` by the diff, `pinned.rs`, the counts' lines in `rules_start_tests.rs` and `rules_entry_tests.rs`, and the old test of row B out;
-  3. every measurement in ADR-0019's "What the implementing step must bring";
-  4. the sentences of ADR-0019's table in ADR-0012, ADR-0016 and ADR-0017.
+  3. every measurement in RFC-0006's "What the implementing step must bring";
+  4. the sentences of RFC-0006's table in ADR-0012, ADR-0016 and ADR-0017.
 - **If v0.1 takes the change**: the conformance run and the release candidate again, and VTX-011's list for the owner without the questions it answers.
 
 ## Owner approval if applicable

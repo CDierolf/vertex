@@ -21,7 +21,7 @@ What does the start do where `/dev/null` cannot be put on a closed descriptor an
 - **`EINTR`.** After it the runtime asks `poll` again. W4 does not say so, and lists `EINTR` among what was not run (lines 496 and 957). Today's start returns on it, so where `/dev/null` cannot be opened the runtime then aborts.
 
 ### Requirements
-1. **No start that works today ends otherwise.** It stands above the others. Where `fcntl` answers truly, it holds in every row that was run, but for a tool that acts on `fcntl` by its count. Where `fcntl` answers falsely, it does not hold at a low limit on open files. Both are under "What gets worse", with their numbers.
+1. **No start that works today ends otherwise.** It stands above the others. Where a fault lasts, and meets the start's call and the runtime's alike, it held in every start that was run, but for one case: `fcntl` answers falsely, at a low limit on open files. Where a fault meets one of the two calls and spares the other, it does not hold. Both are under "What gets worse", with their numbers.
    - **Therefore the start asks `fcntl` nothing in an ordinary start**: nothing where `poll` reports none of the three, and nothing where `/dev/null` opens. A policy that kills a process for `fcntl` lets both work today, and would end them with 159 if the start asked. The test `where_poll_reports_nothing_or_dev_null_opens_the_start_asks_fcntl_nothing`, which comes with the change, holds this by the calls that the start makes.
 2. Where a descriptor is closed, or was reported by `poll`, and neither `/dev/null` nor the placeholder can be put on it, the end is section 6.3's status 2 with its one line (W2's second paragraph), and not a signal.
 3. No new `unsafe`, no new foreign function, and no kind of system call that the command does not make already.
@@ -49,7 +49,7 @@ W4's rows A, C, D and F stay. These take the place of rows B, E, E′, G and G�
 | B4 | as B3, but one or more are closed, and `/dev/null` opens for each | as B3, then one `openat`, a `dup` for each further one, a fresh `openat` where a `dup` fails | returns, all kept | the command line's status, with `/dev/null` on each closed one; one open only as a path stays | the same |
 | B5 | as B4, but an open of `/dev/null` fails | as B4, then `epoll_create1` for that one | returns, each closed one filled | the command line's status, with the placeholder there (W2); 134 where `fcntl` goes on calling a filled one closed (case 2) | 134 |
 | B6 | as B5, but `epoll_create1` is refused, or its descriptor lands on another number | as B5, then two `rt_sigaction`, one `write` if 2 is not closed, `exit_group` | ends | 2; 134 in a debug build where `fcntl` called an open one closed, so that the descriptor landed elsewhere (case 2) | 134 |
-| B7 | as B3 to B6, under a filter that kills `fcntl` | as B3 | is killed | 159 | 159, at the runtime's `fcntl` |
+| B7 | as B3 to B6, under a filter that kills `fcntl` | as B3 | is killed | 159 | 159 at the runtime's `fcntl`, if its `poll` fails as well; else the command line's status ("What gets worse", 4) |
 | E | as D, but step 3 fails; `fcntl` of one shows flags without `O_PATH` | as D, then `fcntl(F_GETFL)` | returns | 134: the runtime's opens fail as step 3's did. It takes a false answer of `poll` or `fcntl` | the same |
 | E1 | as D, but step 3 fails; `fcntl` is refused with an error other than `EBADF` | as E, then `close` of each, `epoll_create1` for each | returns, each filled | the command line's status with the placeholder there, as row F | 134 |
 | E′ | as E1, under a filter that kills `fcntl` or `F_GETFL` | as E | is killed | 159 | 159 |
@@ -76,7 +76,7 @@ sed -n '/^```diff$/,/^```$/p' docs/rfcs/0006-start-without-fcntl-or-poll.md | se
 sha256sum tools/cli/xfsz/src/lib.rs
 ```
 
-It gives 590 lines and 23,903 bytes, with SHA-256 `bf782e3a8a9d8232e11bafbcbd8525c0ee67f9bd7fed80abc6e9a7e0ee16e113`, where today's file has 498 lines and SHA-256 `172a5e8f…`. Lines that are neither blank nor comments: 379, where there were 327; 79 are added and 27 removed. From `// The entry point of the statically linked command` to the end of the file nothing differs, so ADR-0017's U1 is not touched. `rustfmt --check --edition 2024` passes it, and clippy with `-D warnings` and rustdoc with `-D warnings` pass on the workspace with it (1.100.1). The runs under "Validation" are of this text: the two programs built from it, by the release recipe's flags, are byte for byte the ones that were measured. When those were built, three comments had another number for this record and one was worded otherwise.
+It gives 590 lines and 23,903 bytes, with SHA-256 `540887f2ee014818063a36ad5383177391370486fec3262488206da75a469f45`, where today's file has 498 lines and SHA-256 `172a5e8f…`. Lines that are neither blank nor comments: 379, where there were 327; 79 are added and 27 removed. From `// The entry point of the statically linked command` to the end of the file nothing differs, so ADR-0017's U1 is not touched. `rustfmt --check --edition 2024` passes it, and clippy with `-D warnings` and rustdoc with `-D warnings` pass on the workspace with it (1.100.1). The runs under "Validation" are of this text: the two programs built from it, by the release recipe's flags, are byte for byte the ones that were measured (`cmp`, debug and release). When those were built, the comments that name this record had other numbers for it, and one comment was worded otherwise.
 
 In the implementing step, a byte of this file that differs is an amendment of this record.
 
@@ -400,7 +400,7 @@ In the implementing step, a byte of this file that differs is an amendment of th
 ```
 
 ### How the test of the sources changes
-- `source_rules/pinned.rs`: its copy of `lib.rs` becomes the text below, and its module comment names RFC-0006 beside ADR-0017.
+- `source_rules/pinned.rs`: its copy of `lib.rs` becomes the pinned text above, and its module comment names RFC-0006 beside ADR-0017.
 - `rules_start_tests.rs` and `rules_entry_tests.rs`: the same counts on other lines. `unsafe` nine times, on 249, 269, 287, 303, 324, 386, 399, 423 and 431; `unsafe_code` on 204; `link_section` on 269; `global_asm` on 455.
 - No rule changes. No name moves into or out of a list, and no count changes.
 - `start_mutation_cases.rs` holds a test of W4's old row B, `where_poll_fails_the_start_makes_no_call_but_its_poll_and_leaves_each_descriptor_to_the_runtime`. It asserts what this record changes and goes; the tests of the new rows take its place ("Validation"). It is the only one that goes. `a_placeholder_that_lands_on_another_number_ends_the_command_as_a_refused_one` (line 558) stays: it makes the first `F_GETFL` answer `EBADF`, and step 4 still asks that where `poll` has answered.
@@ -414,41 +414,41 @@ None of these is edited in place before the code changes: until the implementing
 
 | | Record, line | Now | Then |
 | --- | --- | --- | --- |
-| 0 | ADR-0012, 302, W2, what the fix leaves | "or `poll` fails, the fixed command's start returns"; it fills where "`fcntl` shows each such descriptor closed or open only as a path" | after a `poll` that failed with `EINVAL`, `ENOMEM` or `EAGAIN` the start fills each descriptor that `fcntl` calls closed, with `/dev/null` or the placeholder, and leaves one open only as a path. After a `poll` that answered, it fills each that `poll` reported, also where `fcntl` is refused. "What gets worse" is added to the filters that follow |
-| 0a | 331 to 333 and 338, W2's text part by part | "Rows B and D" leave a descriptor; `/dev/null` is there "by the runtime"; the placeholder is rows F and G; "Rows E and E′, where the start returns and the runtime aborts" do not meet the second paragraph | rows B2 to B5 and D leave one, a closed one only where `fcntl` is refused as well (but see "What stays", the last); `/dev/null` is there by the runtime or, in B4, by the start; the placeholder is rows B5, E1, F and G; the second paragraph's case is rows B6 and G, whose open of `/dev/null` is step 7's or step 3's. Row E is left only under a false answer |
-| 0b | 339 | the line goes out "only where `poll` did not report descriptor 2", "in eight `write` calls" | after a failed `poll`, where `fcntl` did not call 2 closed: one open only as a path gets the line, and it is lost. One `write` |
-| 0c | 48 and 960, the question to the owner on `fcntl` | withdrawn, because the start "is killed in no row where today's runs" | that reason ends with "What gets worse", 4. "Owner decision" says what becomes of the question |
-| 0d | 496 | `EINTR` among "Argued, not run" | run, and the property does not hold there: "What gets worse", 5 |
-| 0e | 498 to 501, the cases by count | three | those of "What gets worse" as well |
-| 1 | ADR-0012, 465 to 472, W4's steps | steps 1, 4, 5 and 6, and "It calls `fcntl` and `epoll_create1` only after its opens of `/dev/null` have failed" | the seven steps above; "It calls `fcntl` only after a failed `poll` or after its opens of `/dev/null` have failed, and `epoll_create1` only after an open of `/dev/null` has failed" |
-| 2 | 474, what the runtime does | nothing on `EINTR` | adds: "Where `poll` fails with `EINTR`, it asks `poll` again" |
-| 3 | 476, how it tells closed from a path | "any other, such as `EPERM` or `ENOSYS` from a filter, makes the start return, and the runtime decides as today" | "any other leaves open which of the two it is; the start then closes the number and fills it, since `poll` has reported it" |
-| 4 | 483, 486, 487, 489 and 490 | rows B, E, E′, G and G′ | the table above |
-| 5 | 492 | "Rows A to D are every path where today's command does not abort", "Rows E to G are reached only where step 3 failed" | of W4's rows as they were. Then also B3 and B4, where the start repeats the runtime's `fcntl(F_GETFD)`, `openat` and `dup` and adds no call |
-| 6 | 503 to 508, "Its cost" | the three cases in which today's abort stays | those cases are gone; what stays is "What stays" above |
-| 7 | 512, "New only where today's command aborts (rows E to G)" | `fcntl(0\|1\|2, F_GETFL, ·)` and the calls after it | of those, still so. `fcntl(0\|1\|2, F_GETFD)` is repeated after a failed `poll`, with the runtime's numbers and arguments |
-| 8 | 538 and 896 to 900, the exception's text and its counts | W4's, as ADR-0017 changed them | the pinned text above and its lines |
-| 9 | 892, what `linux` holds | "`fcntl(fd, F_GETFL)` for a descriptor `poll` reported"; "`close` of a descriptor the start made or found open only as a path" | "`fcntl(fd, F_GETFL)` for a descriptor `poll` reported, or `fcntl(fd, F_GETFD)` for 0, 1 and 2 after `poll` failed", which is one call in the text; "`close` of a descriptor the start made, or that `poll` reported and `fcntl` did not show closed or usable" |
-| 10 | 915, 916 and 1080 | "nine constants" | "fourteen constants" |
-| 11 | 930, 931, 933, 934, 936, 937 and 940 to 943, the safety argument | W4's; among it `fcntl` "called with two arguments, because `F_GETFL` takes none", `/dev/null` closed "before the start returns", a path that "is open (`fcntl` found it)", and "no arithmetic that can overflow" | with the changes of "The safety argument, where it changes": `F_GETFD` takes none either; step 7's `/dev/null` stays open; `poll` reported it and `fcntl` may have been refused; one subtraction that cannot pass zero |
-| 12 | 948, "Today's aborts that B2R keeps" | the bullet | gone, but for what "What stays" lists |
-| 13 | 949, `epoll_create1` killed | rows E′ and G′ | with more cases in G′ |
-| 14 | 952, issue #94, on the static command: "row B's 134" at a limit of 1 or 2 | 134 | 2 |
-| 15 | 953 and 1044, issue #96 | "written in eight `write` calls" | gone: one `write` |
-| 16 | 957, "**Not run:** `ENFILE`, `ENOMEM` and `EINTR` at the start" | not run | `EINTR` of `poll` was run, by a tracer, for this record |
-| 17 | 990, "a wish to fill in the states where B2R keeps today's abort" | a condition | done |
-| 18 | 1027 and 1029, the calls that the start repeats | "an open of `/dev/null`, a `dup` or a `poll`" | "…, a `poll` or, after a `poll` that failed, an `fcntl`" |
-| 18a | 1031, the limitation for a user, its second paragraph, first sentence | the command puts a placeholder "on each such descriptor" | adds: "Where `poll` has failed, it does so only for a closed one: one open only as a path stays as it is, and where `fcntl` is refused as well, a closed one stays closed" |
-| 18b | the same paragraph, last sentence | "The command does not do this, and is ended by SIGABRT as before, where a policy refuses `fcntl` or makes `poll` fail, or the limit on open files is 1 or 2, and in an ordinary start at a limit of 0 …" | "The command does not do this, and is ended by a signal, where a policy refuses `poll` with an error other than `EINTR`, `EINVAL`, `ENOMEM` and `EAGAIN`, where one kills a call that the command makes there, in some cases where one makes `fcntl` call an open descriptor closed, and in the cases that follow" |
-| 19 | 1041, 1042 and 1048, "What remains" | the policies on `fcntl` and `poll`, and the limits; `epoll_create1` killed; "SIGABRT, status 134" at a limit of two or fewer | 1041 is gone; 1042 stays; in 1048, status 2. "What gets worse" is added, each item with its issue |
-| 19a | 1050, the departures from C13 | the list | adds those that "What gets worse" names |
-| 20 | ADR-0016, 96 and 97, rows E and B at a full table, and 598 | 134 without a race | 2. The race stays |
-| 21 | ADR-0016, 590, the limitation for a user | "and is ended by SIGABRT where the limit leaves its runtime no descriptor: in some starts at limits of 0, 1 and 2 …, and under a filter that refuses a `close` (issue #98)" | "and is ended by SIGABRT under a filter that refuses a `close` (issue #98), and, at limits of nine and fewer, in some starts under a policy that makes `fcntl` call an open descriptor closed (issue #120)" |
-| 22 | ADR-0016, 597, whether row 12 in `absent` counts under W3 | a question before the release | has no case left in this command |
-| 23 | ADR-0017, 69 and 95 to 103, the pinned text | 498 lines, `172a5e8f…` | this record's text. The entry in it is ADR-0017's, byte for byte |
-| 24 | ADR-0017, 80 and 401, the counts' lines | 189 to 339, 152, 209 and 363 | the lines above |
+| 1 | ADR-0012, 302, W2, what the fix leaves | "or `poll` fails, the fixed command's start returns"; it fills where "`fcntl` shows each such descriptor closed or open only as a path" | after a `poll` that failed with `EINVAL`, `ENOMEM` or `EAGAIN` the start fills each descriptor that `fcntl` calls closed, with `/dev/null` or the placeholder, and leaves one open only as a path. After a `poll` that answered, it fills each that `poll` reported, also where `fcntl` is refused. "What gets worse" is added to the filters that follow |
+| 2 | 331 to 333 and 338, W2's text part by part | "Rows B and D" leave a descriptor; `/dev/null` is there "by the runtime"; the placeholder is rows F and G; "Rows E and E′, where the start returns and the runtime aborts" do not meet the second paragraph | rows B2 to B5 and D leave one, a closed one only where `fcntl` is refused as well (but see "What stays", the last); `/dev/null` is there by the runtime or, in B4, by the start; the placeholder is rows B5, E1, F and G; the second paragraph's case is rows B6 and G, whose open of `/dev/null` is step 7's or step 3's. Row E is left only under a false answer |
+| 3 | 339 | the line goes out "only where `poll` did not report descriptor 2", "in eight `write` calls" | after a failed `poll`, where `fcntl` did not call 2 closed: one open only as a path gets the line, and it is lost. One `write` |
+| 4 | 48 and 960, the question to the owner on `fcntl` | withdrawn: the start "makes none where today's command runs" (48), and "is killed in no row where today's runs" (960) | that reason ends with "What gets worse", 4. "Owner decision" says what becomes of the question |
+| 5 | 496 | `EINTR` among "Argued, not run" | run, and the property does not hold there: "What gets worse", 5 |
+| 6 | 498 to 501, the cases by count | three | those of "What gets worse" as well |
+| 7 | ADR-0012, 465 to 472, W4's steps | steps 1, 4, 5 and 6, and "It calls `fcntl` and `epoll_create1` only after its opens of `/dev/null` have failed" | the seven steps above; "It calls `fcntl` only after a failed `poll` or after its opens of `/dev/null` have failed, and `epoll_create1` only after an open of `/dev/null` has failed" |
+| 8 | 474, what the runtime does | nothing on `EINTR` | adds: "Where `poll` fails with `EINTR`, it asks `poll` again" |
+| 9 | 476, how it tells closed from a path | "any other, such as `EPERM` or `ENOSYS` from a filter, makes the start return, and the runtime decides as today" | "any other leaves open which of the two it is; the start then closes the number and fills it, since `poll` has reported it" |
+| 10 | 483, 486, 487, 489 and 490 | rows B, E, E′, G and G′ | the table above |
+| 11 | 492 | "Rows A to D are every path where today's command does not abort", "Rows E to G are reached only where step 3 failed" | of W4's rows as they were. Then also B3 and B4, where the start repeats the runtime's `fcntl(F_GETFD)`, `openat` and `dup` and adds no call |
+| 12 | 503 to 508, "Its cost" | the three cases in which today's abort stays | those cases are gone; what stays is "What stays" above |
+| 13 | 512, "New only where today's command aborts (rows E to G)" | `fcntl(0\|1\|2, F_GETFL, ·)` and the calls after it | of those, still so. `fcntl(0\|1\|2, F_GETFD)` is repeated after a failed `poll`, with the runtime's numbers and arguments |
+| 14 | 538 and 896 to 900, the exception's text and its counts | W4's, as ADR-0017 changed them | the pinned text above and its lines |
+| 15 | 892, what `linux` holds | "`fcntl(fd, F_GETFL)` for a descriptor `poll` reported"; "`close` of a descriptor the start made or found open only as a path" | "`fcntl(fd, F_GETFL)` for a descriptor `poll` reported, or `fcntl(fd, F_GETFD)` for 0, 1 and 2 after `poll` failed", which is one call in the text; "`close` of a descriptor the start made, or that `poll` reported and `fcntl` did not show closed or usable" |
+| 16 | 915, 916 and 1080 | "nine constants" | "fourteen constants" |
+| 17 | 930, 931, 933, 934, 936, 937 and 940 to 943, the safety argument | W4's; among it `fcntl` "called with two arguments, because `F_GETFL` takes none", `/dev/null` closed "before the start returns", a path that "is open (`fcntl` found it)", and "no arithmetic that can overflow" | with the changes of "The safety argument, where it changes": `F_GETFD` takes none either; step 7's `/dev/null` stays open; `poll` reported it and `fcntl` may have been refused; one subtraction that cannot pass zero |
+| 18 | 948, "Today's aborts that B2R keeps" | the bullet | gone, but for what "What stays" lists |
+| 19 | 949, `epoll_create1` killed | rows E′ and G′ | with more cases in G′ |
+| 20 | 952, issue #94, on the static command: "row B's 134" at a limit of 1 or 2 | 134 | 2 |
+| 21 | 953 and 1044, issue #96 | "written in eight `write` calls" | gone: one `write` |
+| 22 | 957, "**Not run:** `ENFILE`, `ENOMEM` and `EINTR` at the start" | not run | `EINTR` of `poll` was run, by a tracer, for this record |
+| 23 | 990, "a wish to fill in the states where B2R keeps today's abort" | a condition | done |
+| 24 | 1027 and 1029, the calls that the start repeats | "open of `/dev/null`, a `dup` or a `poll`" | "…, a `poll` or, after a `poll` that failed, an `fcntl`" |
+| 25 | 1031, the limitation for a user, its second paragraph, first sentence | the command puts a placeholder "on each such descriptor" | adds: "Where `poll` has failed, it does so only for a closed one: one open only as a path stays as it is, and where `fcntl` is refused as well, a closed one stays closed" |
+| 26 | the same paragraph, last sentence | "The command does not do this, and is ended by SIGABRT as before, where a policy refuses `fcntl` or makes `poll` fail, or the limit on open files is 1 or 2, and in an ordinary start at a limit of 0 …" | "The command does not do this, and is ended by a signal, where a policy refuses `poll` with an error other than `EINTR`, `EINVAL`, `ENOMEM` and `EAGAIN`, where one kills a call that the command makes there, in some cases where one makes `fcntl` call an open descriptor closed, and in the cases that follow" |
+| 27 | 1041, 1042 and 1048, "What remains" | the policies on `fcntl` and `poll`, and the limits; `epoll_create1` killed; "SIGABRT, status 134" at a limit of two or fewer | 1041 is gone; 1042 stays; in 1048, status 2. "What gets worse" is added, each item with its issue |
+| 28 | 1050, the departures from C13 | the list | adds those that "What gets worse" names |
+| 29 | ADR-0016, 96 and 97, rows E and B at a full table, and 598 | 134 without a race | 2. The race stays |
+| 30 | ADR-0016, 590, the limitation for a user | "and is ended by SIGABRT where the limit leaves its runtime no descriptor: in some starts at limits of 0, 1 and 2 …, and under a filter that refuses a `close` (issue #98)" | "and is ended by SIGABRT under a filter that refuses a `close` (issue #98), and, at limits of nine and fewer, in some starts under a policy that makes `fcntl` call an open descriptor closed (issue #120)" |
+| 31 | ADR-0016, 597, whether row 12 in `absent` counts under W3 | a question before the release | has no case left in this command |
+| 32 | ADR-0017, 69 and 95 to 103, the pinned text | 498 lines, `172a5e8f…` | this record's text. The entry in it is ADR-0017's, byte for byte |
+| 33 | ADR-0017, 80 and 401, the counts' lines | 189 to 339, 152, 209 and 363 | the lines above |
 
-- **ADR-0011 stays as W4 and U1 have it.** X3 lists nine `unsafe`, seven foreign functions, one structure and one `global_asm!`, and all of that is unchanged. What it says of the calls' arguments and of the constants is said through W4's sentences, rows 9 and 10.
+- **ADR-0011 stays as W4 and U1 have it.** X3 lists nine `unsafe`, seven foreign functions, one structure and one `global_asm!`, and all of that is unchanged. What it says of the calls' arguments and of the constants is said through W4's sentences, rows 15 and 16.
 - **ADR-0015, V5**, counts 134 at the limits. It is a measurement of the command of that day, and stays one.
 - **Evidence of an earlier revision stays as it is**, `docs/handoffs/VTX-011-conformance.md` among it. Its questions 2 (a), 2 (c), 2 (e) and 4 lose their cases if this is released, and so does the part of 2 (b) without a race.
 
@@ -477,14 +477,16 @@ Against `PILLARS.md`'s order: security and correctness, performance, developer e
 ## Rationale
 - **Correctness comes first, and (d) is the only option that ends all of these aborts.** An end by SIGABRT tells the user nothing. Status 2 with its line says what is wrong.
 - **The start decides nothing new.** After a failed `poll` it asks the runtime's question, by the runtime's call, and, where `fcntl` answers truly, fills just what the runtime would. After a `poll` that answered, it already filled both kinds of unusable descriptor and only declined to do so when it could not name the kind.
-- **It keeps requirement 1 as far as was found possible with a few lines.** The three traps in it are cases 1, 2 and 3 above. In each, an earlier design, or the first prototype of this one, did more than the runtime would: it closed, judged or ended where today's command goes on.
+- **It keeps requirement 1 as far as was found possible with a few lines.** What is left needs a false answer at a low limit, or a fault that treats two equal calls differently. A start that acts on what it has seen cannot know that the runtime will see something else. The three traps in it are cases 1, 2 and 3 above. In each, an earlier design, or the first prototype of this one, did more than the runtime would: it closed, judged or ended where today's command goes on.
 - **The price is in the pinned text**: 52 lines of code more before the runtime's start, where no lint of the standard library's contracts applies. They hold no `unsafe`.
 
-**What would change it:** a row in which a start that works today ends otherwise and that is not under "What gets worse"; a runtime that asks something other than `F_GETFD` after a failed `poll`, or fills by another rule, which the tests of rows B3 to B5 would show; or the owner's word that v0.1 keeps today's ends, which postpones it and does not refute it.
+**What would change it:** a start that works today and ends otherwise in a way that "What gets worse" does not have, above all one under a fault that lasts; a runtime that asks something other than `F_GETFD` after a failed `poll`, or fills by another rule, which the tests of rows B3 to B5 would show; or the owner's word that v0.1 keeps today's ends, which postpones it and does not refute it.
 
 ## Safety and failure behavior
 ### What gets worse
 Named here because requirement 1 has exceptions, and because the owner is told.
+
+**What they have in common.** The start makes calls that the runtime then makes again. Under a fault that lasts and meets both alike, a start that works today was found to end otherwise in one case only, item 2. In every other item a fault meets the start's call and spares the runtime's, or the reverse: because it counts the calls, or because it lasts only for a moment. "The search" under "Validation" says how the cases were looked for, and the table after the items goes through the calls one by one. Where an item names no other source, its numbers are the search's, for the release build, out of 108 starts: 27 states with four command lines.
 1. **A tool that acts on `fcntl` by its count, after a failed `poll`.** The start now asks `fcntl` three times before the runtime asks its three. A tool that fails or kills the Nth call then hits another one than today. Two faults at once are needed, and a seccomp filter cannot count (W4); a tracer can. This is issue #98's kind, and it is not carried by any answer the owner has given. Measured with `strace`, in 4,192 rows that work today: 484 differ, 242 in each build.
 
    | After `poll` failing with `EINVAL` | Rows a build | Today | Then |
@@ -493,7 +495,7 @@ Named here because requirement 1 has exceptions, and because the owner is told.
    | `fcntl` killed at the fourth, fifth or sixth call | 210 | 0 or 2 | 137 |
    | `fcntl` refused at one call, `/dev/null` in place | 8 | 2 | 0 (`--help`) |
 
-   Among the 210 are starts with all three descriptors usable, which departs from section 6.3's table of statuses, and starts with standard error alone unusable, which departs from C13. Among the 24, the third call refused in `uuc` gives 134 where `uuu` gives 0, a departure from C13.
+   The last row is the command's own call of `fcntl`, which `--help` makes when it prints: its place in the count moves as well. It also goes the other way: refused at the seventh call, or at the fourth where `poll` fails once only, `--help` gives 2 where it gave 0 (the search, 18 starts each). Among the 210 are starts with all three descriptors usable, which departs from section 6.3's table of statuses, and starts with standard error alone unusable, which departs from C13. Among the 24, the third call refused in `uuc` gives 134 where `uuu` gives 0, a departure from C13.
 2. **A policy that falsely calls an open descriptor closed, at a limit of nine open files or fewer, where `poll` fails.** The start fills a number, the runtime asks again, gets the false answer again and opens once more. At a low limit no number is left for that. It takes an answer of `EBADF` from `fcntl` for a descriptor that is open. The author knows of no policy that gives one. Rows in each build, debug and release the same:
 
    | The policy | Rows that work today | Change | Rows | At limits of |
@@ -515,6 +517,47 @@ Named here because requirement 1 has exceptions, and because the owner is told.
    - with `fcntl` refused, `poll` failing, or a limit below 3, under a filter that also kills `epoll_create1` (836 rows). Killed there by SIGKILL, as `strace` can do it, the end is 137 (180 rows).
 
    And where a tool kills `fcntl` by its count after a failed `poll`, as in 1, a start that gives 134 today gives 137 (324 rows).
+4. **`poll` fails once and then answers, under a policy that kills a process for `fcntl`.** Today the start returns, the runtime's `poll` answers, and a release `check` runs without `fcntl`. Then the start asks `fcntl` after its failed `poll` and is killed: 159. That is so with all three descriptors usable too, which departs from section 6.3's table of statuses. No tool that counts `fcntl` is needed, but one that fails a single `poll`. Run with `strace` and a seccomp filter: of 108 starts of the release build 81 work today, and all 81 end with 159. In a debug build none of the 108 works today, because the standard library asks `fcntl` there itself.
+
+   **Not taken: a second `poll` by the start before it asks `fcntl`.** It would end this where `poll` fails exactly once and leave it where it fails twice, and it would move the count of `poll` in every start in which `poll` fails, one more case of issue #98.
+5. **`poll` is interrupted once (`EINTR`).** Today the start returns there. Then it asks again and goes on, so that with a descriptor closed or open only as a path step 3's `openat`, `dup` and `close` are new in that start. What issue #98 says of these calls without an interruption then holds with one. Run with `strace` and a filter that kills one `close`: for `close(0)`, the 36 starts with 0 closed, of 108 that work today, end with 159, as they do today without the interruption; for `close(3)`, all 76 that work today. The count of `poll` moves by one as well: if the third is refused with `EPERM`, every start ends with 134, also with all three usable.
+6. **`/dev/null` is refused to the start, and opens a moment later for the runtime.** Today the runtime then puts `/dev/null` on the closed descriptor. Then the start has already put its placeholder there. This is so where `fcntl` is refused (row E1, 18 starts), where `poll` has failed (row B5, 18, and no policy on `fcntl` is needed) and where `poll` was interrupted once (30). A path that names the descriptor gives 2 where it gave 0 or 1, and `--help` with standard output so gives 2 where it gave 0. Where the placeholder is refused too, every command line gives 2. Where a policy kills `epoll_create1`, or the `close` of row E1, or where the moment's fault kills the start's `openat` or `dup` and does not refuse it, the command is killed. Where `poll` and `fcntl` both answer, today's start does all this already (row F). The case of row E1 was run with `strace` and a seccomp filter too, with the same numbers.
+7. **`poll` answers the start and then fails for the runtime, with `fcntl` refused and no `/dev/null`.** Today the runtime learns nothing and leaves each descriptor as it is, and the command runs. Then row E1 has closed the one open only as a path and filled it. A path that names it gives 2 where it gave 0 (9 starts); 3 more give 2 as before, with another message. At a limit of 3 or 5 it happens with `/dev/null` in place.
+8. **False answers, without a low limit.**
+   - `fcntl` calls an open descriptor closed, `poll` fails for the start alone, and there is no `/dev/null`: 2 where it was 0 or 1, and 134 in a debug build, with all three usable.
+   - `poll` calls an open descriptor closed for the start alone, `/dev/null` is refused to the start, and `fcntl` is refused: **the start closes an open descriptor and puts its placeholder there.** What the command writes there is lost: `check` of a wrong program ends with 1, as before, and its message is gone. Today the start returns. In the safety argument below this is the case that is not covered.
+
+**Every call of the start, against a fault that meets it and spares the runtime's.** "Runs" is an end by the command line's own status.
+
+| The start's call | Made where today's start makes none | The fault | Today | Then | Item |
+| --- | --- | --- | --- | --- | --- |
+| `poll`, the first | no | `EINVAL`, `ENOMEM`, `EAGAIN` | returns; the runtime's answers; runs | goes on with step 7, whose calls are new here; runs, but for what follows | 4, 6, 8 |
+| | | `EINTR` | the same | asks again and goes on with step 2 | 5, 6 |
+| | | another error | the same | the same | |
+| | | killed | killed | killed | |
+| | | calls an open one closed | runs | runs; but not with `/dev/null` and `fcntl` refused as well | 8 |
+| `poll`, again | after `EINTR` | any | runs | as for the first; killed if it is | 5 |
+| `openat` of `/dev/null`, step 3 | after `EINTR` | refused | placeholder where `fcntl` answers; else runs with `/dev/null` | placeholder in both | 6 |
+| | | killed | killed; after `EINTR` runs | killed | 5, 6 |
+| `dup`, step 3 | after `EINTR` | refused | opens `/dev/null` again; runs | the same | |
+| | | killed | killed; after `EINTR` runs | killed | 5, 6 |
+| `close`, step 3 | after `EINTR` | refused | what it opened stays open; runs, but for a low limit; after `EINTR` runs | as today without `EINTR`: at a limit of 5, 134 in some starts | 5 |
+| | | killed | killed; after `EINTR` runs | killed | 5 |
+| `fcntl(F_GETFL)`, step 4 | after `EINTR` | refused | returns; runs if `/dev/null` opens for the runtime, else 134 | fills | 6 |
+| | | killed | killed; after `EINTR` runs if `/dev/null` opens for the runtime | killed | 6 |
+| | | calls an open path closed | 2, or 134 in a debug build | the same | |
+| `close` of a reported number, step 5 | where `fcntl` is refused, and after `EINTR` | refused or killed | never made there | 2, or killed | 3, 6 |
+| `epoll_create1`, step 5 | the same | refused or killed | never made there | 2, or killed | 3, 6 |
+| `fcntl(F_GETFD)`, step 7 | always | refused | never made; the runtime's answers | the start leaves the descriptor and the runtime fills it; runs, or 134 without `/dev/null`, as today | |
+| | | killed | runs | killed | 1, 4 |
+| | | calls an open one closed | runs | runs with more `/dev/null` open; 2 where `/dev/null` is refused too, and the ends of item 2 at a low limit | 2, 8 |
+| | | calls a closed one open | runs | as refused | |
+| `openat` or `dup`, step 7 | always, in place of the runtime's | refused | never made; the runtime's `/dev/null` opens | a refused `dup` opens again; a refused `openat` gives the placeholder | 6 |
+| | | killed | runs | killed | 6 |
+| `epoll_create1`, step 7 | always | refused or killed | never made | 2, or killed | 3, 6 |
+| two `rt_sigaction`, `write`, `exit_group`, step 6 | where the start ends and today's returned | any | never made | the start ends the process; the runtime repeats none of them | |
+
+**The reverse: a fault that spares the start's call and meets the runtime's.** On `poll`, item 7 and issue #98's third case. On `openat`, "The race" below and issue #98's second case. By count, two more, both where `poll` fails once, one descriptor is closed and another open only as a path. Today the runtime opens once and duplicates. Then the start opens for the closed one, and the runtime opens for the other. If the second `openat` of `/dev/null` is refused, that ends the command with 134 (48 starts). And the command's own opens come one later: if the fourth open is refused, it is then the source's, and the end is 2 where it was 0 or 1 (36 starts; 78 where `poll` was interrupted). On `fcntl`, item 1. After a failed `poll` a fault on the runtime's `openat` or `dup` alone no longer matters for a closed descriptor, since the start has filled it.
 
 ### What stays
 - **Issue #95**: a policy that refuses `poll` with another error, such as `EPERM`, ends every start with 134.
@@ -532,7 +575,7 @@ W4's argument (ADR-0012, lines 929 to 945) stands but for this. Nothing here add
 - **`close`, in `Made`'s `Drop`.** It is now also called on a descriptor that `poll` reported and for which `fcntl` was refused.
   - If that number is open only as a path, W4's argument for closing a path holds word for word: it can be neither read nor written, no Rust object owns it, and the placeholder takes its number at once or the process ends.
   - If it is closed, the call fails with `EBADF` and changes nothing. One thread runs, so no other code can have opened that number in between.
-  - It is never called on a descriptor that is usable, because `poll` does not report one. A filter that made `poll` report falsely is not covered, as it was not in W4.
+  - It is never called on a descriptor that is usable, because `poll` does not report one. A `poll` that reports falsely is not covered, as it was not in W4; what then happens is in "What gets worse", 8.
 - **What is kept.** After a failed `poll` each `/dev/null` is given up by `std::mem::forget` on its `Made`, which is safe, so its `Drop` does not run and it stays open until the process ends, as the runtime leaves its own. Before the runtime's start nothing owns 0, 1 or 2, and the standard library's streams then find an open file there, as they do after the runtime's own open.
 - **The standard library before the runtime's start.** `io::stderr()` writes the finished line by `write_all`, in one piece. `writeln!` now writes to a slice in memory. The rest is as W4 has it.
 - **Allocation.** The line takes none. `io::Error::other` still allocates, on the path that ends the process because a placeholder landed on another number.
@@ -543,7 +586,7 @@ W4's argument (ADR-0012, lines 929 to 945) stands but for this. Nothing here add
 ## Compatibility and migration
 - **For a user:** in the cases of the table, a command that works, or status 2 with a reason, in place of a crash. In an ordinary start nothing changes, and no added code runs.
 - **The checksum of the official executable changes.** The conformance run and the release candidate are made again by their usual commands.
-- **Issues #69, #79 and #96** can be closed by the coordinator once the change has merged and been verified. What "What stays" lists goes to the issue that covers it. "What gets worse", 1, goes to issue #98 and 2 to issue #120; neither is waived.
+- **Issues #69, #79 and #96** can be closed by the coordinator once the change has merged and been verified. What "What stays" lists goes to the issue that covers it. Of "What gets worse", 1 and 4 to 7 go to issue #98, and 2 and 8 to issue #120; none is waived.
 - **x86-64 Linux only**, as the module is.
 
 ## Implementation dependencies
@@ -551,8 +594,8 @@ W4's argument (ADR-0012, lines 929 to 945) stands but for this. Nothing here add
 
 **What the implementing step must bring**, in a pull request of its own after this one is accepted, tests first:
 1. **The text**: `lib.rs` with the SHA-256 above, `pinned.rs` with it, and the counts on their new lines.
-2. **The tests**, each seen to fail on today's command unless it holds what must not change: that the start asks `fcntl` nothing where `poll` reports none, and nothing where `/dev/null` opens; rows B1, B3 to B6, E1 and G; cases 1 to 4 and 7; the limits of 0, 1 and 2; the line in one `write`, and what follows a short `write`; and that after a failed `poll` with nothing closed the start makes no call but `poll` and `fcntl(F_GETFD)`.
-3. **All of W4's evidence again on that head** (ADR-0012, "The evidence the implementing step must bring"): E66's matrix, debug and release; E1 and E25; the limits, the end cases, the start in secure-execution mode and the timing; E67, as root and with a preloaded library; both streams byte for byte, with the harness shown to report a planted difference; and the reproduction scripts `VTX-026-repro-*.sh`, whose expected lines change for F1 and F4 where today's end is 134. With them the runs of this record: `close` killed and refused, the faults by count, and the two faults at once.
+2. **The tests**, each seen to fail on today's command unless it holds what must not change: that the start asks `fcntl` nothing where `poll` reports none, and nothing where `/dev/null` opens; rows B1, B3 to B6, E1 and G; cases 1 to 4 and 7; the limits of 0, 1 and 2; the line in one `write`, and what follows a short `write`; and that after a failed `poll` with nothing closed the start makes no call but `poll` and `fcntl(F_GETFD)`. The 25 tests that exist name this record by its first number, ADR-0019, in their comments; that is brought up to date.
+3. **All of W4's evidence again on that head** (ADR-0012, "The evidence the implementing step must bring"): E66's matrix, debug and release; E1 and E25; the limits, the end cases, the start in secure-execution mode and the timing; E67, as root and with a preloaded library; both streams byte for byte, with the harness shown to report a planted difference; and the reproduction scripts `VTX-026-repro-*.sh`, whose expected lines change for F1 and F4 where today's end is 134. With them the runs of this record: `close` killed and refused, the faults by count, the two faults at once, and the search.
 4. **`docs/handoffs/evidence/VTX-034-enfile-rowe.sh` run again**: its modes `table+fcntl` and `table+poll` then give 2. Its header's expectations are of the older command.
 5. **The entry**: the starts in secure-execution mode of ADR-0017's "Validation", on the new executable.
 6. `orchestration/checks.sh` and CI.
@@ -579,13 +622,24 @@ Each row of the table is a set of starts that were made twice, once with today's
 
 - **The corrections to what was expected** are kept beside the expectations. The one that matters: in a debug build, case 2 above without `/dev/null` stays 134 in every state, where 2 was expected for all but one.
 - **The tests of the second author.** Another Claude session derived the ends from W4, this change's description and the code of `6e41ce0`, without opening the change, and wrote 12 tests. From this record's steps and table, and still without opening the text, it wrote 13 more, mostly of the calls that the start makes and their order (`feat/VTX-049-start-recovers`, `start_recovers.rs` and `start_calls.rs` at `e858021`). On this text all 25 pass, debug and release. On today's debug command 18 fail, by that session's runs; the other seven hold what must not change. Five starts that ask `fcntl` too often, too early or the wrong thing were made from this text, and the tests notice each. They found one thing that this record had left out: the standard library's line in case 2. In the whole workspace, with the first 12, the counts' lines and the pinned copy brought up to date, 799 tests pass and one fails, the test of the old row B.
+- **The search** for starts that work today and then end otherwise, made after a specification guardian's report had named three that an earlier text of this record lacked. A tracer written for it (`v4/all/fault-f.c`) makes each of the six calls `poll`, `openat`, `dup`, `close`, `fcntl` and `epoll_create1` fail, kills the process there, or gives a false answer (`poll` and `fcntl`): at each call, only before `main` and so for the start alone, only from `main` on, or at the Nth call. Each in the 27 states and with four command lines, debug and release:
+  - every combination of up to three out of 36 faults that last or come before or after `main`, limits of 3 and 5 open files among them: 474,444 starts a build;
+  - every one of 69 faults by count, each pair of them, and each with nine that last: 321,732 starts a build.
+
+  | | Release | Debug |
+  | --- | --- | --- |
+  | Starts that work today, both sets | 440,259 | 388,222 |
+  | of them under one fault alone, in the first set | 3,313, none differs | 3,043, none differs |
+  | under lasting faults alone | 35,093, of which 80 differ, all in item 2 | 29,076, of which 59 differ, all in item 2 |
+
+  In the second set, too, no fault alone changes a start that works. Nine more starts a build in the first, with `close` refused and standard input closed, gave another output by chance: there `check /dev/stdin` reads the process's own memory map, with today's command too, and its addresses differ at each start. Every other start that differs needs two faults or more, and its smallest sets of faults are those of "What gets worse", 1, 2 and 4 to 8, and the two by count after the table. The causes had been written down before the runs. Item 7 and those two had not been foreseen. The guardian's three cases were run with `strace` and seccomp filters as well, and the counts agree. What the search does not show: more than three faults at once, errors other than the one or two tried for each call, and calls that are merely slow.
 - **An ordinary build links nothing new**: 83 undefined dynamic symbols in the debug build and 82 in the release build, the same names as today.
 
 **Not established by this record:**
 - Timing, E67, the reproduction scripts, `checks.sh` and CI on this text.
 - Another machine, kernel or C library.
 - A system's table of open files that is really full. It was imitated.
-- What the start does under a filter that makes `poll` itself answer falsely.
+- E66's matrix under a `poll` that answers falsely. The search has that fault, by a tracer and with four command lines only.
 
 ## Conformance tests
 None new. `tests/conformance/` starts the compiler with `/dev/null` as standard input, and with no policy on its calls. The command's own tests hold this change, in `tools/cli/tests/` ("Implementation dependencies", 2).
@@ -594,22 +648,27 @@ None new. `tests/conformance/` starts the compiler with `/dev/null` as standard 
 None that this record needs answered. Issues #95, #98 and #120 are other questions on the same starts, and are not decided here. Whether v0.1 takes this change is under "Owner decision".
 
 ## Owner decision
-@@OWNERHEAD@@
+**Asked of the owner: whether v0.1 takes this change, and whether it waits for it.** The record is accepted without that answer, and the code is not merged without it ("Implementation dependencies").
+
+**Not asked again: the question on `fcntl`.** On 2026-12-11 the owner was asked whether three `fcntl` calls on every start are acceptable, and did not decide it. W4 withdrew the question, because its start "is killed in no row where today's runs" (ADR-0012, line 960; line 48 says it in other words). "What gets worse", 4, ends that premise: after one failed `poll`, a policy that kills `fcntl` ends a start that runs today. The question is not put as one that holds this record. The calls are made only after a failed `poll` or a refused `/dev/null`, and in an ordinary start there are none. It stands by name in what the owner is told, and the owner may decide otherwise.
 
 **What the owner is told at acceptance:**
 1. **What it does.** Some sandboxes, and very low limits on open files, make `vertex` crash without a message when standard input, output or error is closed and the system's empty file `/dev/null` cannot be opened. After this change it works there, or ends with status 2 and one line that says why.
 2. **What it does not touch.** An ordinary start is the same, step for step. No rule of the language changes.
 3. **What it changes in the guarded file.** One file may hold code that Rust cannot check for memory safety, and a test compares it with an agreed text. This agrees on a new text. It has no more of that code than before. 52 lines are added to its ordinary part.
-4. **What gets worse.** Three things. Each was seen only with a tool, or a sandbox made for the test, that interferes with the program. We know of no real one that does.
-   - A tool that counts the program's calls can now crash it where it runs today, in one case with everything open. This goes to the other cases of issue #98.
-   - A sandbox that wrongly tells the program that an open file is closed can now crash it, if the program may also have only nine open files or fewer. Where it worked, or ended with a message, it then ends without one. The wrong answer itself is issue #120. A way to make this rarer was tried. It does not end it, and has a price of its own.
+4. **What gets worse.** Four things. Each was seen only with a tool, or a sandbox made for the test, that interferes with the program. We know of no real one that does.
+   - **An interference that hits one of two equal calls and spares the other**, because it counts calls or lasts only a moment. Today the program makes some calls once, and then it makes them twice. Such a tool can crash it, or end it with status 2, where it runs today, in some cases with everything open. This goes to the other cases of issue #98.
+   - **A sandbox that wrongly tells the program that an open file is closed** can now crash it, if the program may also have only nine open files or fewer. Where it worked, or ended with a message, it then ends without one. The wrong answer itself is issue #120. A way to make this rarer was tried. It does not end it, and has a price of its own.
+   - **Three faults at once, one of them a wrong answer, can make it close an output that is open.** Then the program's messages are lost, and its status is still right.
    - One kind of crash becomes another.
 
    This record does not accept any of them for you; they are written down with their numbers.
-5. **What stays.** A sandbox that refuses `poll` with "not permitted" still crashes every start (issue #95). What a sandbox kills stays killed.
+   **One of them by name, since you were once asked about it:** a sandbox that kills a program for the call `fcntl`. Today the program never makes that call in `check` where it runs. Then it makes it after its first check of the three streams (`poll`) has failed. If that check fails only once, such a sandbox ends a start that runs today. We do not hold the change for it. You may decide otherwise.
+5. **What stays.** A sandbox that refuses `poll` with "not permitted" still crashes every start (issue #95). What a sandbox kills stays killed. And where a sandbox makes both checks fail, `build` can still take its own unfinished file for the output that it was told to write to.
 6. **What was run, and what was not.** The numbers are under "Validation". One machine and one kernel. The agent that wrote the change also wrote the runs. Another Claude agent worked out what each start must end with from a description, without having seen the code, and wrote tests that agree. That is no independent review.
-7. **What stays yours**: whether v0.1 waits for this. You can also overrule it. Before the second pull request merges, that undoes four pointers. After it, the file, its copy and the tests go back, and the crashes are back.
+7. **What stays yours**: whether v0.1 takes this, and whether it waits for it. The code is not merged before you have said so, unless v0.1 is built from an earlier state. You can also overrule the record. Before the second pull request merges, that undoes four pointers. After it, the file, its copy and the tests go back, and the crashes are back.
 
 ## Follow-up
-- The coordinator puts "What gets worse", 1, on issue #98 and 2 on issue #120 when this merges, and tells the owner of both by name.
+- The coordinator puts "What gets worse", 1 and 4 to 7, on issue #98, and 2 and 8 on issue #120 when this merges, and tells the owner of them by name.
+- The departure in `build` ("What stays", the last) gets an issue of its own, or a place in one that stays open: issues #69 and #79 close with this change.
 - VTX-011's list for the release gate and the limitation statements that go with v0.1 follow whichever of the two commands is released.
