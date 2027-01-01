@@ -138,6 +138,17 @@ R130-7 changes no rule and no answer of the owner: item 13 already reports the r
 - step 1: `2.3-tokens/words-that-are-not-reserved` (`struct`; `match` follows in step 2), `2.3-tokens/dot`, `3-syntax/unknown-type-name`;
 - step 2: `2.3-tokens/opening-bracket`, `2.3-tokens/closing-bracket`, `2.3-tokens/question-mark`.
 
+**Changed after `88cc361`**, for four notes of another Claude session, from reading alone. No line moves, and no reviewer has read this yet:
+
+| Note | Verified against | Where it is answered |
+| --- | --- | --- |
+| V3 and the run-time flag contradict each other. V3 reuses a check that follows blocks and knows no flag's value, so it refuses `let a = Array(); if c { eat(a) } return 0` with a *destroy* behind a flag, and without one the value leaks | True. `compiler/ir/initialization/mod.rs` reports a load that some way reaches with the slot empty, and "a way" is one through the blocks. The move rule accepts the program (the row of `if`), so "accepts at least what this rule accepts" was false of it | RFC-0001 l.78 and V3 (l.211): emptiness is a state of the variable's place, the IR has a *destroy* that does nothing on an empty one, and the flag is the code generator's. What a program does is as before (M5) |
+| The references in a descriptor need 64 bits from step 4 on | True, unless a mark tells a static descriptor from a built one: RT1's operation reads both, B5 gives a static one offsets from itself | RFC-0003 l.38, (i), for step 4's record |
+| Destroying without allocating needs room in every block | True of a value larger than K words on the heap; an array has words to lend | RFC-0003 l.38, (ii) |
+| A mapping made at start needs a place for its own address | True. Besides the note's fixed address and writable segment there is the thread pointer, which comes with VTX-013 | RFC-0003 l.38, (iii), for the ADR of step 4's row, which decides |
+
+Only the first changes what an RFC says. How the executable tells an empty place from a full one, and whether such a *destroy* hands the runtime the whole place or only its owned pointers, is not said here; the second is open question 2's.
+
 A search cannot name every declaration, statement or argument that v0.1's grammar refuses and v0.2's accepts. So I also read the 88 fixtures whose expected error is `syntax` (`fixtures_syntax.txt`) and those with `invalid-token`. That gave no more under l.197 and l.199, and three that depend on an answer still open, which RFC-0002's table names and its two paragraphs do not:
 - `2.3-tokens/underscore-as-a-variable` and `underscore-as-a-parameter`, if step 2 spells the explicit discard with `_` (open question 1 of RFC-0002; its row for L4);
 - `2.3-tokens/double-quote`, when the strings RFC brings literals (the row for L1).
