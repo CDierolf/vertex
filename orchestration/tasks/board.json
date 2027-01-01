@@ -846,6 +846,29 @@
       "head_sha": null,
       "review": null,
       "blocker": null
+    },
+    {
+      "id": "VTX-055",
+      "title": "The guide's examples run in checks.sh and in CI",
+      "depends_on": [
+        "VTX-051"
+      ],
+      "allowed_paths": [
+        "docs/guide/",
+        "docs/handoffs/VTX-055-guide-in-ci.md",
+        "docs/handoffs/VTX-051-first-hour.md",
+        "orchestration/checks.sh",
+        ".github/workflows/ci.yml"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "orchestration/checks.sh and .github/workflows/ci.yml run the tests of docs/guide/check_examples.py, and that script on docs/guide/language-v0.1.md with the official command, so that a message or a result that changes fails the check until the guide is changed too. The step in CI is a commit of its own. Before the step, each with its test first, what the reviews of pull request #142 (VTX-051) left: (R051-11) a program that was stopped or not built fails, whatever the page shows; (R051-12) control characters and text of the page reach the terminal and the log as escapes only, and no line of the page can begin a line of the output or be a command to GitHub's runner; (R051-13) the script is given the number of examples to expect, so that none can drop out; (R051-14) tests for the rule on names, which refuses a/../b, a.vtx after -o and -a.vtx, and for three changes that no test noticed: standard error is read, a program that a signal ended has the status a shell gives it, and `echo $?` sets the status back to 0; (R051-17) output is read up to a fixed size. Two sentences of the handoff of VTX-051 are corrected (R051-19, R051-20). Defects planted in the script are noticed by its tests, or are shown to make no difference.",
+      "status": "blocked",
+      "base_sha": "26d8c17fc6a0c37a86873a94085ce26e0de4dcc5",
+      "branch": "test/VTX-055-guide-in-ci",
+      "head_sha": null,
+      "review": null,
+      "blocker": "VTX-051 is not done: pull request #142 has to merge first. The work goes on meanwhile on the branch, which begins at the head of #142."
     }
   ]
 }
