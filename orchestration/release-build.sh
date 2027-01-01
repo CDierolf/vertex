@@ -14,7 +14,8 @@
 #       output, one `name: value` to a line: the executable's path and
 #       SHA-256, the revision, the profile, the toolchain, the linker, the C
 #       library linked into it and the flags. Cargo's messages go to
-#       standard error.
+#       standard error. It first removes what earlier builds left for that
+#       target and profile, and so compiles every crate each time.
 #   orchestration/release-build.sh --check FILE
 #       Says whether FILE is that command by what the file itself shows: an
 #       executable for x86-64 with no program interpreter and no shared
@@ -192,19 +193,31 @@ revision() {
     fi
 }
 
+# Removes the directory of this target and profile, so that the file found
+# there afterwards is one this run put there, of crates it compiled, linked
+# now. Cargo cannot be asked what is old:
+# - it goes by the times of the sources. Where one was changed, built and put
+#   back with its old time, it took the changed code for fresh and linked it,
+#   under the name of a revision that does not hold it (issue #137);
+# - it does not see that libc.a has changed: it would put back what it linked
+#   with the old one, a C library without its fixes, under the new one's name.
+# The directory, and not a list of crates, which would have to follow the
+# workspace's. And by rm: with no crate named, `cargo clean --release --target`
+# removes target/release/ and leaves the target's own (Cargo 1.100.1).
+# What a symbolic link leads to may be somebody else's, so it is not touched.
+remove_older() {
+    for path in "$root/target" "$root/target/$target" "$1"; do
+        [ ! -L "$path" ] || fail "$path is a symbolic link, and nothing is removed through one"
+    done
+    rm -rf "$1" || fail "$1 cannot be removed"
+}
+
 build() {
     profile=$1
     built=$root/target/$target/$profile/vertex
     before_cargo
     library=$(c_library) || exit 1
-    # So that the file found there afterwards is one this run put there.
-    rm -f "$built" || fail "$built cannot be removed"
-    # And one it linked now. Cargo does not see that libc.a has changed: it
-    # would put back what it linked with the old one, a C library without its
-    # fixes, under the new one's name. So it is told to forget the command.
-    set -- clean --locked --target "$target" -p vertex-cli
-    [ "$profile" = debug ] || set -- "$@" --release
-    with_flags "$static $entry" cargo "$@" >&2 || fail "cargo clean failed"
+    remove_older "$root/target/$target/$profile"
     set -- build --locked --target "$target" -p vertex-cli --bin vertex
     [ "$profile" = debug ] || set -- "$@" --release
     with_flags "$static $entry" cargo "$@" >&2 || fail "cargo build failed"
