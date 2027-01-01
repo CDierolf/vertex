@@ -323,7 +323,8 @@ class Refused(Candidate):
                          [f"build {rest}", f"build {rest}", f"build --check {rest}", f"build --test {rest}"])
 
     def test_a_build_directory_that_is_a_link(self):
-        """What it points to is somebody's own, and stays."""
+        """What it points to is somebody's own, and stays. So does what is in
+        the other directory, since nothing is made."""
         elsewhere = self.world.top / "elsewhere"
         self.world.write(elsewhere / "deps/old.rlib", "of another state\n")
         self.before |= {"elsewhere"}
@@ -335,8 +336,11 @@ class Refused(Candidate):
                 shutil.rmtree(target, ignore_errors=True)
                 (target / link).parent.mkdir(parents=True)
                 (target / link).symlink_to(elsewhere)
+                other = target / ("debug" if place != "debug" else "x86_64-unknown-linux-gnu/release") / "old"
+                self.world.write(other, "of another state\n")
                 self.refused(f"{target / place}: it is reached by a link, and what earlier builds left there is not removed\n")
                 self.assertEqual(len([*elsewhere.rglob("old.rlib")]), 2)
+                self.assertTrue(other.is_file())
                 self.assertFalse(self.world.capped_log.exists())
 
     # Review MT-11: git shows another commit in the place of this one, under its name.
