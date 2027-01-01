@@ -41,7 +41,7 @@ All in RFC-0006, in force when this pull request merges:
 
 The coordinator decided that the record is an RFC, as `AGENTS.md` asks where a security boundary changes, and that the question on `fcntl` which W4 withdrew is not put again as one that holds the record. The owner is told of it by name.
 
-The coordinator decided the open points of the design after a second Claude session had derived the ends on its own (`VTX-049/second-view.md` in the evidence folder). Not decided here, and the owner's: whether v0.1 takes this change, and whether it waits for it. The implementing step does not merge before the owner has said so, unless v0.1 is built from a commit before it.
+The coordinator decided the open points of the design after a second Claude session had derived the ends on its own (`VTX-049/second-view.md` in the evidence folder). Not decided here, and the owner's: whether v0.1 takes this change, and whether it waits for it. The implementing step does not merge before the owner has said so.
 
 ## Exact test commands and observed results
 The programs that were measured are built from the pinned text by the release recipe's flags. A build from an empty target folder gave the same two files. They were built when the comments had another number for this record and one was worded otherwise. The text as it is now, which says RFC-0006, was built again in the same folder: `cmp` finds no difference, debug or release.
@@ -106,7 +106,7 @@ The author of the text also chose and wrote the runs. The second Claude session'
 
 ## Known limitations and outstanding questions
 - RFC-0006, "What stays" and "Not established by this record".
-- A failed `poll` with a refused `fcntl` leaves a closed descriptor closed, today and after. The record reads section 6.3's "still as it was" as allowing it when the source is opened. The guardian found that it does not hold in `build` while the output path is looked at. That is so today as well, and the record names it as a departure. It needs an issue of its own.
+- A failed `poll` with a refused `fcntl` leaves a closed descriptor closed, today and after. The record reads section 6.3's "still as it was" as allowing it when the source is opened. The guardian found that it does not hold in `build` while the output path is looked at. That is so today as well, and the record names it as a departure. It is issue #141.
 - The false `EBADF`: a debug build ends with 134 where the release build gives 2, and where descriptor 2 is open it writes the standard library's line, which is new. Today's row G has the same difference between the builds.
 
 ## Review findings and resolution
