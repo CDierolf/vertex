@@ -57,6 +57,8 @@ check "no doctests"   orchestration/capped orchestration/check_doctests.sh
 counts '^doctests:'
 check "task board"    python3 -I orchestration/check_board.py
 check "harness"       python3 -I orchestration/check_harness.py
+check "test of the mutation tool" python3 -I orchestration/test_mutate.py
+counts '^Ran '
 
 # The official command (ADR-0015, option A): linked statically and entered at
 # vertex_entry. The recipe checks the file it built, and the tests of the
