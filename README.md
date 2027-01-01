@@ -36,7 +36,7 @@ Every milestone is an implementation milestone. Features become part of Vertex t
 | Web runtime, typed ORM, reactive UI and WebAssembly | Future milestones |
 | Public compile-time AST and macro APIs | [Proposed design](docs/decisions/0007-first-class-ast.md) |
 
-The independently reviewed and merged native emitter demonstrated generation and execution of a Linux x86-64 ELF executable returning 120, without an external assembler or linker. Its [CI evidence](https://github.com/CDierolf/vertex/actions/runs/48208669191) covers formatting, lint, tests, documentation and the task board. That was an emitter smoke test; compilation of Vertex source was merged afterwards.
+The native emitter was written by ChatGPT and reviewed by Claude in [pull request #16](https://github.com/CDierolf/vertex/pull/16). It demonstrated generation and execution of a Linux x86-64 ELF executable returning 120, without an external assembler or linker. Its [CI evidence](https://github.com/CDierolf/vertex/actions/runs/48208669191) covers formatting, lint, tests, documentation and the task board. That was an emitter smoke test; compilation of Vertex source was merged afterwards.
 
 For the live status of individual tasks, see the [task board](orchestration/tasks/board.json).
 
@@ -57,19 +57,40 @@ fn main() -> i64 {
 }
 ```
 
-See [examples/factorial.vtx](examples/factorial.vtx).
+It is in [examples/factorial.vtx](examples/factorial.vtx).
 
-The command-line interface is:
+The language is still very small: a program can calculate, but it cannot read input or print. Its only result is its exit status. There are two types, `i64` and `Bool`. The [guide to the language in v0.1](docs/guide/language-v0.1.md) shows how to write programs in it, with a table for people who come from Rust, Go or Python.
+
+## Try it
+
+There is no release to download yet, so the first step builds the `vertex` command. You need Linux on x86-64, Git, Rustup and a C toolchain with the C library's static archive, `libc.a` (Debian and Ubuntu: `gcc`, `binutils` and `libc6-dev`).
+
+```sh
+git clone https://github.com/CDierolf/vertex.git
+cd vertex
+
+rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh
+```
+
+The command is now at `target/x86_64-unknown-linux-gnu/release/vertex`. Let this shell find it by its name:
+
+```sh
+export PATH="$PWD/target/x86_64-unknown-linux-gnu/release:$PATH"
+```
+
+Then compile the program above and run it:
 
 ```sh
 vertex check examples/factorial.vtx
 vertex build examples/factorial.vtx -o factorial
 ./factorial
 echo $?
-# Expected: 120
 ```
 
-**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64; after the build steps below the official command is `target/x86_64-unknown-linux-gnu/release/vertex`, which `orchestration/release-build.sh` builds. The end-to-end conformance review (VTX-011) is done, on that command; [its evidence](docs/handoffs/VTX-011-conformance.md) goes to the owner's release decision.
+The last line prints `120`, the factorial of 5. `check` only looks for errors, and both commands are silent when all is well.
+
+**This is the first v0.1 end-to-end acceptance test.** The pipeline behind it is merged, for Linux x86-64. The end-to-end conformance review (VTX-011) is done, on the official command that these steps build; [its evidence](docs/handoffs/VTX-011-conformance.md) goes to the owner's release decision.
 
 ## Compiler architecture
 
@@ -91,17 +112,9 @@ See the [compiler architecture](docs/architecture/compiler.md) and [v0.1 specifi
 
 ## Building and testing the bootstrap
 
-Prerequisites: Git, Rustup and a C toolchain with the C library's static archive, `libc.a` (Debian and Ubuntu: `gcc`, `binutils` and `libc6-dev`). CI targets Linux x86-64 and pins Rust 1.100.1. Some tests of the command make a user namespace of their own, without root: they need `unshare` (`util-linux`), `setcap` (`libcap2-bin`) and a system that allows unprivileged user namespaces, and they fail, by name, where one is missing.
+The prerequisites and the steps that build the official command are under [Try it](#try-it). CI targets Linux x86-64 and pins Rust 1.100.1. Some tests of the command make a user namespace of their own, without root: they need `unshare` (`util-linux`), `setcap` (`libcap2-bin`) and a system that allows unprivileged user namespaces, and they fail, by name, where one is missing.
 
-```sh
-git clone https://github.com/CDierolf/vertex.git
-cd vertex
-
-rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
-RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh
-```
-
-This is the one recipe for the official `vertex` command, the executable that is checked and released: linked statically, with an entry point of its own, so that a start in secure-execution mode (a program that gains privilege, by a file capability for one) with a standard descriptor closed is no longer ended by SIGSEGV for want of `/dev/null` (run with a file capability only; for what remains, see the limitation statement of [ADR-0012](docs/decisions/0012-closed-standard-streams.md) and issues #98 and #120; [ADR-0015](docs/decisions/0015-secure-execution-start.md), [ADR-0017](docs/decisions/0017-secure-execution-entry.md)). It puts the file at `target/x86_64-unknown-linux-gnu/release/vertex` and prints its SHA-256, the revision, the toolchain, the C library and the flags that made it. `orchestration/release-build.sh --check FILE` says whether a file is linked statically and entered at `vertex_entry`, not what source it came from; `--test FILE` runs the command's tests against it.
+`orchestration/release-build.sh` is the one recipe for the official `vertex` command, the executable that is checked and released: linked statically, with an entry point of its own, so that a start in secure-execution mode (a program that gains privilege, by a file capability for one) with a standard descriptor closed is no longer ended by SIGSEGV for want of `/dev/null` (run with a file capability only; for what remains, see the limitation statement of [ADR-0012](docs/decisions/0012-closed-standard-streams.md) and issues #98 and #120; [ADR-0015](docs/decisions/0015-secure-execution-start.md), [ADR-0017](docs/decisions/0017-secure-execution-entry.md)). It puts the file at `target/x86_64-unknown-linux-gnu/release/vertex` and prints its SHA-256, the revision, the toolchain, the C library and the flags that made it. `orchestration/release-build.sh --check FILE` says whether a file is linked statically and entered at `vertex_entry`, not what source it came from; `--test FILE` runs the command's tests against it.
 
 For work on the compiler:
 
@@ -141,6 +154,7 @@ Release numbers are targets, not promises. The [release roadmap](ROADMAP.md) def
 | [compiler/](compiler/) | Rust bootstrap compiler |
 | [tools/cli/](tools/cli/) | Vertex command-line tool |
 | [examples/](examples/) | Language examples |
+| [docs/guide/](docs/guide/language-v0.1.md) | Guide to the language as it is in v0.1 |
 | [docs/specification/](docs/specification/) | Language specification and accepted grammar |
 | [docs/architecture/](docs/architecture/) | Compiler and platform designs |
 | [docs/decisions/](docs/decisions/) | Architecture decision records |
