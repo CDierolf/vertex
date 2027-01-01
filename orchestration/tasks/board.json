@@ -874,6 +874,28 @@
       "head_sha": "ed3e7be6d63f417b6f9f4a2d6c74a3c2f144978e",
       "review": null,
       "blocker": null
+    },
+    {
+      "id": "VTX-060",
+      "title": "The recipe and the checks say when a build is not the revision alone",
+      "depends_on": [
+        "VTX-056"
+      ],
+      "allowed_paths": [
+        "orchestration/release-build.sh",
+        "orchestration/checks.sh",
+        "tools/cli/tests/",
+        "docs/handoffs/VTX-060-clean-means-clean.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "R056-9 and R056-10, from the review of pull request #143 (VTX-056). (1) release-build.sh and the end of checks.sh name a revision without more only where the checkout holds that revision alone. They say otherwise of a changed or an added file that Git's configuration keeps out of `git status`, status.showUntrackedFiles first, and of a file marked --skip-worktree or --assume-unchanged, as orchestration/release/candidate.py and mutate.py refuse both. Of the other settings that change what `git status` lists, those that hide a change are closed and no others, and the handoff names each that was looked at. The handoff gives the reason for saying it or for refusing, a sparse checkout considered. candidate.py still takes the recipe's line for a clean revision and refuses every other. (2) The four defects of R056-10 each fail a test: a later pass that forgets an earlier failure, a check taken out of checks.sh, and -uno in either script. Tests first, with the real Git for (1). The official executable stays the same bytes. Done when its pull request has merged, before the first release.",
+      "status": "blocked",
+      "base_sha": "63341a780f8e47df16ed7ac88a6fec2f352561f8",
+      "branch": "fix/VTX-060-clean-means-clean",
+      "head_sha": "8d0b0661f36393d616d4993b6602db82c027e02c",
+      "review": null,
+      "blocker": "VTX-056 has merged (pull request #143) and has to be done on the board first: check_board.py takes no task as in progress before that. The work itself is done and waits for its review."
     }
   ]
 }
