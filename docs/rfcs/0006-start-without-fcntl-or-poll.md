@@ -498,7 +498,7 @@ Against `PILLARS.md`'s order: security and correctness, performance, developer e
 
 **(b) Row E alone**: where `poll` has reported a descriptor and `fcntl` is refused, put the placeholder there too. A few lines. Issues #69 and #79 stay for a failed `poll` and for the limits of 0, 1 and 2.
 
-**(c) Rows E and B.** All the ends above are gone but the one under #95.
+**(c) Rows E and B.** The ends above are gone, but for what "What stays" names.
 
 **(d) (c), with the line in one `write`.** Recommended. Issue #96 goes too. The decision, the reviews and the measurements are those of (b), since each changes the same pinned text.
 
@@ -512,11 +512,11 @@ Against `PILLARS.md`'s order: security and correctness, performance, developer e
 **(f) Replace the runtime's start** (`no_main`). It alone would end #95. W4 lists it under "Designs not taken" (line 534), with what the command would lose. Not weighed again here.
 
 ## Rationale
-- **Correctness comes first, and (d) is the only option that ends all of these aborts.** An end by SIGABRT tells the user nothing. Status 2 with its line says what is wrong.
+- **Correctness comes first, and (d) ends more of these aborts than any other option weighed here.** What it leaves is under "What stays". An end by SIGABRT tells the user nothing. Status 2 with its line says what is wrong.
 - **The start decides nothing new.** After a failed `poll` it asks the runtime's question, by the runtime's call, and, where `fcntl` answers truly, fills just what the runtime would. After a `poll` that answered, it already filled both kinds of unusable descriptor and only declined to do so when it could not name the kind.
-- **Why no lasting refusal changes a start that works.** Take a start that runs today, and a policy under which each call is always refused, always kills, or answers truly.
+- **Why no lasting refusal changes a start that works.** Take a start that runs today, and a policy that treats equal calls alike: a call with the same arguments is always refused, always kills, or is always answered truly.
   - `poll` answers, and the runtime's opens of `/dev/null` succeed: step 3 makes the same opens, all held at once, so they succeed too, and the start returns. That is W4's start, unchanged. If they fail, the runtime aborts, and the start does not run today.
-  - `poll` fails for good: the runtime asks `fcntl` of 0, 1 and 2. If that kills, the start does not run today. If one is refused, the start returns, having changed nothing, and the runtime does what it does today. If none is, each answer is true. Lowest first, the start opens for each closed one. All lower numbers are open by then, so each open lands on the number it is meant for. The runtime would have made the same opens on the same numbers, with the same calls. They succeed, or the start would not run today. The runtime then finds none closed and opens nothing. What `main` finds is what it finds today.
+  - `poll` fails for good: the runtime asks `fcntl` of 0, 1 and 2. If that kills, the start does not run today. If one is refused, the start returns, having changed nothing, and the runtime does what it does today. If none is, each answer is true. Lowest first, the start opens for each closed one. The lower numbers were open, or are filled by then, and a new descriptor gets the lowest free number. So each open lands on the number it is meant for. The runtime makes the same opens on the same numbers today, with the same calls and arguments. They succeed, or the start would not run today. The runtime then finds none closed and opens nothing. What `main` finds is what it finds today.
   - `epoll_create1`, the line and the `close` of step 5 come only after an open of `/dev/null` has failed, and there the runtime aborts today.
 
   The same argument shows where it ends: it needs true answers, and it needs the second call to meet what the first one met.

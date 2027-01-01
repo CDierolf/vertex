@@ -2,7 +2,7 @@
 
 Task ID: VTX-049, its first step: the records. RFC-0006, which amends ADR-0012's W4
 Primary: Claude (the session vertex-architecture)
-Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's report on 4df9d60 is answered here; it confirms the next head
+Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's reports on 4df9d60 and 6ca7b71, and the reviewer's on 6ca7b71, are answered here; both confirm the next head
 Branch: `docs/VTX-049-start-records`
 Base SHA: `e9b0691` (`main`), merged in once. The branch began at `6e41ce0`, and the record cites lines there. Of the files that it cites, `main` has changed one since: the specification, outside section 6.3
 Head SHA: the branch's head, which the report to the coordinator names
@@ -34,7 +34,8 @@ The board entry of VTX-049 has the acceptance for both steps.
 All in RFC-0006, in force when this pull request merges:
 - **After `poll` has reported a descriptor, a refused `fcntl` no longer stops the start.** It closes the number and fills it.
 - **After `poll` has failed, the start does what the runtime would do next**, by the same calls, and adds only the placeholder where the runtime would abort.
-- **After `poll` has failed and `fcntl` is refused too, it touches nothing.** This is where a start that works today could break.
+- **After `poll` has failed and `fcntl` is refused too, for all three or for one, it touches nothing.** This is where a start that works today could break.
+- **A call refused for good changes no start that works today.** That is so by the design, and RFC-0006 gives the argument ("Rationale"). Under a false answer it gives no promise.
 - **`EINTR`: it asks again**, as the runtime does.
 - **The line goes out in one `write`**, from a buffer of fixed size.
 - **The new pinned text**, whole.
@@ -93,8 +94,8 @@ On the text of this branch:
 ## Correctness/security review notes
 Where a reviewer's time is best spent:
 1. **Case 1 of the record.** `close` may be called only on a number that `poll` has reported. After a failed `poll` the start must not call it on 0, 1 or 2 at all.
-2. **"What gets worse"**, the ways in which a start that works today ends otherwise, and the table of every call after it: whether a case is missing. Whether that price is right is the question of this record.
-   - 4 to 7: a fault that hits one of two equal calls and spares the other. A start that looks before the runtime does cannot know that the runtime will see something else. A second `poll` was weighed and not taken, for the reasons under 4.
+2. **"Why no lasting refusal changes a start that works"**, the argument that requirement 1 rests on, and **"What gets worse"**, the ways in which a start that works today still ends otherwise, with the table of every call after it. Whether that price is right is the question of this record.
+   - 4 to 7 and 9: a fault that hits one of two equal calls and spares the other. A start that looks before the runtime does cannot know that the runtime will see something else. A second `poll` was weighed and not taken, for the reasons under 4.
    - 8: false answers. In one case the start closes an open output.
    - 1: two faults at once, one of them by count; 484 rows, some with all three descriptors usable. The author holds the price right, because a seccomp filter cannot count.
    - 2: a false `EBADF` at a limit of nine open files or fewer; 210 of 486 and 36 of 850 rows a build. Here a success can become a crash. A variant that makes it rarer was built and measured on these rows alone. The coordinator decided against it, for the reasons in the record.
@@ -135,6 +136,30 @@ The specification guardian's report on 4df9d60 (a same-vendor agent report):
 | F6: the `fcntl` question, and the second pull request | "Owner decision" and "Implementation dependencies" |
 | Its advice: rows B6 and G, and the count in `--help` | In the table, and in item 1 |
 
+The second reading, of 6ca7b71, by the specification guardian (G) and by vertex-review (R049), both same-vendor agents:
+
+| Finding | Resolution |
+| --- | --- |
+| G1 and R049-1, found separately: with `fcntl` refused for one descriptor only, a start that works today ends otherwise, though no answer is false | Confirmed by runs: 176 of 22,160 starts a build. The design of step 7 is changed: where one answer does not tell, the start opens nothing. Then none of them changes. The first design and a third one are under "Alternatives", each with the start that rules it out. Requirement 1 says what it covers, by kind of fault |
+| G2: three statements under "Owner decision", and one clause | Corrected; the clause on building v0.1 from an earlier commit is gone |
+| G3: sentences that would have stayed false | Rows 34 to 40, and row 27 corrected |
+| R049-2: two untrue sentences for the owner | Both rewritten |
+| R049-3: ADR-0012, 1090, and ADR-0016, 619 | Rows 41 and 42 |
+| R049-4: two faults are enough at a limit of three | In item 8 |
+| R049-5: row E1 under a filter that kills `close` | In row G′ |
+
+ChatGPT's answer on the design, which it gave as conditions and not as an approval of a text:
+
+| Condition | Where |
+| --- | --- |
+| A `close` only of a number that `poll` has reported, once, and never repeated after `EINTR` | Steps 5 and 7; "The safety argument, where it changes" |
+| The placeholder lands on the number it is meant for, or the command ends | Steps 5 and 6, rows B6 and G |
+| The assumption about signal handlers and constructors is written down | "What is assumed", and a comment in the text |
+| After a failed `poll`, only `EBADF` says closed; any other answer leaves the descriptor alone | Step 7, row B3′ |
+| One failure that comes once is run apart from a policy that lasts | "One failure that comes once and goes" under "What gets worse"; the search |
+| Tests: mixed states, a refused `close`, a refused or misplaced placeholder, one `write` and a short one | In the 25 tests. What they lack is listed for their author: `fcntl` refused at one question, the start that decided step 7, and `poll` failing once |
+| No promise that the line arrives in one piece everywhere | Case 9 |
+
 Corrections made while the record was written:
 - The author's page for the owner said that every other error of `poll` makes the runtime crash. After `EINTR` it asks again. The second session found it. The page is corrected, and the start now asks again too.
 - The first prototype closed a `/dev/null` that had landed on another number after a failed `poll`, a `close` that today's command does not make. It keeps it now.
@@ -147,7 +172,7 @@ Corrections made while the record was written:
 ## Next ready tasks and blockers
 - **This pull request**: the guardian's report, the reviewer agent's approval, ChatGPT's review of the exact head, and the owner's report first.
 - **The implementing step**, on `feat/VTX-049-start-recovers`, which merges these records in. In this order:
-  1. the tests are written: 25 in `start_recovers.rs` and `start_calls.rs`, with the harness that they share with the older file in `start_cases/`. What is left is to see them pass on the text there;
+  1. 25 tests are written, in `start_recovers.rs` and `start_calls.rs`, with the harness that they share with the older file in `start_cases/`. What they lack since step 7 changed is added by their author;
   2. after the acceptance: `lib.rs` by the diff, `pinned.rs`, the counts' lines in `rules_start_tests.rs` and `rules_entry_tests.rs`, and the old test of row B out;
   3. every measurement in RFC-0006's "What the implementing step must bring";
   4. the sentences of RFC-0006's table in ADR-0012, ADR-0016 and ADR-0017.
