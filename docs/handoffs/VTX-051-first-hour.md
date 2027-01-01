@@ -6,7 +6,7 @@ Reviewer: none yet
 Branch: `docs/VTX-051-first-hour`
 Base SHA: `5d0b809404036f17f02027c7f182733c9cb7a455`
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it
-Status: the first of two changes, ready for review: `README.md`, this handoff and the board entry. The guide to the language follows on a branch of its own.
+Status: two changes. The first is `README.md`, this handoff and the board entry, on the branch above. The second is the guide to the language, on `docs/VTX-051-guide`, and the last section is about it; the sections before that describe the first.
 
 ## Scope and acceptance criteria
 
@@ -246,3 +246,29 @@ VTX-052, the messages, can start from this handoff. The guide waits for this cha
 ## Owner approval if applicable
 
 Nothing here is reserved to the owner.
+
+## The second change: the guide
+
+Branch `docs/VTX-051-guide`, which has the first change merged in. It is reviewed after the first has merged.
+
+**Files.** `docs/guide/language-v0.1.md`, the guide; `docs/guide/check_examples.py`, which runs its examples; two links in `README.md`; this section.
+
+**What the guide is.** It shows the language as it is in v0.1 to somebody who programs in another one: seven programs with their sessions, the operators, how to read an error, what happens at run time, a table for people who come from Rust, Go or Python, and what does not exist yet. It is not normative and says so. Entries 4 and 5 of the ranked list are answered there: deep recursion in the words of section 5.4, without a number of calls, and `n // 2`.
+
+**How the examples are checked.**
+
+```text
+orchestration/capped python3 -I docs/guide/check_examples.py VERTEX docs/guide/language-v0.1.md
+```
+
+`VERTEX` is the official command. The script takes each program and the session after it out of the page, runs the session in an empty directory and compares what it prints with the page, letter by letter. It printed `7 of 7 examples print what language-v0.1.md shows`. It was also tried where it has to fail: with a wrong number and a wrong message in a copy of the guide (5 of 7, status 1), with sessions that are not marked as such (status 2), and with a program that does not end (stopped, status 1, and no process left over). It has no test file of its own, and neither `orchestration/checks.sh` nor CI runs it: both files are outside this task's paths. Running it there is worth a small task, because a message that changes makes the guide wrong without anybody noticing.
+
+**What the guide says outside its seven programs** was run as well, with the official command:
+
+- one program that returns 100 only if all of these hold: the largest `i64` plus 1 is the smallest, `-7 / 2` is -3, `-7 % 2` is -1, `7 // 2` leaves 7, the `while` form of `for i in 0..10` ends at 10, an inner block may declare a name again, `;` may separate two statements on one line, and `&&` leaves out a division by zero on its right. It returned 100;
+- a `main` that returns 300, 256 and -1: statuses 44, 0 and 255;
+- each entry of the left column of the table for other languages, in a program of its own: the compiler refuses each;
+- the smallest `i64` divided by -1: status 70 and the message that the guide gives;
+- a recursion 100,000 calls deep: a segmentation fault and nothing from Vertex.
+
+**Known limitation.** VTX-052 changes the message `cannot assign to total`, which the guide shows once. Whichever of the two merges second updates that line; the script says so if it is forgotten.

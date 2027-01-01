@@ -16,6 +16,7 @@ import difflib
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
@@ -54,10 +55,18 @@ def run(command, program, session):
     with tempfile.TemporaryDirectory() as directory:
         Path(directory, name.group()).write_text(program, encoding="utf-8")
         environment = {**os.environ, "PATH": f"{command.parent}:{os.environ['PATH']}"}
-        done = subprocess.run(
+        # A session of its own, so that a program that does not end is
+        # stopped with the shell that started it.
+        shell = subprocess.Popen(
             ["sh", "-c", script(session)], cwd=directory, env=environment, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=SECONDS, check=False)
-    return name.group(), done.stdout
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            printed, _ = shell.communicate(timeout=SECONDS)
+        except subprocess.TimeoutExpired:
+            os.killpg(shell.pid, signal.SIGKILL)
+            printed, _ = shell.communicate()
+            printed += f"(stopped after {SECONDS} seconds)\n"
+    return name.group(), printed
 
 
 def main():
