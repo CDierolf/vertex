@@ -45,19 +45,35 @@ The coordinator decided that the record is an RFC, as `AGENTS.md` asks where a s
 The coordinator decided the open points of the design after a second Claude session had derived the ends on its own (`VTX-049/second-view.md` in the evidence folder). Not decided here, and the owner's: whether v0.1 takes this change, and whether it waits for it. The implementing step does not merge before the owner has said so.
 
 ## Exact test commands and observed results
-The programs that were measured are built from the pinned text by the release recipe's flags. A build from an empty target folder gave the same two files. They were built when the comments had another number for this record and one was worded otherwise. The text as it is now, which says RFC-0006, was built again in the same folder: `cmp` finds no difference, debug or release.
+The programs that were measured are built from the pinned text, `6b203961…`, by the release recipe's flags: release `ec26ce28…`, debug `93c0a3e9…`. A build from an empty target folder, elsewhere, gave the same release file. Its debug file differs by the folder's name that it carries; the sections `.text`, `.rodata`, `.data.rel.ro`, `.eh_frame` and `.init_array` are the same, byte for byte.
 
-All runs on the programs ended on 2026-12-31 at 19:00. `v2/check-all.sh` in the evidence folder compares them with what had been written down before:
+The runs were made from 2026-12-31, 22:04, to 2027-01-01, 16:46. **They were cut off twice**, on 2026-12-31 after 23:04 and on 2027-01-01 at 14:49, when all sessions on the machine ended; the cause, as the coordinator found, was a run of another task. What was complete stands. Started again on 2027-01-01:
+- E66's debug matrix: `dev` with the new program, twice from its beginning, and `absent` with both programs; the other eight environments with the new program, which had not begun;
+- what comes after the matrix and had not begun: the sets beside it, `close`, one fault by count, E1, E25, the end cases and secure-execution mode;
+- the last set of the second search (`run5.py`) and the build from an empty folder, which had not begun.
+
+**Today's rows in eight of the ten debug environments are from the first run of the same program file**, earlier on 2026-12-31 (`v2/`): `fifo`, `prog`, `regular`, `dir`, `dangling`, `nodevmount`, `mode000` and `ro`, 79,380 rows. Everywhere else today's command was run again with the new one, and each row came out as in the first run. Files that were cut are kept in `v5/cut/` and are in no number.
+
+`v5/check-all.sh` in the evidence folder compares the rows with what had been written down before:
 
 | Script | What it compares | Result |
 | --- | --- | --- |
 | `expected.py`, four times | E66's matrix, release and debug, and the two sets beside it | exit 0 each time, "points that do not hold: none" |
 | `rest.py` | `close`, one fault by count, E1, E25, secure-execution mode | exit 1, as it has to: it names the 484 rows of "What gets worse", 1, and no other |
-| `two_check2.py` | two faults at once, `epoll_create1` killed | 52 rows are not as first expected: debug, a false `EBADF`, no `/dev/null`. They were 134 and stay so (case 2 of the record) |
+| `two_check2.py` | two faults at once, `epoll_create1` killed | 52 rows are not as first expected, the same 52 as in the run of the first text: debug, a false `EBADF`, no `/dev/null`. They end with 134 today and stay so |
 | `VTX-026-end.py`, debug and release | the end cases | 36 each, none differs |
-| `lie_check.py` | a false and a true `fcntl` at low limits | the numbers of "What gets worse", 2 |
 
-The numbers are in RFC-0006, "Validation". Each set was run once on this text (`run-all.sh`), and every row of it is in the numbers. What had been expected wrongly is written beside the expectations, in `EXPECTED.txt` and `EXPECTED-text.txt`. Two jobs of the secure-execution set copied a source file into one folder at the same moment, and one of them said so; each of the four files of that set has all its rows.
+The numbers are in RFC-0006, "Validation". The same sets had been run on the record's first text (`v2/`). `compare_v2.py` compares each row with the row of that run. Of 381,016 rows, 79,380 of them those taken over, 152 differ. All are the new program's, 76 in each build, and in one kind of start: `poll` fails, `fcntl` is refused at one of its first three calls only, and `/dev/null` is absent. There the first text ended by a status, and this one ends with 134, as today's command does. That was expected before the run (`v5/EXPECTED.md`). What had been expected wrongly is written beside the expectations, in `EXPECTED.txt` and `EXPECTED-text.txt`.
+
+**The second search and the three ways to do step 7** (`v4/one/` in the evidence folder; the expectations in its `EXPECTED.md` were written before each run):
+
+| Script | What it does | Result |
+| --- | --- | --- |
+| `run4.py`, `third.py`, `item2.py` | every set on the final text, against today's command | under a refusal that lasts, and with no false answer, no start that works today ends otherwise: none of 22,160 a build in set y, none of 285,497 in the release build's sets q, r and x |
+| `table_y.py` | the three ways on the same 26,730 starts | 176, 0 and 0 starts that work today end otherwise |
+| `hv.py` | the first search's sets again, the first text against the final one | the same ends, but for 7 starts that read their own memory map |
+| `run5.py`, `z.py` | `fcntl` refused for one or two of the three, 35,640 starts a build | of 23,565 that work today none ends otherwise; of 12,075 that end with 134, 5,745 then end by a status |
+| `run4.py`, its last part | each start that differs again, and today's release command on the whole of set r, because `/tmp` had been full during the first run | the same ends, but for the starts that read their own memory map |
 
 **After the guardian's report** (`v4/` in the evidence folder):
 
@@ -67,21 +83,22 @@ The numbers are in RFC-0006, "Validation". Each set was run once on this text (`
 | `all/run.sh`, `run-f.sh`, `minimal.py` | the search: faults of six calls, for the start alone, for the runtime alone, always, or at the Nth call; up to three at once | 796,176 starts a build. No single fault changes a working start. Faults that last change one only under a false `EBADF` at a low limit |
 | `f2/` | `build` with `-o` a link to the closed descriptor 1, `poll` and `fcntl` failing | both commands put the executable in place of the link, and end with 0 |
 
+- *On the final text.* These were first run on the record's first text, on 2026-12-31. The guardian's cases and the `build` of `f2/` were run again on the final one on 2027-01-01 (`v4/one/again-final/`), with the same counts and the same calls. For the search, `hv.py` above.
 - *A first run of the search is not used.* Its tracer followed one thread, and the command works in a second one. It was stopped, and every set was run again with all threads followed.
 - *A second correction.* The tracer's false answer of `poll` was lost by the C compiler, because it was written through a pointer of another type. The 69,336 starts a build that use it were run again, and replace the others.
-- *Expected first.* `all/EXPECTED.md` was written before the runs. What it lacked is added at its end: the record's item 7, and the two cases by count after the record's table of every call.
+- *Expected first.* `all/EXPECTED.md` was written before the runs. What it lacked is added at its end: the record's items 7 and 9, and the count of `--help`'s own `fcntl` in item 1.
 
 On the text of this branch:
 
 | Command | Result |
 | --- | --- |
-| The extraction and `git apply` that RFC-0006 gives, then `sha256sum tools/cli/xfsz/src/lib.rs` | `540887f2…`, as the record says; 590 lines, 23,903 bytes |
+| The extraction and `git apply` that RFC-0006 gives, then `sha256sum tools/cli/xfsz/src/lib.rs` | `6b203961…`, as the record says; 606 lines, 24,710 bytes |
 | The part of `lib.rs` from the entry point's comment to the end, before and after | the same SHA-256 |
 | `rustfmt --check --edition 2024` on the new text; in a copy of the workspace with it, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo doc` with `-D warnings` | pass |
-| `cargo test --workspace --locked --no-fail-fast` in that copy, with the pinned copy and the counts' lines brought up to date and the twelve tests of `feat/VTX-049-start-recovers` at `97470db` | 799 pass, 1 fails: the test of W4's old row B, which the implementing step removes |
-| In that copy, debug and release: `cargo test -p vertex-cli --locked --no-fail-fast --test start_calls --test start_recovers --test start_mutation_cases`, the files as at `e858021` | 13 of 13, 12 of 12 and 6 of 7 in both builds: the one is the same old test. Run when the text's comments still said ADR-0019; the program is the same |
-| The same in debug on five wrong starts made from this text: `fcntl` asked where `poll` reports none, or where `/dev/null` opens; asked before `/dev/null` is opened; `F_GETFL` in place of `F_GETFD` after a failed `poll`, or both | each fails a test of `start_calls.rs`. The second is noticed only by the test that requirement 1 names |
-| `quotes.py` (evidence folder, `VTX-049/`): 79 quotations looked for in the lines they cite, at `6e41ce0` | all found |
+| `cargo test --workspace --locked --no-fail-fast` in that copy, with the pinned copy and the counts' lines brought up to date and the tests of `feat/VTX-049-start-recovers` at `e858021` | 812 pass, 3 are ignored, as they are today, and 1 fails: the test of W4's old row B, which the implementing step removes |
+| In that copy, debug and release: `cargo test -p vertex-cli --locked --no-fail-fast --test start_calls --test start_recovers --test start_mutation_cases` | 13 of 13, 12 of 12 and 6 of 7 in both builds: the one is the same old test |
+| The same in debug on five wrong starts made from the record's first text, not repeated on this one: `fcntl` asked where `poll` reports none, or where `/dev/null` opens; asked before `/dev/null` is opened; `F_GETFL` in place of `F_GETFD` after a failed `poll`, or both | each fails a test of `start_calls.rs`. The second is noticed only by the test that requirement 1 names |
+| `quotes.py` (evidence folder, `VTX-049/`): 94 quotations looked for in the lines they cite, at `6e41ce0` | all found |
 | `nm -D --undefined-only` on ordinary builds of today's sources and of the new text | the same names, 83 in debug and 82 in release |
 | `/usr/bin/python3 -I orchestration/check_board.py`, with `main` merged in | "Validated 38 tasks; dependency graph is acyclic." |
 | `/usr/bin/python3 -I orchestration/check_harness.py` | "Validated 5 agents, 9 skills, the settings and the command guard." |
@@ -98,7 +115,8 @@ Where a reviewer's time is best spent:
    - 4 to 7 and 9: a fault that hits one of two equal calls and spares the other. A start that looks before the runtime does cannot know that the runtime will see something else. A second `poll` was weighed and not taken, for the reasons under 4.
    - 8: false answers. In one case the start closes an open output.
    - 1: two faults at once, one of them by count; 484 rows, some with all three descriptors usable. The author holds the price right, because a seccomp filter cannot count.
-   - 2: a false `EBADF` at a limit of nine open files or fewer; 210 of 486 and 36 of 850 rows a build. Here a success can become a crash. A variant that makes it rarer was built and measured on these rows alone. The coordinator decided against it, for the reasons in the record.
+   - 2: a false answer that lasts, nearly always at a limit of nine open files or fewer: 16,349 starts of the release build. Here a success can become a crash. The record gives no promise under it.
+   - "What stays" names the price of step 7 as it is: where `fcntl` is refused for one or two of the three, starts that end with 134 today go on doing so. Issue #69 stays open for them.
 3. **The safety argument for `close` of a number that may not be open**, and for what is kept by `mem::forget`.
 4. **The table "What the records then read"**: whether a sentence is missing.
 5. **The specification**: whether section 6.3 needs a word. The record says no. RFC-0005's new sentence in section 6.2, that `check` and `build` write nothing to standard error with status 0, holds for the start: it writes its line only where it ends with status 2.
@@ -119,7 +137,7 @@ The sets are those of RFC-0006, "Validation". Debug and release are added togeth
 | E66's matrix, debug: all ten environments | 29,080 | 12,676 end with 2, 2,460 with 1, 3,144 with 0; 10,800 stay 134 (issue #95) |
 | What the matrix lacks: `poll` failing with `EAGAIN` or `ENOMEM`, limits of 0 and 2 | 3,220 | none stays 134 |
 | `close` killed or refused, alone and with `fcntl` refused, `poll` failing or a limit of 2, 3 or 4 | 11,544 | 9,088 end with 0, 1 or 2; 2,000 with 159; 456 stay 134 |
-| A call changed by its count, in most rows together with a failing `poll` (`strace`) | 2,072 | 1,324 end with 0 or 2; 324 with 137; 424 stay 134 |
+| A call changed by its count, in most rows together with a failing `poll` (`strace`) | 2,072 | 1,172 end with 0 or 2; 324 with 137; 576 stay 134 |
 | Two faults at once, and `EINTR` (`strace`) | 930 | 440 end with 0 or 2; 180 with 137; 310 stay 134 |
 | `epoll_create1` killed, with `fcntl` refused, `poll` failing or a low limit (seccomp) | 836 | all 159 |
 
@@ -128,7 +146,7 @@ The specification guardian's report on 4df9d60 (a same-vendor agent report):
 
 | Finding | Resolution |
 | --- | --- |
-| F1: "What gets worse" lacks three cases | Run, and named as items 4, 5 and 6. The search for more of the kind gave 7 and 8, and a table goes through every call. Requirement 1, row B7 and the owner's list follow |
+| F1: "What gets worse" lacks three cases | Run, and named as items 4, 5 and 6. The search for more of the kind gave 7 to 9, and a table goes through every call. Requirement 1, row B7 and the owner's list follow |
 | F2: section 6.3 is read too widely for `build` | "What stays" names the departure, traced in both commands |
 | F3: the authority lines follow the old arrangement | Status, authority and the board entry ask for both vendors' approval of the exact final head |
 | F4: the form | The record is an RFC. ADR-0019 is free again |
