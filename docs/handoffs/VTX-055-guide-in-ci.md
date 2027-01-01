@@ -2,11 +2,11 @@
 
 Task ID: VTX-055
 Primary: Claude (Claude Code; the developer experience session)
-Reviewer: a Claude reviewer agent that wrote none of it, a same-vendor agent review: approved `4192d9a9cf5444a927c2e810272a6858c68a98ba` with suggestions. What came after that SHA has no review when this is written, and ChatGPT's formal review is still to come
+Reviewer: a Claude reviewer agent, a same-vendor agent review: approved `4192d9a9cf5444a927c2e810272a6858c68a98ba` and `45b174148a55c943d5775224b9f1bdc4c89c4451`, both with suggestions. Three tests are that agent's own text (R055-1, below), so another reviewer agent looks at the final head. That review and ChatGPT's formal one are still to come when this is written
 Branch: `test/VTX-055-guide-in-ci`
 Base SHA: `26d8c17fc6a0c37a86873a94085ce26e0de4dcc5`, the head of #142; `main` at `3e12c7a` (#142) has the same tree and is merged in, and so is `main` at `8f05549` (#143)
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
-Status: the suggestions are taken and `main` with #143 is merged in. Ready for the review of what came after `4192d9a`.
+Status: all suggestions are taken and `main` with #143 is merged in. Ready for the review of the final head.
 
 ## Scope and acceptance criteria
 `docs/guide/language-v0.1.md` shows seven programs with what they print. `orchestration/checks.sh` and CI now run them with the official command, so a message that changes fails the check until the guide is changed too. Before CI may run the script, the reviews of #142 asked for this:
@@ -43,11 +43,13 @@ None.
 ## Exact test commands and observed results
 Everything that was built ran through `orchestration/capped`, with two build jobs and two test threads.
 
-**`orchestration/checks.sh` on `c1abd3574c48b3d255a13b9fb1244a9c8988f3dc`**, a clean tree with `main` at `8f05549` merged in: 19 of 19 checks pass. What comes after that commit changes this file, and may change the task's entry on the board, and nothing else. Before the merge, 18 of 18 passed on `67cb172`, and for the reviewer on `4192d9a`.
+**`orchestration/checks.sh` on `c1abd3574c48b3d255a13b9fb1244a9c8988f3dc`**, a clean tree with `main` at `8f05549` merged in: 19 of 19 checks pass. The reviewer ran it on `45b1741`, which differs from that in this file only, with the same result. It has not run since; what came after is in the next paragraph. Before the merge, 18 of 18 passed on `67cb172`, and for the reviewer on `4192d9a`.
 
 - Conformance: 491 of 491 fixtures, and apart from them 17 of 17 sources with two errors.
 - The official command: SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, as on `main`.
-- "test of the guide's check": 22 tests, in 7 seconds. "examples of the guide": `7 of 7 examples print what language-v0.1.md shows`.
+- "test of the guide's check": 22 tests then, in 7 seconds. "examples of the guide": `7 of 7 examples print what language-v0.1.md shows`.
+
+**On `4dcdf16a7aa77335e18f2aae5fcad012601b59ff`**, which changes the script's tests and one row of the skill's table, and not the script: its 24 tests pass, the guide's examples are 7 of 7 with the same official command, and `check_harness.py` passes. The commit after it changes this file only.
 
 **The step in CI**, its two lines taken out of `ci.yml` and run by `bash -e`: the same results.
 
@@ -64,7 +66,7 @@ Everything that was built ran through `orchestration/capped`, with two build job
 - 6 or 8 in the place of 7: refused, status 2;
 - a recursion without an end, as in R055-2: it fails, `./a: ended by signal 11`, and passes when the page shows `echo $?` and 139 after it.
 
-**Planted defects**, in the script of `659cf7c`: 59 single changes, each in a copy, with the tests run on it. 56 were noticed. They hold the ones that the review of `811ad66` describes and the seven of R055-1. The three others:
+**Planted defects**, in the script of `659cf7c`, which is the final one, with the tests of `4dcdf16`: 64 single changes, each in a copy. 61 were noticed. They hold the ones that the review of `811ad66` describes, the seven of R055-1 and the five of R055-4. The three others:
 
 - without the test whether `VERTEX` may be executed, starting it fails, with status 2 as well;
 - a time limit of 10 seconds instead of 20, and a limit of 4,096 bytes instead of 65,536. Both values are choices, and the tests set their own.
@@ -86,13 +88,15 @@ Before that, on `d07928d`, 37 of 45 were noticed. Three of the eight others came
 - VTX-052 changes the message in line 3:5 of `broken.vtx`. From now on, its change has to bring the guide's line with it, or this check fails.
 
 ## Review findings and resolution
-The review of `4192d9a`: approved, nothing blocks. The coordinator asked for all three suggestions before the merge.
+The review of `4192d9a`: approved, nothing blocks. The coordinator asked for all three suggestions before the merge. The review of `45b1741`: approved, with R055-4 and R055-5, which are in as well.
 
 | Finding | Resolution |
 | --- | --- |
-| R055-1: no test had a wrong example among right ones, so a script that runs only the first one passed them all; an inexact comparison and a shared directory went unnoticed as well | The three tests that the reviewer wrote are in. Each of the seven defects fails at least one |
+| R055-1: no test had a wrong example among right ones, so a script that runs only the first one passed them all; an inexact comparison and a shared directory went unnoticed as well | Three tests. Each of the seven defects fails at least one. **They are the reviewer's text, word for word:** `test_one_wrong_example_among_right_ones_fails`, `test_what_is_printed_has_to_be_shown_exactly` and `test_an_example_does_not_see_the_files_of_another` |
 | R055-2: a program that crashes passed when the page did not ask for its status | A command that a signal ended fails its example, unless the next command is `echo $?`. The script goes by how the program ended, and not by the number: a program may return 143 by itself, and passes. The same holds for the compiler |
 | R055-3: three checks were missing in the table of `.claude/skills/vertex-checks/SKILL.md` | The three rows are in, and the path is in the task's entry on the board |
+| R055-4 (on `45b1741`): no test held the order of lines, signal 11, or a signal after output | Two tests, in the author's words. One tries signals 9, 11 and 15, each with and without output before it; the other every order of three lines. Each of the five defects fails one |
+| R055-5 (on `45b1741`): the number of examples stood in a third place, the skill's table | The row says `COUNT` |
 | R056-11, from the review of #143, which the coordinator gave to this task: the same table had no row for the test of the mutation tool, and did not say that "before cargo" asks for Git's top level, or that `checks.sh` stops when it fails | All three are in, as the scripts do it. No rule about review or merging has changed |
 
 The findings of #142 that this change takes are in the first table.
