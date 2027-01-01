@@ -26,6 +26,9 @@ runs, each with limits, and prints one line for each plus the revision:
 | test of the conformance runner | `python3 -I tests/conformance/test_runner.py`: the runner's tests, on stand-ins for `vertex` and for the recipe |
 | test of what is conformance | `python3 -I tests/conformance/test_official.py FILE target/debug/vertex`: the runner takes the official file, and not an ordinary build, a stripped file or one entered elsewhere |
 | conformance | `python3 -I tests/conformance/run.py FILE`: every fixture of `tests/conformance/` on the official file. Status 4 and `NOT CONFORMANCE` mean that all passed on something else, which is no conformance result |
+| test of the guide's check | `python3 -I docs/guide/test_check_examples.py`: the tests of the script that the next check runs, on a stand-in for `vertex` |
+| examples of the guide | `python3 -I docs/guide/check_examples.py FILE docs/guide/language-v0.1.md 7`: each of the guide's 7 examples, on the official file, prints what the guide shows |
+| test of the release package | `python3 -I -B -m unittest discover -s orchestration/release`: the tests of the release package, on stand-ins, and the release build linked once more, each file that the linker opened being a part of a component of `docs/release/components.json`. It comes last, since it puts the file it links in the place of the one tested before |
 
 CI runs the same commands (`.github/workflows/ci.yml`). A revision is reported with what this printed, including the test counts and the SHA, never with "the tests pass".
 

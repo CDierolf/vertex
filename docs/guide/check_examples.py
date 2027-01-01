@@ -20,7 +20,9 @@ NAME holds letters, digits, `_` and `-`, so it stays in that directory, and
 `vertex` is always the file VERTEX, whatever PATH says. Any other command, and
 any code fence but those of the two tags, is refused before anything runs.
 A program that does not end, prints without end or was not built fails its
-example, whatever the page shows. Text of the page is printed quoted only.
+example, whatever the page shows, and so does one that a signal ended, unless
+the next command is `echo $?`: a shell would print more than it did. Text of
+the page is printed quoted only.
 
 Exits with 0 when every session prints exactly what the guide shows, with 1
 when one does not, and with 2 when VERTEX or the guide is refused, a guide
@@ -78,9 +80,14 @@ def blocks(text):
     return found
 
 
+def commands_of(session):
+    """What a session has behind `$ `, in order."""
+    return [line[2:] for line in session.split("\n") if line.startswith("$ ")]
+
+
 def source_name(session):
     """The program's file name, once every command of the session is accepted."""
-    commands = [line[2:] for line in session.split("\n") if line.startswith("$ ")]
+    commands = commands_of(session)
     for command in commands:
         if not (command == STATUS or START.fullmatch(command) or COMPILE.fullmatch(command)):
             raise ValueError(f"not a command this check runs: {quoted(command)}")
@@ -101,7 +108,7 @@ def examples(text):
 
 def output_of(words, directory):
     """What a program prints and its status, if it ends in time and prints no
-    more than it may."""
+    more than it may. The status is negative when a signal ended it."""
     end, output = time.monotonic() + SECONDS, b""
     with subprocess.Popen(words, cwd=directory, bufsize=0, stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
@@ -122,15 +129,15 @@ def output_of(words, directory):
             raise Stopped(f"stopped after {SECONDS} seconds") from None
         finally:
             process.kill()
-    # Bytes that are not UTF-8 become what no page can hold. A program that a
-    # signal ended has the status that a shell gives it.
-    return output.decode("utf-8", "surrogateescape"), status if status >= 0 else 128 - status
+    # Bytes that are not UTF-8 become what no page can hold.
+    return output.decode("utf-8", "surrogateescape"), status
 
 
 def execute(command, vertex, directory, status):
     """What an accepted command prints, and the status after it."""
     if command == STATUS:
-        return f"{status}\n", 0
+        # For a program that a signal ended, the status that a shell gives it.
+        return f"{status if status >= 0 else 128 - status}\n", 0
     built = START.fullmatch(command)
     if not built:
         return output_of([str(vertex), *command.split(" ")[1:]], directory)
@@ -146,15 +153,16 @@ def run(vertex, name, program, session):
     printed, status = "", 0
     with tempfile.TemporaryDirectory() as directory:
         Path(directory, name).write_text(program, encoding="utf-8")
-        for line in session.split("\n"):
-            if not line.startswith("$ "):
-                continue
-            printed += f"{line}\n"
+        commands = commands_of(session)
+        for command, after in zip(commands, [*commands[1:], None]):
+            printed += f"$ {command}\n"
             try:
-                output, status = execute(line[2:], vertex, directory, status)
+                output, status = execute(command, vertex, directory, status)
             except Stopped as reason:
-                return printed, f"{line[2:]}: {reason}"
+                return printed, f"{command}: {reason}"
             printed += output
+            if status < 0 and after != STATUS:
+                return printed, f"{command}: ended by signal {-status}, without `{STATUS}` after it"
     return printed, None
 
 
@@ -174,7 +182,8 @@ def check(vertex, guide, count):
         if stopped:
             print(stopped)
         lines = [[quoted(line) for line in text.split("\n")] for text in (session, printed)]
-        print(*difflib.unified_diff(*lines, "guide", "run", lineterm=""), sep="\n")
+        for line in difflib.unified_diff(*lines, "guide", "run", lineterm=""):
+            print(line)
     print(f"{len(found) - failed} of {len(found)} examples print what {guide.name} shows")
     return 1 if failed else 0
 

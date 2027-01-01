@@ -858,7 +858,8 @@
         "docs/handoffs/VTX-055-guide-in-ci.md",
         "docs/handoffs/VTX-051-first-hour.md",
         "orchestration/checks.sh",
-        ".github/workflows/ci.yml"
+        ".github/workflows/ci.yml",
+        ".claude/skills/vertex-checks/SKILL.md"
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",

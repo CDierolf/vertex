@@ -88,6 +88,40 @@ class CheckExamples(unittest.TestCase):
                 self.assertEqual(status, 1, output)
                 self.assertIn("FAIL", output)
 
+    def test_one_wrong_example_among_right_ones_fails(self):
+        for place in range(3):
+            with self.subTest(place=place):
+                pages = [page(BUILD)] * 3
+                pages[place] = page(BUILD.replace("3\n", "4\n"))
+                status, output = self.check("".join(pages))
+                self.assertEqual(status, 1, output)
+                self.assertIn("2 of 3 examples", output)
+
+    def test_what_is_printed_has_to_be_shown_exactly(self):
+        for shown in ("Aa \n", "Aa\n\n", "aa\n", "\nAa\n", " Aa\n"):
+            with self.subTest(shown=shown):
+                self.assertEqual(self.check(page(START + shown, "echo Aa\n"))[0], 1)
+
+    def test_an_example_does_not_see_the_files_of_another(self):
+        other = page("$ vertex check a.vtx\nchecked by given\n$ ./a\n$ echo $?\n3\n")
+        self.assertEqual(self.check(page(BUILD) + other)[0], 1)
+
+    def test_a_signal_fails_unless_the_page_shows_the_status(self):
+        killed = "kill -TERM $$\n"
+        for program, after, expected in (
+                (killed, "", 1), (killed, "$ echo $?\n143\n", 0),
+                (killed, "$ ./a\n$ echo $?\n143\n", 1), (killed, "$ echo $?\n143\n$ ./a\n", 1),
+                # A program may have that status by itself, which is no signal.
+                ("exit 143\n", "", 0), ("exit 143\n", "$ echo $?\n143\n", 0)):
+            with self.subTest(program=program, after=after):
+                status, output = self.check(page(START + after, program))
+                self.assertEqual(status, expected, output)
+                self.assertEqual("./a: ended by signal 15" in output, expected == 1)
+
+    def test_a_signal_that_ends_the_compiler_fails(self):
+        self.vertex.write_text("#!/bin/sh\nkill -TERM $$\n", encoding="utf-8")
+        self.assertEqual(self.check(page("$ vertex check a.vtx\n"))[0], 1)
+
     def test_the_status_of_a_program(self):
         for program, status in (("exit 3", 3), ("kill -KILL $$", 137), ("kill -TERM $$", 143)):
             with self.subTest(program=program):
