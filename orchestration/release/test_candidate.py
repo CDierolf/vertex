@@ -311,6 +311,14 @@ class Refused(Candidate):
         """Commits a record with these digests for the first package in it."""
         self.world.change_record(lambda record: record["versions"][0]["package"].update(linked=digests), name)
 
+    def test_versions_that_come_after_others_on_record(self):
+        older = {"sha256": "0" * 64, "linked": {"libc.a": "0" * 64, "libgcc.a": "0" * 64}}
+        for name, version in (("c-library.json", "2.39-0ubuntu8.12"), ("gcc.json", "13.3.0-6ubuntu2~24.04.1")):
+            self.world.change_record(lambda record: record["versions"].insert(
+                0, {**record["versions"][0], "version": version, "package": {**record["versions"][0]["package"], **older, "version": version}}), name)
+        done = self.world.candidate()
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_a_c_library_that_is_replaced_by_another_one_on_record(self):
         """Its files are on record. The source files and the open entries are the first one's."""
         newer = digest(f"{stand_ins.BANNER}\n".replace("ubuntu8.14", "ubuntu8.15").encode())
