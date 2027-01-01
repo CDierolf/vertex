@@ -785,7 +785,7 @@
       "status": "in_progress",
       "base_sha": "5d0b809",
       "branch": "feat/VTX-037-conformance-followups",
-      "head_sha": "999b728",
+      "head_sha": "6910184",
       "review": null,
       "blocker": null
     },
