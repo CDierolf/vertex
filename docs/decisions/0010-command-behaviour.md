@@ -386,7 +386,7 @@ If C2 is not accepted, or not yet:
 If C2 is accepted after C4, C2's acceptance commit replaces the second wording by the first (rule 3). Left as it is, the second wording would make `vertex --help` a usage error, against C2. VTX-023 puts the second wording in the specification, and the change of VTX-024 that puts C2 forward replaces it by the first.
 
 ### C5 — The lines that are not diagnostics (questions 5 and 6)
-**Status:** Accepted on 2026-12-09 in pull request #45. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.2. Fills a case the accepted text does not decide, and is what the command does.
+**Status:** Accepted on 2026-12-09 in pull request #45. First row, since it adds text. Put forward by VTX-023, whose change adds its text to section 6.2. Fills a case the accepted text does not decide, and is what the command does. **Amended since acceptance** by RFC-0005, Q2: with status 0, `check` and `build` write nothing to standard error. C5's text below is as it was accepted, and is not edited.
 
 **Question.** Is the form of the command's other lines normative? Should the escapes of section 6.2 be specified for them? The other lines are those for a usage error, an unreadable source, an unwritable output and an internal error.
 
