@@ -60,8 +60,8 @@ def emptied(root):
     for the commit's, when a file was put back with its time (issue #137)."""
     places = [root / name for name in BUILT]
     for place in places:
-        if place.is_symlink():
-            raise Failed(f"{place}: it is a link, and what earlier builds left there is not removed")
+        if place.resolve() != root.resolve() / place.relative_to(root):
+            raise Failed(f"{place}: it is reached by a link, and what earlier builds left there is not removed")
     for place in places:
         if place.exists():
             shutil.rmtree(place)
@@ -69,11 +69,12 @@ def emptied(root):
 
 def unsteered(root):
     """Fails when there is a configuration of Cargo's or a toolchain file
-    outside the commit that can change what is built. Cargo reads its configuration in CARGO_HOME and in each directory
-    from the checkout upwards, and rustup looks there for a toolchain file;
-    nothing that the recipe prints would show it. The variables that can do
-    the same (RUSTFLAGS, CARGO_PROFILE_..., RUSTC_WRAPPER and the like) do
-    not get through the recipe."""
+    outside the commit that can change what is built. Cargo reads its
+    configuration in CARGO_HOME and in each directory from the checkout
+    upwards, and rustup looks there for a toolchain file; nothing that the
+    recipe prints would show it. The variables that can do the same
+    (RUSTFLAGS, CARGO_PROFILE_..., RUSTC_WRAPPER and the like) do not get
+    through the recipe."""
     home = root / (os.environ.get("CARGO_HOME") or pathlib.Path.home() / ".cargo")
     upwards = [directory / name for directory in (root, *root.parents)
                for name in (".cargo/config.toml", ".cargo/config", "rust-toolchain.toml", "rust-toolchain")]

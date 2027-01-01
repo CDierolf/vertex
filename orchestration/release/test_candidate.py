@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -326,15 +327,17 @@ class Refused(Candidate):
         elsewhere = self.world.top / "elsewhere"
         self.world.write(elsewhere / "deps/old.rlib", "of another state\n")
         self.before |= {"elsewhere"}
-        for name in ("x86_64-unknown-linux-gnu/release", "debug"):
-            with self.subTest(name):
-                place = self.world.checkout / "target" / name
-                place.parent.mkdir(parents=True, exist_ok=True)
-                place.symlink_to(elsewhere)
-                self.refused(f"{place}: it is a link, and what earlier builds left there is not removed\n")
-                self.assertTrue((elsewhere / "deps/old.rlib").is_file())
+        self.world.write(elsewhere / "release/deps/old.rlib", "of another state\n")
+        target = self.world.checkout / "target"
+        for link, place in (("x86_64-unknown-linux-gnu/release", "x86_64-unknown-linux-gnu/release"), ("debug", "debug"),
+                            ("x86_64-unknown-linux-gnu", "x86_64-unknown-linux-gnu/release")):
+            with self.subTest(link):
+                shutil.rmtree(target, ignore_errors=True)
+                (target / link).parent.mkdir(parents=True)
+                (target / link).symlink_to(elsewhere)
+                self.refused(f"{target / place}: it is reached by a link, and what earlier builds left there is not removed\n")
+                self.assertEqual(len([*elsewhere.rglob("old.rlib")]), 2)
                 self.assertFalse(self.world.capped_log.exists())
-                place.unlink()
 
     # Review MT-11: git shows another commit in the place of this one, under its name.
     def test_a_commit_that_git_is_told_to_replace(self):

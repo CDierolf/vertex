@@ -209,11 +209,11 @@ def _unknown_names(one, members, functions):
     pass for good news, and so would a function among the members. One that
     it does not have is in not_in_libc_a too."""
     names = [("member", name, members) for name in one["not_linked"]] + [("function", name, functions) for name in one["not_referred_to"]]
-    absent = one.get("not_in_libc_a", [])
+    listed, absent = {name for _, name, _ in names}, one.get("not_in_libc_a", [])
     return [f"{one['id']}: libc.a has no {kind} {name}, and the record does not say so"
             for kind, name, has in names if name not in has and name not in absent] + [
         f"{one['id']}: the record says that libc.a has no {name}, and it has" for name in absent if name in members | functions] + [
-        f"{one['id']}: not_in_libc_a has {name}, and neither of the two lists has it" for name in absent if name not in {name for _, name, _ in names}]
+        f"{one['id']}: not_in_libc_a has {name}, and neither of the two lists has it" for name in absent if name not in listed]
 
 
 def open_entries(entry, directory, linker, members):
