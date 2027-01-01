@@ -4,7 +4,7 @@
 //! filter that kills (VTX-049; issues #69, #79 and #96). What the command
 //! ends in otherwise is in `start_recovers.rs`.
 //!
-//! The expected calls and ends are those of ADR-0018's steps and table, put
+//! The expected calls and ends are those of ADR-0019's steps and table, put
 //! down before the change was in the command. The rows B1 to G′ named below are
 //! rows of that table. Some tests hold for the command as it was, and they
 //! say so.
@@ -71,6 +71,40 @@ fn require_calls(log: &str, polls: usize, expected: &[(&str, &str)]) {
 /// The log of the one `case` in `place` with `faults`.
 fn log_of(place: Where, faults: &[Fault], case: Case) -> String {
     logs_of(place, faults, &[case]).remove(0)
+}
+
+/// Not new, and review T49-1: the start asks `fcntl` nothing where `poll`
+/// reports none of the three, and nothing where `/dev/null` opens. Under a
+/// filter that kills `fcntl`, a start that asked there would end a command
+/// that works. The standard library of a debug build asks it later, so what
+/// counts is what comes before the runtime's own `poll`.
+#[test]
+fn where_poll_reports_nothing_or_dev_null_opens_the_start_asks_fcntl_nothing() {
+    let passes = |state| case(state, "check ok.vtx", 0, Error::Nothing);
+    for place in [Where::InPlace, Where::Absent] {
+        let log = log_of(place, &[], passes("uuu"));
+        require_calls(&log, 1, &[("poll(", "0")]);
+    }
+
+    let reported = [
+        ("cuu", "1"),
+        ("ccu", "2"),
+        ("ccc", "3"),
+        ("puu", "1"),
+        ("pcp", "3"),
+    ];
+    let cases = reported.map(|(state, _)| passes(state));
+    for (log, (state, count)) in logs_of(Where::InPlace, &[], &cases).iter().zip(reported) {
+        let calls = calls_until_poll(log, 1);
+        let opened = calls
+            .iter()
+            .any(|(call, result)| *call == OPEN && *result != "-1");
+        let asked = calls.iter().any(|(call, _)| call.starts_with("fcntl("));
+        assert!(
+            calls[0].1 == count && opened && !asked,
+            "{state}: {calls:#?} in\n{log}"
+        );
+    }
 }
 
 /// Rows B3 to B6.
