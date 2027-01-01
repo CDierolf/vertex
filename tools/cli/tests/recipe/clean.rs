@@ -1,7 +1,7 @@
 //! Whether the recipe and `checks.sh` say that a build is not the revision
 //! alone, whatever Git is told not to show of what is changed or added.
 
-use super::{copy_while_none_starts, done_by};
+use super::{UNKNOWN, copy_while_none_starts, done_by};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -55,8 +55,15 @@ fn said_by(script: &str, change: &str, hidden: bool) -> Vec<String> {
         .collect()
 }
 
-/// What is said of `count` changes.
+/// What is said of `count` changes, by the Git of this machine: one before
+/// 2.41 can tell of none.
 fn with(count: usize) -> String {
+    let mut git = Command::new("git");
+    git.args(["--attr-source=HEAD", "version"])
+        .env("PATH", "/usr/bin:/bin");
+    if !git.output().expect("git").status.success() {
+        return UNKNOWN.to_owned();
+    }
     if count == 0 {
         return String::new();
     }
@@ -79,8 +86,14 @@ fn hold(changes: &[(&str, &str)], hidden: bool, count: usize) {
 
 #[test]
 fn a_build_and_the_checks_say_what_the_recipe_says_of_the_revision() {
-    for (change, count) in [(":", 0), ("echo >compiler/build.rs", 1)] {
-        let said = with(count);
+    // The last is the same Git, which refuses the option as one before 2.41 does.
+    let older = r#"printf '#!/bin/sh\ncase $1 in --attr-source=*) exit 129 ;; esac\nexec /usr/bin/git "$@"\n' \
+        >../bin/git && chmod 755 ../bin/git && echo >compiler/build.rs"#;
+    for (change, said) in [
+        (":", with(0)),
+        ("echo >compiler/build.rs", with(1)),
+        (older, UNKNOWN.to_owned()),
+    ] {
         for (script, before) in [
             ("release-build.sh", "revision: "),
             ("release-build.sh --revision", "revision: "),

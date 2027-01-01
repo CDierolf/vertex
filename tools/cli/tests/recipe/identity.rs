@@ -2,7 +2,7 @@
 //! is not started where it is not, or where the check before Cargo refuses.
 
 use super::scripts::{seen, with_the_real_checks};
-use super::{Done, copy_while_none_starts, done_by};
+use super::{Done, UNKNOWN, built, copy_while_none_starts, done, done_by};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -233,6 +233,27 @@ fn checks_names_no_revision_that_is_not_its_own() {
     let done = checks_with(r"changes=' M a\n?? b\n'");
     let changed = "\nrevision 0123456789abcdef0123456789abcdef01234567 with 2 uncommitted or untracked file(s): NOT the revision alone\n";
     assert!(seen(&done).1.ends_with(changed), "{:?}", seen(&done));
+}
+
+#[test]
+fn an_older_git_hinders_no_build_and_no_check_and_vouches_for_nothing() {
+    // Whether it would tell of a change or not: what it says could be short.
+    for changes in ["", r"changes=' M a\n'"] {
+        let older = format!("old=1 {changes}");
+        let (status, out, ..) = seen(&done("", &older));
+        let wanted = built("release", UNKNOWN);
+        assert_eq!((status, out), (Some(0), wanted), "{older}");
+
+        let revision = format!("0123456789abcdef0123456789abcdef01234567{UNKNOWN}\n");
+        let (status, out, err, _) = seen(&done("--revision", &older));
+        let wanted = (Some(0), format!("revision: {revision}"), String::new());
+        assert_eq!((status, out, err), wanted, "{older}");
+
+        let (status, out, err, _) = seen(&checks_with(&older));
+        assert_eq!((status, err.as_str()), (Some(0), ""), "{older}: {out}");
+        let last = format!("\nrevision {revision}");
+        assert!(out.ends_with(&last), "{older}: {out}");
+    }
 }
 
 #[test]

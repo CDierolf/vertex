@@ -238,8 +238,14 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build(),
         ),
         case(
-            "a git that cannot leave the attributes in the checkout out",
-            "old=1",
+            "an older git that cannot tell the revision either",
+            "old=1 git_status=128",
+            "release build: git cannot tell the revision\n",
+            calls_to_build(),
+        ),
+        case(
+            "a git that fails at whatever it is asked about changes",
+            "known=128 index_status=128",
             NO_CHANGES_TOLD,
             calls_to_build(),
         ),
