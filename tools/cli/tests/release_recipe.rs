@@ -89,6 +89,16 @@ fn a_build_is_printed_whole_or_refused() {
             ),
             calls_to_build() + VERSIONS,
         ),
+        good(
+            "files that git is told not to look at, beside two it looks at",
+            "",
+            r"marks='H a\nh b\nM c\nS d\nm e\n'",
+            built(
+                "release",
+                " with 3 file(s) that git is told not to look at: NOT the revision alone",
+            ),
+            calls_to_build() + VERSIONS,
+        ),
         case(
             "a checkout that check_before_cargo.sh refuses",
             "refuses=1",
@@ -198,6 +208,12 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build(),
         ),
         case(
+            "files of which git cannot tell whether it looks at them",
+            "marks_status=128",
+            "release build: git cannot tell the revision\n",
+            calls_to_build(),
+        ),
+        case(
             "a git that speaks of another checkout",
             "toplevel=$top/elsewhere",
             NOT_THIS_CHECKOUT,
@@ -233,6 +249,7 @@ fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
         assert_environment(&done, "show-toplevel", "");
         assert_environment(&done, "rev-parse", "");
         assert_environment(&done, "status", "");
+        assert_environment(&done, "marks", "");
     }
     assert_environment(&done("--lint", ""), "clippy", STATIC);
 }

@@ -217,7 +217,7 @@ fn the_revision_that_the_checks_name_is_that_of_their_own_checkout() {
         "LC_ALL=C".to_owned(),
         format!("PATH={}/bin:/usr/bin:/bin", done.top.display()),
     ];
-    for command in ["show-toplevel", "ls-files", "status", "rev-parse"] {
+    for command in ["show-toplevel", "ls-files", "status", "marks", "rev-parse"] {
         assert_eq!(done.environment(command), wanted, "git {command}");
     }
 }

@@ -147,24 +147,59 @@ fn checks_with(stand_ins: &str) -> Done {
     })
 }
 
+/// The checks, in order: one that is taken out is missed here.
+const IN_ORDER: [&str; 17] = [
+    "before cargo",
+    "format",
+    "lint",
+    "test",
+    "test of the sources",
+    "documentation",
+    "no doctests",
+    "task board",
+    "harness",
+    "test of the mutation tool",
+    "static lint",
+    "release build",
+    "test of the release build",
+    "test of the conformance runner",
+    "test of what is conformance",
+    "conformance",
+    "test of the release package",
+];
+
 #[test]
 fn checks_goes_on_after_any_other_check_has_failed() {
-    let passed = checks_with("");
-    let failed = checks_with("capped_status=1");
-    assert_eq!(passed.run.status, Some(0), "{:?}", seen(&passed));
-    assert_eq!(failed.run.status, Some(1), "{:?}", seen(&failed));
-    let (_, passed, ..) = seen(&passed);
-    let (_, failed, ..) = seen(&failed);
-    let named = |out: &str, how: &str| -> Vec<String> {
-        let lines = out.lines().filter_map(|line| line.strip_prefix(how));
-        lines.map(str::to_owned).collect()
-    };
-    let every = named(&passed, "pass  ");
-    assert!(every.len() > 15, "{passed}");
-    assert_eq!(named(&failed, "pass  "), ["before cargo"], "{failed}");
-    assert_eq!(named(&failed, "FAIL  "), every[1..], "{failed}");
-    let revision = "\nrevision 0123456789abcdef0123456789abcdef01234567\n";
-    assert!(passed.ends_with(revision) && failed.ends_with(revision));
+    // With one failure amid the others, a later pass must not forget it.
+    let one = r#"[ "$1" != orchestration/check_doctests.sh ] || capped_status=1"#;
+    let every = &IN_ORDER[1..];
+    for (stand_ins, status, failed) in [
+        ("", 0, &[][..]),
+        (one, 1, &["no doctests"][..]),
+        ("capped_status=1", 1, every),
+    ] {
+        let done = checks_with(stand_ins);
+        let (found, out, ..) = seen(&done);
+        let wanted = IN_ORDER.map(|name| {
+            let how = if failed.contains(&name) {
+                "FAIL"
+            } else {
+                "pass"
+            };
+            format!("{how}  {name}")
+        });
+        let said = |line: &&str| line.starts_with("pass  ") || line.starts_with("FAIL  ");
+        let lines: Vec<&str> = out.lines().filter(said).collect();
+        assert_eq!(
+            (found, lines),
+            (Some(status), wanted.iter().map(String::as_str).collect()),
+            "{out}"
+        );
+        assert!(
+            out.ends_with("\nrevision 0123456789abcdef0123456789abcdef01234567\n"),
+            "{out}"
+        );
+    }
 }
 
 #[test]
@@ -172,6 +207,7 @@ fn checks_names_no_revision_that_is_not_its_own() {
     let cannot = [
         ("a commit it cannot tell", "git_status=128"),
         ("changes it cannot tell", "changes_status=128"),
+        ("marks it cannot tell", "marks_status=128"),
     ];
     for (what, stand_ins) in OTHERWISE.into_iter().chain(cannot) {
         let done = checks_with(stand_ins);

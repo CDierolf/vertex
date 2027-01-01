@@ -3,6 +3,7 @@
 //! are for.
 
 mod checkout;
+mod clean;
 mod identity;
 mod scripts;
 
@@ -22,7 +23,9 @@ use std::process::Command;
 /// the script leaves it. `hash` is what gives the digest of standard input,
 /// and `$n` counts the digests asked for. `arrange` changes the case's
 /// directory before the script has looked at it, and `remove` is what `rm`
-/// does. `toplevel` is the checkout that Git names. `rm` refuses a path outside the case's directory, and one with a `..`
+/// does. `toplevel` is the checkout that Git names, and `marks` how it lists
+/// the files it tracks. Git must be asked for every change, by arguments that
+/// leave none out. `rm` refuses a path outside the case's directory, and one with a `..`
 /// in it, which could lead there: so an `rm` that the recipe finds by PATH
 /// removes only what is the case's own, whatever a defect makes of its paths.
 /// When Cargo starts to build, `$top/left` gets every file of the checkout.
@@ -36,10 +39,11 @@ unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123
 put() { mkdir -p "${built%/*}" && echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
 refuses=0 arrange=: remove='rm "$@"' build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
-toplevel=$(pwd -P) top_status=0 changes='' changes_status=0 library=$top/libc.a hash=sha256sum comment_status=0
+toplevel=$(pwd -P) top_status=0 changes='' changes_status=0 marks='H a\n' marks_status=0 library=$top/libc.a hash=sha256sum comment_status=0
 comment='  [     0]  GCC: one\n  [     9]  Linker: two\n'
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
+while [ "$name $1" = "git -c" ]; do shift 2; done
 case $name in
 git | readelf | sha256sum | rm) ;;
 *) echo "$name $*" >>"$top/calls" ;;
@@ -90,7 +94,19 @@ case "$name $1" in
     fi
     echo 0123456789abcdef0123456789abcdef01234567 && exit "$git_status"
     ;;
-"git status") printf '%b' "$changes" && exit "$changes_status" ;;
+"git status")
+    if [ "$*" != "status --porcelain --ignore-submodules=none" ]; then
+        echo "stand-in: git is not asked for every change: $*" >&2
+        exit 97
+    fi
+    printf '%b' "$changes" && exit "$changes_status"
+    ;;
+"git ls-files")
+    if [ "$2" = -v ]; then
+        mv "$top/environment-ls-files" "$top/environment-marks"
+        printf '%b' "$marks" && exit "$marks_status"
+    fi
+    ;;
 "readelf -p") printf "$comment" && exit "$comment_status" ;;
 "readelf -sW") echo '     7: 0000000000001234   311 FUNC    GLOBAL HIDDEN    14 vertex_entry' ;;
 "readelf -hW")
