@@ -4,8 +4,8 @@ Task ID: VTX-036
 Primary: Claude (a session in the implementer's role)
 Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7`, with suggestions.
 Branch: `feat/VTX-036-release-materials`
-Base SHA: `e9b0691d087a6ea2b32103002b7c9275beb6159f`, `main` with the first part (pull request #136), merged in by `7a0c882`. The branch was made from that part's branch, at `e47567e` since `dc2e35e`; what #136 changed after it is `NOTICE` and the first handoff alone.
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but the two handoffs and the board's entry is that of `1cadb0e`.
+Base SHA: `76f0a2e2b5c7fa52ab42613d73ce065599265596`, `main` with pull request #135, merged in by `4eceae2`; `main` with the first part, `e9b0691` (pull request #136), came in by `7a0c882`. The branch was made from that part's branch, at `e47567e` since `dc2e35e`; what #136 changed after it is `NOTICE` and the first handoff alone.
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but the two handoffs and the board's entry is that of `4eceae2`.
 Status: second part. A candidate now holds everything that a release is to publish, but for the signatures. Nothing was published, signed or uploaded. The task is not done: see "Next".
 
 The first part has a handoff of its own, `VTX-036-release-package.md`. What stands there is not said again here.
@@ -51,7 +51,7 @@ All commands are `python3 -I orchestration/release/NAME`.
 | `candidate.py OUT SOURCES` | as before, and with the materials |
 | `materials.py`, `host.py`, `notes.py`, `protection.py` | the materials and what is asked of the link; the machine, for the record; the release's text; the executable's own segments |
 | `docs/release/RELINK.md`, `VERIFY.md`, `release-notes.md`; one line in `NOTICE` | for the reader of a release. `release-notes.md` was written by another Claude session, on `feat/VTX-036-release-notes` |
-| `test_*.py`, `stand_ins.py` | 161 tests, those of the first part among them |
+| `test_*.py`, `stand_ins.py` | 165 tests, those of the first part among them |
 
 A candidate, here of version 0.1.0, is a directory with these files, all but the last one listed in it:
 
@@ -111,9 +111,11 @@ All on the development host.
 
 | Command | Observed |
 | --- | --- |
-| `orchestration/checks.sh` at `1cadb0e` | exit 0; 16 of 16 checks pass, and the tree is clean after it |
-| `orchestration/capped python3 -I -B -m unittest discover -s orchestration/release` at `1cadb0e` | 161 tests, OK, as a part of the line above |
-| `candidate.py OUT SOURCES` at `2184919`, with the real sources of 2.43-2ubuntu2.9. After it `1cadb0e` changes one test; before it, since `b7ef158`, only `NOTICE`, the release's text and what came with `main` | status 0. The executable is `40118329…`, that of the first part's candidates; every file is in `SHA256SUMS` with its digest |
+| `orchestration/checks.sh` at `4eceae2` | exit 0; 16 of 16 checks pass, and the tree is clean after it |
+| `orchestration/capped python3 -I -B -m unittest discover -s orchestration/release` at `4eceae2` | 165 tests, OK, as a part of the line above |
+| `candidate.py OUT SOURCES` at `4eceae2`, with the real sources of 2.43-2ubuntu2.9 | status 0. The executable is `40118329…`, that of the first part's candidates; every file is in `SHA256SUMS` with its digest; 491 of 491 conformance fixtures, with those of #135 |
+| the same in a clone of it whose records are wrong on purpose for two files that the linker takes here: another digest for `crtendS.o`, and none for `libm.a` (`notes/wrong-record.sh`) | status 1, and no `OUT`. Both files are named, each with its package, the version and the reason |
+| `materials.as_on_record` on the files of the four packages on record, as the archive serves them, unpacked as data (`notes/as_on_record.py`) | all pass. With one byte more, or as of another version, they are refused. So the release's own digests, of Ubuntu 24.04, have been seen to fit its packages; nothing was linked with them |
 | the reviewer agent's sequence for MT-10 (`notes/mt10.sh`), in a scratch clone at `0e3fcb7`: a word of `compiler/lexer/scanner.rs` changed, the recipe run, the file put back with its time, `git diff HEAD` empty, `candidate.py` | status 0, and the executable is `9ee002c3a51381bd96768b71c5f7e23a61250b0d3c0d8bf15a1bdf6ab1512469`: it has the changed words, and the manifest names `0e3fcb7` |
 | the same at `b7ef158` | the changed build gives `9ee002c3…` again; then `candidate.py` ends with 0, and the executable is `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, without the changed words |
 | `sources.py OUT` at `3d2ea9f` | status 0: the four files of 2.43-2ubuntu2.9, from Launchpad |
@@ -121,14 +123,15 @@ All on the development host.
 | the same with `--rehearsal` | status 0: the three entries, and "Not accepted: 3" |
 | `c_library.py 2.39-0ubuntu8.12` | status 1: no record of that version |
 | `c_library.py`, on this host | status 2: the record names no place to ask about 2.43-2ubuntu2.9 |
-| the checks of `SHA256SUMS` in `VERIFY.md`, on the candidates of `ba0516e`, `8122362`, `702be13`, `b064397`, `7e45e9a`, `b7ef158` and `2184919` | every line `OK`, the executable's among them |
+| the checks of `SHA256SUMS` in `VERIFY.md`, on the candidates of `ba0516e`, `8122362`, `702be13`, `b064397`, `7e45e9a`, `b7ef158`, `2184919` and `4eceae2` | every line `OK`, the executable's among them |
 | "Building it again" in `VERIFY.md`, as it stands, on the candidates of `7e45e9a` and `b7ef158` (`notes/building-again-7e45e9a.txt`, `relink/again-b7ef158.txt`) | the recipe ends with 0 and names `40118329…`, the released executable's |
 | both ways of `RELINK.md`, as they stand, on the candidates of `7e45e9a` and `b7ef158` (`relink/run2-7e45e9a.txt`, `relink/run3-b7ef158.txt`) | as under "Relinking, shown" |
-| the commands and claims of `release-notes.md`, on the same seven (`vertex-evidence/VTX-036/notes/check_notes.py`) | all as the page says |
+| the commands and claims of `release-notes.md`, on the same eight (`vertex-evidence/VTX-036/notes/check_notes.py`) | all as the page says |
 
 - **Tests first**, but for `c_library.py`: its first version was written before its tests. The planted defects are what checks them.
-- **Planted defects:** 319 of one or a few lines each, and 314 were noticed. Two controls with nothing planted passed every test, as they must. Each counts as last run, at a commit since which its lines have not changed: 79 at `df25710`; 8 on `sources.py` at `702be13`; 80 on `candidate.py` at `3d2ea9f`, and the controls; 33 on `c_library.py` at `b064397`; 113 on `materials.py`, `recipe.py`, `notes.py`, the pages and the record at `b7ef158`; 6 on the two build directories at `1cadb0e`. `planted/final/count.py` counts them from the logs.
-  - 34 of them are new, in what MT-10 to MT-13 and SC-1 to SC-5 changed, the reviewer agent's four of MT-13 among them. One was not noticed at first: with the second build directory reached by a link, the first was removed before the refusal. `1cadb0e` holds that.
+- **Planted defects:** 348 of one or a few lines each, and 343 were noticed. Three controls with nothing planted passed every test, as they must. Each counts as last run, at a commit since which its lines have not changed: 79 at `df25710`; 8 on `sources.py` at `702be13`; 79 on `candidate.py` at `3d2ea9f`, and two controls; 33 on `c_library.py` at `b064397`; 113 on `materials.py`, `recipe.py`, `notes.py`, the pages and the record at `b7ef158`; 6 on the two build directories at `1cadb0e`; 30 on the digests of linked files and the third control at `9689a9d`, one of them at `0e92ba9`. `planted/final/count.py` counts all but those 30 from the logs, and `planted/final/apply.py` found that one row of the older ones no longer applies: the comparison of `libc.a` alone, whose place the new rule took. It is not counted.
+  - Of the 30, one was not noticed at first: only the first version in a record was read. `0e92ba9` has a test for it.
+  - 34 are in what MT-10 to MT-13 and SC-1 to SC-5 changed, the reviewer agent's four of MT-13 among them. One was not noticed at first: with the second build directory reached by a link, the first was removed before the refusal. `1cadb0e` holds that.
   - 5 were not noticed, and none can change a result. Four are the first handoff's: the tested file is a copy and not unpacked; the second link has another revision's profile; the archive's digest in the manifest, and the log, are not looked at once more at the end. The fifth reads the text of a release from the directory and not from the commit: since `3d2ea9f` the two are the same bytes, or there is no candidate. Only a change made and undone between two calls of git would show it.
   - In its first run, on `f5e1353`, the list for this part had nine that no test noticed. Eight got a test. The ninth was the one on the release's text, and led to the last finding in the table below. Later one row of that list turned out to be wrong: it was to let a source archive pass that has more files than the commit, and switched the whole comparison off. Restated, it was not noticed until `e2ef00a`, which has a test for it. Nothing is known that makes git write such an archive.
   - The program, the lists and the logs are in `vertex-evidence/VTX-036/planted/final/` and `planted/part2/`. One run was stopped after ten rows and begun again (`final/run1-stopped.log`).
