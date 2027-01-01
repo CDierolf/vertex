@@ -282,13 +282,13 @@ class CountsTest(RunnerTest):
 
 class StandardErrorTest(RunnerTest):
     """What the compiler writes there. `check` and `build` with status 0:
-    nothing, by the runner's own rule (issue #127). `--help` and `-h`: what
+    nothing (section 6.2, Q2). `--help` and `-h`: what
     they like (ADR-0010, "Follow-up"). And no line of any of them that is not
     escaped (section 6.2, C5)."""
 
     def test_warning_for_an_accepted_source(self):
         self.add("a/accepted.expect", ACCEPTED, b"text\n")
-        warning = "standard error has 'accepted.vtx:1:1: warning: an unused variable\\n', and the runner"
+        warning = "standard error has 'accepted.vtx:1:1: warning: an unused variable\\n', and section 6.2"
         said = self.assert_noticed("warns", "a/accepted", f"check: {warning}")
         self.assertIn(f"build: {warning}", said)
 
@@ -297,14 +297,12 @@ class StandardErrorTest(RunnerTest):
         self.assert_noticed("warns", "a/replaces", "vertex: standard error has 'ok.vtx:1:1: warning: ")
 
     def test_line_that_is_no_warning(self):
-        """The runner cannot tell it from one, and says that this is its own
-        rule: the specification does not decide it."""
+        """Section 6.2 excludes it too, whatever it says (Q2)."""
         self.add("a/accepted.expect", ACCEPTED, b"text\n")
         self.add("a/check.case", CHECKS)
         self.add("a/replaces.case", REPLACES)
-        line = ("standard error has 'vertex: no error found\\n', and the runner lets `check` and `build` write nothing there "
-                "with status 0, since it cannot tell a warning (S6) from another line; the specification does not decide "
-                "about another line (issue #127)")
+        line = ("standard error has 'vertex: no error found\\n', and section 6.2 lets `check` and `build` write nothing there "
+                "with status 0 (Q2)")
         for fixture, step in (("a/accepted", "check"), ("a/accepted", "build"), ("a/check", "vertex"), ("a/replaces", "vertex")):
             with self.subTest(fixture, step=step):
                 self.assert_noticed("speaks", fixture, f"{step}: {line}")
