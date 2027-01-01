@@ -4,9 +4,10 @@
 //! says it is, so a script that skips a step must not pass.
 //!
 //! Each case runs a copy of the script in a tree of its own. In place of
-//! `check_before_cargo.sh`, `cargo`, `rustc`, `cc`, `git`, `readelf` and
-//! `sha256sum` it finds stand-ins, so nothing is built, nothing is fetched and
-//! each of them can fail. The last one gives the system's digest otherwise. What `--check` finds in a real file is for `release_check.rs`,
+//! `check_before_cargo.sh`, `cargo`, `rustc`, `cc`, `git`, `readelf`,
+//! `sha256sum` and `rm` it finds stand-ins, so nothing is built, nothing is
+//! fetched and each of them can fail. The last two do what the system's do
+//! otherwise. What `--check` finds in a real file is for `release_check.rs`,
 //! and what the real recipe builds is for `orchestration/checks.sh`.
 //!
 //! The expectations were written by hand, from the script's own header and
@@ -28,27 +29,31 @@ use std::process::Command;
 /// holds the word `good`, or another for one that is not entered at
 /// `vertex_entry`. Only `put` touches it, so that an older one stays where
 /// the script leaves it. `hash` is what gives the digest of standard input,
-/// and `$n` counts the digests asked for. What a stand-in says itself begins with `stand-in:`.
+/// and `$n` counts the digests asked for. `arrange` changes the case's
+/// directory before the script has looked at it, and `remove` is what `rm`
+/// does. When Cargo starts to build, `$top/left` gets every file under
+/// `target/`. What a stand-in says itself begins with `stand-in:`.
 const STAND_IN: &str = r#"#!/bin/sh
 name=${0##*/}
 top=$(cd "${0%/*}/.." && pwd)
 [ "$name" != check_before_cargo.sh ] || top=${top%/tree}
 file() { echo "     Running tests/$1.rs (target/debug/deps/$1-0123456789abcdef)"; }
 unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123456789abcdef)"; }
-put() { echo "$1" >"$built"; }
+put() { mkdir -p "${built%/*}" && echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
-refuses=0 clean_status=0 build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
+refuses=0 arrange=: remove='rm "$@"' build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
 changes='' library=$top/libc.a hash=sha256sum comment_status=0
 comment='  [     0]  GCC: one\n  [     9]  Linker: two\n'
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
 case $name in
-git | readelf | sha256sum) ;;
+git | readelf | sha256sum | rm) ;;
 *) echo "$name $*" >>"$top/calls" ;;
 esac
 case "$name $1" in
 "check_before_cargo.sh "*)
     echo "stand-in: before cargo"
+    eval "$arrange"
     exit "$refuses"
     ;;
 "cargo --version" | "rustc --version")
@@ -58,12 +63,10 @@ case "$name $1" in
 "cargo "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$1" ;;
 esac
 case "$name $1" in
-"cargo clean")
-    echo "stand-in: cleans"
-    exit "$clean_status"
-    ;;
+"rm "*) PATH=/usr/bin:/bin && eval "$remove" ;;
 "cargo build")
     echo "stand-in: builds"
+    (cd "$top/tree/target" 2>/dev/null && find * ! -type d | sort) >"$top/left"
     case " $* " in *" --release "*) profile=release ;; *) profile=debug ;; esac
     built=$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex
     eval "$build"
@@ -110,13 +113,24 @@ const FLAGS: &str = "-C target-feature=+crt-static -C link-arg=-Wl,-e,vertex_ent
 /// The calls of a run, in order, one to a line.
 const BEFORE: &str = "check_before_cargo.sh \n";
 const CC: &str = "cc -print-file-name=libc.a\n";
-/// Cargo does not see that the C library has changed: without this it puts
-/// back the executable it linked with the old one.
-const CLEAN: &str = "cargo clean --locked --target x86_64-unknown-linux-gnu -p vertex-cli";
 const BUILD: &str =
     "cargo build --locked --target x86_64-unknown-linux-gnu -p vertex-cli --bin vertex";
 const TEST: &str = "cargo test -p vertex-cli --locked --no-fail-fast\n";
 const LINT: &str = "cargo clippy --target x86_64-unknown-linux-gnu --workspace --all-targets --locked -- -D warnings\n";
+
+/// What earlier builds left under `target/`, for the host and for the target:
+/// a library that Cargo would link again when it takes it for fresh by the
+/// times of its sources, and an executable linked with an older C library.
+const LEFT: [&str; 8] = [
+    "debug/build/older.rlib",
+    "debug/vertex",
+    "release/build/older.rlib",
+    "release/vertex",
+    "x86_64-unknown-linux-gnu/debug/build/older.rlib",
+    "x86_64-unknown-linux-gnu/debug/vertex",
+    "x86_64-unknown-linux-gnu/release/build/older.rlib",
+    "x86_64-unknown-linux-gnu/release/vertex",
+];
 
 /// One run of the script. In its texts `{top}` is the case's directory and
 /// `{given}` the file in it that the `--test` cases name.
@@ -149,21 +163,30 @@ impl Done {
             .map(str::to_owned)
             .collect()
     }
+
+    /// What earlier builds left in the checkout `tree` and is there still.
+    fn kept(&self, tree: &str) -> Vec<&'static str> {
+        let target = self.top.join(tree).join("target");
+        let mut kept = LEFT.to_vec();
+        kept.retain(|file| target.join(file).is_file());
+        kept
+    }
 }
 
 /// Runs the script on `arguments`, from a directory that is not the tree's,
-/// with an older executable in place and an environment full of what must
-/// not reach the build.
+/// with what earlier builds left in place and an environment full of what
+/// must not reach the build. Every path has a space in it: the script removes
+/// a directory, and a name that the shell split would be another's.
 fn done(arguments: &str, stand_ins: &str) -> Done {
+    done_in("tree", arguments, stand_ins)
+}
+
+/// The same in a checkout of another name, beside the one named `tree`.
+fn done_in(checkout: &str, arguments: &str, stand_ins: &str) -> Done {
     let scratch = Scratch::new();
-    let top = fs::canonicalize(scratch.path()).expect("the scratch directory");
+    let top = fs::canonicalize(scratch.directory("a case")).expect("the scratch directory");
     let write = |name: &str, text: &str| fs::write(top.join(name), text).expect("a scratch file");
-    for profile in ["release", "debug"] {
-        let directory = format!("tree/target/x86_64-unknown-linux-gnu/{profile}");
-        fs::create_dir_all(top.join(&directory)).expect("a directory");
-        write(&format!("{directory}/vertex"), "good\n");
-    }
-    for directory in ["tree/orchestration", "bin", "elsewhere"] {
+    for directory in ["bin", "elsewhere"] {
         fs::create_dir_all(top.join(directory)).expect("a directory");
     }
     write("case", stand_ins);
@@ -182,24 +205,30 @@ fn done(arguments: &str, stand_ins: &str) -> Done {
         "bin/git",
         "bin/readelf",
         "bin/sha256sum",
+        "bin/rm",
     ] {
         copy_while_none_starts(&top.join("stand-in"), &top.join(name));
     }
-    let orchestration = top.join("tree/orchestration");
-    copy_while_none_starts(
-        &top.join("stand-in"),
-        &orchestration.join("check_before_cargo.sh"),
-    );
-    let script = orchestration.join("release-build.sh");
-    let original = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration");
-    copy_while_none_starts(&original.join("release-build.sh"), &script);
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration/release-build.sh");
+    for tree in ["tree", checkout] {
+        for file in LEFT.map(|file| format!("{tree}/target/{file}")) {
+            let directory = top.join(&file);
+            fs::create_dir_all(directory.parent().expect("a parent")).expect("a directory");
+            write(&file, "good\n");
+        }
+        let orchestration = top.join(tree).join("orchestration");
+        fs::create_dir_all(&orchestration).expect("a directory");
+        let check = orchestration.join("check_before_cargo.sh");
+        copy_while_none_starts(&top.join("stand-in"), &check);
+        copy_while_none_starts(&script, &orchestration.join("release-build.sh"));
+    }
 
     let run = Run::of(output_of(
-        Command::new(script)
+        Command::new(top.join(checkout).join("orchestration/release-build.sh"))
             .args(
                 arguments
-                    .replace("{top}", &top.display().to_string())
-                    .split_whitespace(),
+                    .split_whitespace()
+                    .map(|word| word.replace("{top}", &top.display().to_string())),
             )
             .current_dir(top.join("elsewhere"))
             .env_clear()
@@ -286,7 +315,7 @@ fn built(profile: &str, changed: &str) -> String {
 
 /// The calls of a release build up to Cargo's, and those after it.
 fn calls_to_build() -> String {
-    format!("{BEFORE}{CC}{CLEAN} --release\n{BUILD} --release\n")
+    format!("{BEFORE}{CC}{BUILD} --release\n")
 }
 const VERSIONS: &str = "cargo --version\nrustc --version\n";
 
@@ -330,7 +359,21 @@ fn a_build_is_printed_whole_or_refused() {
             "debug",
             "",
             built("debug", ""),
-            format!("{BEFORE}{CC}{CLEAN}\n{BUILD}\n{VERSIONS}"),
+            format!("{BEFORE}{CC}{BUILD}\n{VERSIONS}"),
+        ),
+        good(
+            "a checkout that never built",
+            "release",
+            r#"arrange='rm -r "$top/tree/target"'"#,
+            built("release", ""),
+            calls_to_build() + VERSIONS,
+        ),
+        good(
+            "a plain file where the directory to be removed would be",
+            "release",
+            r#"at=$top/tree/target/x86_64-unknown-linux-gnu/release arrange='rm -r "$at"; echo a file >"$at"'"#,
+            built("release", ""),
+            calls_to_build() + VERSIONS,
         ),
         good(
             "files that are not committed",
@@ -367,10 +410,16 @@ fn a_build_is_printed_whole_or_refused() {
             format!("{BEFORE}{CC}"),
         ),
         case(
-            "a Cargo that cannot clean, so that an older library could stay in the executable",
-            "clean_status=101",
-            "release build: cargo clean failed\n",
-            format!("{BEFORE}{CC}{CLEAN} --release\n"),
+            "what an earlier build left cannot be removed, and could be linked again",
+            "remove='exit 1'",
+            "release build: {top}/tree/target/x86_64-unknown-linux-gnu/release cannot be removed\n",
+            format!("{BEFORE}{CC}"),
+        ),
+        case(
+            "a symbolic link that leads nowhere",
+            r#"arrange='cd "$top/tree" && rm -r target && ln -s nowhere target'"#,
+            "release build: {top}/tree/target is a symbolic link, and nothing is removed through one\n",
+            format!("{BEFORE}{CC}"),
         ),
         case(
             "a Cargo that fails, with an executable there",
@@ -447,6 +496,71 @@ fn a_build_is_printed_whole_or_refused() {
     ]);
 }
 
+#[test]
+fn a_build_starts_without_what_earlier_ones_left_for_its_target_and_profile() {
+    // And with all the rest: the other profile's, and the host's.
+    for profile in ["release", "debug"] {
+        let removed = format!("x86_64-unknown-linux-gnu/{profile}/");
+        let mut wanted = LEFT.to_vec();
+        wanted.retain(|file| !file.starts_with(&removed));
+        let done = done(profile, "");
+        let left = fs::read_to_string(done.top.join("left")).expect("cargo build was started");
+        assert_eq!(left.lines().collect::<Vec<_>>(), wanted, "{profile}");
+    }
+}
+
+#[test]
+fn nothing_is_removed_through_a_symbolic_link() {
+    for link in [
+        "tree/target",
+        "tree/target/x86_64-unknown-linux-gnu",
+        "tree/target/x86_64-unknown-linux-gnu/release",
+    ] {
+        let done = done(
+            "release",
+            &format!("arrange='cd \"$top\" && mv {link} away && ln -s \"$top/away\" {link}'"),
+        );
+        let wanted = format!(
+            "stand-in: before cargo\nrelease build: {}/{link} is a symbolic link, and nothing is removed through one",
+            done.top.display()
+        );
+        assert_eq!(done.run.lines().join("\n"), wanted);
+        assert_eq!(done.run.status, Some(1), "{link}");
+        assert_eq!(done.calls, format!("{BEFORE}{CC}"), "{link}");
+        // Found through the link, so that the link is still there too.
+        assert_eq!(done.kept("tree"), LEFT, "{link}");
+    }
+}
+
+#[test]
+fn a_checkout_with_a_line_break_in_its_path_is_refused_and_its_neighbour_left_alone() {
+    // `$(pwd)` gives the first one's path as that of its neighbour, `tree`.
+    for checkout in ["tree\n", "tr\nee"] {
+        for arguments in ["release", "debug", "--lint", "--test vertex"] {
+            let done = done_in(checkout, arguments, "");
+            let what = format!("{arguments} in {checkout:?}");
+            assert_eq!(done.kept("tree"), LEFT, "the neighbour's, {what}");
+            assert_eq!(done.kept(checkout), LEFT, "its own, {what}");
+            assert_eq!(done.calls, "", "{what}");
+            assert_eq!(
+                done.run.lines(),
+                [
+                    "release build: the path of this checkout has a line break in it, and the recipe works in no such place"
+                ],
+                "{what}"
+            );
+            assert_eq!(
+                (done.run.status, done.run.stdout),
+                (Some(1), vec![]),
+                "{what}"
+            );
+        }
+        // It enters no checkout.
+        let done = done_in(checkout, "--check vertex", "");
+        assert_eq!(done.run.status, Some(0), "--check in {checkout:?}");
+    }
+}
+
 /// Requires that `cargo COMMAND` was given exactly this environment, with
 /// `flags`.
 fn assert_environment(done: &Done, command: &str, flags: &str) {
@@ -469,12 +583,8 @@ fn assert_environment(done: &Done, command: &str, flags: &str) {
 
 #[test]
 fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
-    // The clean's too: with the caller's CARGO_TARGET_DIR it would find
-    // nothing to remove, and say that all is well.
     for profile in ["release", "debug"] {
-        let done = done(profile, "");
-        assert_environment(&done, "clean", FLAGS);
-        assert_environment(&done, "build", FLAGS);
+        assert_environment(&done(profile, ""), "build", FLAGS);
     }
     assert_environment(&done("--lint", ""), "clippy", STATIC);
 }

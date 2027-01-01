@@ -73,17 +73,16 @@ v0.1 is not published. The [task board](orchestration/tasks/board.json) has the 
 | --- | --- |
 | [Specification of v0.1](docs/specification/language-v0.1.md) | accepted |
 | Compiler, from source to executable, for Linux on x86-64 | merged |
-| Conformance (VTX-011) | done: 440 of 440 fixtures pass on the official command. Counted apart, so do 16 of 16 sources with two errors each. [CI run on main](https://github.com/CDierolf/vertex/actions/runs/53061488177), [handoff](docs/handoffs/VTX-011-conformance.md) |
-| Release package (VTX-036) | first part merged ([#136](https://github.com/CDierolf/vertex/pull/136)): the list of components, licence texts and a tested local candidate |
+| Conformance (VTX-011 and VTX-037) | done: 491 of 491 fixtures pass on the official command. Counted apart, so do 17 of 17 sources with two errors each. [CI run on main](https://github.com/CDierolf/vertex/actions/runs/53078474010), [handoff](docs/handoffs/VTX-011-conformance.md), follow-ups in [#135](https://github.com/CDierolf/vertex/pull/135) |
+| Release package (VTX-036) | first part merged ([#136](https://github.com/CDierolf/vertex/pull/136)): the list of components, licence texts and a tested local candidate. The build takes nothing from an earlier one ([#138](https://github.com/CDierolf/vertex/pull/138)). The check whether a commit may be released is merged too ([#140](https://github.com/CDierolf/vertex/pull/140)), and nothing calls it yet |
 
 Still missing before v0.1, from the [release task](orchestration/tasks/board.json) (VTX-036) and the records linked here:
 
-- a build that takes nothing from an earlier one: [#137](https://github.com/CDierolf/vertex/issues/137), required by [the review of #136](https://github.com/CDierolf/vertex/pull/136#pullrequestreview-6580417709), with a fix open in [#138](https://github.com/CDierolf/vertex/pull/138)
 - what the licences ask for beside the executable: the C library's sources, and what somebody needs to link the command again with another C library. Until then a candidate [is not for publishing](docs/handoffs/VTX-036-release-package.md#known-limitations-and-outstanding-questions)
 - signing, and the page on how to verify a release
 - a record of the C library, and a daily look for its fixes
 - the release workflow, and the release's text
-- the owner's decisions: on the [known limitations](docs/handoffs/VTX-011-conformance.md#what-must-reach-the-owner-before-v01-is-released), on the [contribution policy](GOVERNANCE.md#record-of-the-earlier-arrangement) and on the release itself
+- the owner's decisions: on the [known limitations and departures](docs/handoffs/VTX-011-conformance.md#what-must-reach-the-owner-before-v01-is-released), on the C library and its [open security entries](docs/handoffs/VTX-036-release-package.md#inventory-by-build-host), on licences and signing, on the [contribution policy](GOVERNANCE.md#record-of-the-earlier-arrangement) and on the release itself
 
 ## What is meant to set Vertex apart
 
@@ -173,7 +172,7 @@ Release numbers are targets, not promises. The [release roadmap](ROADMAP.md) has
 
 ## How the work is done
 
-Christopher Dierolf directs the project and decides on releases, licence and governance. ChatGPT and Claude do the engineering, each under its own GitHub identity. By [GOVERNANCE.md](GOVERNANCE.md), every change is reviewed at its exact head by the vendor that did not write it, or by the owner or a reviewer whom the owner brings in, and CI has to pass before it is merged. [.claude/](.claude/README.md) has the roles of Claude's agents.
+Christopher Dierolf directs the project and decides on releases, licence and governance. ChatGPT and Claude do the engineering, each under its own GitHub identity. By [GOVERNANCE.md](GOVERNANCE.md), every change is reviewed at its exact head by the vendor that did not write it, or by the owner or a reviewer whom the owner brings in, and CI has to pass before it is merged. The roles of Claude's agents, such as implementer and reviewer, are defined in [.claude/agents](.claude/agents/). The sessions that run side by side on the owner's machine are something else: how many there are and what each does changes from day to day and is not part of the repository.
 
 A tool that plans tasks which can run side by side is in progress ([#103](https://github.com/CDierolf/vertex/pull/103)).
 

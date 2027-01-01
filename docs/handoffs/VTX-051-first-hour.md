@@ -2,7 +2,7 @@
 
 Task ID: VTX-051
 Primary: Claude (session VERTEX-DX-01)
-Reviewer: none yet
+Reviewer: a Claude reviewer agent that wrote none of it, a same-vendor agent review: of `84ca35c`, changes requested; of `9c7a4ed`, approved with suggestions. ChatGPT's formal review is on the pull request
 Branch: `docs/VTX-051-first-hour`
 Base SHA: `5d0b809404036f17f02027c7f182733c9cb7a455`
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it
@@ -212,13 +212,13 @@ Place 9 adds lines to standard error. `tools/cli/tests/many.rs` and `tools/cli/t
 
 ## Exact test commands and observed results
 
-All on `d97e56879523b6e830543febac6c35a2822d8720`, which has main at `e9b0691` (#136) merged in. The commit after it changes this handoff only. The same was run before on `0dbb9a4`, the README before review R139, with the same results.
+All on `760260031c5d235179dac4c0043a3607ffd8cb89`, which has main at `cc647c8` (#140) merged in. The commit after it changes this handoff only. Earlier heads, `0dbb9a4` and `d97e568`, were run the same way, with 440 of 440 fixtures and 16 of 16 apart, the numbers before #135.
 
 - **The README's steps**, taken out of the file by a script and run in a fresh clone of that commit, in order, through `orchestration/capped`: status 0, and the last line printed is `120`. The clone came from this repository's working copy and not from GitHub, and `rustup toolchain install` was left out, since the toolchain was there.
 - **`orchestration/checks.sh`**, with two build jobs and two test threads: 16 of 16 checks pass. They ran in two lanes side by side, from a copy of the script outside the repository that only chooses the checks by name; on `84ca35c` the script itself ran as it is, and passed.
-- **Conformance**, in those checks and once by hand: `440 of 440 fixtures ran, 440 passed, 0 failed, 0 skipped`, and apart from them `16 of 16`, on the official executable, SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`.
-- **The CI run that the README links**, 53061488177, is on main at `5d0b809`. GitHub's public interface says that its step "Conformance" passed. Its log was not read, since that needs a login. The step fails unless every fixture passes and their numbers are those of `tests/conformance/counts.txt`, which are 440 and 16 at that commit.
-- **Links**: 48 different ones in `README.md`; the 12 to the web answered 200, and the files and headings of the others exist.
+- **Conformance**, in those checks: `491 of 491 fixtures ran, 491 passed, 0 failed, 0 skipped`, and apart from them `17 of 17`, on the official executable, SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`.
+- **The CI run that the README links**, 53078474010, is on main at `02402ec` (#138). GitHub's public interface says that its step "Conformance" passed. Its log was not read, since that needs a login. The step fails unless every fixture passes and their numbers are those of `tests/conformance/counts.txt`, which are 491 and 17 at that commit. The run on `cc647c8` had not ended.
+- **Links**: 49 different ones in `README.md`; the 12 to the web answered 200, and the files and headings of the others exist.
 - **The messages** in the tables were printed by the official command built from the base SHA.
 
 ## Skipped tests and why
@@ -231,13 +231,15 @@ The README tells a reader to run a script of this repository and to put a direct
 
 ## Known limitations and outstanding questions
 
-- The README says what is open today: #130, #137, #138, #103 and the list of what v0.1 misses. Whoever closes one of them changes that line.
-- The conformance numbers change when #135 merges.
+- The README says what is open today: #130, #103 and the list of what v0.1 misses. Whoever closes one of them changes that line.
+- The conformance numbers change with the fixtures: whoever adds one changes the status table too.
 - The steps were tried on one machine, by an agent that knows other compilers.
 
 ## Review findings and resolution
 
-Review R139, a same-vendor agent review of `84ca35c`: changes requested. All six findings are taken, in `d97e568` and in this file.
+Review R139, a same-vendor agent review of `84ca35c`: changes requested. All six findings are taken, in `d97e568` and in this file. The same agent read `9c7a4ed` and approved with two suggestions, R139-7 and R139-8.
+
+Since then #137 is fixed (#138), so it is off the list, and the status table has the numbers after #135 and the release gate of #140. At ChatGPT's wish, as the coordinator reports it, two sentences keep the roles in `.claude/agents` apart from the sessions on the owner's machine.
 
 | Finding | Resolution |
 | --- | --- |
@@ -247,6 +249,8 @@ Review R139, a same-vendor agent review of `84ca35c`: changes requested. All six
 | R139-4: not every message names the file, the line and the column | Fixed: "wrong in the program" |
 | R139-5: who reviews was told too shortly | Fixed, in GOVERNANCE.md's words: at the exact head, by the vendor that did not write it, or by the owner or a reviewer whom the owner brings in |
 | R139-6: this file did not name everything that is gone, and the pull request's description gave the wrong SHA for the checks | Fixed here. The description is the coordinator's; the SHA is above |
+| R139-7 (on `9c7a4ed`): the owner's decisions are more than the three named | Fixed in `7602600`: limitations and departures, the C library and its open security entries, licences and signing, the contribution policy, the release |
+| R139-8 (on `9c7a4ed`): this file named no reviewer | Fixed, at the top |
 
 ## Next ready tasks and blockers
 
