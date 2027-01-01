@@ -154,6 +154,15 @@ class ModeTest(RunnerTest):
         self.assert_noticed("directory-with-mode-0500", "a/replaces", "vertex: '.': its mode was 0700, is 0500")
         self.assertNotIn("Traceback", self.output)
 
+    def test_fixture_that_shuts_its_own_directory(self):
+        """That is the mode each step gives back, and the directory is removed
+        at the end all the same."""
+        for mode in ("0500", "0300"):
+            with self.subTest(mode):
+                self.add("a/check.case", CHECKS.replace("argument: check", f"make: mode . {mode}\nargument: check", 1))
+                self.assertEqual(self.run_with(), 0, self.output)
+                self.assertNotIn("Traceback", self.output)
+
     def test_directory_in_the_directory_that_keeps_its_owner_out(self):
         """What it holds is compared, and its mode stays."""
         shut = REPLACES.replace(
