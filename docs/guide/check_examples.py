@@ -19,6 +19,8 @@ A page is not trusted. No shell runs, and a command has one of four forms:
 NAME holds letters, digits, `_` and `-`, so it stays in that directory, and
 `vertex` is always the file VERTEX, whatever PATH says. Any other command, and
 any code fence but those of the two tags, is refused before anything runs.
+A program that does not end, prints without end or was not built fails its
+example, whatever the page shows. Text of the page is printed quoted only.
 
 Exits with 0 when every session prints exactly what the guide shows, with 1
 when one does not, and with 2 when VERTEX or the guide is refused, a guide
@@ -27,9 +29,11 @@ with another number of examples among them.
 import difflib
 import os
 import re
+import select
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 NAME = r"[A-Za-z][A-Za-z0-9_-]*"
@@ -40,6 +44,20 @@ COUNT = re.compile("[1-9][0-9]{0,3}")
 FENCES = ("```", "~~~")
 TAGS = ("vertex", "console")
 SECONDS = 20
+BYTES = 1 << 16
+
+
+class Stopped(Exception):
+    """Why a session went no further. It fails then, whatever the page shows."""
+
+
+def quoted(text):
+    """`text` of a page or a program as Python writes it: ASCII on one line.
+
+    GitHub's runner takes a line for a command to itself when it begins with
+    `::`, after any blanks, or has `##[` anywhere. Here it begins with a quote.
+    """
+    return ascii(text).replace("##[", "#\\x23[")
 
 
 def blocks(text):
@@ -54,7 +72,7 @@ def blocks(text):
             found.append((tag, "".join(body)))
             tag = None
         else:
-            raise ValueError(f"line {number}: not a fence this check knows: {line!r}")
+            raise ValueError(f"line {number}: not a fence this check knows: {quoted(line)}")
     if tag is not None:
         raise ValueError("the last code block has no end")
     return found
@@ -65,10 +83,10 @@ def source_name(session):
     commands = [line[2:] for line in session.split("\n") if line.startswith("$ ")]
     for command in commands:
         if not (command == STATUS or START.fullmatch(command) or COMPILE.fullmatch(command)):
-            raise ValueError(f"not a command this check runs: {command!r}")
+            raise ValueError(f"not a command this check runs: {quoted(command)}")
     compiled = [match for match in map(COMPILE.fullmatch, commands) if match]
     if not compiled:
-        raise ValueError(f"a session without `vertex check` or `vertex build`:\n{session}")
+        raise ValueError(f"a session without `vertex check` or `vertex build`: {quoted(session)}")
     return compiled[0][1] or compiled[0][2]
 
 
@@ -81,36 +99,63 @@ def examples(text):
     return [(source_name(session), program, session) for (_, program), (_, session) in pairs]
 
 
+def output_of(words, directory):
+    """What a program prints and its status, if it ends in time and prints no
+    more than it may."""
+    end, output = time.monotonic() + SECONDS, b""
+    with subprocess.Popen(words, cwd=directory, bufsize=0, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        try:
+            while True:
+                left = end - time.monotonic()
+                if left <= 0 or not select.select([process.stdout], [], [], left)[0]:
+                    raise Stopped(f"stopped after {SECONDS} seconds")
+                part = process.stdout.read(BYTES + 1)
+                if not part:
+                    break
+                output += part
+                if len(output) > BYTES:
+                    raise Stopped(f"printed more than {BYTES} bytes")
+            # A program may close its output and go on.
+            status = process.wait(max(0, end - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            raise Stopped(f"stopped after {SECONDS} seconds") from None
+        finally:
+            process.kill()
+    # Bytes that are not UTF-8 become what no page can hold. A program that a
+    # signal ended has the status that a shell gives it.
+    return output.decode("utf-8", "surrogateescape"), status if status >= 0 else 128 - status
+
+
 def execute(command, vertex, directory, status):
     """What an accepted command prints, and the status after it."""
     if command == STATUS:
         return f"{status}\n", 0
     built = START.fullmatch(command)
-    if built and not Path(directory, built[1]).is_file():
-        return f"({command} was not built)\n", 127
-    words = [str(Path(directory, built[1]))] if built else [str(vertex), *command.split(" ")[1:]]
-    done = subprocess.run(
-        words, cwd=directory, timeout=SECONDS, check=False, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    # A program that a signal ended has the status that a shell gives it.
-    status = done.returncode if done.returncode >= 0 else 128 - done.returncode
-    return done.stdout.decode("utf-8", "replace"), status
+    if not built:
+        return output_of([str(vertex), *command.split(" ")[1:]], directory)
+    program = Path(directory, built[1])
+    if not program.is_file():
+        raise Stopped("not built")
+    return output_of([str(program)], directory)
 
 
 def run(vertex, name, program, session):
-    """The session as it prints when its commands are run."""
+    """What the session prints when its commands are run, and why it was
+    stopped, if it was."""
     printed, status = "", 0
     with tempfile.TemporaryDirectory() as directory:
         Path(directory, name).write_text(program, encoding="utf-8")
         for line in session.split("\n"):
             if not line.startswith("$ "):
                 continue
+            printed += f"{line}\n"
             try:
                 output, status = execute(line[2:], vertex, directory, status)
-            except subprocess.TimeoutExpired:
-                return f"{printed}{line}\n(stopped after {SECONDS} seconds)\n"
-            printed += f"{line}\n{output}"
-    return printed
+            except Stopped as reason:
+                return printed, f"{line[2:]}: {reason}"
+            printed += output
+    return printed, None
 
 
 def check(vertex, guide, count):
@@ -120,13 +165,16 @@ def check(vertex, guide, count):
         raise ValueError(f"{len(found)} examples, and not {count}")
     failed = 0
     for name, program, session in found:
-        printed = run(vertex, name, program, session)
-        same = printed == session
-        failed += not same
-        print(f"{'pass' if same else 'FAIL'}  {name}")
-        if not same:
-            sys.stdout.writelines(difflib.unified_diff(
-                session.splitlines(True), printed.splitlines(True), "guide", "run"))
+        printed, stopped = run(vertex, name, program, session)
+        if printed == session and not stopped:
+            print(f"pass  {name}")
+            continue
+        failed += 1
+        print(f"FAIL  {name}")
+        if stopped:
+            print(stopped)
+        lines = [[quoted(line) for line in text.split("\n")] for text in (session, printed)]
+        print(*difflib.unified_diff(*lines, "guide", "run", lineterm=""), sep="\n")
     print(f"{len(found) - failed} of {len(found)} examples print what {guide.name} shows")
     return 1 if failed else 0
 

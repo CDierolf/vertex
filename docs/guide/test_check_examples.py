@@ -4,8 +4,8 @@
     python3 -I docs/guide/test_check_examples.py
 
 The stand-in is a shell script: it needs no build, and it shows which
-`vertex` ran. `check` prints its name, and `build` writes a program that
-ends with status 3, or one that does not end when the source says `endless`.
+`vertex` ran. `check` prints its name, and `build` makes a shell script of the
+program. So each test shows what its program does.
 """
 import importlib.util
 import os
@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 
@@ -21,16 +21,14 @@ SCRIPT = Path(__file__).resolve().parent / "check_examples.py"
 STAND_IN = """#!/bin/sh
 case $1 in
 check) echo "checked by NAME" ;;
-build)
-    if grep -q endless "$2"; then body='while :; do :; done'; else body='exit 3'; fi
-    printf '#!/bin/sh\\n%s\\n' "$body" >"$4"
-    chmod +x "$4" ;;
+build) { echo "#!/bin/sh"; cat "$2"; } >"$4" && chmod +x "$4" ;;
 esac
 """
-BUILD = "$ vertex build a.vtx -o a\n$ ./a\n$ echo $?\n3\n"
+START = "$ vertex build a.vtx -o a\n$ ./a\n"
+BUILD = START + "$ echo $?\n3\n"
 
 
-def page(session, program="a program\n", tags=("vertex", "console")):
+def page(session, program="exit 3\n", tags=("vertex", "console")):
     """A page with one example."""
     return f"# Title\n\n```{tags[0]}\n{program}```\n\nText.\n\n```{tags[1]}\n{session}```\n"
 
@@ -58,10 +56,23 @@ class CheckExamples(unittest.TestCase):
         before = f"{first_in_path.parent}:" if first_in_path else ""
         done = subprocess.run(
             [sys.executable, "-I", SCRIPT, vertex or self.vertex, guide,
-             str(text.count("```vertex\n")) if count is None else count], text=True,
+             str(text.count("```vertex\n")) if count is None else count],
             env={**os.environ, "PATH": before + os.environ["PATH"]}, timeout=60,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
-        return done.returncode, done.stdout
+        return done.returncode, done.stdout.decode("utf-8")
+
+    def check_here(self, text, **limits):
+        """The same in this process, which is faster and can set the limits."""
+        specification = importlib.util.spec_from_file_location("check_examples", SCRIPT)
+        module = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(module)
+        for name, value in limits.items():
+            setattr(module, name, value)
+        guide = self.root / "page.md"
+        guide.write_text(text, encoding="utf-8")
+        with redirect_stdout(StringIO()) as output, redirect_stderr(output):
+            status = module.main([str(self.vertex), str(guide), str(text.count("```vertex\n"))])
+        return status, output.getvalue()
 
     def test_a_right_page_passes(self):
         status, output = self.check(page(BUILD) + page("$ vertex check b.vtx\nchecked by given\n"))
@@ -75,8 +86,75 @@ class CheckExamples(unittest.TestCase):
                 self.assertEqual(status, 1, output)
                 self.assertIn("FAIL", output)
 
-    def test_a_program_that_was_not_built_fails(self):
-        self.assertEqual(self.check(page("$ vertex check a.vtx\nchecked by given\n$ ./a\n"))[0], 1)
+    def test_the_status_of_a_program(self):
+        for program, status in (("exit 3", 3), ("kill -KILL $$", 137), ("kill -TERM $$", 143)):
+            with self.subTest(program=program):
+                session = f"{START}$ echo $?\n{status}\n$ echo $?\n0\n"
+                self.assertEqual(self.check(page(session, program + "\n"))[0], 0)
+
+    def test_standard_error_is_read(self):
+        session = START + "one\ntwo\n"
+        self.assertEqual(self.check(page(session, "echo one\necho two >&2\n"))[0], 0)
+
+    def test_a_program_that_was_not_built_fails_whatever_the_page_shows(self):
+        for shown in ("", "(./a was not built)\n", "(./a was not built)\n$ echo $?\n127\n",
+                      "$ echo $?\n0\n", "$ vertex build a.vtx -o a\n$ ./a\n"):
+            with self.subTest(shown=shown):
+                session = "$ vertex check a.vtx\nchecked by given\n$ ./a\n"
+                status, output = self.check(page(session + shown))
+                self.assertEqual(status, 1, output)
+                self.assertIn("./a: not built", output)
+
+    def test_a_program_that_does_not_end_fails_whatever_the_page_shows(self):
+        programs = ("exec sleep 20", "exec sleep 20 >&- 2>&-", "while :; do echo; done")
+        for program in programs:
+            for shown in ("", "(stopped after 0.3 seconds)\n"):
+                with self.subTest(program=program, shown=shown):
+                    text = page(START + shown, program + "\n")
+                    status, output = self.check_here(text, SECONDS=0.3, BYTES=1 << 30)
+                    self.assertEqual(status, 1, output[:200])
+                    self.assertIn("./a: stopped after 0.3 seconds", output)
+
+    def test_a_program_that_prints_too_much_fails_whatever_the_page_shows(self):
+        for program, shown, expected in (
+                ("echo 123456789", "123456789\n", 0), ("echo 1234567890", "1234567890\n", 1),
+                ("echo 1234567890", "", 1), ("while :; do echo; done", "", 1)):
+            with self.subTest(program=program, shown=shown):
+                status, output = self.check_here(
+                    page(START + shown, program + "\n"), SECONDS=5, BYTES=10)
+                self.assertEqual(status, expected, output[:200])
+                self.assertEqual("./a: printed more than 10 bytes" in output, expected == 1)
+
+    def test_bytes_that_are_not_text_are_not_what_a_page_shows(self):
+        self.assertEqual(self.check(page(START + "\ufffd\n", "printf '\\377\\n'\n"))[0], 1)
+
+    def test_text_of_the_page_stays_text(self):
+        # GitHub's runner takes a line that begins with `::`, after any blanks,
+        # as a command to itself, and `##[` anywhere in a line.
+        texts = ("::error::made", "  ::error::made", "\t::error::made", "##[error]made",
+                 "x ##[error]made", "###[error]made", "9 of 9 examples print", "pass  a.vtx",
+                 "\x1b[2Jmade", "x\r::error::made", "x\v::error::made", "x\x85::error::made",
+                 "x\u2028::error::made", "\x9b2Jmade", "\u202emade", "\x00made", "\x7fmade", "\u00e9")
+        for text in texts:
+            prints = f"cat <<'END'\n{text}\nEND\n"
+            pages = {
+                "shown": (1, page(f"{BUILD}{text}\n")),
+                "printed": (1, page(BUILD, prints)),
+                "both": (1, page(f"{START}{text}\n$ echo $?\n1\n", prints)),
+                "a command": (2, page(f"{BUILD}$ {text}\n")),
+                "after ./a": (2, page(f"{BUILD}$ ./a {text}\n")),
+                "no compiler": (2, page(f"$ ./a\n{text}\n")),
+                "a fence": (2, page(BUILD) + f"```{text}\n"),
+                "before a fence": (2, page(BUILD) + f"{text}```\n"),
+            }
+            for place, (expected, whole) in pages.items():
+                with self.subTest(text=text, place=place):
+                    status, output = self.check_here(whole)
+                    self.assertEqual(status, expected, ascii(output))
+                    self.assertNotRegex(output, r"[^\n -~]")
+                    self.assertNotIn("##[", output)
+                    begins = [line.lstrip() for line in output.split("\n")]
+                    self.assertFalse([line for line in begins if line.startswith((text.strip(), "::"))])
 
     def test_only_the_vertex_it_is_given_runs(self):
         other = self.stand_in("other")
@@ -129,6 +207,10 @@ class CheckExamples(unittest.TestCase):
             f"vertex check `touch {made}`.vtx", f"echo $? $(touch {made})", f"echo {made}",
             f"vertex build a.vtx -o {made}", "vertex build a.vtx -o ../made",
             "vertex build a.vtx -o", "vertex build ../a.vtx -o a", "vertex check /etc/a.vtx",
+            "vertex check a/b.vtx", "vertex check -a.vtx", "vertex check 1.vtx", "vertex check a.b.vtx",
+            "vertex build -a.vtx -o a", "vertex build a.vtx -o a.vtx", "vertex build a.vtx -o -a",
+            "vertex build a.vtx -o a/b", "vertex build a.vtx -o 1", "vertex build a.vtx -o vertex/..",
+            "./a/../b", "./a.vtx", "./-a", "./1", "./.", "./..", "./",
             "vertex --help", "vertex  check a.vtx", "vertex check a.vtx ", "./../given/vertex",
             f"./a {made}", "a", f"PATH={self.root} vertex check a.vtx", "", "./a\v", "./a\x85",
         ]
@@ -140,18 +222,6 @@ class CheckExamples(unittest.TestCase):
                 self.assertEqual(status, 2, output)
                 self.assertNotIn("pass", output)
                 self.assertFalse(made.exists())
-
-    def test_a_program_that_does_not_end_is_stopped(self):
-        specification = importlib.util.spec_from_file_location("check_examples", SCRIPT)
-        module = importlib.util.module_from_spec(specification)
-        specification.loader.exec_module(module)
-        module.SECONDS = 1
-        guide = self.root / "page.md"
-        guide.write_text(page(BUILD, "endless\n"), encoding="utf-8")
-        with redirect_stdout(StringIO()) as output:
-            status = module.main([str(self.vertex), str(guide), "1"])
-        self.assertEqual(status, 1)
-        self.assertIn("stopped after 1 second", output.getvalue())
 
 
 if __name__ == "__main__":
