@@ -69,7 +69,7 @@ class Acceptance(unittest.TestCase):
     # Finding MT-31: with a line end and a list item in them, one acceptance printed as two.
     def test_the_words_are_one_line(self):
         given = stand_ins.accepted(ENTRY)
-        for sign in ("\n- CVE-2016-20013: crypt. Accepted: ", "\n", "\r", "\t", "\v", "\f", "\0", "\x1b[2K", "\x7f", "\x85", "\u2028", "\u2029", "\u202e"):
+        for sign in ("\n- CVE-2016-20013: crypt. Accepted: ", "\n", "\r", "\t", "\v", "\f", "\0", "\x1b", "\x7f", "\x85", "\u2028", "\u2029", "\u202e"):
             for words in (f"{NAME} is accepted{sign}", f"{sign}{NAME} is accepted", f"{NAME}{sign}is accepted"):
                 self.counts(ENTRY, {**given, "words": words}, NOT_A_LINE)
         self.counts(ENTRY, {**given, "words": f"{NAME}: «accepté» — yes"})

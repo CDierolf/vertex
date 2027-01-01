@@ -17,10 +17,11 @@ docs/release/c-library.json has two things of each entry, and they stand
 apart. The assessment is this project's own, and technical. The acceptance of
 the risk is the owner's, by the entry's name; it may come together with the
 approval of a release, and never from silence or a general instruction. One
-without an assessment counts for nothing, and so does one that was given for
-something else than what is on record now, or that lacks the entry's name or
-its day: the line says which. What an assessment comes to for one executable
-is for its candidate to show: candidate.py.
+without an assessment counts for nothing. So does one that was given when the
+entry's `about`, its assessment or its `fixed_by_glibc` was another, or that
+has no day, or not the entry's name in one line of words: the line says which.
+What an assessment comes to for one executable is for its candidate to show:
+candidate.py.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
 The daily look reads what is refused: the first line on standard error is

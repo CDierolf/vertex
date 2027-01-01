@@ -41,7 +41,7 @@ def fetch(out):
     """Makes `out` and returns the source packages that are in it."""
     materials.may_be_made(out)
     needed = materials.sources(materials.of_version(materials.installed().source_version), materials.gcc()[1])
-    addresses = [json.loads(path.read_text(encoding="utf-8"))["addresses"] for path in materials.RECORDS]
+    addresses = [materials.read(path)["addresses"] for path in materials.RECORDS]
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as scratch:
         stage = pathlib.Path(scratch) / "sources"
         stage.mkdir()

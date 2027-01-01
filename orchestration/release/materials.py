@@ -54,8 +54,30 @@ def may_be_made(out):
         raise Refused(f"{out} is inside the checkout")
 
 
+def read(path):
+    """One of the RECORDS. What stands twice in it is refused: the last one
+    would count, and whoever reads the file may stop at the first (MT-32)."""
+    name = path.relative_to(ROOT)
+
+    def once(pairs):
+        one = dict(pairs)
+        for key in _twice([key for key, _ in pairs]):
+            raise Refused(f"{name}: the key {json.dumps(key)} stands twice" + (f" in {one['id']}" if "id" in one else ""))
+        return one
+
+    known = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=once)
+    for version in known["versions"]:
+        for entry in _twice([one["id"] for one in version.get("open") or ()]):
+            raise Refused(f"{name}: {entry} stands twice for {version['version']}")
+    return known
+
+
+def _twice(names):
+    return [name for number, name in enumerate(names) if name in names[:number]]
+
+
 def record():
-    return json.loads(RECORD.read_text(encoding="utf-8"))
+    return read(RECORD)
 
 
 def of_version(version):
@@ -71,7 +93,7 @@ def as_on_record(taken):
     has that version of the package with the file's SHA-256. `taken` gives the
     package of each path. What dpkg and apt say of a package is the same when
     somebody else's repository serves it under the archive's names."""
-    entries = [one["package"] for path in RECORDS for one in json.loads(path.read_text(encoding="utf-8"))["versions"]]
+    entries = [one["package"] for path in RECORDS for one in read(path)["versions"]]
     linked = {(one["name"], one["version"]): one["linked"] for one in entries}
     problems = []
     for path, package in sorted(taken.items()):
@@ -104,7 +126,7 @@ def gcc():
     """The package of GCC's runtime files that `cc` takes, and the source
     package it is built from, with its files, by the record."""
     _, package = _owned("libgcc.a")
-    for one in json.loads(RECORDS[1].read_text(encoding="utf-8"))["versions"]:
+    for one in read(RECORDS[1])["versions"]:
         if package and (one["package"]["name"], one["package"]["version"]) == (package.name, package.version):
             source = one["source"]
             if (source["name"], source["version"]) != (package.source, package.source_version):
@@ -326,7 +348,8 @@ def acceptance(one):
     It is by the entry's name, and for what the release's text says of it:
     nobody has accepted what that says since (findings CW-14 and MT-25). The
     names that a candidate looks for are not in that text and no part of it.
-    Whether the words say yes is for the reviewer who reads them."""
+    The words are one line, or one acceptance could print as two (MT-31).
+    Whether they say yes is for the reviewer who reads them."""
     given = one["accepted"]
     if not given:
         return None, ""
@@ -335,6 +358,8 @@ def acceptance(one):
     words, day = given.get("words"), given.get("day")
     if not isinstance(words, str) or not re.search(rf"(?<![\w-]){re.escape(one['id'])}(?![\w-])", words):
         return None, "the words of the acceptance on record do not name the entry"
+    if not words.isprintable():
+        return None, "the words of the acceptance on record have a line end or another character that does not print"
     if not _is_day(day):
         return None, "the acceptance on record has no day"
     if given["given_for"] != {key: one[key] for key in GIVEN_FOR}:
