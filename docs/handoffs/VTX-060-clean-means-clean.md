@@ -2,7 +2,7 @@
 
 Task ID: VTX-060
 Primary: Claude (Claude Code; the infrastructure session)
-Reviewer: none yet. A Claude reviewer agent is proposed, which is a same-vendor agent review, and ChatGPT.
+Reviewer: a Claude reviewer agent, a same-vendor agent review, approved `f26a92bbdbfd170e45791dcdfe4356bcad0bdd56` with five suggestions (R060-1 to R060-5), and the coordinator asked for one more round on them. Nobody has reviewed what came after that when this is written.
 Branch: `fix/VTX-060-clean-means-clean`
 Base SHA: `63341a780f8e47df16ed7ac88a6fec2f352561f8`, the head of pull request #143 (VTX-056). `main` at `8f05549`, which is #143 squashed and has the same tree, is merged in
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
@@ -11,7 +11,8 @@ Commits:
 - `c0cb1a5`: the two scripts;
 - `1cec361`: the tests ask each script in a checkout of its own, and of a file in conflict: two planted defects in `checks.sh` had survived;
 - `8eb11b4`, `2693020`: the user's own ignore list and `core.fileMode`, which the coordinator found on reading `1cec361`, the rows first;
-- `8d0b066`: the merge of `main`;
+- `8d0b066`: the merge of `main`; `f26a92b`: this file and the board entry, as first reviewed;
+- `e59ab06`, `0dfd81e`: R060-1, R060-2, R060-3 and R060-5, the tests first; `afe20cf`, `8c36a05`: three more rows;
 - then this file and the board entry.
 Status: ready for review. VTX-056 has merged. The board has this task as blocked until VTX-056 is done there as well, since `check_board.py` takes no task as in progress before what it depends on is done.
 
@@ -20,59 +21,63 @@ VTX-060's entry in `orchestration/tasks/board.json`: R056-9 and R056-10 from the
 
 | Part | Shown by |
 | --- | --- |
-| 1. R056-9, a change that Git is told not to show | `tools/cli/tests/recipe/clean.rs`, with the real Git; three rows and one environment in `release_recipe.rs`, one row in `recipe/identity.rs` |
+| 1. R056-9, a change that Git is told not to show, and R060-1 to R060-3 | `tools/cli/tests/recipe/clean.rs`, with the real Git; rows of `release_recipe.rs` and `recipe/identity.rs` for a Git that fails and for a stop |
 | 2. R056-10, the four defects | `checks_goes_on_after_any_other_check_has_failed` in `recipe/identity.rs`; the stand-in for Git in `recipe/mod.rs` |
 
 ## Specification and ADR references
 ADR-0015, condition 2: the official command is what the recipe says it is. ADR-0011, X3, for `checks.sh`: see the review notes.
 
 ## Implementation and files changed
-- **`release-build.sh`, `checks.sh`**: a function `changes` in each asks for `git status` with the settings that could hide a change given on the command line, which comes before every configuration file. Then each asks for `git ls-files -v`, and counts the files whose letter is not H, or M for one in conflict.
-- **What they print**: `<revision>` alone, or `<revision> with 1 uncommitted or untracked file(s) and 1 file(s) that git is told not to look at: NOT the revision alone`, with the half that applies. The words for uncommitted files are as before.
-- **Where Git fails** at the second question, both refuse as at the others.
-- **Tests**: `recipe/clean.rs` is new (195 lines). `recipe/mod.rs` has 405 lines, `recipe/identity.rs` 223, `release_recipe.rs` 504. They are one test binary as before.
+- **`release-build.sh`, `changes()`**: asks `git status` in a repository made for the question, in a temporary directory: a `HEAD` with this commit, the objects of this checkout, and an index made of the names that this checkout tracks (`git ls-files -s`), without the times and marks it keeps of them. So Git reads every file. That repository has no settings, no attributes and no replaced commits, and Git is given no `HOME` and told to leave out the machine's settings and attributes. Of the checkout's own it gets one list, `.git/info/exclude`.
+- **`release-build.sh --revision`** is new: it prints the line of the revision, and builds nothing.
+- **`checks.sh`** asks the recipe for that line, and no longer asks Git itself. Its function `git`, its look at the top level and its own count are gone. Where the recipe cannot tell, `checks.sh` prints `FAIL  revision` with the recipe's reason and gives status 1, as before.
+- **What they print**: `<revision>` alone, or `<revision> with 2 uncommitted or untracked file(s): NOT the revision alone`, the words that were there before this task. Every file of an added directory is counted (R060-5).
+- **Temporary directories**: where none can be made, both scripts refuse and say so. Both remove theirs when they are stopped by HUP, INT or TERM; `checks.sh` left its log there in `dash`.
+- **Tests**: `recipe/clean.rs` is new (285 lines). `recipe/mod.rs` has 412 lines, `recipe/identity.rs` 253, `recipe/scripts.rs` 258, `release_recipe.rs` 556. They are one test binary as before. `TMPDIR` is now a directory of the case, and every run of a script has to leave it empty.
+
+Against `main` the two scripts together have 15 lines more.
 
 ## Decisions (accepted vs proposed)
 Mine, for the review to accept or not:
-- **Say it, and do not refuse.** The recipe builds with uncommitted files today and says so, and a marked file is no worse than those. A refusal would also shut out a sparse checkout, where the marks are right.
-- **A file that a sparse checkout leaves out is counted**, though nothing in it is changed. It is missing from what is built, and a build can succeed without it: Cargo finds build scripts, tests and binaries by their names. The same file deleted by hand is counted as uncommitted. `candidate.py` refuses it as well.
-- **A marked file is counted without looking whether it is changed.** Git does not look, and a comparison of its own would be a second `git status` in shell.
-- **The same lines in both scripts.** A shared file would be a new one beside them, outside the task's paths. Each case of `clean.rs` runs both scripts, each in a checkout of its own, and requires the same words.
-- **The user's own ignore list does not count, the checkout's do.** What `.gitignore` and `.git/info/exclude` cover is not named. The user's list (`core.excludesFile`, or `~/.config/git/ignore` without a setting) is for every repository, and may hold a name that Cargo finds here, such as `build.rs`.
-- **A changed mode is a change.** On a file system without the executable bit, where Git sets `core.fileMode=false` itself, every build will be called not the revision alone, and `candidate.py` will refuse it. That errs to the safe side, and a release is not made there.
+- **A repository of its own, and not the settings closed one by one.** The coordinator proposed a fresh index in this checkout's repository. That holds for times and marks, but every setting that can hide a change would still have to be named, and `.git/info/attributes` cannot be turned off at all. In a repository of its own none of them is there, those not thought of included.
+- **The names come from this checkout's index, and not from the commit.** With the commit's names, a file that is staged although an ignore rule covers it would no longer be told of, which a plain `git status` does.
+- **One place.** `checks.sh` asks the recipe, so there is one way to ask and one to test. By itself the recipe's `--revision` starts nothing but Git.
+- **Say it, and do not refuse.** The recipe builds with uncommitted files today and says so. A refusal would also shut out a sparse checkout.
+- **A marked file counts where it is changed**, and not for its mark. Git now reads it, so nothing has to be guessed. `candidate.py` still refuses it for the mark alone.
+- **A file that a sparse checkout leaves out is counted**, as one deleted by hand is. It is missing from what is built, and a build can succeed without it: Cargo finds build scripts, tests and binaries by their names.
+- **The user's own ignore list does not count, the checkout's do.** The user's is for every repository, and may hold a name that Cargo finds here, such as `build.rs`.
+- **A changed mode is a change.** On a file system without the executable bit every build will be called not the revision alone, and `candidate.py` will refuse it. Tried with every file made executable and `core.fileMode=false`, which is what Git makes of such a place; not on such a file system. It errs to the safe side, and a release is not made there.
 
-**Settings looked at**, each tried with Git 2.53.0 and a real change:
-
-| Setting | What it hides | Here |
-| --- | --- | --- |
-| `status.showUntrackedFiles=no` | an added file, also in a submodule | closed |
-| `core.excludesFile`, and `~/.config/git/ignore` without it | an added file that the user's list names | closed |
-| `core.fileMode=false` | an executable bit lost or got | closed |
-| `core.trustctime=false` | a file written anew with its old length and time, which is the case of issue #137 | closed |
-| `core.checkStat=minimal` | the same, and another file put in its place | closed |
-| `core.ignoreCase=true` | an added file whose name differs from a tracked one by a capital | closed |
-| `core.fsmonitor` | whatever the monitor does not name | closed |
-| `diff.ignoreSubmodules`, `submodule.<name>.ignore` | a change in a submodule; the repository has none | closed |
-| `core.ignoreStat=true` | it marks the files at checkout | the marks are counted |
-| `core.symlinks=false` | a link that became a file; the repository has no link | left |
-| `status.relativePaths`, `.short`, `.branch`, `.submoduleSummary`, `.renames`, `color.status`, `core.quotePath`, `core.untrackedCache`, `core.autocrlf=input`, `core.eol`, `core.safecrlf` | nothing | left |
+**What can hide a change from a plain `git status`**, each tried with Git 2.53.0 and a real change, and told of now:
+- settings: `status.showUntrackedFiles`, `core.excludesFile` and `~/.config/git/ignore`, `core.fileMode`, `core.trustctime`, `core.checkStat`, `core.ignoreCase`, `core.fsmonitor`, `diff.ignoreSubmodules`, `submodule.<name>.ignore` in the settings and in `.gitmodules`;
+- what Git makes of a file: `core.autocrlf` as `input` and as `true`, and `* text=auto` or a filter in the attributes of the user or in `.git/info/attributes`;
+- a commit replaced by `git replace`; both marks, alone and together; a file of the same length with its old time.
 
 ## Exact test commands and observed results
 Run through `orchestration/capped` with two jobs and two test threads.
 
 **Before the fix**, at `f664350`, `cargo test -p vertex-cli --test release_recipe`: 20 passed, 7 failed. In `clean.rs` all eleven hidden changes gave the revision without a word after it, in both scripts. Each of those cases first requires that a plain `git status --porcelain` prints nothing, so that none passes where Git hides nothing. The other five failures are the stand-in for Git, which now wants to be asked for every change and for the marks.
 
-**With it**, at `c0cb1a5`: 27 of 27, six times in a row. The new lines of both scripts were also run by hand in `dash`, `bash`, `bash --posix` and `busybox sh` on a clone of this repository, with the same words in all four.
+**With it**, at `c0cb1a5` and at `2693020`: 27 of 27.
 
-**The user's list and the mode**: at `8eb11b4` the four new cases gave the revision alone in both scripts, and everything else passed. At `2693020`, 27 of 27.
+**R060-1 to R060-3**, the cases of `e59ab06` asked by `--revision` over the way of asking of `f26a92b`:
+- line ends by `core.autocrlf` as `input` and as `true`, by `* text=auto` in three places, a filter, and a replaced commit: the revision alone, in all seven;
+- a staged, a deleted and a doubly marked file: told of already. Only the tests were missing, as the review says;
+- all that `f26a92b` had closed stayed closed.
 
-**What `candidate.py` makes of the line**, tried with the new words: `recipe.py` reads the line as before, and `_taken()` refuses it, since it takes the revision alone and nothing else. Its own tests use the words for uncommitted files, which have not changed.
+At `0dfd81e` all 32 tests pass.
 
-**Planted defects**, `orchestration/mutate.py --tests "-p vertex-cli --test release_recipe"` at `8d0b066`, all of them scripts that parse:
-- 59 in the lines changed here, or for R056-10: each setting taken out of each script, `-uno` added, the files listed without their marks, each kind of mark missed or counted wrongly, a failure of Git let through, the caller's variables let in, each part of the words lost or said of every checkout, a later pass that forgets an earlier failure, and three checks taken out of `checks.sh`, one at a time;
-- the 121 of VTX-056 whose lines are still there, since the stand-in for Git changed. Of its four others, three are anchored anew among the 59, and the fourth changed a count that is no longer made that way.
+**By hand**, on a clone of this repository, in `dash`, `bash`, `bash --posix` and `busybox sh`, with the same words in all four: unchanged, changed and added files, the caller's own `GIT_DIR` and the like, a temporary directory with a space, a quote and a dollar in its name, and none at all. The checkout's own index keeps its bytes. HUP, INT and TERM to the whole process group while Git looked, in both scripts: 24 of 24 ended with a failure, named no revision and left nothing behind. Ten times `--revision` took 0.53 s. Also right, unchanged and changed, by the script itself: a linked worktree, a submodule, a Git directory elsewhere, a split index, `feature.manyFiles`, a clone that borrows its objects, a shallow partial clone, and a checkout of another user that is named in `safe.directory` (by Git's own switch for its tests; not named there, it is refused). With a sparse index Git prints a hint on standard error besides, and every file left out is counted.
 
-They ran as two lists of 90 in two scratch worktrees: `90 caught, 0 survived, 0 not applying or not compiling, of 90`, twice. No run hit a limit. An earlier run, stopped for that, had two survivors in `checks.sh`: without `core.fsmonitor=false`, since the recipe had asked before it in the same checkout, and a file in conflict counted more than once. `1cec361` closes both.
+**What `candidate.py` makes of the line**, tried at `c0cb1a5` with more words than there are now: `recipe.py` reads the line, and `_taken()` takes the revision alone and refuses everything else. Its own tests use the words that are printed now.
+
+**Planted defects**, `orchestration/mutate.py --tests "-p vertex-cli --test release_recipe"` at `afe20cf`, all of them scripts that parse, in a process space of their own:
+- 44 in the lines of this round: Git asked with the settings or variables of the user, the caller or the machine; asked in this checkout's repository, with and without a new index; each argument of `git status` taken out; the names of the commit in place of the checkout's; each failure let through; changes counted wrongly or left out by kind; the temporary directory left behind; `--revision` that builds, or takes more words; and the last lines of `checks.sh`;
+- the 120 older ones whose lines are still there.
+
+163 of the 164 were caught, and no run hit a limit. The one that survived let a Git pass that fails where it says where its objects are. It fails at the next question too in the test, which was seen in its place. `8c36a05` lets each of the two fail alone: that defect, and the same for the other question, were planted again there, and both were caught.
+
+Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines that are gone.
 
 **`orchestration/checks.sh`** is run in full once, in a fresh worktree of the commit that holds this file. So its result cannot stand here: the coordinator is told it, for the pull request.
 
@@ -81,20 +86,26 @@ They ran as two lists of 90 in two scratch worktrees: `90 caught, 0 survived, 0 
 - **Another Git than 2.53.0**: not tried. Where another version does not hide what a case hides, that case fails in its set-up and not silently.
 
 ## Correctness/security review notes
-- **ADR-0011's X3**: nothing is taken out of `checks.sh`, no step moves, and what failed still fails. More is said of the checkout, and one more failure of Git is a failure of the script. So by my reading it is no weakening and needs no amendment. The reviewer's verdict has to say which it is.
+- **ADR-0011's X3**: no check is taken out of `checks.sh` and no step moves, and what failed still fails. Its last lines ask the recipe and no longer Git, and the recipe refuses in every case in which they refused. More changes are told of than before. One thing is told of less than at `f26a92b`, and was never on `main`: a marked file that is not changed. So by my reading it is no weakening and needs no amendment. The reviewer's verdict has to say which it is.
 - **No defence against somebody who wants to hide a change**: that was not asked for, and the next section says how it could still be done.
 
 ## Known limitations and outstanding questions
-- **What the checkout's own rules ignore is not counted**: the repository's `.gitignore`, `.git/info/exclude`, and an added `.gitignore` that names itself. Tools keep their state in a checkout under such rules, and counting it would call every checkout changed in which one has run. It leaves a gap: with a rule for it there, an added `build.rs` steers the recipe and is not named. In `checks.sh` the test of the sources has a rule against build scripts, and `check_before_cargo.sh` looks for Cargo configurations and toolchain files on the disk, not in Git.
-- **A filter of the user's own** (`core.attributesFile` with `filter.<name>.clean`) can make a changed file look unchanged. Tried, and left: it needs a filter written for a file of this repository.
-- **A change of the same length, with its old time, in the same second** as the file was checked out is not seen by Git, whatever its settings: tried 12 times here, and seen in none. The recipe removes what an earlier build left, so the file is at least compiled as it is.
+- **What the checkout's own rules ignore is not counted**: the repository's `.gitignore`, `.git/info/exclude`, and an added `.gitignore` that names itself. Tools keep their state in a checkout under such rules, and counting it would call every checkout changed in which one has run. It leaves a gap: with a rule for it there, an added `build.rs` steers the recipe and is not named. A user's `init.templateDir` can put such a rule into every clone. In `checks.sh` the test of the sources has a rule against build scripts, and `check_before_cargo.sh` looks for Cargo configurations and toolchain files on the disk, not in Git.
+- **R060-4, a refusal that comes late and names no file**: no change here. Part 2 of VTX-036 refuses such a file by its name before the build, as the coordinator reports.
+- **`candidate.py`, `_commit()`**, still asks Git in this checkout, with its settings and replaced commits. What it misses there the recipe's line tells it, after the build.
+- **A recipe killed by SIGKILL** leaves the temporary directory behind: two lists of the tracked names, and no source.
 
 ## Review findings and resolution
 | Finding | Resolution |
 | --- | --- |
 | R056-9 (P3): the revision is named alone although Git hides a change | Fixed in `c0cb1a5`; `recipe/clean.rs` |
 | The coordinator's two on `1cec361`: the user's own ignore list, and `core.fileMode` | Fixed in `2693020`; four rows in `recipe/clean.rs` |
-| R056-10 (P4): four defects that no test notices | `f664350`. One failure amid passes, the whole list of the checks in order, and the arguments of `git status` in the stand-in. The four are among the planted defects above |
+| R056-10 (P4): four defects that no test notices | `f664350`. One failure amid passes, the whole list of the checks in order, and the arguments of `git status` in the stand-in. The four were among the planted defects of that round |
+| R060-1 (P3): line ends and attributes hide a changed file | Fixed in `0dfd81e`; `a_change_is_told_whatever_git_makes_of_the_file` |
+| R060-2 (P3): a replaced commit is named alone | Fixed in `0dfd81e`; the last case of the same test |
+| R060-3 (P4): no test for a staged, a deleted and a doubly marked file | `e59ab06`, and the clean checkout with a space in a name |
+| R060-4 (P4): `candidate.py` refuses late, without the file's name | Part 2 of VTX-036 |
+| R060-5 (P4): an added directory counts as one file | Fixed in `0dfd81e`; `a_change_that_git_shows_is_told` |
 
 R056-11 is VTX-055's.
 
