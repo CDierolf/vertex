@@ -57,7 +57,9 @@ def _limited(root, directory, environment, command, *arguments):
 def emptied(root):
     """Removes what earlier builds left where the recipe builds. Cargo goes by
     the files' times: what it built from another state of the sources it takes
-    for the commit's, when a file was put back with its time (issue #137)."""
+    for the commit's, when a file was put back with its time (issue #137). The
+    recipe removes the first of the two itself since then, and this stays as a
+    second safeguard. Nobody else removes the other, of its --test."""
     places = [root / name for name in BUILT]
     for place in places:
         if place.resolve() != root.resolve() / place.relative_to(root):
