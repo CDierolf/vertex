@@ -75,8 +75,10 @@ def git(*arguments, **options):
 def refuse_unless_scratch():
     root = pathlib.Path(git("rev-parse", "--show-toplevel"))
     here = pathlib.Path.cwd()
-    if not here.is_relative_to(root.resolve()):
-        # A worktree's configuration can name another (core.worktree).
+    nearest = next((place for place in (here, *here.parents) if (place / ".git").exists()), None)
+    if root.resolve() != nearest:
+        # The configuration can name another (core.worktree), and that one may
+        # also be the checkout in which this worktree lies.
         sys.exit(f"mutate.py: git speaks of {str(root)!r}, and this was started in {str(here)!r}.")
     own = pathlib.Path(git("rev-parse", "--absolute-git-dir"))
     shared = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
