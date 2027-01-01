@@ -13,7 +13,8 @@ Commits:
 - `8eb11b4`, `2693020`: the user's own ignore list and `core.fileMode`, which the coordinator found on reading `1cec361`, the rows first;
 - `8d0b066`: the merge of `main`; `f26a92b`: this file and the board entry, as first reviewed;
 - `e59ab06`, `0dfd81e`: R060-1, R060-2, R060-3 and R060-5, the tests first; `afe20cf`, `8c36a05`: three more rows; `dad6748`: this file and the board entry, as reviewed the second time;
-- `2d629a6`, `348a5f7`, `e6e0ae1`: R060-6, R060-8 and R060-9, the tests first;
+- `2d629a6`, `348a5f7`, `e6e0ae1`: R060-6, R060-8 and R060-9, the tests first; `592d40e`: this file;
+- `bdb9551`, `6e37413`: with a Git before 2.41 the recipe builds, the test first, as the coordinator asked before the third review; `317b9f0`: one more word in a test;
 - then this file and the board entry.
 Status: ready for review. VTX-056 has merged. The board has this task as blocked until VTX-056 is done there as well, since `check_board.py` takes no task as in progress before what it depends on is done.
 
@@ -29,19 +30,22 @@ VTX-060's entry in `orchestration/tasks/board.json`: R056-9 and R056-10 from the
 ADR-0015, condition 2: the official command is what the recipe says it is. ADR-0011, X3, for `checks.sh`: see the review notes.
 
 ## Implementation and files changed
-- **`release-build.sh`, `changes()`**: asks `git status` in a repository made for the question, in a temporary directory: a `HEAD` with this commit, the objects of this checkout, and an index made of the names that this checkout tracks (`git ls-files -s`), without the times and marks it keeps of them. So Git reads every file. That repository has no settings, no attributes and no replaced commits, and Git is given no `HOME` and told to leave out the machine's settings and attributes. The `.gitattributes` files in the checkout are left out by `--attr-source`, which names the tree without files (R060-6). Of the checkout's own it gets one list, `.git/info/exclude`.
+- **`release-build.sh`, `changes()`**: asks `git status` in a repository made for the question, in a temporary directory: a `HEAD` with this commit, the objects of this checkout, and an index made of the names that this checkout tracks (`git ls-files -s`), without the times and marks it keeps of them. So Git reads every file. That repository has no settings, no attributes and no replaced commits, and Git is given no `HOME` and told to leave out the machine's settings and attributes. The `.gitattributes` files in the checkout are left out by `--attr-source`, which names the tree without files (R060-6).
+- **Of the checkout's own** the question takes over one list, `.git/info/exclude`.
+- **With a Git before 2.41**, as Debian 12 (2.39) and Ubuntu 22.04 (2.34) have it, the recipe builds as it does on `main`, and says `<revision>, NOT known to be the revision alone: only git 2.41 or newer can tell what is changed here`. `checks.sh` shows the same and does not fail by it. `candidate.py` takes the bare revision only, so no candidate comes from such a machine.
 - **`release-build.sh --revision`** is new: it prints the line of the revision, and builds nothing.
 - **`checks.sh`** asks the recipe for that line, and no longer asks Git itself. Its function `git`, its look at the top level and its own count are gone. Where the recipe cannot tell, `checks.sh` prints `FAIL  revision` with the recipe's reason and gives status 1, as before. What Git warns of stands above the revision (R060-8).
 - **What they print**: `<revision>` alone, or `<revision> with 2 uncommitted or untracked file(s): NOT the revision alone`, the words that were there before this task. Every file of an added directory is counted (R060-5).
 - **Temporary directories**: where none can be made, both scripts refuse and say so. Both remove theirs when they are stopped by HUP, INT or TERM; `checks.sh` left its log there in `dash`.
-- **Tests**: `recipe/clean.rs` is new (332 lines). `recipe/mod.rs` has 420 lines, `recipe/identity.rs` 286, `recipe/scripts.rs` 258, `release_recipe.rs` 562. They are one test binary as before. `TMPDIR` is now a directory of the case, and every run of a script has to leave it empty.
+- **Tests**: `recipe/clean.rs` is new (345 lines). `recipe/mod.rs` has 426 lines, `recipe/identity.rs` 307, `recipe/scripts.rs` 258, `release_recipe.rs` 568. They are one test binary as before. `TMPDIR` is now a directory of the case, and every run of a script has to leave it empty.
 
-Against `main` the two scripts together have 22 lines more.
+Against `main` the two scripts together have 32 lines more.
 
 ## Decisions (accepted vs proposed)
 Mine, for the review to accept or not:
 - **A repository of its own, and not the settings closed one by one.** The coordinator proposed a fresh index in this checkout's repository. That holds for times and marks, but every setting that can hide a change would still have to be named, and `.git/info/attributes` cannot be turned off at all. In a repository of its own none of them is there, those not thought of included.
-- **`--attr-source`, and not the variable `GIT_ATTR_SOURCE`.** Git has both since 2.41. An older one passes over a variable in silence, but it refuses an option that it does not know: "unknown option", then "git cannot tell what is changed here" and status 1. That is from Git's source, `git.c` of 2.34.1, 2.40.0, 2.41.0 and 2.43.0; a stand-in that refuses the option is among the tests. So **the recipe and `checks.sh` now need Git 2.41 or newer**. Ubuntu 24.04 has 2.43, whose `attr.c` reads attributes from that tree alone once it is named.
+- **`--attr-source`, and not the variable `GIT_ATTR_SOURCE`.** Git has both since 2.41. An older one passes over a variable in silence, and refuses an option that it does not know with status 129.
+- **An older Git is found by asking it for the option**, and not by its version number. Only status 129 counts: whatever else goes wrong is the refusal that it was. Such a Git is not asked for changes at all, since a list that may be short would look like an answer.
 - **The files are compared byte for byte**, also where the revision itself has attributes. The two `.gitattributes` of today only turn conversion off, so nothing changes for them. If one with `eol=crlf` or a filter is ever committed, a checkout in which Git has converted a file will be called changed, since what is built is then not what the commit holds. Whoever commits such a file has to change this with it.
 - **The names come from this checkout's index, and not from the commit.** With the commit's names, a file that is staged although an ignore rule covers it would no longer be told of, which a plain `git status` does.
 - **One place.** `checks.sh` asks the recipe, so there is one way to ask and one to test. By itself the recipe's `--revision` starts nothing but Git.
@@ -78,6 +82,8 @@ At `0dfd81e` all 32 tests pass.
 
 At `e6e0ae1` all 34 pass. By hand on a clone of this repository, with its two `.gitattributes` and its eight files with carriage returns, in the four shells: clean is the revision alone; a source with CRLF under an ignored `* text=auto` is one file, staged or not; clean again afterwards.
 
+**An older Git.** At `bdb9551`, before the change, it was refused: 33 passed, 2 failed. At `6e37413` all 35 pass. They also pass, 35 of 35 each, with three other Gits in the place of this machine's: 2.34.1, 2.39.5 and 2.43.0, the packages of Ubuntu 22.04, Debian 12 and Ubuntu 24.04, compared with the published SHA-256 and unpacked beside the repository. With the first two the option gives status 129, and `--revision` on a clone says the line above, with a change and without one. With 2.43.0 it says the revision alone, and one file after a change. The whole recipe with 2.39.5 gives the official executable, the same SHA-256, and that line; `_taken()` of `candidate.py`, given the line, refuses it. The tests in `recipe/clean.rs` ask the machine's Git whether it knows the option, and where it does not, they require that line in every case.
+
 **By hand**, on a clone of this repository, in `dash`, `bash`, `bash --posix` and `busybox sh`, with the same words in all four: unchanged, changed and added files, the caller's own `GIT_DIR` and the like, a temporary directory with a space, a quote and a dollar in its name, and none at all. The checkout's own index keeps its bytes. HUP, INT and TERM to the whole process group while Git looked, in both scripts: 24 of 24 ended with a failure, named no revision and left nothing behind. Ten times `--revision` took 0.53 s. Also right, unchanged and changed, by the script itself: a linked worktree, a submodule, a Git directory elsewhere, a split index, `feature.manyFiles`, a clone that borrows its objects, a shallow partial clone, and a checkout of another user that is named in `safe.directory` (by Git's own switch for its tests; not named there, it is refused). With a sparse index Git prints a hint on standard error besides, and every file left out is counted.
 
 **What `candidate.py` makes of the line**, tried at `c0cb1a5` with more words than there are now: `recipe.py` reads the line, and `_taken()` takes the revision alone and refuses everything else. Its own tests use the words that are printed now.
@@ -88,11 +94,15 @@ At `e6e0ae1` all 34 pass. By hand on a clone of this repository, with its two `.
 
 163 of the 164 were caught, and no run hit a limit. The one that survived let a Git pass that fails where it says where its objects are. It fails at the next question too in the test, which was seen in its place. `8c36a05` lets each of the two fail alone: that defect, and the same for the other question, were planted again there, and both were caught.
 
-The new lines, at `e6e0ae1`, in the same way:
-- 14 new ones: the option left out, given as the variable, with the commit's own attributes, with the id of a tree that is not there, or dropped when Git refuses it; each of the three signals not trapped, in each script; the warning dropped, not set in, or after the revision;
-- 25 older ones in the lines around them, three of these written anew for the changed text.
+The lines that came after `dad6748`, at `6e37413`, in the same way:
+- 14 for an older Git: another status taken for its answer, or any; every Git taken for an old one, or none; the bare revision, or "0 files", named with it; the changes asked for all the same; the build refused; the question not about the option, its status lost, its answer shown, or the caller's variables with it;
+- 14 for the attributes, the stops and the warning: the option left out, given as the variable, with the commit's own attributes, with the id of a tree that is not there, or dropped when Git refuses it; each of the three signals not trapped, in each script; the warning dropped, not set in, or after the revision;
+- 25 older ones in the lines around them.
 
-38 of the 39 were caught, and no run hit a limit. The one that survived names a tree that is not there. It makes no difference: Git then finds no attributes either, as `git check-attr` shows with 2.53.0. The id in the script is that of the tree without files, which Git knows without an object.
+50 of the 53 were caught, and no run hit a limit. The three others:
+- the question about the option with the caller's variables: a missing test, one word, in `317b9f0`. Planted again there, it was caught;
+- the id of a tree that is not there: no difference. Git then finds no attributes either, as `git check-attr` shows with 2.53.0. The id in the script is that of the tree without files, which Git knows without an object;
+- asked again without the option when Git refuses it: no difference since `6e37413`. Only a Git that knows the option is asked for changes, and it fails a second time at the same question.
 
 Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines that are gone.
 
@@ -100,7 +110,7 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 
 ## Skipped tests and why
 - **CI**: not run by this session.
-- **Another Git than 2.53.0**: not tried. Where another version does not hide what a case hides, that case fails in its set-up and not silently. What is said above of other versions is read in their source.
+- **Another Git than the four named above**: not tried. Where another version does not hide what a case hides, that case fails in its set-up and not silently.
 
 ## Correctness/security review notes
 - **ADR-0011's X3**: no check is taken out of `checks.sh` and no step moves, and what failed still fails. Its last lines ask the recipe and no longer Git, and the recipe refuses in every case in which they refused. More changes are told of than before. One thing is told of less than at `f26a92b`, and was never on `main`: a marked file that is not changed. So by my reading it is no weakening and needs no amendment, and the reviewer's verdict on `dad6748` says the same. What came after it only tells of more.
@@ -125,7 +135,7 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 | R060-3 (P4): no test for a staged, a deleted and a doubly marked file | `e59ab06`, and the clean checkout with a space in a name |
 | R060-4 (P4): `candidate.py` refuses late, without the file's name | Part 2 of VTX-036 |
 | R060-5 (P4): an added directory counts as one file | Fixed in `0dfd81e`; `a_change_that_git_shows_is_told` |
-| R060-6 (P2): a `.gitattributes` in the checkout hides a changed file | Fixed in `348a5f7`; `a_change_is_told_whatever_attributes_lie_in_the_checkout`, one more case in `e6e0ae1`, and the row for an older Git |
+| R060-6 (P2): a `.gitattributes` in the checkout hides a changed file | Fixed in `348a5f7`; `a_change_is_told_whatever_attributes_lie_in_the_checkout`, and one more case in `e6e0ae1`. With a Git that cannot leave them out: `6e37413`, `an_older_git_hinders_no_build_and_no_check_and_vouches_for_nothing` |
 | R060-7 (P4): a clean checkout is called changed when `TMPDIR` lies in it | Not changed; see the limitations |
 | R060-8 (P4): `checks.sh` drops what Git warns of | Fixed in `348a5f7`; `checks_shows_what_git_warns_of_beside_the_revision`. That the file itself is not told of: see the limitations |
 | R060-9 (P4): the tests stop the scripts with TERM only | `2d629a6`; `a_stop_leaves_nothing_behind_and_names_no_revision` |
