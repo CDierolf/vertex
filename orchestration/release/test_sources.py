@@ -18,7 +18,8 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import stand_ins  # noqa: E402  (Python runs with -I, which leaves this directory out)
+import materials  # noqa: E402  (Python runs with -I, which leaves this directory out)
+import stand_ins  # noqa: E402
 
 RECORD = HERE.parents[1] / "docs/release/c-library.json"
 ORIG = "glibc_2.39.orig.tar.xz"
@@ -201,7 +202,7 @@ class TheRecord(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.record = json.loads(RECORD.read_text(encoding="utf-8"))
+        cls.record = materials.read(RECORD)
 
     def test_the_release_and_the_development_host(self):
         self.assertIn("the newest release links stays in this list until a newer release is out", self.record["keep"])
@@ -239,7 +240,7 @@ class TheRecord(unittest.TestCase):
 
     def test_where_gccs_source_is(self):
         """Review MT-14. sources.py fetches these, and a release has them. The package says what source it is built from."""
-        gcc = json.loads((RECORD.parent / "gcc.json").read_text(encoding="utf-8"))
+        gcc = materials.read(RECORD.parent / "gcc.json")
         # Launchpad keeps the files of a version that a newer one has replaced; the archive does not
         self.assertEqual(gcc["addresses"], ["https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/{name}/{version}/{file}"])
         for one in gcc["versions"]:
@@ -269,7 +270,7 @@ class TheRecord(unittest.TestCase):
         self.assertEqual([one["assessment"] for one in entries], [shows, {"result": "no reachable path demonstrated; uncertainty remains", "a_candidate_shows": None}, shows])
         self.assertNotIn("not affected", json.dumps([{**one, "assessment": None} for one in entries]))
         for word in ("--trace", "--trace-symbol", "`<internal>: reference to NAME`", "ar t", "never from silence", "`given_for`", "`fixed_by_glibc` and whole `assessment`, `a_candidate_shows` with it", "the entry's own name", "counts for nothing",
-                     "Whether the words say yes is for the reviewer", "not tied to a release"):
+                     "When a field is not there", "`day`, such as 2027-01-02", "one line", "Whether the words say yes and whether the day has come is for the reviewer", "not tied to a release"):
             self.assertIn(word, self.record["assessment_and_acceptance"])
         for one in entries:
             for key in ("ubuntu", "about", "in_the_executable", "reached", "not_linked", "not_referred_to"):
@@ -279,22 +280,23 @@ class TheRecord(unittest.TestCase):
         self.assertEqual([(one["fixed_by_glibc"] or "")[:40] for one in entries], [
             "", "291aa680d8d24fe391e49f2c3b08dd8228e769da", "99bab4aa753d28c8fa081ba67063dc9b07b54f0c"])
 
-    def test_every_way_to_a_mode_with_a_character_set_is_on_record(self):
-        """Review MT-5. glibc's own members open files by a name that is not
-        for others, _IO_new_fopen, and with a mode of their own. fopen has more
-        names in the same member (review MT-12)."""
-        [entry] = [one for one in self.record["versions"][0]["open"] if one["id"] == "CVE-2026-121757"]
-        self.assertLessEqual({"fopen", "fopen64", "_IO_fopen", "_IO_fopen64", "__new_fopen", "__fopen_internal", "freopen", "freopen64", "setmntent"}, set(entry["not_referred_to"]))
-
-    def test_no_name_goes_from_an_entry_because_another_one_covers_it(self):
-        """Review MT-24. A candidate looks for each of them: in another link one
-        may be there without the others."""
-        names = {one["id"]: {*one["not_linked"], *one["not_referred_to"]} for one in self.record["versions"][0]["open"]}
-        for entry, wanted in (("CVE-2016-20013", {"sha256-crypt.o", "sha512-crypt.o", "crypt", "crypt_r"}),
-                              ("CVE-2026-121757", {"iconv_open.o", "newlocale.o", "uselocale.o", "setlocale", "iconv_open", "newlocale", "uselocale"}),
-                              ("CVE-2026-145112", {"regex.o", "rpmatch.o", "regcomp", "regexec", "re_search", "re_match", "rpmatch"})):
-            with self.subTest(entry):
-                self.assertLessEqual(wanted, names[entry])
+    def test_no_name_goes_from_an_entry(self):
+        """A candidate looks for each of them. None goes because another one
+        covers it: in another link one may be there without the others (review
+        MT-24). glibc's own members open files by a name that is not for others,
+        _IO_new_fopen, and fopen has more names in the same member (reviews MT-5
+        and MT-12). An acceptance leaves the names out, so each version's are
+        held here (review MT-33); a new entry gets a line of its own."""
+        wanted = {"CVE-2016-20013": "sha256-crypt.o sha512-crypt.o crypt crypt_r",
+                  "CVE-2026-121757": "iconv_open.o newlocale.o uselocale.o setlocale iconv_open newlocale uselocale "
+                                     "fopen fopen64 _IO_fopen _IO_fopen64 __new_fopen __fopen_internal freopen freopen64 setmntent",
+                  "CVE-2026-145112": "regex.o rpmatch.o regcomp regexec re_search re_match rpmatch"}
+        seen = [(one["version"], entry) for one in self.record["versions"] for entry in one["open"] or ()]
+        self.assertTrue(seen)
+        for version, entry in seen:
+            with self.subTest(entry["id"], version=version):
+                self.assertIn(entry["id"], wanted)
+                self.assertLessEqual(set(wanted[entry["id"]].split()), {*entry["not_linked"], *entry["not_referred_to"]})
 
 
 if __name__ == "__main__":

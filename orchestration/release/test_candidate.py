@@ -295,6 +295,11 @@ class Refused(Candidate):
             self.assertEqual((entry["assessment"], entry["accepted"]), (result, words))
             self.assertIn(f" Assessment: {result}. Accepted: {said}\n", (out / "release-notes.md").read_text(encoding="utf-8"))
 
+    def test_what_stands_twice_in_the_record_is_refused(self):
+        for _, said in self.world.twice():
+            with self.subTest(said):
+                self.refused(f"candidate: refused: docs/release/c-library.json: {said}\n")
+
     def test_an_executable_with_too_few_protections_never_runs(self):
         for fault, words in (("the executable has writable code", "segment 0 can be both written and executed"),
                              ("the executable has an executable stack", "it has no PT_GNU_STACK, or several, or one that makes the stack executable"),

@@ -17,6 +17,7 @@ SHOWN = {"result": "not yet shown", "a_candidate_shows": "not affected"}
 ENTRY = {"id": NAME, "about": "regcomp", "fixed_by_glibc": "abc, on a day", "assessment": SHOWN, "not_linked": ["regex.o"], "not_referred_to": ["regcomp"]}
 ANOTHER, NOT_SAID = "the acceptance was given for another assessment", "the acceptance on record does not say what it was given for"
 NAMELESS, NO_DAY = "the words of the acceptance on record do not name the entry", "the acceptance on record has no day"
+NOT_A_LINE = "the words of the acceptance on record have a line end or another character that does not print"
 
 
 class Acceptance(unittest.TestCase):
@@ -52,17 +53,26 @@ class Acceptance(unittest.TestCase):
         for accepted in (given["words"], True, [given], {"words": given["words"], "day": given["day"]}, {**given, "given_for": None},
                          {**given, "given_for": "regcomp. Assessment: not yet shown"}, {**given, "given_for": [given["given_for"]]}, {**given, "given_for": True}):
             self.counts(ENTRY, accepted, NOT_SAID)
+        self.counts(ENTRY, {**given, "given_for": {**given["given_for"], "not_linked": ["regex.o"]}}, ANOTHER)
         for part in given["given_for"]:
             self.counts(ENTRY, {**given, "given_for": {key: value for key, value in given["given_for"].items() if key != part}}, ANOTHER)
 
     # Finding MT-27: a blank and "no" both counted.
     def test_the_words_name_the_entry(self):
         given = stand_ins.accepted(ENTRY)
-        for words in (" ", "", "no", "by the owner", "yes, all of them", "CVE-2026-14511 is accepted", f"{NAME}3 is accepted", f"X-{NAME} is accepted", NAME.lower(), None, True, [NAME]):
+        for words in (" ", "", "no", "by the owner", "yes, all of them", "CVE-2026-14511 is accepted", f"{NAME}3 is accepted", f"X-{NAME} is accepted", f"{NAME}-3 is accepted", NAME.lower(), None, True, [NAME]):
             self.counts(ENTRY, {**given, "words": words}, NAMELESS)
         self.counts(ENTRY, {"day": given["day"], "given_for": given["given_for"]}, NAMELESS)
         for words in (f"I accept {NAME}.", f"CVE-2016-20013 and {NAME}: accepted", NAME):
             self.counts(ENTRY, {**given, "words": words})
+
+    # Finding MT-31: with a line end and a list item in them, one acceptance printed as two.
+    def test_the_words_are_one_line(self):
+        given = stand_ins.accepted(ENTRY)
+        for sign in ("\n- CVE-2016-20013: crypt. Accepted: ", "\n", "\r", "\t", "\v", "\f", "\0", "\x1b[2K", "\x7f", "\x85", "\u2028", "\u2029", "\u202e"):
+            for words in (f"{NAME} is accepted{sign}", f"{sign}{NAME} is accepted", f"{NAME}{sign}is accepted"):
+                self.counts(ENTRY, {**given, "words": words}, NOT_A_LINE)
+        self.counts(ENTRY, {**given, "words": f"{NAME}: «accepté» — yes"})
 
     def test_the_day_is_one(self):
         given = stand_ins.accepted(ENTRY)

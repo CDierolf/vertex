@@ -134,13 +134,24 @@ class Pages(unittest.TestCase):
                 self.assertEqual(done.stdout.splitlines()[-1], "1")
                 self.assertEqual({line[0] for line in self.asked()}, {"cosign"})
 
-    # Review MT-2: the source archive is no Git repository, and the recipe stops there.
     def test_verify_says_what_an_acceptance_counts_for(self):
-        """Findings MT-28 and MT-29: it was said to be for the release, which nothing ties it to."""
+        """Findings MT-28 to MT-30: it was said to be for the release, which
+        nothing ties it to, and then for all that the record says."""
         text = " ".join((PAGES / "VERIFY.md").read_text(encoding="utf-8").split())
-        for said in ("An acceptance counts only for what the record said of the entry when it was given", "may have been given for an earlier release"):
+        for said in ("An acceptance is tied to three things: what the entry is about, its assessment, and what is said of a fix by glibc", "When one of them changes, it counts no longer", "may have been given for an earlier release"):
             self.assertIn(said, text)
 
+    def test_the_readme_names_the_tasks_that_the_release_waits_for(self):
+        """By the release task's own words, for as long as one of them is not done."""
+        root = PAGES.parents[1]
+        tasks = {one["id"]: one for one in json.loads((root / "orchestration/tasks/board.json").read_text(encoding="utf-8"))["tasks"]}
+        names = re.findall(r"VTX-\d+", re.search(r"No release before .*? are done", tasks["VTX-036"]["acceptance"])[0])
+        self.assertEqual(len(names), 2)
+        if any(tasks.get(name, {}).get("status") != "done" for name in names):
+            [line] = re.findall(r"^- two tasks that the release waits for, until the task board has both as done: .*$", (root / "README.md").read_text(encoding="utf-8"), re.M)
+            self.assertEqual(re.findall(r"VTX-\d+", line), names)
+
+    # Review MT-2: the source archive is no Git repository, and the recipe stops there.
     def test_building_it_again(self):
         self.download("vertex-v0.1.0-source.tar.gz")
         done = self.run_here(commands("VERIFY.md", "Building it again"))

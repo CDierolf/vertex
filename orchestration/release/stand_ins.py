@@ -373,6 +373,26 @@ class World:
         self.write(self.checkout / "docs/release" / name, json.dumps(self.records[name]))
         self.git("commit", "-q", "-a", "-m", "the record")
 
+    def twice(self):
+        """Puts each of four things into c-library.json twice, one after the
+        other, and gives what is said of it. Then the record is as it was."""
+        path = self.checkout / "docs/release/c-library.json"
+        as_it_was, name = path.read_text(), "CVE-2026-145112"
+        [entry] = json.loads(as_it_was)["versions"][0]["open"]
+        given, whole = json.dumps(accepted(entry)), json.dumps(entry)
+        for old, new, said in (
+                ('"accepted": null', f'"accepted": null, "accepted": {given}', f'the key "accepted" stands twice in {name}'),
+                ('"result": "not yet shown"', '"result": "reachable", "result": "not yet shown"', 'the key "result" stands twice'),
+                ('"schema": 1', '"schema": 1, "sch\\u0065ma": 1', 'the key "schema" stands twice'),
+                (whole, f"{whole}, {whole.replace('null', given)}", f"{name} stands twice for {LIBC6}")):
+            if as_it_was.count(old) != 1:
+                raise AssertionError(f"{as_it_was.count(old)} times in the record: {old}")
+            self.write(path, as_it_was.replace(old, new))
+            self.git("commit", "-q", "-a", "-m", "twice")
+            yield path, said
+        self.write(path, as_it_was)
+        self.git("commit", "-q", "-a", "-m", "once")
+
     def list(self, suite, days=0):
         """The signed file of one of apt's lists, of so many days ago."""
         date = email.utils.format_datetime(datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days))
