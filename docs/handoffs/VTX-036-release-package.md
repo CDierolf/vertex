@@ -97,12 +97,12 @@ All on the development host.
 | The candidate's files, and `SHA256SUMS` | agree: the 4 files, and all 4 digests |
 | The archive: one directory, no links or unsafe paths, modes, owner, nothing of the host | agree: 23 files |
 | The executable against its own build by the release recipe | agree, byte for byte: `4011832975287717…`, 1,893,816 bytes |
-| Each field of the manifest, found by another way | agree |
+| The fields of the manifest, found by another way | agree. Its script passes over `schema` and the C library's banner; the reviewer agent compared the banner, and it agrees |
 | The conformance numbers against the log and its own count of the fixtures | agree: 440, and 16 with two errors |
-| The components against a link map of its own, made by a link with the same bytes | **disagree**: the link takes nothing from `compiler_builtins`, `cfg-if` and `libc` |
+| The components against a link map of its own, made by a link with the same bytes | **disagree**: `compiler_builtins` and `cfg-if` are on the list, and the link takes nothing from them. `libc` it called a borderline case: nothing from its archive, only types and inline items that were compiled into Rust's library |
 | The 19 licence texts in the archive against their sources | agree, byte for byte |
 
-- **The disagreement was right about `NOTICE`, and that is corrected.** It said that the executable holds code of every component named. The list is of the files that the linker opened (decision 1), as `components.txt` says, and it stays so: it may name one too many, and not one too few. The coordinator looked the three up in the link map.
+- **The disagreement was right about `NOTICE`, and that is corrected.** It said that the executable holds code of every component named. The list is of the files that the linker opened (decision 1), as `components.txt` says, and it stays so: it may name one too many, and not one too few. The coordinator looked all three up in the link map, and so did the reviewer agent in one of its own: nothing comes from their archives.
 - **Not changed.** `NOTICE` names glibc's texts of both versions and says that the library's version decides, so the archive has one pair. The Crossbeam line is Rust's own notice for its library, and is given as that. `library/backtrace` has its copyright line in `NOTICE`, and the MIT text is there as Rust's. The path in `conformance.log` is under "Correctness/security review notes".
 - Its checks saw all 21 damaged copies of the candidate, and reported nothing new on one that was only packed again.
 - It did not check: another source path or machine; GCC's texts against the distribution's source package (they were compared with the project's own); the signature of glibc's source; anything of the law.
@@ -136,6 +136,8 @@ Review R136, a same-vendor agent review of `0aa4c69`: changes requested. All six
 | R136-4: glibc's `COPYING.LIB` was 2.39's for every version | Fixed: decision 5. Both files are from the source archives, by the digests in Ubuntu's index |
 | R136-5: two sentences on `OUT` | Corrected in `candidate.py`, and above |
 | R136-6: defects that the tests did not notice | The five that matter have tests. Of the 43, 39 are noticed now, and four cannot change a result: "Planted defects" |
+
+The same reviewer approved `e47567e` (R136-7 to R136-10, for the second part) and `afb3085` (R136-11 to R136-13, all on "Second computation", which said more than the evidence). Those three are corrected in this revision of the file: the two components and `libc` are told apart, the manifest's two fields are named, and the prober's report lies beside its scripts.
 
 ## Next ready tasks and blockers
 - Next on this task: `docs/release/VERIFY.md`, `RELINK.md` and `c-library.json`; `orchestration/release/c_library.py`, which asks OSV about the installed C library; the release's text; glibc's sources, Vertex's source and the link's inputs as files of the candidate.
