@@ -32,6 +32,13 @@ log=$(mktemp -d)
 trap 'rm -rf "$log"' EXIT
 failed=0
 
+# Git with these of the caller's variables and no other. GIT_DIR,
+# GIT_INDEX_FILE and GIT_WORK_TREE would give the revision and the changes of
+# another repository.
+git() {
+    env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} git "$@"
+}
+
 check() {
     name=$1
     shift

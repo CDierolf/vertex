@@ -193,8 +193,10 @@ c_library() {
     printf 'C library: %s; %s, sha-256 %s\n' "$banner" "$archive" "$sum"
 }
 
+# Of this checkout: GIT_DIR and the like, in the caller's environment, would
+# give another's.
 revision() {
-    head=$(git rev-parse HEAD) && changes=$(git status --porcelain) ||
+    head=$(with_flags "" git rev-parse HEAD) && changes=$(with_flags "" git status --porcelain) ||
         fail "git cannot tell the revision"
     if [ -z "$changes" ]; then
         printf 'revision: %s\n' "$head"

@@ -56,6 +56,13 @@ case $PWD in *'
 esac
 failed=0
 
+# Git with these of the caller's variables and no other. GIT_DIR,
+# GIT_INDEX_FILE and GIT_WORK_TREE name another repository or its files, and
+# GIT_LITERAL_PATHSPECS takes `:(glob)` for a part of a name.
+git() {
+    env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} git "$@"
+}
+
 if ! outputs=$(git ls-files -- target); then
     echo "git ls-files failed: cannot tell what is tracked under target/"
     exit 2
