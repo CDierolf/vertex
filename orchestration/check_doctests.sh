@@ -19,9 +19,10 @@
 set -u
 # The root by its whole path: `$(pwd)` would lose a line break at its end and
 # give the directory beside this one. One with a line break in it is refused,
-# as orchestration/release-build.sh does.
+# as orchestration/release-build.sh does. And by -P: what is above a symbolic
+# link is above the directory it leads to, for the shell as for the system.
 unset CDPATH
-cd "$(dirname "$0")/.." || exit 2
+cd -P "$(dirname "$0")/.." || exit 2
 case $PWD in *'
 '*)
     echo "${0##*/}: the path of this checkout has a line break in it, and no check works in such a place" >&2

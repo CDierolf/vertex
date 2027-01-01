@@ -55,8 +55,10 @@ export LC_ALL
 unset CDPATH
 # The path whole: `$(pwd)` would lose a line break at its end, and give the
 # path of another directory beside this one. So a dot ends what is read, and
-# the dot and the line break that pwd adds are taken off.
-root=$(cd "$(dirname "$0")/.." && pwd && printf .) || exit 1
+# the dot and the line break that pwd adds are taken off. And by -P: what is
+# above a symbolic link is above the directory it leads to, for the shell as
+# for the system, and not in the checkout that holds the link.
+root=$(cd -P "$(dirname "$0")/.." && pwd && printf .) || exit 1
 root=${root%??}
 target=x86_64-unknown-linux-gnu
 static="-C target-feature=+crt-static"
@@ -291,10 +293,13 @@ started_by() {
         }'
 }
 
+# By the path it was given, an absolute one, for the check, the digest and the
+# tests: one that a `cd` makes of it can be another file's, past a symbolic
+# link or a line break.
 test_file() {
-    checked=$(check_file "$1") || exit 1
+    file=$1
+    checked=$(check_file "$file") || exit 1
     printf '%s\n' "$checked"
-    file=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
     before=$(sha256 "$file") || exit 1
     out=$(VERTEX_COMMAND=$file CARGO_TERM_COLOR=never CARGO_TERM_QUIET=false \
         CARGO_TARGET_DIR=$root/target CARGO_BUILD_BUILD_DIR=$root/target \
@@ -319,7 +324,7 @@ case $#:${1:-release} in
 2:--test)
     # Before the change of directory, for a relative path.
     case $2 in /*) given=$2 ;; *) given=$PWD/$2 ;; esac
-    # test_file would lose one at the end of a name, and test another file.
+    # What the tests and the last line say of it is one line.
     case $given in *'
 '*) fail "the path of the file to test has a line break in it, and the recipe names it in one line" ;; esac
     enter_root
