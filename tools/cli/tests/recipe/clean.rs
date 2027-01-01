@@ -251,6 +251,10 @@ fn a_change_is_told_whatever_git_makes_of_the_file() {
             "echo '* text=auto' >.git/info/attributes && crlf",
         ),
         (
+            "line ends, by attributes that the revision has",
+            "echo '* text=auto' >.gitattributes && commit && crlf",
+        ),
+        (
             "a filter that gives Git what was there",
             "git config --global filter.same.clean 'echo good' &&
              echo '*.rs filter=same' >.git/info/attributes && echo evil >compiler/lib.rs && git add .",
