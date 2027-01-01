@@ -1,7 +1,7 @@
 //! Whether the recipe and `checks.sh` say that a build is not the revision
 //! alone, where Git is told not to show what is changed or added.
 
-use super::{Done, copy_while_none_starts, done_by};
+use super::{copy_while_none_starts, done_by};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -9,8 +9,8 @@ use std::process::Command;
 /// The checkout `tree` by the real Git, with nothing changed. Its files are
 /// older than the index, which Git would not trust otherwise. Then `$2`
 /// changes it, in a shell that stands in it; where `$3` is `hidden`, Git must
-/// be silent about that, or the case would show nothing. Then the recipe and
-/// `checks.sh`, with stand-ins for all that they start but Git.
+/// be silent about that, or the case would show nothing. Then the script `$4`,
+/// with stand-ins for all that it starts but Git.
 const CHECKOUT: &str = r#"
 export HOME="$1/home"
 (
@@ -28,32 +28,43 @@ export HOME="$1/home"
     [ "$3" != hidden ] || [ -z "$(git status --porcelain)" ] || exit 98
     git rev-parse HEAD >"$1/head"
 ) || exit
-"$1/tree/orchestration/release-build.sh" && TMPDIR=$1 "$1/tree/orchestration/checks.sh"
+TMPDIR=$1 exec "$1/tree/orchestration/$4"
 "#;
 
 /// What the recipe says after the revision in a checkout that `change` has
-/// changed. `checks.sh` must say the same.
+/// changed. `checks.sh` must say the same, in another: what one of them asks
+/// of Git can change what Git would have hidden from the other.
 fn said_after(change: &str, hidden: bool) -> String {
+    let [recipe, checks] = [
+        ("release-build.sh", "revision: "),
+        ("checks.sh", "revision "),
+    ]
+    .map(|(script, before)| said_by(script, before, change, hidden));
+    assert_eq!(recipe, checks, "{change}");
+    recipe
+}
+
+/// What `script` says after the revision, which it must name once, after
+/// `before`.
+fn said_by(script: &str, before: &str, change: &str, hidden: bool) -> String {
     let done = done_by("tree", "", |top| {
         let checks = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration/checks.sh");
         copy_while_none_starts(&checks, &top.join("tree/orchestration/checks.sh"));
         let mut shell = Command::new("/bin/sh");
         shell.args(["-c", CHECKOUT, "sh"]).arg(top);
-        shell.args([change, if hidden { "hidden" } else { "shown" }]);
+        shell.args([change, if hidden { "hidden" } else { "shown" }, script]);
         shell
     });
-    let out = String::from_utf8_lossy(&done.run.stdout).into_owned();
+    let out = String::from_utf8_lossy(&done.run.stdout);
     assert_eq!(done.run.status, Some(0), "{change}: {out}{:?}", done.run);
-    let head = head_of(&done);
-    let after = |how: &str| -> Vec<&str> {
-        let wanted = format!("{how}{head}");
-        let lines = out.lines().filter_map(|line| line.strip_prefix(&wanted));
-        lines.collect()
-    };
-    let (recipe, checks) = (after("revision: "), after("revision "));
-    assert_eq!(recipe.len(), 1, "{change}: {out}");
-    assert_eq!(recipe, checks, "{change}: {out}");
-    recipe[0].to_owned()
+    let head = fs::read_to_string(done.top.join("head")).expect("the commit");
+    let wanted = format!("{before}{}", head.trim_end());
+    let said: Vec<&str> = out
+        .lines()
+        .filter_map(|line| line.strip_prefix(&wanted))
+        .collect();
+    assert_eq!(said.len(), 1, "{script}, {change}: {out}");
+    said[0].to_owned()
 }
 
 /// Requires that the same is said after each of these changes, all of which
@@ -68,11 +79,6 @@ fn hold_hidden(changes: &[(&str, &str)], wanted: &str) {
         .map(|(what, _)| (*what, wanted.to_owned()))
         .collect();
     assert_eq!(found, wanted);
-}
-
-fn head_of(done: &Done) -> String {
-    let head = fs::read_to_string(done.top.join("head")).expect("the commit");
-    head.trim_end().to_owned()
 }
 
 const ONE_CHANGED: &str = " with 1 uncommitted or untracked file(s): NOT the revision alone";
@@ -97,6 +103,11 @@ fn a_checkout_as_it_was_committed_is_the_revision_alone() {
 #[test]
 fn a_change_is_told_whatever_git_is_set_to_show() {
     assert_eq!(said_after("echo >>compiler/lib.rs", false), ONE_CHANGED);
+    // Git lists a file in conflict three times, and it is one.
+    let conflict = "git branch other && echo one >compiler/lib.rs && commit && git checkout -q other &&
+        echo two >compiler/lib.rs && commit &&
+        ! git -c user.name=nobody -c user.email=nobody merge - >.git/said 2>&1 && [ -e .git/MERGE_HEAD ]";
+    assert_eq!(said_after(conflict, false), ONE_CHANGED);
     let changes = [
         (
             "an added file, in the user's settings",
