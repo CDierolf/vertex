@@ -58,7 +58,14 @@ case "$name $1" in
     echo "$name 1.2.3 (stand-in)"
     exit "$version_status"
     ;;
-"cargo "* | "git "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$1" ;;
+"cargo "* | "git "*)
+    case "$*" in
+    "rev-parse --show-toplevel") note=show-toplevel ;;
+    "ls-files -v") note=marks ;;
+    *) note=$1 ;;
+    esac
+    env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$note"
+    ;;
 esac
 case "$name $1" in
 "rm "*)
@@ -89,7 +96,6 @@ case "$name $1" in
 "cc "*) echo "$library" ;;
 "git rev-parse")
     if [ "$2" = --show-toplevel ]; then
-        mv "$top/environment-rev-parse" "$top/environment-show-toplevel"
         echo "$toplevel" && exit "$top_status"
     fi
     echo 0123456789abcdef0123456789abcdef01234567 && exit "$git_status"
@@ -103,7 +109,6 @@ case "$name $1" in
     ;;
 "git ls-files")
     if [ "$2" = -v ]; then
-        mv "$top/environment-ls-files" "$top/environment-marks"
         printf '%b' "$marks" && exit "$marks_status"
     fi
     ;;
