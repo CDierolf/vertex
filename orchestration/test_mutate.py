@@ -98,12 +98,17 @@ class Worktrees(unittest.TestCase):
         self.assertFalse((self.top / "started").exists(), "Cargo was started")
         self.assertTrue((self.top / "asked").exists(), "another Git was started")
 
-    def test_no_variable_leads_it_to_the_checkout_around_the_scratch_copy(self):
+    def somebody_works_around_the_scratch_copies(self):
+        """The checkout in which the scratch copies lie, below worktrees/, and
+        its file, to which a line is added whenever Cargo is started."""
         outer, file = self.neighbour, self.neighbour / "file"
         (outer / ".git/info/exclude").write_text("/worktrees/\n/target/\n", encoding="utf-8")
-        # Somebody works in the checkout during the run.
         self.program(
             "cargo", f"pwd >>'{self.top}/started'; cat '{file}' >>'{self.top}/seen'; echo meanwhile >>'{file}'")
+        return outer, file
+
+    def test_no_variable_leads_it_to_the_checkout_around_the_scratch_copy(self):
+        outer, file = self.somebody_works_around_the_scratch_copies()
         for number, variables in enumerate((["GIT_WORK_TREE"], ["GIT_WORK_TREE", "GIT_DIR"])):
             with self.subTest(variables=variables):
                 file.write_text(COMMITTED, encoding="utf-8")
@@ -120,8 +125,37 @@ class Worktrees(unittest.TestCase):
                 self.assertEqual(run.returncode, 0, run.stderr)
                 (self.top / "started").unlink()
 
-    def assert_refused(self, run, copy, why):
-        self.assertEqual((copy / "file").read_text(encoding="utf-8"), UNCOMMITTED)
+    def test_no_configuration_leads_it_to_the_checkout_around_the_scratch_copy(self):
+        outer, file = self.somebody_works_around_the_scratch_copies()
+        self.git("config", "extensions.worktreeConfig", "true")
+        # The scratch copy's own configuration, and then the one that the
+        # repository's worktrees share.
+        for whose in ("--worktree", "--local"):
+            with self.subTest(whose=whose):
+                copy = outer / f"worktrees/copy{whose}"
+                self.git("worktree", "add", "-q", "--detach", str(copy))
+                self.git("config", whose, "core.worktree", str(outer), cwd=copy)
+                (copy / "below").mkdir()
+
+                for started in (copy, copy / "below"):
+                    run = self.mutate(started)
+
+                    why = f"mutate.py: git speaks of {str(outer)!r}, and this was started in {str(started)!r}"
+                    self.assert_refused(run, copy, why, COMMITTED)
+                    self.assertEqual(file.read_text(encoding="utf-8"), COMMITTED)
+
+    def test_no_variable_makes_a_primary_checkout_pass_for_a_scratch_copy(self):
+        # Detached, so that no branch gives it away. What the worktrees of a
+        # repository share would be in the directory that the variable names.
+        self.git("checkout", "-q", "--detach")
+        shutil.copytree(self.neighbour / ".git", self.top / "shared")
+
+        run = self.mutate(self.neighbour, GIT_COMMON_DIR=str(self.top / "shared"))
+
+        self.assert_refused(run, self.neighbour, "this is the primary checkout", COMMITTED)
+
+    def assert_refused(self, run, copy, why, text=UNCOMMITTED):
+        self.assertEqual((copy / "file").read_text(encoding="utf-8"), text)
         self.assertIn(why, run.stderr)
         self.assertEqual(run.returncode, 1)
         self.assertFalse((self.top / "started").exists(), "Cargo was started")

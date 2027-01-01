@@ -123,22 +123,35 @@ fn the_file_tested_is_the_one_checked_whatever_link_leads_to_it() {
     }
 }
 
+/// Where somebody is who starts a script of `tree`, and the name it is started
+/// by, without its last part. `$1` is the case's directory.
+const STARTS: [(&str, &str); 5] = [
+    ("$1/elsewhere", "$1/tree/orchestration/"),
+    // From the checkout beside it: back from a directory of the script's own,
+    // by a link to its orchestration/, and by one whose name ends in a line
+    // break. The link without it leads to the other checkout's own.
+    ("$1/elsewhere", "$1/beside/there/../orchestration/"),
+    ("$1/elsewhere", "$1/beside/linked/"),
+    ("$1/elsewhere", "$1/beside/end\n/"),
+    // By its name alone.
+    ("$1/tree/orchestration", ""),
+];
+
 #[test]
-fn a_script_reached_through_a_symbolic_link_works_where_it_lies() {
+fn a_script_works_where_it_lies_however_it_is_reached() {
     for script in CHECKS.into_iter().chain(["release-build.sh"]) {
-        // From the checkout beside it: back from a directory of the script's
-        // own, and by a link to its orchestration/.
-        let [by_name, back, linked] = [
-            "tree/orchestration",
-            "beside/there/../orchestration",
-            "beside/linked",
-        ]
-        .map(|orchestration| {
+        let [by_name, others @ ..] = STARTS.map(|(place, name)| {
             let done = done_by("beside", "pwd >>\"$top/where\"", |top| {
                 with_the_real_checks(top, &["tree", "beside"]);
-                symlink(top.join("tree/compiler"), top.join("beside/there")).expect("a link");
-                symlink(top.join("tree/orchestration"), top.join("beside/linked")).expect("a link");
-                let text = format!("TMPDIR=\"$1\" exec \"$1/{orchestration}/{script}\"");
+                for (link, to) in [
+                    ("beside/there", "tree/compiler"),
+                    ("beside/linked", "tree/orchestration"),
+                    ("beside/end\n", "tree/orchestration"),
+                    ("beside/end", "beside/orchestration"),
+                ] {
+                    symlink(top.join(to), top.join(link)).expect("a link");
+                }
+                let text = format!("cd \"{place}\" && TMPDIR=\"$1\" exec sh \"{name}{script}\"");
                 let mut shell = Command::new("/bin/sh");
                 shell.args(["-c", &text, "sh"]).arg(top);
                 shell
@@ -146,15 +159,18 @@ fn a_script_reached_through_a_symbolic_link_works_where_it_lies() {
             let places = fs::read_to_string(done.top.join("where")).expect("where they started");
             for place in places.lines() {
                 let tree = done.top.join("tree");
-                assert_eq!(Path::new(place), tree, "{script} in {orchestration}");
+                assert_eq!(Path::new(place), tree, "{name:?}{script}");
             }
-            assert_eq!(done.kept("beside"), before(), "{script} in {orchestration}");
+            assert_eq!(done.kept("beside"), before(), "{name:?}{script}");
             let (status, out, err, calls) = seen(&done);
-            let same = |text: &str| text.replace(orchestration, "tree/orchestration");
+            // A shell's own messages begin with the name it was given.
+            let name = name.replace("$1", "{top}") + script;
+            let same = |text: &str| text.replace(&name, script);
             (status, same(&out), same(&err), calls.to_owned())
         });
-        assert_eq!(back, by_name, "{script}");
-        assert_eq!(linked, by_name, "{script}");
+        for (other, (_, name)) in others.iter().zip(&STARTS[1..]) {
+            assert_eq!(other, &by_name, "{name:?}{script}");
+        }
     }
 }
 
