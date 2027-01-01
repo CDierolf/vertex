@@ -30,6 +30,9 @@
 #   orchestration/release-build.sh --lint
 #       Runs clippy on the static build, since the ordinary build leaves the
 #       entry out.
+#   orchestration/release-build.sh --revision
+#       Prints the line that names the revision, as a build does, and how many
+#       files here are not as that revision has them. It builds nothing.
 #
 # Exit status: 0; 1 when a build, a check or a test fails; 64 for usage.
 #
@@ -196,40 +199,50 @@ c_library() {
     printf 'C library: %s; %s, sha-256 %s\n' "$banner" "$archive" "$sum"
 }
 
-# What is changed or added here, by git's own list, whatever its configuration
-# says: each of these settings can keep a change out of it, and some are set
-# for other reasons. What the checkout's own rules ignore, in .gitignore and
-# .git/info/exclude, is not in it. The user's list is the one exception: what it
-# holds is for every repository, and it may name a file that Cargo finds here.
+# The files here that are not as the commit $head has them, one to a line.
+#
+# git is asked in a repository made for this question. That one holds the
+# commit, and the names that this checkout tracks without the times and marks
+# it keeps of them, so git reads every file. And it has no settings, attributes
+# or replaced commits: those of the user, of the machine and of this checkout
+# can each hide a change. Of them all it takes over one list, .git/info/exclude,
+# beside the .gitignore files: what the checkout itself ignores is not told of.
 changes() {
-    with_flags "" git -c status.showUntrackedFiles=normal -c core.excludesFile=/dev/null \
-        -c core.trustctime=true -c core.checkStat=default -c core.fileMode=true \
-        -c core.ignoreCase=false -c core.fsmonitor=false \
-        status --porcelain --ignore-submodules=none
+    asked=$(mktemp -d 2>/dev/null) ||
+        fail "no temporary directory can be made in ${TMPDIR:-/tmp}, to ask git there what is changed here"
+    trap 'rm -rf "$asked"' EXIT
+    trap 'fail stopped' HUP INT TERM
+    objects=$(with_flags "" git rev-parse --git-path objects) &&
+        ignored=$(with_flags "" git rev-parse --git-path info/exclude) &&
+        with_flags "" git ls-files -s -z >"$asked/names" &&
+        mkdir "$asked/refs" && printf '%s\n' "$head" >"$asked/HEAD" &&
+        in_asked update-index -z --index-info <"$asked/names" &&
+        in_asked -c core.excludesFile="$ignored" \
+            status --porcelain --untracked-files=all --ignore-submodules=none ||
+        fail "git cannot tell what is changed here"
+}
+
+in_asked() {
+    env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
+        GIT_DIR="$asked" GIT_WORK_TREE="$root" GIT_OBJECT_DIRECTORY="$objects" git "$@"
 }
 
 # Of this checkout: GIT_DIR and the like, in the caller's environment, would
 # give another's, and so can git's configuration. So git must name this root as
 # its top level, which orchestration/check_before_cargo.sh has asked as well,
 # before anything was removed or built.
-#
-# git does not look at a file marked as unchanged or as left out of the working
-# tree, and its list is silent about it: `ls-files -v` gives those another
-# letter than H, or M for one in conflict. They are counted, and not refused. In
-# a sparse checkout the mark is right, but what it leaves out is missing from
-# the build, which can succeed without it.
 revision() {
     toplevel=$(with_flags "" git rev-parse --show-toplevel && printf .)
     [ "$toplevel" = "$root
 ." ] || fail "git does not name $root as its top level, so the revision it tells is not this checkout's"
-    head=$(with_flags "" git rev-parse HEAD) && changes=$(changes) && marks=$(with_flags "" git ls-files -v) ||
-        fail "git cannot tell the revision"
-    changed=$(printf '%s\n' "$changes" | grep -c .)
-    unseen=$(printf '%s\n' "$marks" | grep -c '^[^HM] ')
-    but=
-    [ "$changed" -eq 0 ] || but="$changed uncommitted or untracked file(s)"
-    [ "$unseen" -eq 0 ] || but="${but:+$but and }$unseen file(s) that git is told not to look at"
-    printf 'revision: %s%s\n' "$head" "${but:+ with $but: NOT the revision alone}"
+    head=$(with_flags "" git rev-parse HEAD) || fail "git cannot tell the revision"
+    changes=$(changes) || exit 1
+    if [ -z "$changes" ]; then
+        printf 'revision: %s\n' "$head"
+    else
+        printf 'revision: %s with %s uncommitted or untracked file(s): NOT the revision alone\n' \
+            "$head" "$(printf '%s\n' "$changes" | grep -c .)"
+    fi
 }
 
 # Removes the directory of this target and profile, so that the file found
@@ -357,6 +370,10 @@ case $#:${1:-release} in
     before_cargo
     with_flags "$static" cargo clippy --target "$target" --workspace --all-targets --locked -- -D warnings ||
         fail "clippy refuses the static build"
+    ;;
+1:--revision)
+    enter_root
+    revision
     ;;
 *) usage ;;
 esac

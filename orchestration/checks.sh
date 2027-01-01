@@ -32,28 +32,10 @@ export CARGO_BUILD_BUILD_DIR
 # The tests start the command that Cargo builds with them, unless this names
 # another: only the test of the release build gives it one, the file it says.
 unset VERTEX_COMMAND
-log=$(mktemp -d)
+log=$(mktemp -d) || exit 1
 trap 'rm -rf "$log"' EXIT
+trap 'exit 1' HUP INT TERM
 failed=0
-
-# Git with these of the caller's variables and no other. GIT_DIR,
-# GIT_INDEX_FILE and GIT_WORK_TREE would give the revision and the changes of
-# another repository.
-git() {
-    env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} git "$@"
-}
-
-# What is changed or added here, by git's own list, whatever its configuration
-# says: each of these settings can keep a change out of it, and some are set
-# for other reasons. What the checkout's own rules ignore, in .gitignore and
-# .git/info/exclude, is not in it. The user's list is the one exception: what it
-# holds is for every repository, and it may name a file that Cargo finds here.
-changes() {
-    git -c status.showUntrackedFiles=normal -c core.excludesFile=/dev/null \
-        -c core.trustctime=true -c core.checkStat=default -c core.fileMode=true \
-        -c core.ignoreCase=false -c core.fsmonitor=false \
-        status --porcelain --ignore-submodules=none
-}
 
 check() {
     name=$1
@@ -127,25 +109,12 @@ counts '^(conformance fixtures|two errors, never counted as conformance|result):
 check "test of the release package" orchestration/capped python3 -I -B -m unittest discover -s orchestration/release
 counts '^(Ran |package: |linked: )'
 
-# The revision of this checkout, or none: git's configuration can name another
-# top level. Asked as orchestration/check_before_cargo.sh asks it.
-#
-# git does not look at a file marked as unchanged or as left out of the working
-# tree, and its list is silent about it: `ls-files -v` gives those another
-# letter than H, or M for one in conflict. They are counted, and not refused. In
-# a sparse checkout the mark is right, but what it leaves out is missing from
-# the build, which can succeed without it.
-toplevel=$(git rev-parse --show-toplevel && printf .)
-if [ "$toplevel" != "$root
-." ] || ! head=$(git rev-parse HEAD) || ! changes=$(changes) || ! marks=$(git ls-files -v); then
+# The revision, and whether the files here are as it has them: what the recipe
+# says of every build. Where it cannot tell, no revision is named.
+if ! revision=$(orchestration/release-build.sh --revision 2>"$log/out"); then
     echo "FAIL  revision"
-    echo "      git does not name $root as its top level, or cannot tell its commit or its changes"
+    sed 's/^/      /' "$log/out"
     exit 1
 fi
-changed=$(printf '%s\n' "$changes" | grep -c .)
-unseen=$(printf '%s\n' "$marks" | grep -c '^[^HM] ')
-but=
-[ "$changed" -eq 0 ] || but="$changed uncommitted or untracked file(s)"
-[ "$unseen" -eq 0 ] || but="${but:+$but and }$unseen file(s) that git is told not to look at"
-printf 'revision %s%s\n' "$head" "${but:+ with $but: NOT the revision alone}"
+printf 'revision %s\n' "${revision#revision: }"
 exit "$failed"
