@@ -2,10 +2,10 @@
 
 Task ID: VTX-036
 Primary: Claude (a session in the implementer's role)
-Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head.
+Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7`, with suggestions.
 Branch: `feat/VTX-036-release-materials`
-Base SHA: `e47567e31cfd9bc71cf148e75c8908d19e2002e3`, the head of `feat/VTX-036-release-package` (pull request #136), merged in by `dc2e35e`. It is to merge after that one.
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. The code is that of `e2ef00a`.
+Base SHA: `e9b0691d087a6ea2b32103002b7c9275beb6159f`, `main` with the first part (pull request #136), merged in by `7a0c882`. The branch was made from that part's branch, at `e47567e` since `dc2e35e`; what #136 changed after it is `NOTICE` and the first handoff alone.
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but the two handoffs and the board's entry is that of `1cadb0e`.
 Status: second part. A candidate now holds everything that a release is to publish, but for the signatures. Nothing was published, signed or uploaded. The task is not done: see "Next".
 
 The first part has a handoff of its own, `VTX-036-release-package.md`. What stands there is not said again here.
@@ -27,6 +27,19 @@ The first part has a handoff of its own, `VTX-036-release-package.md`. What stan
 - RFC-0004, "The evidence record": its fields are in the manifest and in the release's text. The text says "Tier 1 (provisional)".
 - LGPL 2.1, section 6. **No legal clearance is claimed.**
 
+## What the approval of the first part asks of this one
+ChatGPT approved pull request #136 at `147f274`. By the coordinator's message, the approval says two things that this part has to answer: nothing may be published before a clean rebuild and its regression test exist; and R136-7 to R136-10, "the stale/foreign package-policy and git cleanliness hardening", must be verified here. The tests are in `orchestration/release/`.
+
+| Asked | Here | Shown by |
+| --- | --- | --- |
+| A clean rebuild, and its regression test (MT-10) | On this side: a candidate removes what earlier builds left before the recipe starts. **In the recipe itself it is still open:** issue #137, VTX-050, in another session. Nothing is published until that is there too | `test_candidate.py`: `test_what_earlier_builds_left_is_gone_when_the_recipe_starts`, `test_a_build_directory_that_is_a_link`. And by hand, the reviewer agent's sequence: the table of commands |
+| R136-7: lists that are old, and a pocket that stands still | At most four days, by the date that the archive signed; past that there is no candidate, and the message names the quiet pocket | `test_packages.py`: `test_a_pocket_that_stood_still_for_as_long_as_any_was_seen_to`, `test_an_old_list_may_be_the_newest_there_is`, `test_lists_that_are_old` |
+| R136-8: a stale version | Refused when apt knows a newer one, also one that it is told to leave | `test_packages.py`: `test_a_newer_version_that_apt_is_told_to_leave`, `test_an_older_version_that_apt_would_install`, `test_dpkg_does_not_say_which_version_is_newer` |
+| R136-8: a stale or foreign C library that apt lets pass | Refused by the record: its version and the SHA-256 of its `libc.a` must be the ones in `c-library.json` | `test_candidate.py`: "another libc.a" and "a version that is not on record" in `test_a_record_that_does_not_fit` |
+| R136-8: **the other files that are linked from the two packages** | **Open in part.** No digest of them is on record: GCC's `libgcc.a`, `libgcc_eh.a`, `crtbeginS.o` and `crtendS.o`, and glibc's start files and `libm.a`. From somebody else's repository that uses the archive's names, GCC's pass, and glibc's under a version on record with the right `libc.a`. GCC's also pass in an old version, when the two pockets' lists do not have that package at all. The reviewer agent found nothing that sets this up in GitHub's published image scripts | nothing. `packages.py` and `candidate.py` say so |
+| R136-9: git is told not to look | `core.fsmonitor` is off for every call. Since then also: the bytes of the checkout and of the source archive are compared with the commit's (`3d2ea9f`), and no commit is shown in the place of another (MT-11) | `test_candidate.py`: `test_a_program_that_tells_git_what_has_changed`, `test_a_file_that_git_is_told_not_to_look_at`, `test_an_untracked_file_that_git_is_told_to_hide`, `test_a_file_that_is_not_as_the_commit_has_it`, `test_a_commit_that_git_is_told_to_replace`, `test_a_source_archive_with_other_bytes_than_the_commit` |
+| R136-10: the search above the checkout, and the member with 2.43's text | Every directory from the checkout upwards is searched; the member is on record by its own name | `test_components.py`: `test_every_directory_from_the_checkout_upwards`, and the four members in `test_a_text_that_differs_by_version_is_there_for_each` |
+
 ## Implementation and files changed
 All commands are `python3 -I orchestration/release/NAME`.
 
@@ -38,7 +51,7 @@ All commands are `python3 -I orchestration/release/NAME`.
 | `candidate.py OUT SOURCES` | as before, and with the materials |
 | `materials.py`, `host.py`, `notes.py`, `protection.py` | the materials and what is asked of the link; the machine, for the record; the release's text; the executable's own segments |
 | `docs/release/RELINK.md`, `VERIFY.md`, `release-notes.md`; one line in `NOTICE` | for the reader of a release. `release-notes.md` was written by another Claude session, on `feat/VTX-036-release-notes` |
-| `test_*.py`, `stand_ins.py` | 154 tests, those of the first part among them |
+| `test_*.py`, `stand_ins.py` | 161 tests, those of the first part among them |
 
 A candidate, here of version 0.1.0, is a directory with these files, all but the last one listed in it:
 
@@ -49,7 +62,7 @@ A candidate, here of version 0.1.0, is a directory with these files, all but the
 **A candidate made on somebody's own machine stays there.** Its manifest and its text name the machine's system, kernel and processor, and the link's inputs its directories. None of that is in this file or in the repository.
 
 ## Relinking, shown
-Done on the development host, on the candidates of `ba0516e` and `7e45e9a`, each with the page that is in its archive, and with the same results. Only the two paths that the page asks its reader for were put in. The script, the changed member's source and the output are in `vertex-evidence/VTX-036/relink/`.
+Done on the development host, on the candidates of `ba0516e`, `7e45e9a` and `b7ef158`, each with the page that is in its archive, and with the same results. Only the paths that the page asks its reader for were put in. At `b7ef158` the changed library lay in `usr/lib64`, as `make install` leaves it; with one in `usr/lib/x86_64-linux-gnu` and the page's commands as they stand, the second way stopped and built nothing. The script, the changed member's source and the output are in `vertex-evidence/VTX-036/relink/`.
 
 The changed library is a copy of this host's `libc.a` in which one member, `xpg-strerror.o`, was replaced: it puts a mark before the text of an error.
 
@@ -60,7 +73,7 @@ The changed library is a copy of this host's `libc.a` in which one member, `xpg-
 | from the link's inputs, with the changed library | `cc2d0d1cc10f15665d38f5b8e367e33c1fd244b1845d02057f337514e9a12771` | `[changed C library] No such file or directory (os error 2)` |
 | from Vertex's source, with the changed library | `cc2d0d1c…`, the same as the line above | the same as the line above |
 
-Both relinked files pass the recipe's `--check`, and compile a program that runs. The reviewer agent did the same with a whole glibc 2.43 built from the candidate's source files, both ways, and with 2.39-0ubuntu8.14 built from the files on record, the first way; its report is the one on MT below. **Not tried:** an LLD other than Rust's; any of this on Ubuntu 24.04.
+Both relinked files pass the recipe's `--check`, and compile a program that runs. The reviewer agent did the same with a whole glibc 2.43 built from the candidate's source files, both ways, and with 2.39-0ubuntu8.14 built from the files on record, the first way; its report is the first one on MT below. The prober's own build is under "Second computation". **Not tried:** an LLD other than Rust's; any of this on Ubuntu 24.04.
 
 ## The three open entries
 `c-library.json` has each with what Ubuntu says, what is known of it in the executable, and what must not be linked or called. **None is accepted.**
@@ -68,10 +81,10 @@ Both relinked files pass the recipe's `--check`, and compile a program that runs
 | Entry | A candidate is refused when | What that does not decide |
 | --- | --- | --- |
 | CVE-2016-20013 | `sha256-crypt.o` or `sha512-crypt.o` is linked, or something linked refers to `crypt` or `crypt_r` | |
-| CVE-2026-121757 | `iconv_open.o`, `newlocale.o` or `uselocale.o` is linked, or something linked refers to one of these functions, to `setlocale`, `fopen`, `fopen64`, `freopen`, `freopen64` or `setmntent` | That glibc's own members never open a file with `,ccs=`. They do it by a name that is not for others, `_IO_new_fopen`. This session read the 18 members of 2.39-0ubuntu8.14's `libc.a` that refer to it, in the source with Ubuntu's patches: 17 have a mode of their own without it, and the last is `setmntent`, which is on the list |
+| CVE-2026-121757 | `iconv_open.o`, `newlocale.o` or `uselocale.o` is linked, or something linked refers to one of these functions, to `setlocale`, `fopen`, `freopen` or `setmntent`, by any name that the library has for it and does not use itself: `fopen64`, `_IO_fopen`, `_IO_fopen64`, `__new_fopen`, `__fopen_internal` and `freopen64` too | That glibc's own members never open a file with `,ccs=`. They do it by a name that is not for others, `_IO_new_fopen`. This session read the 18 members of 2.39-0ubuntu8.14's `libc.a` that refer to it, in the source with Ubuntu's patches: 17 have a mode of their own without it, and the last is `setmntent`, which is on the list. Its other name, `__setmntent`, is not: two of glibc's own members call it, `fstab.o` and `pathconf.o`, with a mode of their own |
 | CVE-2026-145112 | `regex.o` or `rpmatch.o` is linked, or something linked refers to `regcomp`, `regexec`, `re_search`, `re_match` or `rpmatch` | |
 
-- Each name on record must be in that `libc.a`, or the record says that it is not: the linker says nothing of a name it does not know.
+- Each name on record must be in that `libc.a`, a member's among its members and a function's among its functions, or the record says that it is not there: the linker says nothing of a name it does not know.
 - The linker itself says what refers to a function (`--trace-symbol`), in a link of its own whose result is thrown away. It is asked of `__libc_start_main` too, which every static link refers to: without an answer on that one, its silence on the others counts for nothing.
 - glibc has fixed the two of 2026 on its 2.39 branch, on 4 and 15 December. Both commits were read on glibc's own server. Neither fix is among the patches of 2.39-0ubuntu8.14.
 - The reviewer agent's report on the three is `vertex-evidence/coordinator/reviewer-036-open-cves.md`. It linked with 2.39-0ubuntu8.14; this session has not.
@@ -90,27 +103,31 @@ All are proposed; none changes an accepted decision.
 10. **An entry on record that OSV does not return is refused**, accepted or not, in a rehearsal too. An answer that lacks what is known is no good news. When OSV is right, a reviewed change takes the entry off the record. What this cannot see: an entry that OSV leaves out and that is not on record; and a fix that is withdrawn, after which the line is that of the first day again.
 11. **A newer version than the installed one stops a candidate wherever apt's table has it**, with whatever priority: also one that a pin keeps back, or that Ubuntu gives to a part of the hosts at first (phased). Then the job has to install it by its version, or wait.
 12. **An emulator is refused.** The record's execution mode is native, bare or under a hypervisor that is named, by `systemd-detect-virt`.
+13. **A candidate starts without what earlier builds left.** `target/x86_64-unknown-linux-gnu/release`, where the recipe builds the command, and `target/debug`, where its `--test` builds the command's tests, are removed before the recipe starts. Somebody who makes a candidate in a checkout of their own loses what was built there, and no more. A directory that is reached by a link is refused, and nothing is removed through it. The recipe itself is as it was: it is not in this task's paths, and issue #137 is on it.
 
 ## Exact test commands and observed results
 All on the development host.
 
 | Command | Observed |
 | --- | --- |
-| `orchestration/checks.sh` at `e2ef00a` | exit 0; 16 of 16 checks pass, and the tree is clean after it |
-| `orchestration/capped python3 -I -B -m unittest discover -s orchestration/release` at `e2ef00a` | 154 tests, OK, as a part of the line above |
-| `candidate.py OUT SOURCES` at `7e45e9a`, whose programs and pages are the same, with the real sources of 2.43-2ubuntu2.9 | status 0, in 55 s, with planted defects running beside it. The executable is `40118329…`, that of the first part's candidates; every file is in `SHA256SUMS` with its digest |
+| `orchestration/checks.sh` at `1cadb0e` | exit 0; 16 of 16 checks pass, and the tree is clean after it |
+| `orchestration/capped python3 -I -B -m unittest discover -s orchestration/release` at `1cadb0e` | 161 tests, OK, as a part of the line above |
+| `candidate.py OUT SOURCES` at `2184919`, with the real sources of 2.43-2ubuntu2.9. After it `1cadb0e` changes one test; before it, since `b7ef158`, only `NOTICE`, the release's text and what came with `main` | status 0. The executable is `40118329…`, that of the first part's candidates; every file is in `SHA256SUMS` with its digest |
+| the reviewer agent's sequence for MT-10 (`notes/mt10.sh`), in a scratch clone at `0e3fcb7`: a word of `compiler/lexer/scanner.rs` changed, the recipe run, the file put back with its time, `git diff HEAD` empty, `candidate.py` | status 0, and the executable is `9ee002c3a51381bd96768b71c5f7e23a61250b0d3c0d8bf15a1bdf6ab1512469`: it has the changed words, and the manifest names `0e3fcb7` |
+| the same at `b7ef158` | the changed build gives `9ee002c3…` again; then `candidate.py` ends with 0, and the executable is `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, without the changed words |
 | `sources.py OUT` at `3d2ea9f` | status 0: the four files of 2.43-2ubuntu2.9, from Launchpad |
 | `c_library.py 2.39-0ubuntu8.14` at `7e45e9a`, as the three lines after it | status 1: the three entries, not accepted |
 | the same with `--rehearsal` | status 0: the three entries, and "Not accepted: 3" |
 | `c_library.py 2.39-0ubuntu8.12` | status 1: no record of that version |
 | `c_library.py`, on this host | status 2: the record names no place to ask about 2.43-2ubuntu2.9 |
-| the checks of `SHA256SUMS` in `VERIFY.md`, on the candidates of `ba0516e`, `8122362`, `702be13`, `b064397` and `7e45e9a` | every line `OK`, the executable's among them |
-| "Building it again" in `VERIFY.md`, as it stands, on the candidate of `7e45e9a` (`notes/building-again-7e45e9a.txt`) | the recipe ends with 0 and names `40118329…`, the released executable's |
-| both ways of `RELINK.md`, as they stand, on the candidate of `7e45e9a` (`relink/show.py`, `run2-7e45e9a.txt`) | as under "Relinking, shown" |
-| the commands and claims of `release-notes.md`, on the same five (`vertex-evidence/VTX-036/notes/check_notes.py`) | all as the page says |
+| the checks of `SHA256SUMS` in `VERIFY.md`, on the candidates of `ba0516e`, `8122362`, `702be13`, `b064397`, `7e45e9a`, `b7ef158` and `2184919` | every line `OK`, the executable's among them |
+| "Building it again" in `VERIFY.md`, as it stands, on the candidates of `7e45e9a` and `b7ef158` (`notes/building-again-7e45e9a.txt`, `relink/again-b7ef158.txt`) | the recipe ends with 0 and names `40118329…`, the released executable's |
+| both ways of `RELINK.md`, as they stand, on the candidates of `7e45e9a` and `b7ef158` (`relink/run2-7e45e9a.txt`, `relink/run3-b7ef158.txt`) | as under "Relinking, shown" |
+| the commands and claims of `release-notes.md`, on the same seven (`vertex-evidence/VTX-036/notes/check_notes.py`) | all as the page says |
 
 - **Tests first**, but for `c_library.py`: its first version was written before its tests. The planted defects are what checks them.
-- **Planted defects:** 287 of one or a few lines each, and 282 were noticed. Each counts as last run, at a commit since which its lines have not changed: 104 at `df25710`; 8 on `sources.py` at `702be13`; 112 on `materials.py` and `candidate.py` at `3d2ea9f`; 33 on `c_library.py` at `b064397`; 30 on the lines changed for MT-1 to MT-7, the pages' and the record's among them, at `7e45e9a`; 2 on the files in the source archive at `e2ef00a`. The numbers hold two controls with nothing planted, which passed every test, as they must.
+- **Planted defects:** 319 of one or a few lines each, and 314 were noticed. Two controls with nothing planted passed every test, as they must. Each counts as last run, at a commit since which its lines have not changed: 79 at `df25710`; 8 on `sources.py` at `702be13`; 80 on `candidate.py` at `3d2ea9f`, and the controls; 33 on `c_library.py` at `b064397`; 113 on `materials.py`, `recipe.py`, `notes.py`, the pages and the record at `b7ef158`; 6 on the two build directories at `1cadb0e`. `planted/final/count.py` counts them from the logs.
+  - 34 of them are new, in what MT-10 to MT-13 and SC-1 to SC-5 changed, the reviewer agent's four of MT-13 among them. One was not noticed at first: with the second build directory reached by a link, the first was removed before the refusal. `1cadb0e` holds that.
   - 5 were not noticed, and none can change a result. Four are the first handoff's: the tested file is a copy and not unpacked; the second link has another revision's profile; the archive's digest in the manifest, and the log, are not looked at once more at the end. The fifth reads the text of a release from the directory and not from the commit: since `3d2ea9f` the two are the same bytes, or there is no candidate. Only a change made and undone between two calls of git would show it.
   - In its first run, on `f5e1353`, the list for this part had nine that no test noticed. Eight got a test. The ninth was the one on the release's text, and led to the last finding in the table below. Later one row of that list turned out to be wrong: it was to let a source archive pass that has more files than the commit, and switched the whole comparison off. Restated, it was not noticed until `e2ef00a`, which has a test for it. Nothing is known that makes git write such an archive.
   - The program, the lists and the logs are in `vertex-evidence/VTX-036/planted/final/` and `planted/part2/`. One run was stopped after ten rows and begun again (`final/run1-stopped.log`).
@@ -118,9 +135,28 @@ All on the development host.
 - **On CI's runner:** nothing of this part has run there. The first part's checks passed there on `0aa4c69` and `e47567e`; the first handoff has the numbers, "Inventory by build host".
 
 ### Second computation
-`GOVERNANCE.md` ("Review and merge") asks for one, written from the specification by an agent that has not read the implementation. **Whether there is one for this part is the coordinator's to record:** a prober is to work from `RELINK.md` and `VERIFY.md` alone once this head is there. What there is so far is evidence and not that computation, since whoever made it had read the code:
-- **The reviewer agent of the report on MT** built glibc 2.43 from a candidate's source files, with one message changed, and linked `vertex` with it both ways of `RELINK.md`; it did the first way with 2.39-0ubuntu8.14 too, built from the files on record. Each time `vertex` printed the changed message. It compared the record's source files and `libc.a` of 2.39-0ubuntu8.14 with Ubuntu's signed index, whose signature it checked.
-- **This session** did what is under "Relinking, shown", and the rows of the table above on the two pages.
+`GOVERNANCE.md` ("Review and merge") asks for one. A prober, a Claude agent, made it at `0e3fcb7`. Its report is `vertex-evidence/VTX-036/second-computation-0e3fcb7/report.md`, and what follows is that report's.
+
+**What it had read before its checks:** `AGENTS.md`, `CLAUDE.md`, both skills, `VERIFY.md` and `RELINK.md`, `NOTICE`, the board's entry, parts of `GOVERNANCE.md` and of the specification, `capped` and `release-build.sh`. Of the changed files and the evidence folder it saw names only, and two commit subjects that name earlier findings. It opened `orchestration/release/` and `c-library.json` after the checks, `candidate.py` by grep, and the handoffs and the earlier evidence never.
+
+It made one candidate, marked as not for a release, and agrees on all eight points, on one of them but for a wording:
+
+| Point | By which means |
+| --- | --- |
+| `VERIFY.md` | All checksums OK. A stand-in for `gh` got 14 arguments, the commit among them; status 0. With a file left out: without the archive, `tar` has errors but the commands end with 0, as the page warns; without the list they fail; without the manifest the last line is `1` and `gh` is not called; without either signature bundle, nothing that it could run notices |
+| Building it again | the same bytes, `40118329…` |
+| `RELINK.md` | Unchanged: the same bytes. It built glibc from the release's sources with a message added to `open64.c`; both ways, the new `vertex` prints it, and builds `factorial`, which gives 120 |
+| Vertex's source archive | 1173 files match `git ls-tree`, in their bytes and execute bits |
+| The library's sources | They agree with the `.dsc`, the signed index and the distribution's `libc.a`. The signatures of the `.dsc` and the `.asc` were not checked |
+| The link's inputs | The pack and LLD, with the host's libraries hidden: the same bytes. Without any one of 41 members the link breaks. `version.txt` is for information |
+| The release's text and the manifest | They agree but for one wording, SC-5 below. Checked: sizes, digests, 440 and 16 tests, protections, statuses, the limits of 128 and 16 MiB |
+| The entries on security | The candidate names none. OSV has two for its library, and the vulnerable code of neither is linked. For the release host's library, 2.39, OSV has the record's three; linked with that `libc.a`, what the record says is absent or not referred to is so |
+
+It damaged 18 copies and noticed each; two controls passed.
+
+**Not checked, in its words:** "`cosign`, `gh`; seccomp, descriptor, signal and memory limitations; conformance-runner claims in the protection table; language feature lists; `toolchain.flags`; `host.execution` beyond a virtualisation check; most crate versions (5 confirmed in the executable, others only agree across texts). I raised time limits (1800 s candidate, 3000 s glibc)."
+
+What it found is SC-1 to SC-5 below. They were fixed after it, so it has not seen this head's pages.
 
 ## Skipped tests and why
 None are skipped. Not covered: a host without `systemd-detect-virt`, where a candidate is refused; a source file so large that memory runs out.
@@ -130,6 +166,7 @@ None are skipped. Not covered: a host without `systemd-detect-virt`, where a can
 - `c_library.py` sends a version, a package's name and the release's name to OSV, and nothing else.
 - The pack is unpacked by Python's `data` filter, into a scratch directory, and compared with the files that the linker opened.
 - A field of the release's text that the manifest lacks, or that is empty, stops the candidate. So do braces that belong to no field.
+- **Could a digest in these two files have met MT-10?** No. The defects were planted in copies, in a scratch directory, of `orchestration/release/`, `docs/release/`, `tests/conformance/` and `.github/workflows/`: no Rust source among them, and nothing was built from them. This branch changes no Rust source, manifest or recipe against `main`. And the digest that stands here, `40118329…`, is the one that the reviewer agent had in a fresh clone.
 - The text and the pages in the archive are the commit's, and not the directory's. Each file of the checkout, and of the source archive, has the bytes that the commit has: both are compared with git's own names for them.
 
 ## Known limitations and outstanding questions
@@ -138,15 +175,16 @@ None are skipped. Not covered: a host without `systemd-detect-virt`, where a can
 - Whether the executable of the runner's updated packages is the one that the reviewer agent linked, `38c3d2b9…`, is seen at the first rehearsal.
 - When neither pocket gets anything for four days, there is no release until one does.
 - When Ubuntu publishes another glibc, a release needs a new entry in `c-library.json`, by hand: its digests, and what is open. A candidate is refused until then.
+- What a candidate does not remove: the rest of `target/`, in which Cargo keeps what `rustc` said of itself (`.rustc_info.json`), and Cargo's home. `components.py` alone, and the recipe run by hand, still take what earlier builds left (issue #137).
 - `README.md` does not name the download yet: there is none.
 
 ## Review findings and resolution
-No verdict on this part yet. These came from reviews of the first part at `e47567e` (R136), of the daily look (CW), and of this part at `702be13` without `c_library.py` (MT), same-vendor agent reviews all. The reports are `reviewer-036package-e47567e-session.md`, `reviewer-036watch-e8cd8d1-session.md`, `reviewer-036watch-4b2a9f3-session.md` and `reviewer-036materials-702be13-session.md` in `vertex-evidence/coordinator/`. Each had its tests before the change. The two after CW-7 and R136-6 are the coordinator's, who read the code and the texts at `df25710`. The last one is this session's own.
+The reviewer agent approved this part at `0e3fcb7`, with suggestions: MT-10 to MT-13. This head is not reviewed. The findings came from reviews of the first part at `e47567e` (R136), of the daily look (CW), and of this part at `702be13` without `c_library.py` and at `0e3fcb7` (MT), same-vendor agent reviews all, and from the second computation (SC). The reports are `reviewer-036package-e47567e-session.md`, `reviewer-036watch-e8cd8d1-session.md`, `reviewer-036watch-4b2a9f3-session.md`, `reviewer-036materials-702be13-session.md` and `reviewer-036materials-0e3fcb7-session.md` in `vertex-evidence/coordinator/`, and the one named under "Second computation". Each finding that changed a program had its tests before the change. The two after SC-5 and R136-6 are the coordinator's, who read the code and the texts at `df25710`. The last one is this session's own.
 
 | Finding | Resolution |
 | --- | --- |
 | R136-7: the limit of two days has less room than the handoff said | Fixed: four days. The comment and the first handoff have the numbers of spring 2026, which this session read in Ubuntu's snapshots again (`vertex-evidence/VTX-036/pockets/`). The message names a quiet pocket as a possible cause |
-| R136-8: an old version passes when a pin holds a newer one back | Fixed: decision 11. Not changed: a package from somebody else's repository, under the archive's own names, passes, as `candidate.py` says; so does an old one when the two pockets' lists do not have this package at all, as `packages.py` says |
+| R136-8: an old version passes when a pin holds a newer one back | Fixed: decision 11. Not changed: a package from somebody else's repository, under the archive's own names, passes, as `candidate.py` says; so does an old one when the two pockets' lists do not have this package at all, as `packages.py` says. For the C library the record refuses both; for the other files see "What the approval of the first part asks of this one" |
 | R136-9: a program named by `core.fsmonitor` can hide a change from git | Fixed for every call of git in `candidate.py` and `materials.py` |
 | R136-10: the search above the checkout; the member that holds 2.43's text | Tests that every directory above and the checkout itself are searched. The member is `COPYING.LESSERv2`; the text was the right one |
 | CW-1: an answer of OSV's that lacks entries on record gave status 0 | Fixed: decision 10. An empty answer, an empty list, a part, a last page that is empty and one that is not named each have a case, with accepted entries and without, in a rehearsal and not |
@@ -160,12 +198,24 @@ No verdict on this part yet. These came from reviews of the first part at `e4756
 | MT-7: the archive was unpacked before the signature was checked | Fixed: the signature comes first, and the test looks at the order |
 | MT-8: nothing in a candidate says that the release workflow did not make it | **Declined** by the coordinator: the workflow publishes only what its own run has built, `candidate.py`'s text says that a candidate from somebody's own machine never leaves it, and its signatures would be missing |
 | MT-9: no test noticed a text read from the directory, or a wrong command in the pages | The first is closed by `3d2ea9f`: the directory's bytes are the commit's, or there is no candidate. For the second there are `test_pages.py`, on stand-ins, and the first way of `RELINK.md` on this host's real link, in `test_materials.py`. Its second way runs there up to the build, which is asked only which `libc.a` it takes; the whole was run by hand on 31 December 2026 |
+| The coordinator, by a measurement of the verification engineer's (`vertex-evidence/verification/stack/`): the release's text named very deep recursion alone as what uses up a stack | It says that the longer a function is, the fewer calls deep it can go, and what sets the size of the stack; no number, since section 5.4 leaves it open. Tried on a candidate's `vertex` with two functions, two depths and two sizes (`notes/check_stack.sh`): only the long one, deep, ended by the signal, and not with the larger stack |
+| MT-10: a candidate can hold code that its commit does not have, when a source file was changed, built, and put back with its old time | Fixed: decision 13. Seen here first, with the reviewer agent's sequence: both digests are in the table of commands. The tests hold that nothing of an earlier build is there at each start of the recipe, its `--test` among them. The first handoff's statement was too strong, and says so now |
+| MT-11: git shows another commit in the place of this one, when `git replace` told it to | Fixed for every call of git in these programs. The test has a checkout with another licence, which git calls clean |
+| MT-12: a member's name passed among the functions, and a function's among the members, where the linker knows nothing of it; `fopen` has more names | Fixed. Of the more names, `_IO_fopen` and `_IO_fopen64` are the report's, and `__new_fopen` and `__fopen_internal` were found beside them, in the same member |
+| MT-13: no test held who must have signed | Every word of the two commands is held now, as the page has them. That they are also `release.yml`'s is still to be tested: "Next" |
+| SC-1: with a glibc in `lib64`, the second way of `RELINK.md` took the host's own library, and gave the released bytes | Fixed: the directory is named before the commands, with `usr/lib64` in it, and the build does not start when it has no `libc.a`. A test for each of the two, and by hand |
+| SC-2: `RELINK.md` did not say to check the downloads; `VERIFY.md`'s list left out the source archive | Fixed. A test holds that each page's list names every file that its commands read |
+| SC-3, SC-4: "in this order:" before files; "needs no Rust compiler", while the only LLD that was tried comes with Rust | Reworded: both pages say what is meant |
+| SC-5: the release's text for a version that nobody asked about | Fixed: the text has a passage of its own for no answer, for no entries and for some |
+| The prober's last one: the pack, the log and the manifest of a local candidate have the builder's paths or machine | As before: such a candidate is never published. See "Implementation and files changed" |
 | R136-6, one reason was inexact | Corrected in the first handoff |
 | The coordinator, on `VERIFY.md`: it said that the tag shows a release, and "nothing has been published yet", which is false for whoever reads it in a release | It says what the signature shows of a tag, and that who may make one is the project's rule on GitHub. It says how things stood when it was written. It and `RELINK.md` say that another release has its own version in the names |
 | The coordinator, on `sources.py`: a connection that breaks off in the middle of an answer ended in a traceback | Fixed at `702be13`: it is a reason like the others, and the next address is asked. So is an answer that is no HTTP |
 | Found by the last planted defects: the text of a release read from the directory, and not from the commit, passed. Behind it was a real gap. git calls a checkout clean when `core.autocrlf`, or an attribute set on this machine, has given its files other line ends; and `git archive` then writes other bytes too. Only the names in the source archive were compared | Fixed at `3d2ea9f`: the bytes of both are compared, and `tar.umask` no longer changes the archive's modes. Four tests, each seen to fail but the one on another repository in the commit, which came with the change |
 
 ## Next ready tasks and blockers
+- **Nothing is published before the recipe itself builds clean and has its regression test:** issue #137, VTX-050, in another session.
+- Whether the files of GCC's package get digests on record, as `libc.a` has: the coordinator's to decide. It would close what is open of R136-8, and each new version of that package would then need a reviewed change.
 - The workflow of the release and the daily look are in work in another session. They call the three commands above.
 - Once `VERIFY.md` and `release.yml` are on one branch, a test that they have the same commands.
 - The rehearsal on GitHub's runner, which the owner starts.
