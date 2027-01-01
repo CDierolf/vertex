@@ -73,7 +73,7 @@ W4's rows A, C, D and F stay. These take the place of rows B, E, E′, G and G�
 ### The cases that decide the design
 Each was asked, or left open, by the author of the tests, who derived the expected ends from W4 without this record's text ("Validation"). The coordinator decided them.
 1. **`poll` failed and `fcntl` is refused: the start leaves all three alone.** No `close` and no placeholder. Nothing has said that a descriptor is unusable, since `poll` did not answer, and the runtime too leaves each one that `fcntl` does not call closed. To close there would close a usable standard output. After a `poll` that answered (row E1) it is right, because `poll` itself has reported that number.
-2. **`poll` failed and `fcntl` falsely calls an open descriptor closed.** `/dev/null` lands on another number. The start does not judge that number: it keeps what it opened, and the command runs, as today, with a few more descriptors open. At a low limit on open files that is too many: "What gets worse", 2. The runtime asks of one number, fills it, and then asks of the next. Where `fcntl` answers truly, its order and the start's fill the same numbers. Only a placeholder must land where it is wanted. Where `/dev/null` cannot be opened, the end is 2 with nothing on standard error, where it was 134. In a debug build it stays 134 in most of those states: the standard library's own check of a descriptor that it closes meets the same false answer and aborts, as it does in today's row G. Where descriptor 2 is in fact open, its own line then stands on standard error, where today there is none (18 rows): `fatal runtime error: IO Safety violation: owned file descriptor already closed, aborting`. The start writes nothing. What a compiler may do under a false answer is issue #120, open.
+2. **`poll` failed and `fcntl` falsely calls an open descriptor closed.** `/dev/null` lands on another number. The start does not judge that number: it keeps what it opened, and the command runs, as today, with a few more descriptors open. At a low limit on open files that is too many: "What gets worse", 2. The runtime asks of one number, fills it, and then asks of the next. Where `fcntl` answers truly, its order and the start's fill the same numbers. Only a placeholder must land where it is wanted. Where `/dev/null` cannot be opened, the end is 2 with nothing on standard error, where it was 134. Two exceptions stay 134. Where all three are closed, the placeholders land where they are wanted, and the runtime then gets the false answer about them, in both builds. And a debug build stays 134 in the other states, too: the standard library's own check of a descriptor that it closes meets the same false answer and aborts, as it does in today's row G. Where descriptor 2 is in fact open, its own line then stands on standard error, where today there is none (18 rows): `fatal runtime error: IO Safety violation: owned file descriptor already closed, aborting`. The start writes nothing. What a compiler may do under a false answer is issue #120, open.
 3. **The `/dev/null` opened after a failed `poll` stays open.** To close it again, as step 3 does, would be a `close` that today's command does not make there, which is what issue #98 is about.
 4. **After a failed `poll` a descriptor open only as a path stays what it is**, whether `/dev/null` opens or not. The runtime leaves it.
 5. **Which question where.** `F_GETFL` is asked only of a descriptor that `poll` reported, and `F_GETFD` only after a failed `poll`.
@@ -108,16 +108,18 @@ Named here because requirement 1 has exceptions, and because the owner is told.
 
    **Tried and not taken:** a start that, where `/dev/null` lands on another number, closes what it has opened and leaves everything to the runtime. It changes 8 rows in place of 210, and 32 in place of 36, so it does not end this: the runtime gets the false answer about a number that was rightly filled, too. It makes a `close` that today's command does not make, which is issue #98's kind (cases 2 and 3), and it has eight more lines of code before the runtime's start. The false answer itself is issue #120, open.
 3. **One end by a signal becomes another.** Where today gives 134, the end is 159:
-   - with `fcntl` refused, under a filter that also kills `close` of 0, 1 or 2 (864 rows);
-   - with `fcntl` refused, `poll` failing, or a limit below 3, under a filter that also kills `epoll_create1` («KILLROWS» rows).
+   - with `fcntl` refused, under a filter that also kills a `close`, or with `poll` failing under one (2,000 rows). In 864 of them the filter names 0, 1 or 2, and ends the start's own new `close`. In the others it kills every `close`, or that of 3, and the command gets further than today until one comes;
+   - with `fcntl` refused, `poll` failing, or a limit below 3, under a filter that also kills `epoll_create1` (836 rows). Killed there by SIGKILL, as `strace` can do it, the end is 137 (180 rows).
+
+   And where a tool kills `fcntl` by its count after a failed `poll`, as in 1, a start that gives 134 today gives 137 (324 rows).
 
 ### What stays
 - **Issue #95**: a policy that refuses `poll` with another error, such as `EPERM`, ends every start with 134.
 - **A policy that kills a call** ends the command with 159: `poll`, `fcntl` and `epoll_create1` where the table says so, and an `open` with `O_CLOEXEC` in the runtime (W4, line 949).
-- **Issue #98's cases** (W4, "Its property"; "What B2R's start adds"): the `close` of step 3, the second `openat`, the second `dup` and the second `poll`. One more of that kind stays as it is today: `poll` fails with `EINVAL` the first time only, a descriptor is open only as a path, and there is no `/dev/null`. The start leaves the path, as the runtime would after the same error. But the runtime's `poll` answers, reports the path, and the open that follows fails: 134 («POLL1» rows).
+- **Issue #98's cases** (W4, "Its property"; "What B2R's start adds"): the `close` of step 3, the second `openat`, the second `dup` and the second `poll`. One more of that kind stays as it is today: `poll` fails with `EINVAL` the first time only, a descriptor is open only as a path, and there is no `/dev/null`. The start leaves the path, as the runtime would after the same error. But the runtime's `poll` answers, reports the path, and the open that follows fails: 134 (76 rows).
 - **The race**: `/dev/null` opens for the start and, a moment later, not for the runtime, for one because the system's table of open files has filled (ADR-0016, requirement 4). The two forms of it without a race, rows E and B at a full table, are gone.
-- **`poll` failing, and `fcntl` refused at its second or third call only**, with `/dev/null` absent: 134 in «FC14» rows, as today.
-- **`close` refused, at a limit of 3 or 4 open files**: 134 in «CLOSE456» rows, as today.
+- **`poll` failing, and `fcntl` refused at its second or third call only**, with `/dev/null` absent: 134 in 28 rows, as today.
+- **`close` refused, at a limit of 3 or 4 open files**: 134 in 456 rows, as today.
 - **A failed `poll` with `fcntl` refused** leaves a closed descriptor closed, and the command runs so, as today (case 1). Section 6.3 allows a descriptor that "is still as it was".
 
 ### How the test of the sources changes
@@ -546,9 +548,24 @@ None of these is edited in place before the code changes: until the implementing
 ## Validation
 **What was run on this text**, on 2026-12-31, by the author of the text: Linux 7.0.0-56 on x86-64, rustc 1.100.1, the release recipe's flags, debug and release, each run under `orchestration/capped`. The programs: today's, release SHA-256 `40118329…`, the release candidate's, and debug `1147f41e…`; and the pinned text's, release `2cd2a141…` and debug `507b9c19…`. The expected ends were written before each run and compared by a script. The rows, scripts and expectations are in the evidence folder, `VTX-036/questions/fix-2c/v2/`, which is not in the repository. Status and both streams were compared whole.
 
-@@RESULTS@@
+Each row of the table is a set of starts that were made twice, once with today's command and once with this text. "Differ" counts those that do not end with 134 today and then have another status or another output. Debug and release are added together.
 
-- **The corrections to what was expected** are kept beside the expectations. The one that matters: in a debug build, case 2 above without `/dev/null` stays 134, where 2 was expected.
+| Set | Starts | Work today | Differ | 134 today | Then |
+| --- | --- | --- | --- | --- | --- |
+| E66's matrix, release: `/dev/null` in place and absent | 18,360 | 14,140 | 0 | 4,220 | 2,337 end with 2, 357 with 1, 446 with 0; 1,080 stay 134 (issue #95) |
+| E66's matrix, debug: all ten environments | 104,760 | 75,680 | 0 | 29,080 | 12,676 end with 2, 2,460 with 1, 3,144 with 0; 10,800 stay 134 (issue #95) |
+| What the matrix lacks: `poll` failing with `EAGAIN` or `ENOMEM`, limits of 0 and 2 | 8,640 | 5,420 | 0 | 3,220 | none stays 134 |
+| `close` killed or refused, alone and with `fcntl` refused, `poll` failing or a limit of 2, 3 or 4 | 42,336 | 30,792 | 0 | 11,544 | 9,088 end with 0, 1 or 2; 2,000 with 159; 456 stay 134 |
+| A call changed by its count, in most rows together with a failing `poll` (`strace`) | 6,264 | 4,192 | **484** | 2,072 | 1,324 end with 0 or 2; 324 with 137; 424 stay 134 |
+| Two faults at once, and `EINTR` (`strace`) | 2,592 | 1,662 | 0 | 930 | 440 end with 0 or 2; 180 with 137; 310 stay 134 |
+| `epoll_create1` killed, with `fcntl` refused, `poll` failing or a low limit (seccomp) | 1,944 | 1,108 | 0 | 836 | all 159 |
+| E1, E25, the end cases and the starts in secure-execution mode | 5,612 | 5,612 | 0 | none | |
+
+- **The 484** are those of "What gets worse", 1. The starts at a low limit with a false and with a true `fcntl` are under 2 there and are not in this table.
+- **Where a start ended with 134 and now ends with 0, 1 or 2**, its end was compared as well. With `fcntl` refused it is today's end of the same start without the filter, but for `--help`, whose printing needs `fcntl` itself. At a limit of 1 or 2 it is status 2, with a message where standard error is usable. That the start's own line is one `write` is held by a test.
+- **Those that stay 134** in the two sets with `strace` are the cases under "What stays" and those with a false `EBADF`: 92 starts of the debug build, 38 of them in today's row G, and two of the release build (case 2).
+
+- **The corrections to what was expected** are kept beside the expectations. The one that matters: in a debug build, case 2 above without `/dev/null` stays 134 in every state, where 2 was expected for all but one.
 - **The tests of the second author.** Another Claude session derived the ends from W4, this change's description and the code of `6e41ce0`, without opening the change, and wrote 12 tests. From this record's steps and table, and still without opening the text, it wrote 13 more, mostly of the calls that the start makes and their order (`feat/VTX-049-start-recovers`, `start_recovers.rs` and `start_calls.rs` at `e858021`). On this text all 25 pass, debug and release. On today's debug command 18 fail, by that session's runs; the other seven hold what must not change. Five starts that ask `fcntl` too often, too early or the wrong thing were made from this text, and the tests notice each. They found one thing that this record had left out: the standard library's line in case 2. In the whole workspace, with the first 12, the counts' lines and the pinned copy brought up to date, 799 tests pass and one fails, the test of the old row B.
 - **An ordinary build links nothing new**: 83 undefined dynamic symbols in the debug build and 82 in the release build, the same names as today.
 

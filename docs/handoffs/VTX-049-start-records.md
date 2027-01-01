@@ -44,7 +44,17 @@ The coordinator decided the open points of the design after a second Claude sess
 ## Exact test commands and observed results
 The programs that were measured are built from the pinned text by the release recipe's flags. A build from an empty target folder gave the same two files. They were built when three comments still said ADR-0018 and one was worded otherwise. The text as it is now was built again in the same folder: `cmp` finds no difference, debug or release.
 
-@@HANDOFF-RESULTS@@
+All runs on the programs ended on 2026-12-31 at 19:00. `v2/check-all.sh` in the evidence folder compares them with what had been written down before:
+
+| Script | What it compares | Result |
+| --- | --- | --- |
+| `expected.py`, four times | E66's matrix, release and debug, and the two sets beside it | exit 0 each time, "points that do not hold: none" |
+| `rest.py` | `close`, one fault by count, E1, E25, secure-execution mode | exit 1, as it has to: it names the 484 rows of "What gets worse", 1, and no other |
+| `two_check2.py` | two faults at once, `epoll_create1` killed | 52 rows are not as first expected: debug, a false `EBADF`, no `/dev/null`. They were 134 and stay so (case 2 of the record) |
+| `VTX-026-end.py`, debug and release | the end cases | 36 each, none differs |
+| `lie_check.py` | a false and a true `fcntl` at low limits | the numbers of "What gets worse", 2 |
+
+The numbers are in ADR-0019, "Validation". Each set was run once on this text (`run-all.sh`), and every row of it is in the numbers. What had been expected wrongly is written beside the expectations, in `EXPECTED.txt` and `EXPECTED-text.txt`. Two jobs of the secure-execution set copied a source file into one folder at the same moment, and one of them said so; each of the four files of that set has all its rows.
 
 On the text of this branch:
 
