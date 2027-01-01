@@ -53,12 +53,14 @@ export LC_ALL
 # `cd` looks where it is told to and nowhere else, here and in what this
 # starts.
 unset CDPATH
-# The path whole: `$(pwd)` would lose a line break at its end, and give the
-# path of another directory beside this one. So a dot ends what is read, and
-# the dot and the line break that pwd adds are taken off. And by -P: what is
-# above a symbolic link is above the directory it leads to, for the shell as
-# for the system, and not in the checkout that holds the link.
-root=$(cd -P "$(dirname "$0")/.." && pwd && printf .) || exit 1
+# The path whole: `$(dirname "$0")` or `$(pwd)` would lose a line break at the
+# end of a name, and give the path of what lies beside it. So no command reads
+# the first, a dot ends what is read of the second, and the dot and the line
+# break that pwd adds are taken off. And by -P: what is above a symbolic link
+# is above the directory it leads to, for the shell as for the system, and not
+# in the checkout that holds the link.
+case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+root=$(cd -P "$here/.." && pwd && printf .) || exit 1
 root=${root%??}
 target=x86_64-unknown-linux-gnu
 static="-C target-feature=+crt-static"
@@ -110,10 +112,9 @@ with_flags() {
 }
 
 # Goes to the root of the checkout, before anything is looked at, started or
-# removed there. Where its path has a line break in it, it goes nowhere:
-# orchestration/check_before_cargo.sh loses one at the end and would look at
-# the directory beside this one, and what a build prints is one value to a
-# line.
+# removed there. Where its path has a line break in it, it goes nowhere: what a
+# build prints is one value to a line, and
+# orchestration/check_before_cargo.sh refuses such a checkout as well.
 enter_root() {
     case $root in *'
 '*) fail "the path of this checkout has a line break in it, and the recipe works in no such place" ;; esac

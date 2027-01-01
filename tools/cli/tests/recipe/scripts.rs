@@ -163,9 +163,11 @@ fn a_script_works_where_it_lies_however_it_is_reached() {
             }
             assert_eq!(done.kept("beside"), before(), "{name:?}{script}");
             let (status, out, err, calls) = seen(&done);
-            // A shell's own messages begin with the name it was given.
+            // A shell's own messages begin with the name it was given, and
+            // checks.sh sets what it passes on six columns in.
             let name = name.replace("$1", "{top}") + script;
-            let same = |text: &str| text.replace(&name, script);
+            let indented = name.replace('\n', "\n      ");
+            let same = |text: &str| text.replace(&name, script).replace(&indented, script);
             (status, same(&out), same(&err), calls.to_owned())
         });
         for (other, (_, name)) in others.iter().zip(&STARTS[1..]) {
