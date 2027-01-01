@@ -68,7 +68,7 @@ ls "$L/libc.a" && PATH=$PWD/../relink:$PATH RUSTUP_TOOLCHAIN=1.100.1 orchestrati
 
 ## Building glibc from its source
 
-`dpkg-source -x glibc_*.dsc` (from the package `dpkg-dev`) unpacks the source and applies the patches. How to build it is in its files `INSTALL` and `debian/rules`. On 31 December 2026 three Claude agents of this project followed this page as it was then. Each changed one of glibc's messages, and the new `vertex` printed the changed one:
+`dpkg-source -x glibc_*.dsc` (from the package `dpkg-dev`) unpacks the source and applies the patches. How to build it is in its files `INSTALL` and `debian/rules`. On 31 December 2026 three Claude agents of this project followed this page as it was then. Each made glibc print something else, and the new `vertex` printed it:
 
 - a `libc.a` with one changed member, both ways;
 - a whole glibc 2.43 built from the source files of a release candidate, both ways, by two of them;
