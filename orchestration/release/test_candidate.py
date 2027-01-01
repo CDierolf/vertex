@@ -434,6 +434,19 @@ class Refused(Candidate):
         self.world.git("commit", "-q", "-m", "attributes")
         self.refused("git archive gives other files than the commit has: vertex-v0.1.0/LICENSE")
 
+    def test_a_file_that_the_source_archive_has_and_the_commit_has_not(self):
+        """Nothing is known that makes git do this; the stand-in does."""
+        self.world.write(self.world.top / "bin/git", """#!/bin/sh
+PATH=${PATH#*:}
+case " $* " in
+*" archive "*)
+    mkdir "$WORLD/vertex-v0.1.0" && echo more >"$WORLD/vertex-v0.1.0/more" && git "$@" >"$WORLD/source.tar" &&
+        tar -C "$WORLD" -rf "$WORLD/source.tar" vertex-v0.1.0/more && cat "$WORLD/source.tar" ;;
+*) exec git "$@" ;;
+esac
+""", 0o755)
+        self.refused("git archive gives other files than the commit has: vertex-v0.1.0/more\n")
+
     def test_a_source_archive_with_other_bytes_than_the_commit(self):
         self.world.write(self.world.checkout / ".git/info/attributes", "LICENSE text eol=crlf\n")
         self.assertEqual(self.world.git("status", "--porcelain"), "")
