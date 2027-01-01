@@ -1,0 +1,3 @@
+fn main() -> i64 { return one() }
+fn one() -> i64 { return 1 }
+fn one(a: i64) -> i64 { return a }

@@ -238,6 +238,7 @@ class RawByteTest(unittest.TestCase):
                 ("another byte", b"\xe9chec `a\\x{ff}`\n", b"a\xff", False),
                 ("in a character that is written", "\u00e9 `\\x{c3}`\n".encode(), b"\xc3", False),
                 ("in a character of the argument", b"\xc3 `\xc3\xa9`\n", b"\xc3\xa9", False),
+                ("in the compiler's own words", b"\xff, no `a\\x{ff}`\n", b"a\xff", True),
                 ("an argument that is UTF-8", b"\xff `ab`\n", b"ab", False)):
             with self.subTest(name):
                 self.assertIs(text.has_raw_byte(written, argument), answer)
@@ -259,6 +260,11 @@ class LineFeedTest(unittest.TestCase):
                 ("what is beside it as it is", b"a\x1b\n\xe2\x80\xaeb\xff\n", b"a\x1b\n\xe2\x80\xaeb\xff", True),
                 ("what is beside it left out", b"a\nb\n", b"a\x1b\n\xe2\x80\xaeb\xff", True),
                 ("what is beside it replaced", b"a\xef\xbf\xbd\nb\n", b"a\xff\nb", True),
+                ("a line that is indented", b"no `a\n  b`\n", b"a\nb", False),
+                ("a space before it", b"no `a \nb`\n", b"a\nb", False),
+                ("a space within a line of it", b"no `a c\nb`\n", b"ac\nb", False),
+                ("a backslash and an escape put in", b"no `a\\\n\\u{9}b`\n", b"a\nb", True),
+                ("in the compiler's own words", b"a\nb is no command\n", b"a\nb", True),
                 ("an argument that looks escaped", b"\\u{5c}u{41}\nb\n", b"\\u{41}\nb", True),
                 ("an argument that ends with one", b"no `a\nusage\n", b"a\n", False),
                 ("an argument without one", b"a\nb\n", b"ab", False)):
@@ -291,6 +297,16 @@ class NeedsTest(unittest.TestCase):
             with (self.subTest(path), mock.patch("os.stat", lambda _, path=path: stat(path)),
                   mock.patch("os.path.exists", lambda _, path=path: exists(path))):
                 self.assertIs(run._available("/dev/full"), answer)
+
+    def test_file_with_another_size_than_its_length(self):
+        """The file of the kernel does. Another with its content has a size,
+        one with the size 0 has no content, and /dev/null is no regular file."""
+        with tempfile.NamedTemporaryFile() as plain, tempfile.NamedTemporaryFile() as empty:
+            plain.write(b"Linux\n")
+            plain.flush()
+            for path, answer in ((run.NO_SIZE, True), (plain.name, False), (empty.name, False), ("/dev/null", False), ("/nothing", False)):
+                with self.subTest(path), mock.patch.object(run, "NO_SIZE", path):
+                    self.assertIs(run._available(path), answer)
 
     def test_anything_else(self):
         self.assertIs(run._available("a blue moon"), False)

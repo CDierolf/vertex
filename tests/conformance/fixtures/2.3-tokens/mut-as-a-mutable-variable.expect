@@ -1,0 +1,6 @@
+section: 2.3, 3.1
+why: The first `mut` after `let` is the word of the grammar. The second stands where the name is required, and it is reserved, so it is no identifier.
+compiler: 1
+error: 2:13 syntax
+compiler-stdout: empty
+output: none
