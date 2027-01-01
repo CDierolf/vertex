@@ -35,8 +35,7 @@ ChatGPT approved pull request #136 at `147f274`. By the coordinator's message, t
 | A clean rebuild, and its regression test (MT-10) | On this side: a candidate removes what earlier builds left before the recipe starts. **In the recipe itself it is still open:** issue #137, VTX-050, in another session. Nothing is published until that is there too | `test_candidate.py`: `test_what_earlier_builds_left_is_gone_when_the_recipe_starts`, `test_a_build_directory_that_is_a_link`. And by hand, the reviewer agent's sequence: the table of commands |
 | R136-7: lists that are old, and a pocket that stands still | At most four days, by the date that the archive signed; past that there is no candidate, and the message names the quiet pocket | `test_packages.py`: `test_a_pocket_that_stood_still_for_as_long_as_any_was_seen_to`, `test_an_old_list_may_be_the_newest_there_is`, `test_lists_that_are_old` |
 | R136-8: a stale version | Refused when apt knows a newer one, also one that it is told to leave | `test_packages.py`: `test_a_newer_version_that_apt_is_told_to_leave`, `test_an_older_version_that_apt_would_install`, `test_dpkg_does_not_say_which_version_is_newer` |
-| R136-8: a stale or foreign C library that apt lets pass | Refused by the record: its version and the SHA-256 of its `libc.a` must be the ones in `c-library.json` | `test_candidate.py`: "another libc.a" and "a version that is not on record" in `test_a_record_that_does_not_fit` |
-| R136-8: **the other files that are linked from the two packages** | **Open in part.** No digest of them is on record: GCC's `libgcc.a`, `libgcc_eh.a`, `crtbeginS.o` and `crtendS.o`, and glibc's start files and `libm.a`. From somebody else's repository that uses the archive's names, GCC's pass, and glibc's under a version on record with the right `libc.a`. GCC's also pass in an old version, when the two pockets' lists do not have that package at all. The reviewer agent found nothing that sets this up in GitHub's published image scripts | nothing. `packages.py` and `candidate.py` say so |
+| R136-8: a stale or foreign package that dpkg and apt let pass, the C library's or GCC's | Refused by the record. Each file that the linker took from a package must have the SHA-256 on record for that version of the package: glibc's start files, `libc.a`, `libm.a` and the archives beside them, and GCC's `libgcc.a`, `libgcc_eh.a`, `crtbeginS.o` and `crtendS.o`. The digests were read from the archive's own packages, by the signed index. The message names the file, its package and the version found | `test_candidate.py`: `test_a_file_of_a_package_that_is_not_the_one_on_record`, with a foreign file under the right name and version, an old one, and one without a digest; `test_a_c_library_that_is_replaced_by_another_one_on_record`. `test_sources.py`: `test_every_file_that_may_be_linked_from_a_package_has_its_digest` |
 | R136-9: git is told not to look | `core.fsmonitor` is off for every call. Since then also: the bytes of the checkout and of the source archive are compared with the commit's (`3d2ea9f`), and no commit is shown in the place of another (MT-11) | `test_candidate.py`: `test_a_program_that_tells_git_what_has_changed`, `test_a_file_that_git_is_told_not_to_look_at`, `test_an_untracked_file_that_git_is_told_to_hide`, `test_a_file_that_is_not_as_the_commit_has_it`, `test_a_commit_that_git_is_told_to_replace`, `test_a_source_archive_with_other_bytes_than_the_commit` |
 | R136-10: the search above the checkout, and the member with 2.43's text | Every directory from the checkout upwards is searched; the member is on record by its own name | `test_components.py`: `test_every_directory_from_the_checkout_upwards`, and the four members in `test_a_text_that_differs_by_version_is_there_for_each` |
 
@@ -45,7 +44,8 @@ All commands are `python3 -I orchestration/release/NAME`.
 
 | File | What |
 | --- | --- |
-| `docs/release/c-library.json` | for 2.39-0ubuntu8.14 and for the development host's 2.43-2ubuntu2.9: the SHA-256 of `libc.a` and of the four source files, and the entries on its security that have no fix |
+| `docs/release/c-library.json` | for 2.39-0ubuntu8.14 and for the development host's 2.43-2ubuntu2.9: the package `libc6-dev` with the SHA-256 of each file that may be linked from it, the four source files, and the entries on its security that have no fix |
+| `docs/release/gcc.json` | the same of GCC's packages, `libgcc-13-dev` and the development host's `libgcc-15-dev`, without sources and entries; and what to do for a new version |
 | `sources.py OUT` | fetches the source files of the installed version, by those digests |
 | `c_library.py [--rehearsal] [VERSION]` | asks OSV about the version. 0 the entries on record, all accepted, and no other; 1 refused; 2 nothing can be said |
 | `candidate.py OUT SOURCES` | as before, and with the materials |
@@ -104,6 +104,7 @@ All are proposed; none changes an accepted decision.
 11. **A newer version than the installed one stops a candidate wherever apt's table has it**, with whatever priority: also one that a pin keeps back, or that Ubuntu gives to a part of the hosts at first (phased). Then the job has to install it by its version, or wait.
 12. **An emulator is refused.** The record's execution mode is native, bare or under a hypervisor that is named, by `systemd-detect-virt`.
 13. **A candidate starts without what earlier builds left.** `target/x86_64-unknown-linux-gnu/release`, where the recipe builds the command, and `target/debug`, where its `--test` builds the command's tests, are removed before the recipe starts. Somebody who makes a candidate in a checkout of their own loses what was built there, and no more. A directory that is reached by a link is refused, and nothing is removed through it. The recipe itself is as it was: it is not in this task's paths, and issue #137 is on it.
+14. **Every linked file of a package is on record, by one rule** (the coordinator's decision on R136-8). Each version of a package stands in one place, `c-library.json` or `gcc.json`. When Ubuntu publishes a new GCC package, no candidate is made until somebody has fetched that package from the archive, compared it with the signed index, read the digests of its four files out of it, and added them to `gcc.json` in a reviewed change; `a_new_version` in that file has the command. Never from a machine where it is installed: that is what the record is there to check. All four packages on record were read that way on 2026-12-31. The development host's `libc.a` had been recorded from the installed file before; its digest came out the same.
 
 ## Exact test commands and observed results
 All on the development host.
@@ -174,7 +175,7 @@ None are skipped. Not covered: a host without `systemd-detect-virt`, where a can
 - **[OWNER/LAWYER]** What the first part marks stays open. Of this part: whether these files beside the archive are enough for section 6; and for how long they are to be offered.
 - Whether the executable of the runner's updated packages is the one that the reviewer agent linked, `38c3d2b9…`, is seen at the first rehearsal.
 - When neither pocket gets anything for four days, there is no release until one does.
-- When Ubuntu publishes another glibc, a release needs a new entry in `c-library.json`, by hand: its digests, and what is open. A candidate is refused until then.
+- When Ubuntu publishes another glibc, a release needs a new entry in `c-library.json`, by hand: its digests, and what is open. For another GCC package it needs one in `gcc.json`: decision 14. A candidate is refused until then. Nothing tells of a new GCC package before a candidate is tried: the daily look asks about the C library alone.
 - What a candidate does not remove: the rest of `target/`, in which Cargo keeps what `rustc` said of itself (`.rustc_info.json`), and Cargo's home. `components.py` alone, and the recipe run by hand, still take what earlier builds left (issue #137).
 - `README.md` does not name the download yet: there is none.
 
@@ -184,7 +185,7 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions: MT-10 to M
 | Finding | Resolution |
 | --- | --- |
 | R136-7: the limit of two days has less room than the handoff said | Fixed: four days. The comment and the first handoff have the numbers of spring 2026, which this session read in Ubuntu's snapshots again (`vertex-evidence/VTX-036/pockets/`). The message names a quiet pocket as a possible cause |
-| R136-8: an old version passes when a pin holds a newer one back | Fixed: decision 11. Not changed: a package from somebody else's repository, under the archive's own names, passes, as `candidate.py` says; so does an old one when the two pockets' lists do not have this package at all, as `packages.py` says. For the C library the record refuses both; for the other files see "What the approval of the first part asks of this one" |
+| R136-8: an old version passes when a pin holds a newer one back | Fixed: decision 11. What apt does not show is a package from somebody else's repository under the archive's own names, and an old one when the two pockets' lists do not have that package at all. Both are refused by the record since `9689a9d`: decision 14. Before it, the same tests got a candidate with status 0 from a foreign, an old and an unrecorded `libgcc.a` |
 | R136-9: a program named by `core.fsmonitor` can hide a change from git | Fixed for every call of git in `candidate.py` and `materials.py` |
 | R136-10: the search above the checkout; the member that holds 2.43's text | Tests that every directory above and the checkout itself are searched. The member is `COPYING.LESSERv2`; the text was the right one |
 | CW-1: an answer of OSV's that lacks entries on record gave status 0 | Fixed: decision 10. An empty answer, an empty list, a part, a last page that is empty and one that is not named each have a case, with accepted entries and without, in a rehearsal and not |
@@ -215,7 +216,6 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions: MT-10 to M
 
 ## Next ready tasks and blockers
 - **Nothing is published before the recipe itself builds clean and has its regression test:** issue #137, VTX-050, in another session.
-- Whether the files of GCC's package get digests on record, as `libc.a` has: the coordinator's to decide. It would close what is open of R136-8, and each new version of that package would then need a reviewed change.
 - The workflow of the release and the daily look are in work in another session. They call the three commands above.
 - Once `VERIFY.md` and `release.yml` are on one branch, a test that they have the same commands.
 - The rehearsal on GitHub's runner, which the owner starts.
