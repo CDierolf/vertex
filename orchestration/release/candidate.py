@@ -204,8 +204,8 @@ def _components(built, scratch, listing, pack, entry, gcc):
     if library["source_version"] != entry["version"]:
         raise Refused(f"libc.a is of glibc {library['source_version']} now, and was of {entry['version']}")
     for package in components.packages_of(found):
-        if package.name == gcc.name and package != gcc:
-            raise Refused(f"libgcc.a is of {package.name} {package.version} now, and was of {gcc.version}")
+        if package.name != library["package"] and package != gcc:
+            raise Refused(f"GCC's files are of {package.name} {package.version}, and cc named the libgcc.a of {gcc.name} {gcc.version} at the start")
     materials.as_on_record({path: package for one in found for path, package in one.taken.items() if package})
     return found, files, library
 
