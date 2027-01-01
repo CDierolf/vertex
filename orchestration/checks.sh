@@ -1,14 +1,28 @@
 #!/bin/sh
 # The checks every revision must pass, each run with limits.
 # Prints one line for each check and the revision they ran on.
-# Exits with 1 when any check fails.
+# Exits with 1 when any check fails. The others still run, unless it is the
+# first: nothing is built in a checkout that the check before Cargo refuses.
 #
 # It builds into target/ of this checkout and nowhere else: cargo reuses a
 # build made from another worktree when the files it looks at are older,
 # so a shared target directory can report another revision's results.
 set -u
-root=$(cd "$(dirname "$0")/.." && pwd)
-cd "$root" || exit 2
+# The root by its whole path: `$(dirname "$0")` or `$(pwd)` would lose a line
+# break at the end of a name and give what lies beside it. A root with a line
+# break in it is refused, as orchestration/release-build.sh does. And by -P:
+# what is above a symbolic link is above the directory it leads to, for the
+# shell as for the system.
+unset CDPATH
+case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+cd -P "$here/.." || exit 2
+root=$PWD
+case $root in *'
+'*)
+    echo "${0##*/}: the path of this checkout has a line break in it, and no check works in such a place" >&2
+    exit 2
+    ;;
+esac
 CARGO_TARGET_DIR=$root/target
 export CARGO_TARGET_DIR
 # A Cargo configuration's build.build-dir moves Cargo's intermediate files
@@ -21,6 +35,13 @@ unset VERTEX_COMMAND
 log=$(mktemp -d)
 trap 'rm -rf "$log"' EXIT
 failed=0
+
+# Git with these of the caller's variables and no other. GIT_DIR,
+# GIT_INDEX_FILE and GIT_WORK_TREE would give the revision and the changes of
+# another repository.
+git() {
+    env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} git "$@"
+}
 
 check() {
     name=$1
@@ -46,6 +67,10 @@ counts() {
 
 check "before cargo"  orchestration/check_before_cargo.sh
 counts '^(tracked under target/|Cargo configurations|toolchain files): 0$'
+if [ "$passed" -eq 0 ]; then
+    echo "stopped: nothing is built in a checkout that orchestration/check_before_cargo.sh refuses"
+    exit 1
+fi
 check "format"        orchestration/capped cargo fmt --all --check
 check "lint"          orchestration/capped cargo clippy --workspace --all-targets --locked -- -D warnings
 check "test"          orchestration/capped cargo test --workspace --locked
@@ -57,6 +82,8 @@ check "no doctests"   orchestration/capped orchestration/check_doctests.sh
 counts '^doctests:'
 check "task board"    python3 -I orchestration/check_board.py
 check "harness"       python3 -I orchestration/check_harness.py
+check "test of the mutation tool" python3 -I orchestration/test_mutate.py
+counts '^Ran '
 
 # The official command (ADR-0015, option A): linked statically and entered at
 # vertex_entry. The recipe checks the file it built, and the tests of the
@@ -97,10 +124,19 @@ counts ' examples print '
 check "test of the release package" orchestration/capped python3 -I -B -m unittest discover -s orchestration/release
 counts '^(Ran |package: |linked: )'
 
-changes=$(git status --porcelain | wc -l | tr -d ' ')
-if [ "$changes" -eq 0 ]; then
-    printf 'revision %s\n' "$(git rev-parse HEAD)"
+# The revision of this checkout, or none: git's configuration can name another
+# top level. Asked as orchestration/check_before_cargo.sh asks it.
+toplevel=$(git rev-parse --show-toplevel && printf .)
+if [ "$toplevel" != "$root
+." ] || ! head=$(git rev-parse HEAD) || ! changes=$(git status --porcelain); then
+    echo "FAIL  revision"
+    echo "      git does not name $root as its top level, or cannot tell its commit or its changes"
+    exit 1
+fi
+if [ -z "$changes" ]; then
+    printf 'revision %s\n' "$head"
 else
-    printf 'revision %s with %s uncommitted or untracked file(s): NOT the revision alone\n' "$(git rev-parse HEAD)" "$changes"
+    count=$(printf '%s\n' "$changes" | wc -l | tr -d ' ')
+    printf 'revision %s with %s uncommitted or untracked file(s): NOT the revision alone\n' "$head" "$count"
 fi
 exit "$failed"

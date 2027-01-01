@@ -47,3 +47,4 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-050 | The release recipe links nothing that an earlier build left | VTX-035 | Claude / Claude reviewer agent | in_progress |
 | VTX-051 | A newcomer's first hour with Vertex, before v0.1 | None | Claude / Claude reviewer agent | in_progress |
 | VTX-055 | The guide's examples run in checks.sh and in CI | VTX-051 | Claude / Claude reviewer agent | blocked |
+| VTX-056 | The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller | VTX-035 | Claude / Claude reviewer agent | in_progress |
