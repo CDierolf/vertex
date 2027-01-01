@@ -1,0 +1,10 @@
+section: 6.2, 2.1
+why: The length of a source file is the number of bytes it contains, not a size the file system reports. This file of the kernel reports the size 0 and contains `Linux` and a line feed: a name stands where `fn` or the end of the file is required. An empty file would have no `main` instead, which is also reported at 1:1.
+needs: /proc/sys/kernel/ostype
+argument: check
+argument: /proc/sys/kernel/ostype
+compiler: 1
+error: 1:1 syntax
+path: /proc/sys/kernel/ostype
+compiler-stdout: empty
+after: unchanged

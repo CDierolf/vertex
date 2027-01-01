@@ -224,6 +224,13 @@ class TrapTest(RunnerTest):
         said = self.assert_noticed("trap-turns-to-standard-output", "a/trap", f"{CLOSED}: {message}")
         self.assertIn(f"{BROKEN}: {message}", said)
 
+    def test_trap_that_makes_a_file(self):
+        """Each does so in one of the two runs alone."""
+        for defect, run in (("trap-writes-a-file-when-closed", CLOSED), ("trap-writes-a-file-on-a-broken-pipe", BROKEN)):
+            with self.subTest(run):
+                said = self.assert_noticed(defect, "a/trap")
+                self.assertEqual(said.strip(), f"{run}: 'behind': new, a regular file")
+
     def test_status_seventy_is_no_trap(self):
         self.add("a/trap.expect", SEVENTY, b"SEVENTY\n")
         self.assertEqual(self.run_with(), 0, self.output)
@@ -306,6 +313,26 @@ class FixturesTest(RunnerTest):
         self.add("a/other.case", HELP.replace("argument:", "needs: a blue moon\nargument:"))
         self.assertEqual(self.run_with(), 1, self.output)
         self.assertIn(": FAILED, no fixture ran; ", self.conformance)
+
+    def test_names_of_the_fixtures_that_did_not_pass_are_repeated_at_the_end(self):
+        """`checks.sh` shows the last 40 lines, and there is a line for each
+        fixture. So one line names all that failed, and one all that were
+        skipped, of both sets."""
+        self.add("a/one.case", PATH_CASE.replace("2:3", "2:4"))
+        self.add("a/two.case", PATH_CASE.replace("2:3", "2:5"))
+        self.add("a/other.case", HELP.replace("argument:", "needs: a blue moon\nargument:"))
+        self.add("first.expect", TWO_ERRORS.replace("2:3", "2:6"), directory=self.two_errors)
+        self.add("second.expect", "needs: a blue moon\n" + TWO_ERRORS, b"one\nxx@ @\n", self.two_errors)
+        for number in range(45):
+            self.add(f"b/{number}.case", PATH_CASE)
+        self.assertEqual(self.run_with(), 1, self.output)
+        self.assertEqual(self.output.rstrip().split("\n")[-5:-3],
+                         ["failed: a/one, a/two, two-errors/first", "skipped: a/other, two-errors/second"])
+
+    def test_no_name_is_repeated_when_all_pass(self):
+        self.add_all()
+        self.assertEqual(self.run_with(), 0, self.output)
+        self.assertNotRegex(self.output, "(?m)^(failed|skipped): ")
 
     def test_source_without_an_expected_result(self):
         self.add_all()

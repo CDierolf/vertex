@@ -42,5 +42,9 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-034 | A limit on open files and standard error's state: the owner's ruling on issue #102 recorded, with section 6.3's text | VTX-025 | Claude / Claude reviewer agent | done |
 | VTX-035 | Issue #78 fixed by ADR-0015's option A: ADR-0011 X3 amended first, then the statically linked command with an entry point of its own and its release recipe | VTX-026, VTX-030, VTX-034 | Claude / Claude reviewer agent | done |
 | VTX-036 | The v0.1 release artifact: the signed executable, its licence materials and its C library named and tracked | VTX-011, VTX-035 | Claude / Claude reviewer agent | in_progress |
+| VTX-037 | Conformance follow-ups: the findings R125-10 to R125-14 and R125-16 to R125-18 of the reviews of VTX-011 | VTX-011 | Claude / Claude reviewer agent | in_progress |
 | VTX-038 | RFC-0005: the empty argument list, and silence on success | None | Claude / Claude reviewer agent | in_progress |
 | VTX-049 | The start where fcntl is refused or poll fails: ADR-0012's W4 amended by RFC-0006, then the code (issues #69, #79 and #96) | VTX-011, VTX-026, VTX-034, VTX-035 | Claude / Claude reviewer agent | in_progress |
+| VTX-050 | The release recipe links nothing that an earlier build left | VTX-035 | Claude / Claude reviewer agent | in_progress |
+| VTX-051 | A newcomer's first hour with Vertex, before v0.1 | None | Claude / Claude reviewer agent | in_progress |
+| VTX-056 | The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller | VTX-035 | Claude / Claude reviewer agent | in_progress |

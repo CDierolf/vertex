@@ -4,7 +4,7 @@ Task ID: VTX-049, its first step: the records. RFC-0006, which amends ADR-0012's
 Primary: Claude (the session vertex-architecture)
 Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's reports on 4df9d60 and 6ca7b71, and the reviewer's on 6ca7b71, are answered here; both confirm the next head
 Branch: `docs/VTX-049-start-records`
-Base SHA: `e9b0691` (`main`), merged in once. The branch began at `6e41ce0`, and the record cites lines there. Of the files that it cites, `main` has changed one since: the specification, outside section 6.3
+Base SHA: `8f05549` (`main`), merged in last; `e9b0691` before. The branch began at `6e41ce0`, and the record cites lines there. Of the files that it cites, `main` has changed three since: the specification, outside section 6.3; VTX-011's handoff, outside the questions that the record names; and `orchestration/checks.sh`
 Head SHA: the branch's head, which the report to the coordinator names
 Status: RFC-0006 is marked Accepted in this pull request and is in force when it merges, with both vendors' approval of the exact final head. No code, no test and no specification text changes on this branch. Nothing is pushed. The pull request does not merge before the owner has had the report on it.
 
@@ -100,7 +100,7 @@ On the text of this branch:
 | The same in debug on five wrong starts made from the record's first text, not repeated on this one: `fcntl` asked where `poll` reports none, or where `/dev/null` opens; asked before `/dev/null` is opened; `F_GETFL` in place of `F_GETFD` after a failed `poll`, or both | each fails a test of `start_calls.rs`. The second is noticed only by the test that requirement 1 names |
 | `quotes.py` (evidence folder, `VTX-049/`): 94 quotations looked for in the lines they cite, at `6e41ce0` | all found |
 | `nm -D --undefined-only` on ordinary builds of today's sources and of the new text | the same names, 83 in debug and 82 in release |
-| `/usr/bin/python3 -I orchestration/check_board.py`, with `main` merged in | "Validated 38 tasks; dependency graph is acyclic." |
+| `/usr/bin/python3 -I orchestration/check_board.py`, with `main` merged in | "Validated 42 tasks; dependency graph is acyclic." |
 | `/usr/bin/python3 -I orchestration/check_harness.py` | "Validated 5 agents, 9 skills, the settings and the command guard." |
 
 ## Skipped tests and why

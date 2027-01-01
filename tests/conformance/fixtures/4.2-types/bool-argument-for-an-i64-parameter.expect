@@ -1,0 +1,6 @@
+section: 4.2
+why: The argument must have the parameter's type: there are no conversions.
+compiler: 1
+error: 3:14 type-mismatch
+compiler-stdout: empty
+output: none
