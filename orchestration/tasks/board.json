@@ -827,6 +827,53 @@
       "head_sha": "838bf04a86c44304b9765c950bf50f2421a3c9c8",
       "review": null,
       "blocker": null
+    },
+    {
+      "id": "VTX-051",
+      "title": "A newcomer's first hour with Vertex, before v0.1",
+      "depends_on": [],
+      "allowed_paths": [
+        "README.md",
+        "docs/guide/",
+        "docs/handoffs/VTX-051-first-hour.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Somebody who has not read the specification or the compiler follows README.md at 5d0b809 in a scratch clone: builds the command, compiles the example, runs it, and writes ten small programs with the usual mistakes of somebody who knows Rust, Go or Python, with what was expected written down before the first compile. What got in the way is ranked, ten entries at most, each with what would have helped. The task has two changes. The first: README.md says at the top what there is today and what is planned, gives the steps in the order in which somebody types them, each run on the commit, gives the status with links to its evidence, marks each later aim as proposed, accepted or planned with its record, calls no review independent, and has no section on downloading a release, which VTX-036 brings; and the handoff has, for each message of the compiler that should be better, the program, the message today and a proposed wording that is true for every program that reaches the same place. The second: docs/guide/language-v0.1.md, a short guide to the language as it is in v0.1. Every program and every message shown there was compiled and run on its commit, and what does not exist yet is called that. No compiler code changes under this task, and new files in examples/ are not part of it. The task is done when both changes have merged.",
+      "status": "in_progress",
+      "base_sha": "5d0b809404036f17f02027c7f182733c9cb7a455",
+      "branch": "docs/VTX-051-first-hour",
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-056",
+      "title": "The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller",
+      "depends_on": [
+        "VTX-035"
+      ],
+      "allowed_paths": [
+        "orchestration/mutate.py",
+        "orchestration/test_mutate.py",
+        "orchestration/release-build.sh",
+        "orchestration/checks.sh",
+        "orchestration/check_before_cargo.sh",
+        "orchestration/check_doctests.sh",
+        "orchestration/check_sources_test.sh",
+        "tools/cli/tests/release_recipe.rs",
+        "tools/cli/tests/recipe/",
+        ".github/workflows/ci.yml"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "What the reviews of pull request #138 (VTX-050) left for a change of its own, and what shares the cause of R138-GPT-1: a script that read the root of its checkout by $(pwd) lost a line break at the end of the name and worked in the directory beside it. Five parts, each with its tests first. (1) orchestration/mutate.py, which ends with `git checkout -- .`, reads the name of its worktree whole and refuses one it was not started in; shown in scratch repositories side by side, with an uncommitted change in the neighbour. (2) R138-1 and R138-3: the recipe's tests have a checkout as Cargo leaves it, dot files and sources included; the defects that the two findings name each fail a test; no rm that the recipe finds by PATH, whatever the defect, can remove anything outside a test's own directory; and release_recipe.rs is split into files under 800 lines. (3) checks.sh, check_before_cargo.sh, check_doctests.sh and check_sources_test.sh take their root whole and refuse one with a line break in it, and so does release-build.sh --test with the path of its file. (4) R138-4: check_before_cargo.sh and the revision that the recipe prints speak of the checkout they are in, whatever of Git's variables the caller's environment holds. (5) R138-2 and the three ways in which the recipe works in the tree that $0 leads to are in the handoff, and CDPATH leads no script elsewhere. checks.sh and CI run the new test of mutate.py, by one step beside the others and no other change of the workflow. The official executable stays the same bytes. Nothing beyond the five parts belongs to it. Done when its pull request has merged; VTX-050 is closed with it.",
+      "status": "in_progress",
+      "base_sha": "48f9c8e5c798a33a5c114372dcf17ea50308c7e1",
+      "branch": "fix/VTX-056-own-checkout",
+      "head_sha": "ed3e7be6d63f417b6f9f4a2d6c74a3c2f144978e",
+      "review": null,
+      "blocker": null
     }
   ]
 }

@@ -38,14 +38,47 @@
 #    and the test of the sources, which refuses such a file, would never
 #    run.
 #
+# Before that, git must name the root of this checkout as its top level. Its
+# configuration can name another (core.worktree), and a directory without a
+# .git is a part of the checkout around it: git then says what that one
+# tracks, and nothing of this one. Found by ChatGPT on pull request #143.
+#
 # It reads the index, so a file that is staged and not yet committed counts.
 # It builds and runs nothing, so it needs no limits. It looks at no Cargo
 # configuration above the root of the checkout or in CARGO_HOME: what is set
 # outside the repository is outside every check.
 set -u
-root=$(cd "$(dirname "$0")/.." && pwd)
-cd "$root" || exit 2
+# The root by its whole path: `$(dirname "$0")` or `$(pwd)` would lose a line
+# break at the end of a name and give what lies beside it. A root with a line
+# break in it is refused, as orchestration/release-build.sh does. And by -P:
+# what is above a symbolic link is above the directory it leads to, for the
+# shell as for the system.
+unset CDPATH
+case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+cd -P "$here/.." || exit 2
+case $PWD in *'
+'*)
+    echo "${0##*/}: the path of this checkout has a line break in it, and no check works in such a place" >&2
+    exit 2
+    ;;
+esac
 failed=0
+
+# Git with these of the caller's variables and no other. GIT_DIR,
+# GIT_INDEX_FILE and GIT_WORK_TREE name another repository or its files, and
+# GIT_LITERAL_PATHSPECS takes `:(glob)` for a part of a name.
+git() {
+    env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} git "$@"
+}
+
+# A dot ends what is read, so that no line break is lost but the one that git
+# adds: without it a name that ends in one is that of the directory beside it.
+toplevel=$(git rev-parse --show-toplevel && printf .)
+if [ "$toplevel" != "$PWD
+." ]; then
+    echo "${0##*/}: git does not name $PWD as its top level, so what it tracks is not this checkout's" >&2
+    exit 2
+fi
 
 if ! outputs=$(git ls-files -- target); then
     echo "git ls-files failed: cannot tell what is tracked under target/"
