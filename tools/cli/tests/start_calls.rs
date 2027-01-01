@@ -23,6 +23,11 @@ use start_cases::{
 /// What `check /dev/stdin` reports when standard input is `/dev/null`.
 const EMPTY_SOURCE: &str = "/dev/stdin:1:1: error[missing-main]: no main function";
 
+/// What the standard library of a debug build says before it aborts for a
+/// descriptor that it is to close and that `fcntl` calls closed.
+const CLOSED_ALREADY: &str =
+    "fatal runtime error: IO Safety violation: owned file descriptor already closed, aborting";
+
 /// How `strace` shows the start's question about a descriptor after `poll`
 /// failed, and the one about a descriptor that `poll` reported.
 const IS_IT_CLOSED: [&str; 3] = ["fcntl(0, F_GETFD", "fcntl(1, F_GETFD", "fcntl(2, F_GETFD"];
@@ -262,12 +267,12 @@ fn a_descriptor_that_answers_with_its_flags_is_left_to_the_runtime() {
 
 /// `fcntl` calls each descriptor closed that is open, and there is no
 /// `/dev/null`: the placeholder lands on another number. Descriptor 2 counts
-/// as closed, so nothing is written. A release build ends with 2. In a debug
-/// build the standard library looks at a descriptor before it closes it,
-/// meets the same false answer and aborts. The test does not know which
-/// build it was given, and lets both pass.
+/// as closed, so the start writes nothing. A release build ends with 2. In a
+/// debug build the standard library looks at a descriptor before it closes
+/// it, meets the same false answer and aborts with a line of its own. The
+/// test does not know which build it was given, and lets both pass.
 #[test]
-fn where_fcntl_calls_open_descriptors_closed_and_there_is_no_dev_null_nothing_is_written() {
+fn where_fcntl_calls_open_descriptors_closed_and_there_is_no_dev_null_the_start_writes_nothing() {
     let cases = [
         case("uuu", "check ok.vtx", 2, Error::Nothing),
         case("uuu", "check bad.vtx", 2, Error::Nothing),
@@ -275,12 +280,17 @@ fn where_fcntl_calls_open_descriptors_closed_and_there_is_no_dev_null_nothing_is
     let faults = [every("poll", "EINVAL"), every("fcntl", "EBADF")];
     let (printed, logs) = run(Where::Absent, &faults, &cases);
     for (fields, log) in printed.iter().zip(&logs) {
-        assert!(matches!(fields[2].as_str(), "2" | "134"), "{fields:?}");
-        assert_eq!((fields[3].as_str(), fields[4].as_str()), ("0", "0"));
-        assert!(
-            calls_of(log, "epoll_create1").len() == 1 && calls_of(log, "write").is_empty(),
-            "the start tries the placeholder once, and writes nothing:\n{log}"
-        );
+        let [_, _, status, out, _, lines, first, ..] = fields.as_slice() else {
+            panic!("{fields:?}");
+        };
+        let writes = calls_of(log, "write").len();
+        let silent = match status.as_str() {
+            "2" => writes == 0,
+            "134" => writes == 0 || (lines == "1" && first == CLOSED_ALREADY),
+            _ => false,
+        };
+        assert!(silent && out == "0", "{fields:?}\n{log}");
+        assert_eq!(calls_of(log, "epoll_create1").len(), 1, "{log}");
     }
 }
 
