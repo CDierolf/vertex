@@ -871,7 +871,7 @@
       "status": "in_progress",
       "base_sha": "48f9c8e5c798a33a5c114372dcf17ea50308c7e1",
       "branch": "fix/VTX-056-own-checkout",
-      "head_sha": "aa60afc88c538cdd6a8144e05d88862f4fbd8a47",
+      "head_sha": "ed3e7be6d63f417b6f9f4a2d6c74a3c2f144978e",
       "review": null,
       "blocker": null
     }
