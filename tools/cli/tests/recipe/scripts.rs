@@ -55,6 +55,29 @@ fn a_check_refuses_a_checkout_with_a_line_break_in_its_path() {
 }
 
 #[test]
+fn a_check_that_cannot_enter_its_checkout_looks_at_no_other() {
+    for check in CHECKS {
+        // Told that it lies elsewhere, from a whole checkout.
+        let done = done_by("tree", "", |top| {
+            with_the_real_checks(top, &["tree"]);
+            let tree = top.join("tree");
+            let text = format!("cd '{0}' && . '{0}/orchestration/{check}'", tree.display());
+            let mut shell = Command::new("/bin/sh");
+            shell.args(["-c", &text]);
+            shell.arg(top.join("missing/orchestration").join(check));
+            shell
+        });
+        let (status, out, err, calls) = seen(&done);
+        assert_eq!(
+            (status, out.as_str(), calls),
+            (Some(2), "", ""),
+            "{check}: {err}"
+        );
+        assert!(err.contains("missing"), "{check}: {err}");
+    }
+}
+
+#[test]
 fn a_file_with_a_line_break_in_its_path_is_not_tested_and_neither_is_its_neighbour() {
     for (directory, file) in [("given\n", "vertex"), ("given", "vertex\n")] {
         let done = done_by("tree", "", |top| {
