@@ -5,7 +5,7 @@ Primary: Claude (a session in the implementer's role)
 Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7` and then `f62742e`, each with suggestions.
 Branch: `feat/VTX-036-release-materials`
 Base SHA: `02402ecb5ffd95e3bff0cb58721e3fe424ca6c3e`, `main` with pull request #138, merged in by `8e7251b`. Before it came `76f0a2e` (#135) by `4eceae2`, and `e9b0691`, with the first part (#136), by `7a0c882`. The branch was made from that part's branch, at `e47567e` since `dc2e35e`; what #136 changed after it is `NOTICE` and the first handoff alone.
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but the two handoffs and the board's entry is that of `b63cced`.
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but the two handoffs and the board's entry is that of `a882faf`. It differs from `b63cced`, which the results below name, in one setting of Git and its test (`core.fileMode`, decision 16).
 Status: second part. A candidate now holds everything that a release is to publish, but for the signatures. Nothing was published, signed or uploaded. The task is not done: see "Next".
 
 The first part has a handoff of its own, `VTX-036-release-package.md`. What stands there is not said again here.
@@ -51,7 +51,7 @@ All commands are `python3 -I orchestration/release/NAME`.
 | `candidate.py OUT SOURCES` | as before, and with the materials |
 | `materials.py`, `host.py`, `notes.py`, `protection.py` | the materials and what is asked of the link; the machine, for the record; the release's text; the executable's own segments |
 | `docs/release/RELINK.md`, `VERIFY.md`, `release-notes.md`; parts of `NOTICE`; a paragraph in `README.md`, "License" | for the reader of a release. `release-notes.md` was written by another Claude session, on `feat/VTX-036-release-notes` |
-| `test_*.py`, `stand_ins.py` | 187 tests, those of the first part among them |
+| `test_*.py`, `stand_ins.py` | 188 tests, those of the first part among them |
 
 A candidate, here of version 0.1.0, is a directory with these files, all but the last one listed in it:
 
@@ -64,9 +64,9 @@ A candidate, here of version 0.1.0, is a directory with these files, all but the
 **A candidate made on somebody's own machine stays there.** Its manifest and its text name the machine's system, kernel and processor, and the link's inputs its directories. None of that is in this file or in the repository.
 
 ## Licences: what is shipped, and why
-The coordinator decided what follows, on the owner's instruction of 2026-12-31 as the coordinator reports it: that the questions on GCC and on licences are the coordinator's to settle, and do not go to the owner. Every mark **[OWNER/LAWYER]** of the two handoffs is settled here. The rule: **where a licence could be read in two ways, the release does what the stricter reading asks**, so that nothing depends on which one is right.
+The coordinator decided what follows. As it reports, the owner told it in its session on 2026-12-31 to bring no questions on GCC and on licensing, and to settle them. ChatGPT's review of these decisions is part of its review of the pull request, and has not been made yet. Every mark **[OWNER/LAWYER]** of the two handoffs is settled here. The rule: **where a licence could be read in two ways, the release does what the stricter reading asks**, so that nothing depends on which one is right.
 
-This is no approval in the sense of `GOVERNANCE.md`, "The owner's approval", which a relayed message cannot be. ADR-0015 has the way: the owner adopts its answer on licences, or not, by approving the release workflow's pull request and authorising the release. No question is put to the owner for it.
+This is no approval in the sense of `GOVERNANCE.md`, "The owner's approval", which a relayed message cannot be. ADR-0015 has the way: the owner adopts its answer on licences, or not, by approving the release workflow's pull request and authorising the release. No question is put to the owner for it, and the board's entry says the same.
 
 | What could be read in two ways | What the release does | Why |
 | --- | --- | --- |
@@ -147,9 +147,10 @@ All are proposed; none changes an accepted decision.
 
 15. **GCC's source is a part of every release**, in the version of the package whose files were linked. `gcc.json` has the three files of each version, from the signed index, and a test holds it to the package's own source and version. The package is asked at the start and again of the linked file: one that was replaced during the build is refused.
 16. **Git answers about this checkout, or there is no candidate.** It gets `PATH`, `HOME` and `LC_ALL` alone. The recipe gets no variable that begins with `GIT_`. Before the first question, the top level that Git names must be this checkout's own root, by the real paths of both.
+    - `core.fileMode` is on for every call. With it off, as a checkout's configuration can have it, Git says nothing of a file whose execute bit is not the commit's, and comparing the bytes does not show it.
     - `core.excludesFile` is `/dev/null` for every call, so that a list in the builder's home hides no added file. That flag replaces one setting by a file that is always empty, and brings no new risk.
     - **Two lists inside the checkout still hide an added file:** `.git/info/exclude`, and a `.gitignore` that names itself. Git has no flag for either, short of asking for all ignored files, and among those is the build's own `target/`. Both can only be written by somebody who writes in the checkout already, and a fresh clone, as in the release's workflow, has neither.
-    - `sources.py` and `c_library.py` ask Git nothing.
+    - `candidate.py` starts Git only through `materials.py`'s one function, so all of this, `--no-replace-objects` and `core.fsmonitor` off hold for each of its calls. `sources.py` and `c_library.py` ask Git nothing.
 
 ## Exact test commands and observed results
 All on the development host.
@@ -158,6 +159,7 @@ All on the development host.
 | --- | --- |
 | `orchestration/checks.sh` at `b63cced` | exit 0; 16 of 16 checks pass, in a fresh clone, and the tree is clean after it |
 | the release package's tests at `b63cced` | 187 tests, none skipped, OK, as a part of the line above |
+| `test_candidate.py`'s tests on Git and on a candidate that is made, at `a882faf` | 26 tests, OK. `checks.sh` with all 188 tests, and a candidate, were run again at the commit that adds this revision of the file; a file cannot hold the result of its own commit, so they are in the report to the coordinator |
 | `sources.py OUT` at `8b9441a` | status 0, 17 s: seven files, of glibc 2.43-2ubuntu2.9 and gcc-15 15.2.0-16ubuntu1, all from Launchpad |
 | `candidate.py OUT SOURCES` at `b63cced`, with those files | status 0. The executable is `40118329…`, that of the first part's candidates; every file is in `SHA256SUMS` with its digest; 491 of 491 conformance fixtures, with those of #135 |
 | the same in a clone of `4eceae2` whose records are wrong on purpose for two files that the linker takes here: another digest for `crtendS.o`, and none for `libm.a` (`notes/wrong-record.sh`) | status 1, and no `OUT`. Both files are named, each with its package, the version and the reason |
@@ -177,7 +179,7 @@ All on the development host.
 - **Tests first**, but for `c_library.py`: its first version was written before its tests. The planted defects are what checks them.
 - **Planted defects of this round** (MT-14 to MT-18, Git's root, assessment and acceptance): 64, and a control with nothing planted, which passed. At `8b9441a` 62 were noticed. The other two showed gaps: nothing held which address `sources.py` asks for GCC's files, and nothing held that only the texts of what comes from packages lie beside the pack. Both have a test since `1f60a0e` and are noticed.
   - Sixteen rows of the older lists no longer applied, because this round changed their lines. They were put again on the new ones at `568c7fb`. One was not noticed: the manifest could lose the owner's acceptance. `b63cced` has a test for it.
-  - `planted/final/mt14.py` and `again-568c7fb.py` are the lists, with their logs beside them. With them the count is 412, and 407 were noticed; the five others are the ones below.
+  - `planted/final/mt14.py` and `again-568c7fb.py` are the lists, with their logs beside them. Two more on `core.fileMode`, at `a882faf`, were noticed. With them the count is 414, and 409 were noticed; the five others are the ones below.
 - **Planted defects before this round:** 348 of one or a few lines each, and 343 were noticed. Three controls with nothing planted passed every test, as they must. Each counted as last run, at a commit since which its lines had not changed by `f62742e`: 79 at `df25710`; 8 on `sources.py` at `702be13`; 79 on `candidate.py` at `3d2ea9f`, and two controls; 33 on `c_library.py` at `b064397`; 113 on `materials.py`, `recipe.py`, `notes.py`, the pages and the record at `b7ef158`; 6 on the two build directories at `1cadb0e`; 30 on the digests of linked files and the third control at `9689a9d`, one of them at `0e92ba9`. `planted/final/count.py` counts all but those 30 from the logs, and `planted/final/apply.py` found that one row of the older ones no longer applies: the comparison of `libc.a` alone, whose place the new rule took. It is not counted.
   - Of the 30, one was not noticed at first: only the first version in a record was read. `0e92ba9` has a test for it.
   - 34 are in what MT-10 to MT-13 and SC-1 to SC-5 changed, the reviewer agent's four of MT-13 among them. One was not noticed at first: with the second build directory reached by a link, the first was removed before the refusal. `1cadb0e` holds that.
@@ -267,6 +269,7 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to M
 | MT-18: this file did not say that the second computation is older than the rule on digests | It says so, with the reason why there is no newer one: "Second computation" |
 | The same verdict: what has to change if the owner does not adopt signing | "Known limitations" |
 | R143-GPT-3, ChatGPT's finding on pull request #143, which the coordinator had applied here too: with `core.worktree` set, in a worktree's own configuration or in the shared one, Git answers about another checkout, and no variable is set | Fixed: decision 16. Two tests with a real linked worktree inside another checkout, one for each configuration, and one with a checkout whose name ends in a line break |
+| The coordinator, on the same hardening: does `candidate.py` hold `core.fileMode` too | It did not. Fixed: decision 16. The test came first, and the code before it made a candidate from a checkout in which `LICENSE` had the execute bit |
 | ChatGPT's decision on the three entries | Done: "CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112" |
 | SC-1: with a glibc in `lib64`, the second way of `RELINK.md` took the host's own library, and gave the released bytes | Fixed: the directory is named before the commands, with `usr/lib64` in it, and the build does not start when it has no `libc.a`. A test for each of the two, and by hand |
 | SC-2: `RELINK.md` did not say to check the downloads; `VERIFY.md`'s list left out the source archive | Fixed. A test holds that each page's list names every file that its commands read |
@@ -283,7 +286,7 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to M
 - Once `VERIFY.md` and `release.yml` are on one branch, a test that they have the same commands.
 - The rehearsal on GitHub's runner, which the owner starts.
 - The owner's: CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112, each by its name; the repository's settings; and the release itself.
-- **ADR-0015's three adoption answers are not adopted, and no text here reads as if they were.** The rule for the C library and signing are asked as one packet together with the release workflow, and each is answered by itself. Licence handling has no question of its own: the owner adopts it, or not, by approving that workflow's pull request and authorising the release.
+- **ADR-0015's three adoption answers are not adopted, and no text here reads as if they were.** The rule for the C library (question 2) and signing (the rest of question 6) stay with the owner by name: they are asked as one packet together with the release workflow, and each is answered by itself. Licence handling has no question of its own: the owner adopts it, or not, by approving that workflow's pull request and authorising the release.
 
 ## Owner approval if applicable
 None is asked for by this part.

@@ -120,7 +120,7 @@ None are skipped. Not covered: a host without dpkg and apt, where the check fail
 - `conformance.log` has the build host's paths. That is harmless on a runner; a candidate made on a person's machine is not for publishing.
 
 ## Known limitations and outstanding questions
-- **Five questions on licences stood here, marked for the owner or a lawyer.** The coordinator decided them, on the owner's instruction of 2026-12-31 as the coordinator reports it, and each in the stricter reading. `VTX-036-release-materials.md`, "Licences: what is shipped, and why", has the reasons, the sentences of the licences, and how the owner adopts them or not. In short:
+- **Five questions on licences stood here, marked for the owner or a lawyer.** The coordinator decided them, each in the stricter reading. As it reports, the owner told it on 2026-12-31 to bring no questions on GCC and on licensing, and to settle them. `VTX-036-release-materials.md`, "Licences: what is shipped, and why", has the reasons, the sentences of the licences, and how the owner adopts them or not. In short:
   - *Is the notice prominent enough for LGPL 2.1, section 6:* it stands near the top of the release's text, in the archive's `NOTICE` and in `README.md`.
   - *Is Rust 1.100.1 among what that section excepts:* not relied on. The link's inputs can be linked again with a C toolchain alone.
   - *Does the Runtime Library Exception cover this link:* relied on for the executable as a whole. GCC's complete source is in the release in any case.
@@ -147,7 +147,7 @@ The same reviewer approved `e47567e` (R136-7 to R136-10: they are taken in the s
 ## Next ready tasks and blockers
 - Next on this task: `docs/release/VERIFY.md`, `RELINK.md` and `c-library.json`; `orchestration/release/c_library.py`, which asks OSV about the installed C library; the release's text; glibc's sources, Vertex's source and the link's inputs as files of the candidate.
 - The release workflow and its gate are in work in another session, on branches of their own.
-- The owner's: the rule for the C library and signing, two of the answers that ADR-0015 leaves to be adopted, asked as one packet with the release workflow and each answered by itself; licence handling, the third, which the owner adopts, or not, by approving that workflow's pull request and authorising the release; the settings of the repository; CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112, each by its name; and the release itself.
+- The owner's: the rule for the C library and signing, two of the answers that ADR-0015 leaves to be adopted, put to the owner by name in one packet with the release workflow and each answered by itself; licence handling, the third, which the owner adopts, or not, by approving that workflow's pull request and authorising the release; the settings of the repository; CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112, each by its name; and the release itself.
 
 ## Owner approval if applicable
 None is asked for by this part.
