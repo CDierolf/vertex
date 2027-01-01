@@ -1,0 +1,11 @@
+section: 3.2
+why: After 126 `-` the 1 has depth 127, and the `+` puts it at 128. An even number of `-` gives 1 again: 1 + 1 = 2.
+generate: 1 x fn main() -> i64 {\n    return\x20
+generate: 126 x -
+generate: 1 x 1 + 1\n}\n
+compiler: 0
+compiler-stdout: empty
+output: executable
+program: 2
+program-stdout: empty
+program-stderr: empty
