@@ -32,8 +32,7 @@
 #       entry out.
 #   orchestration/release-build.sh --revision
 #       Prints the line that names the revision, as a build does, and how many
-#       files here are not as that revision has them, or that git is too old to
-#       tell. It builds nothing.
+#       files here are not as that revision has them. It builds nothing.
 #
 # Exit status: 0; 1 when a build, a check or a test fails; 64 for usage.
 #
@@ -208,12 +207,14 @@ c_library() {
 # or replaced commits: those of the user, of the machine and of this checkout
 # can each hide a change. Of them all it takes over one list, .git/info/exclude,
 # beside the .gitignore files: what the checkout itself ignores is not told of.
-# The .gitattributes files of the checkout would still count, whoever put them
-# there, so git takes the attributes of the tree without files, which every git
-# knows, and compares byte for byte. It is an option and not GIT_ATTR_SOURCE
-# because a git before 2.41 knows neither: it refuses an option, and would pass
-# over a variable in silence. See revision().
-no_attributes=--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+#
+# The .gitattributes files in the checkout would still count, whoever put them
+# there. Two things leave them out, so that git compares byte for byte:
+# - that repository's info/attributes, which goes before them, undoes each
+#   attribute by which git converts a file, in every version of git;
+# - GIT_ATTR_SOURCE names the tree without files, which git knows, to be read in
+#   their place. So none that a later git adds can hide a change either. A git
+#   before 2.41 passes over it.
 changes() {
     asked=$(mktemp -d 2>/dev/null) ||
         fail "no temporary directory can be made in ${TMPDIR:-/tmp}, to ask git there what is changed here"
@@ -222,7 +223,8 @@ changes() {
     objects=$(with_flags "" git rev-parse --git-path objects) &&
         ignored=$(with_flags "" git rev-parse --git-path info/exclude) &&
         with_flags "" git ls-files -s -z >"$asked/names" &&
-        mkdir "$asked/refs" && printf '%s\n' "$head" >"$asked/HEAD" &&
+        mkdir "$asked/refs" "$asked/info" && printf '%s\n' "$head" >"$asked/HEAD" &&
+        echo '* !text !crlf !eol !ident !filter !working-tree-encoding' >"$asked/info/attributes" &&
         in_asked update-index -z --index-info <"$asked/names" &&
         in_asked -c core.excludesFile="$ignored" \
             status --porcelain --untracked-files=all --ignore-submodules=none ||
@@ -231,8 +233,8 @@ changes() {
 
 in_asked() {
     env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
-        GIT_DIR="$asked" GIT_WORK_TREE="$root" GIT_OBJECT_DIRECTORY="$objects" \
-        git "$no_attributes" "$@"
+        GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 \
+        GIT_DIR="$asked" GIT_WORK_TREE="$root" GIT_OBJECT_DIRECTORY="$objects" git "$@"
 }
 
 # Of this checkout: GIT_DIR and the like, in the caller's environment, would
@@ -244,14 +246,6 @@ revision() {
     [ "$toplevel" = "$root
 ." ] || fail "git does not name $root as its top level, so the revision it tells is not this checkout's"
     head=$(with_flags "" git rev-parse HEAD) || fail "git cannot tell the revision"
-    # 129 is git's status for an option that it does not know. Such a git may
-    # build, but what it says of changes could be short, so it is not asked.
-    known=0
-    with_flags "" git "$no_attributes" version >/dev/null 2>&1 || known=$?
-    if [ "$known" -eq 129 ]; then
-        printf 'revision: %s, NOT known to be the revision alone: only git 2.41 or newer can tell what is changed here\n' "$head"
-        return
-    fi
     changes=$(changes) || exit 1
     if [ -z "$changes" ]; then
         printf 'revision: %s\n' "$head"
