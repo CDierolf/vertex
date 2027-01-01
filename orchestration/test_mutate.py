@@ -13,6 +13,7 @@ notes where it was started and passes, so nothing is built.
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -43,9 +44,10 @@ class Worktrees(unittest.TestCase):
         self.neighbour = self.top / "copy"
         self.neighbour.mkdir()
         self.git("init", "-q")
-        (self.neighbour / "file").write_text(COMMITTED, encoding="utf-8")
-        self.git("add", "file")
-        self.git("commit", "-q", "-m", "a file")
+        for name in ("earlier", "file"):
+            (self.neighbour / name).write_text(COMMITTED, encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "two files")
         (self.top / "list.json").write_text(
             json.dumps([{"name": "a defect", "file": "file", "old": "a line", "new": "another"}]), encoding="utf-8")
 
@@ -85,12 +87,16 @@ class Worktrees(unittest.TestCase):
 
         self.git("config", "extensions.worktreeConfig", "true")
         self.git("config", "--worktree", "core.worktree", str(named), cwd=started)
+        # And it is the Git that PATH names.
+        real = shutil.which("git", path="/usr/bin:/bin")
+        self.program("git", f"echo asked >>'{self.top}/asked'; exec {real} \"$@\"")
 
         run = self.mutate(started)
 
         self.assertIn(f"mutate.py: git speaks of {str(named)!r}, and this was started in {str(started)!r}", run.stderr)
         self.assertEqual(run.returncode, 1)
         self.assertFalse((self.top / "started").exists(), "Cargo was started")
+        self.assertTrue((self.top / "asked").exists(), "another Git was started")
 
     def test_no_variable_leads_it_to_the_checkout_around_the_scratch_copy(self):
         outer, file = self.neighbour, self.neighbour / "file"
