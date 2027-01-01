@@ -541,6 +541,7 @@ fn any_other_word_is_answered_with_the_usage() {
         case("--check vertex vertex"),
         case("--test vertex vertex"),
         case("--lint vertex"),
+        case("--revision vertex"),
         case("release debug"),
         case("--bogus"),
         case("--help"),
