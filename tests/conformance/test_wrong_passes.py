@@ -7,6 +7,9 @@ R125-GPT-1, ChatGPT's review of 2db5d02).
 that does not look there says PASSED.
 """
 
+import os
+import shutil
+
 import stand_in
 from runner_tree import ACCEPTED, HELP, PATH_CASE, REJECTED, REPLACES, TRAPS, USAGE_ERROR, RunnerTest
 
@@ -116,8 +119,8 @@ class ModeTest(RunnerTest):
         self.add("a/accepted.expect", ACCEPTED, b"text\n")
         self.add("b/rejected.expect", REJECTED, b"one\nxx@\n")
 
-    def assert_goes_on(self, defect, *faults):
-        said = self.assert_noticed(defect, "a/accepted", *faults)
+    def assert_goes_on(self, defect, *faults, **start):
+        said = self.assert_noticed(defect, "a/accepted", *faults, **start)
         self.assertIn("pass  b/rejected\n", self.output)
         self.assertNotIn("Traceback", self.output)
         return [line.strip() for line in said.strip().split("\n")]
@@ -153,6 +156,20 @@ class ModeTest(RunnerTest):
         self.add("a/replaces.case", REPLACES)
         self.assert_noticed("directory-with-mode-0500", "a/replaces", "vertex: '.': its mode was 0700, is 0500")
         self.assertNotIn("Traceback", self.output)
+
+    def test_step_that_takes_its_directory_away(self):
+        """Review R135-4. The fixture ends there. What is found under the
+        directory's name is not the runner's: it is not read or removed."""
+        scratch = self.scratch / "tmp"
+        scratch.mkdir()
+        for defect, left in (("check-removes-its-directory", 0), ("renames-its-directory", 1),
+                             ("puts-another-directory-in-its-place", 2), ("puts-a-link-in-its-place", 2)):
+            with self.subTest(defect):
+                said = self.assert_goes_on(defect, env={**os.environ, "TMPDIR": str(scratch)})
+                self.assertEqual(said, ["'.': a step took the directory it ran in away, or put something else in its place"])
+                self.assertEqual(len([*scratch.iterdir()]), left)
+                shutil.rmtree(scratch)
+                scratch.mkdir()
 
     def test_fixture_that_shuts_its_own_directory(self):
         """That is the mode each step gives back, and the directory is removed

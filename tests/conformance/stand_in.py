@@ -244,6 +244,9 @@ def main(arguments):
         open(b"left-behind", "wb").close()
     if DEFECT == "check-opens-the-directory-to-all" and check:
         os.chmod(b".", 0o755)
+    if DEFECT == "check-removes-its-directory" and check:
+        os.unlink(path)
+        os.rmdir(os.getcwdb())
     if DEFECT == "warns":
         sys.stderr.buffer.write(path + b":1:1: warning: an unused variable\\n")
     if DEFECT == "speaks":
@@ -374,6 +377,13 @@ def write_output(path, data):
     os.rename(temporary, path)
     if DEFECT.startswith("directory-with-mode-"):
         os.chmod(b".", int(DEFECT[-4:], 8))
+    if DEFECT in ("renames-its-directory", "puts-another-directory-in-its-place", "puts-a-link-in-its-place"):
+        directory = os.getcwdb()
+        os.rename(directory, directory + b".taken")
+        if DEFECT == "puts-another-directory-in-its-place":
+            os.mkdir(directory)
+        if DEFECT == "puts-a-link-in-its-place":
+            os.symlink(directory + b".taken", directory)
     if DEFECT == "fails-after-writing":
         sys.exit(1)
 
