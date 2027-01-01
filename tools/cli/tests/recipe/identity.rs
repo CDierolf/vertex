@@ -152,7 +152,7 @@ fn checks_with(stand_ins: &str) -> Done {
 const SIGNALS: &str = "--default-signal=HUP,INT,TERM";
 
 /// The checks, in order: one that is taken out is missed here.
-const IN_ORDER: [&str; 17] = [
+const IN_ORDER: [&str; 19] = [
     "before cargo",
     "format",
     "lint",
@@ -169,6 +169,8 @@ const IN_ORDER: [&str; 17] = [
     "test of the conformance runner",
     "test of what is conformance",
     "conformance",
+    "test of the guide's check",
+    "examples of the guide",
     "test of the release package",
 ];
 

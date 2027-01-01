@@ -148,7 +148,7 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 R056-11 is VTX-055's.
 
 ## Next ready tasks and blockers
-The board has VTX-056 as done since #145, and this entry went from blocked to in progress with the merge of `main`. VTX-055 (#146) changes `orchestration/checks.sh` as well. It merged first and is in here since: its two checks stand beside this task's change, and the two touch no line in common.
+The board has VTX-056 as done since #145, and this entry went from blocked to in progress with the merge of `main`. VTX-055 (#146) changes `orchestration/checks.sh` as well. It merged first and is in here since: its two checks stand beside this task's change, and the two touch no line in common. The test that has the names of all checks in order (`recipe/identity.rs`, `IN_ORDER`) failed on that merge in CI, run 53216994037, as it should, and has the two names now.
 
 ## Owner approval if applicable
 None needed: no change of the language, of an accepted decision or of governance.
