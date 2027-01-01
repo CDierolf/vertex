@@ -10,6 +10,8 @@ The commands below assume that your shell finds `vertex`. The [README](../../REA
 
 ## A first program
 
+*Specification: [4.4 Entry point](../specification/language-v0.1.md#44-entry-point), [5.3 Program exit](../specification/language-v0.1.md#53-program-exit)*
+
 Save this as `answer.vtx`:
 
 ```vertex
@@ -29,11 +31,13 @@ $ echo $?
 
 Every program has a function `main` without parameters that returns an `i64`. What `main` returns becomes the exit status.
 
-An exit status holds only 0 to 255, so the system keeps the remainder after division by 256: 256 becomes 0, 300 becomes 44, and -1 becomes 255. If you need to check a larger result, compare it inside the program and return 1 or 0.
+An exit status holds only 0 to 255. The system keeps the lowest 8 bits of the result: 256 becomes 0, 300 becomes 44, and -1 becomes 255. If you need to check a larger result, compare it inside the program and return 1 or 0.
 
 `vertex check answer.vtx` only looks for errors and writes no file. Both commands are silent when all is well.
 
 ## Functions, variables and loops
+
+*Specification: [3 Syntax](../specification/language-v0.1.md#3-syntax), [4.1 Names and scopes](../specification/language-v0.1.md#41-names-and-scopes)*
 
 ```vertex
 // Adds the whole numbers from 1 to last.
@@ -61,11 +65,13 @@ $ echo $?
 
 - **Functions** name the type of every parameter and of the result. Every function returns a value, and it does so with `return`. The order of the functions in the file does not matter.
 - **Variables** are declared with `let` and always get a value there. Only a `let mut` variable can change later. You can write the type, as in `let n: i64 = 10`, but you do not have to.
-- **Parameters** cannot be changed. Copy one into a `let mut` variable if you need to.
+- **Parameters** cannot be changed. If you need to, copy one into a `let mut` variable of another name, as in `let mut rest = n`. The parameters belong to the same block as the body of the function, so `let mut n = n` there declares `n` twice.
 - **`while`** is the only loop. There is no `for`, `break` or `continue`. A `return` inside the loop leaves the function.
 - **Comments** begin with `//` and end with the line.
 
 ## Two types, and decisions
+
+*Specification: [4.2 Types](../specification/language-v0.1.md#42-types), [4.3 Definite return](../specification/language-v0.1.md#43-definite-return)*
 
 There are two types: `i64`, a signed 64-bit whole number, and `Bool`, which is `true` or `false`. Note the capital letter in `Bool`.
 
@@ -139,6 +145,8 @@ The compiler wants to see that a function always returns. For that it looks only
 
 ## Operators
 
+*Specification: [3 Syntax](../specification/language-v0.1.md#3-syntax), [5.1 Evaluation](../specification/language-v0.1.md#51-evaluation)*
+
 From the ones that bind least to the ones that bind most:
 
 | Operators | Work on | Give |
@@ -157,10 +165,12 @@ Numbers are written in decimal digits only: no `1_000`, no `0x10`, no `1.5`. The
 
 ## Line breaks and names
 
+*Specification: [2.3 Tokens](../specification/language-v0.1.md#23-tokens), [2.4 Statement terminators](../specification/language-v0.1.md#24-statement-terminators), [4.1 Names and scopes](../specification/language-v0.1.md#41-names-and-scopes)*
+
 A statement ends with its line. A semicolon does the same, so both styles work. Two things follow from it:
 
 - The `{` of a function, `if` or `while` stands on the same line as what comes before it.
-- A long calculation goes on to the next line after an operator, or inside parentheses. A new line cannot begin with the operator.
+- A long calculation goes on to the next line after an operator, or anywhere inside parentheses. Outside parentheses, a new line cannot begin with the operator.
 
 ```vertex
 fn main() -> i64 {
@@ -179,9 +189,11 @@ $ echo $?
 21
 ```
 
-Names are made of the letters `a` to `z` and `A` to `Z`, digits and `_`, and do not begin with a digit. A name can be declared once in each block. An inner block may use the name again for a variable of its own.
+Names are made of the letters `a` to `z` and `A` to `Z`, digits and `_`, and do not begin with a digit. The words of the language, such as `while` and `Bool`, are not names, and neither is `_` alone. A name can be declared once in each block. An inner block may use the name again for a variable of its own.
 
 ## When the compiler refuses a program
+
+*Specification: [6.2 Diagnostics](../specification/language-v0.1.md#62-diagnostics)*
 
 This program forgets `mut`, and uses a number as a condition:
 
@@ -204,13 +216,15 @@ $ echo $?
 1
 ```
 
-Each line gives the file, the line, the column, the kind of error and a message. The column counts bytes, starting at 1.
+Each error is one line with the file, the line, the column, the kind of error and a message. The column counts bytes, starting at 1. After 100 errors, a last line says how many more there are.
 
 The compiler checks the characters first, then the grammar, then names and types, and it stops after the first of these that finds an error. It also stops at the first error in the grammar. So when one error is gone, others can appear that were there before.
 
-There are no warnings. An unused variable, or a statement after a `return`, is not reported.
+There are no warnings. An unused variable is not reported, and neither is a statement after a `return`. An error in such a statement is still an error.
 
 ## While a program runs
+
+*Specification: [5 Dynamic semantics](../specification/language-v0.1.md#5-dynamic-semantics)*
 
 **Arithmetic wraps around.** `+`, `-` and `*` that leave the range of `i64` go on at its other end, without a message. 9223372036854775807 + 1 is the smallest `i64`.
 
@@ -255,18 +269,26 @@ The smallest `i64` divided by -1 ends the same way, with the message `vertex: tr
 | `let m = if a > b { a } else { b }` (Rust) | `let mut m = b`, then `if a > b { m = a }` |
 | a second `let x` in the same block (Rust) | another name |
 
-Two habits give no error, only another result:
+Some habits give no error, only another result:
 
 - **`n // 2` is not a division.** `//` begins a comment, so `let half = n // 2` is `let half = n`. Write `n / 2`.
-- **`/` and `%` on negative numbers** do not round down as in Python: `-7 / 2` is -3 and not -4.
+- **`7 / 2` is 3**, a whole number. In Python it is 3.5.
+- **Division of negative numbers** goes towards zero. Python's `//` and `%` round down: `-7 // 2` is -4 there and `-7 % 2` is 1. In v0.1, `-7 / 2` is -3 and `-7 % 2` is -1.
+- **Whole numbers wrap around.** In Python they grow as far as needed, and a debug build in Rust stops. In v0.1 the `factorial(21)` of the [README](../../README.md#a-first-look) is a negative number, without a message.
 
 ## What does not exist yet
 
-v0.1 has no strings and no input or output, and also no arrays, structures, fractions, memory allocation, modules, packages, standard library or calls to other libraries. A program is one source file. None of this can be switched on.
+*Specification: [1 Scope](../specification/language-v0.1.md#1-scope), [2.1 Source text](../specification/language-v0.1.md#21-source-text), [3.2 Nesting limit](../specification/language-v0.1.md#32-nesting-limit)*
+
+v0.1 has no strings and no input or output, and also no arrays, structures, fractions, memory allocation, modules, packages, standard library or calls to other libraries. A program is one source file, and a file holds only functions: there are no constants or variables outside them. None of this can be switched on.
+
+There are two limits. A source file has at most 16 MiB, and blocks and expressions are nested at most 128 deep. A chain of 128 `+` without parentheses is too deep as well, since each `+` adds a level.
 
 The [roadmap](../../ROADMAP.md) says what is planned for which version. Plans are not promises, and nothing there works before it is released.
 
 ## The two commands
+
+*Specification: [6.1 Commands](../specification/language-v0.1.md#61-commands), [6.3 Compiler exit status](../specification/language-v0.1.md#63-compiler-exit-status)*
 
 | Command | What it does |
 | --- | --- |
