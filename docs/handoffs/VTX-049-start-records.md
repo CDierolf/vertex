@@ -1,12 +1,12 @@
 # Engineering handoff
 
-Task ID: VTX-049, its first step: the records. ADR-0018, which amends ADR-0012's W4
+Task ID: VTX-049, its first step: the records. ADR-0019, which amends ADR-0012's W4
 Primary: Claude (the session vertex-architecture)
 Reviewer: none yet
 Branch: `docs/VTX-049-start-records`
 Base SHA: `6e41ce0` (`main`)
 Head SHA: the branch's head, which the report to the coordinator names
-Status: ADR-0018 is Proposed. No code, no test and no specification text changes on this branch. Nothing is pushed. The pull request does not merge before the owner has had the report on it.
+Status: ADR-0019 is Proposed. No code, no test and no specification text changes on this branch. Nothing is pushed. The pull request does not merge before the owner has had the report on it.
 
 ## Scope and acceptance criteria
 The record that has to stand before a line of `tools/cli/xfsz/src/lib.rs` changes, because a test pins that file and W4 says that a byte that differs is an amendment. It answers one question: what the command's start does where a policy refuses `fcntl`, or `poll` fails, and `/dev/null` cannot be put on a closed descriptor. Today the Rust runtime then aborts. Issue #96, the line in eight pieces, goes with it.
@@ -21,7 +21,7 @@ The board entry of VTX-049 has the acceptance for both steps.
 - VTX-011's handoff, questions 2 (a) to (c), 2 (e) and 4.
 
 ## Implementation and files changed
-- `docs/decisions/0018-start-without-fcntl-or-poll.md`, new: the decision, the table of the start's paths, the cases that decide the design, what gets worse, what stays, the whole new text of `lib.rs` as a diff, the safety argument where it changes, and each sentence of another record that becomes false.
+- `docs/decisions/0019-start-without-fcntl-or-poll.md`, new: the decision, the table of the start's paths, the cases that decide the design, what gets worse, what stays, the whole new text of `lib.rs` as a diff, the safety argument where it changes, and each sentence of another record that becomes false.
 - One pointer in each of four records. Each says that the command is as before until the implementing step merges:
   - ADR-0011: one new item, line 735, under X3's "Amended since acceptance". Later lines move by one.
   - ADR-0012: the ends of lines 460 and 1027. No line moves.
@@ -31,7 +31,7 @@ The board entry of VTX-049 has the acceptance for both steps.
 - This handoff.
 
 ## Decisions (accepted vs proposed)
-All proposed, in ADR-0018:
+All proposed, in ADR-0019:
 - **After `poll` has reported a descriptor, a refused `fcntl` no longer stops the start.** It closes the number and fills it.
 - **After `poll` has failed, the start does what the runtime would do next**, by the same calls, and adds only the placeholder where the runtime would abort.
 - **After `poll` has failed and `fcntl` is refused too, it touches nothing.** This is where a start that works today could break.
@@ -42,7 +42,7 @@ All proposed, in ADR-0018:
 The coordinator decided the open points of the design after a second Claude session had derived the ends on its own (`VTX-049/second-view.md` in the evidence folder). Not decided here, and the owner's: whether v0.1 waits for this change.
 
 ## Exact test commands and observed results
-The program that was measured is built from the pinned text by the release recipe's flags. A build from an empty target folder gave the same two files.
+The programs that were measured are built from the pinned text by the release recipe's flags. A build from an empty target folder gave the same two files. They were built when three comments still said ADR-0018 and one was worded otherwise. The text as it is now was built again in the same folder: `cmp` finds no difference, debug or release.
 
 @@HANDOFF-RESULTS@@
 
@@ -50,7 +50,7 @@ On the text of this branch:
 
 | Command | Result |
 | --- | --- |
-| The extraction and `git apply` that ADR-0018 gives, then `sha256sum tools/cli/xfsz/src/lib.rs` | `13deeaba…`, as the record says; 590 lines, 23,902 bytes |
+| The extraction and `git apply` that ADR-0019 gives, then `sha256sum tools/cli/xfsz/src/lib.rs` | `bf782e3a…`, as the record says; 590 lines, 23,903 bytes |
 | The part of `lib.rs` from the entry point's comment to the end, before and after | the same SHA-256 |
 | `rustfmt --check --edition 2024` on the new text; in a copy of the workspace with it, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo doc` with `-D warnings` | pass |
 | `cargo test --workspace --locked --no-fail-fast` in that copy, with the pinned copy and the counts' lines brought up to date and the twelve tests of `feat/VTX-049-start-recovers` at `97470db` | 799 pass, 1 fails: the test of W4's old row B, which the implementing step removes |
@@ -68,7 +68,9 @@ On the text of this branch:
 ## Correctness/security review notes
 Where a reviewer's time is best spent:
 1. **Case 1 of the record.** `close` may be called only on a number that `poll` has reported. After a failed `poll` the start must not call it on 0, 1 or 2 at all.
-2. **"What gets worse", 1.** Two faults at once, one of them by count, end a start that works today: 484 rows, some with all three descriptors usable. Whether that price is right is the question of this record. The author holds that it is, because a seccomp filter cannot count.
+2. **"What gets worse", 1 and 2**, the two ways in which a start that works today ends otherwise. Whether that price is right is the question of this record.
+   - 1: two faults at once, one of them by count; 484 rows, some with all three descriptors usable. The author holds the price right, because a seccomp filter cannot count.
+   - 2: a false `EBADF` at a limit of nine open files or fewer; 210 of 486 and 36 of 850 rows a build. Here a success can become a crash. A variant that makes it rarer was built and measured on these rows alone. The coordinator decided against it, for the reasons in the record.
 3. **The safety argument for `close` of a number that may not be open**, and for what is kept by `mem::forget`.
 4. **The table "What the records then read"**: whether a sentence is missing.
 5. **The specification**: whether section 6.3 needs a word. The record says no.
@@ -76,7 +78,7 @@ Where a reviewer's time is best spent:
 The author of the text also chose and wrote the runs. The second Claude session's tests are the one check that did not start from the text. Neither is an independent review.
 
 ## Known limitations and outstanding questions
-- ADR-0018, "What stays" and "Not established by this record".
+- ADR-0019, "What stays" and "Not established by this record".
 - A failed `poll` with a refused `fcntl` leaves a closed descriptor closed, today and after. The record reads section 6.3's "still as it was" as allowing it, and nobody else has looked at that reading.
 - The false `EBADF`: a debug build ends with 134 where the release build gives 2, and where descriptor 2 is open it writes the standard library's line, which is new. Today's row G has the same difference between the builds.
 
@@ -85,6 +87,9 @@ None yet. Corrections made while the record was written:
 - The author's page for the owner said that every other error of `poll` makes the runtime crash. After `EINTR` it asks again. The second session found it. The page is corrected, and the start now asks again too.
 - The first prototype closed a `/dev/null` that had landed on another number after a failed `poll`, a `close` that today's command does not make. It keeps it now.
 - The record did not say that the standard library writes its own line in case 2. The second session's test found it.
+- The record, and a comment in the text, said that the start asks `fcntl` "as the runtime" does. The runtime asks of one number and fills it before it asks of the next. vertex-review's notes on the first twelve tests found it (T49-5). Looking at what follows from it led to "What gets worse", 2, which the record had not named.
+- From the same notes: that the start asks `fcntl` nothing in an ordinary start stands beside requirement 1 now (T49-1), and the record says that only one old test goes (T49-3).
+- The number was 0018 first. RFC-0005 leaves that one unused.
 - The first prototype put the line together by `format!`, which takes memory from the heap three times. It takes none now.
 
 ## Next ready tasks and blockers
@@ -92,8 +97,8 @@ None yet. Corrections made while the record was written:
 - **The implementing step**, on `feat/VTX-049-start-recovers`, which merges these records in. In this order:
   1. the tests are written: 24 in `start_recovers.rs` and `start_calls.rs`, with the harness that they share with the older file in `start_cases/`. What is left is to see them pass on the text there;
   2. after the acceptance: `lib.rs` by the diff, `pinned.rs`, the counts' lines in `rules_start_tests.rs` and `rules_entry_tests.rs`, and the old test of row B out;
-  3. every measurement in ADR-0018's "What the implementing step must bring";
-  4. the sentences of ADR-0018's table in ADR-0012, ADR-0016 and ADR-0017.
+  3. every measurement in ADR-0019's "What the implementing step must bring";
+  4. the sentences of ADR-0019's table in ADR-0012, ADR-0016 and ADR-0017.
 - **If v0.1 takes the change**: the conformance run and the release candidate again, and VTX-011's list for the owner without the questions it answers.
 
 ## Owner approval if applicable
