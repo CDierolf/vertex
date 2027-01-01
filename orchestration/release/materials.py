@@ -317,12 +317,30 @@ def not_assessed(one):
     return None
 
 
+def acceptance(one):
+    """The words in which the owner accepted an open entry that is assessed,
+    or None; and why an acceptance on record counts for nothing. It was given
+    for what the entry's line showed then, `about` and the assessment's
+    `result`: nobody has accepted what either says since (finding CW-14)."""
+    given = one["accepted"]
+    if not given:
+        return None, ""
+    shown = given.get("given_for") if isinstance(given, dict) else None
+    said = [given.get("words"), shown.get("about"), shown.get("result")] if isinstance(shown, dict) else [None]
+    if not all(isinstance(text, str) and text for text in said):
+        return None, "the acceptance on record does not say what it was given for"
+    words, *then = said
+    if then != [one["about"], one["assessment"]["result"]]:
+        return None, "the acceptance was given for another assessment"
+    return words, ""
+
+
 def _assessed(one):
     """An entry for the manifest, once what the record says holds: what it
     comes to for this executable, and the names that were looked for."""
     shown = {key: one.get(key, []) for key in ("not_linked", "not_referred_to", "not_in_libc_a")}
     return {**{key: one[key] for key in ("id", "about", "fixed_by_glibc")},
-            "assessment": one["assessment"]["a_candidate_shows"] or one["assessment"]["result"], "shown": shown, "accepted": one["accepted"]}
+            "assessment": one["assessment"]["a_candidate_shows"] or one["assessment"]["result"], "shown": shown, "accepted": acceptance(one)[0]}
 
 
 def open_entries(entry, directory, linker, members):

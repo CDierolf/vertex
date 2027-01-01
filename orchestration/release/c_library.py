@@ -17,8 +17,10 @@ docs/release/c-library.json has two things of each entry, and they stand
 apart. The assessment is this project's own, and technical. The acceptance of
 the risk is the owner's, by the entry's name; it may come together with the
 approval of a release, and never from silence or a general instruction. One
-without an assessment counts for nothing. What an assessment comes to for one
-executable is for its candidate to show: candidate.py.
+without an assessment counts for nothing, and so does one that was given for
+another assessment than the one on record: its line says so. What an
+assessment comes to for one executable is for its candidate to show:
+candidate.py.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
 The daily look reads what is refused: the first line on standard error is
@@ -80,11 +82,12 @@ def check(version, rehearsal=False):
     problems += [f"{name}: on record, and OSV does not return it for glibc {version}" for name in on_record if name not in there]
     bare = {name for name, one in on_record.items() if materials.not_assessed(one)}
     problems += [f"{name}: not accepted: {materials.not_assessed(one)}" for name, one in on_record.items() if name in bare]
-    waiting = [f"{name}: not accepted: {one['about']}. Assessment: {one['assessment']['result']}"
-               for name, one in on_record.items() if name in there and name not in bare and not one["accepted"]]
+    given = {name: materials.acceptance(one) for name, one in on_record.items() if name not in bare}
+    waiting = [f"{name}: not accepted: {f'{why}. Today: ' if why else ''}{on_record[name]['about']}. Assessment: {on_record[name]['assessment']['result']}"
+               for name, (words, why) in given.items() if name in there and not words]
     if problems or (waiting and not rehearsal):
         raise Refused("\n".join(problems + ([] if rehearsal else waiting)))
-    return waiting + [f"{name}: accepted: {one['accepted']}. Assessment: {one['assessment']['result']}" for name, one in on_record.items() if one["accepted"]], len(waiting)
+    return waiting + [f"{name}: accepted: {words}. Assessment: {on_record[name]['assessment']['result']}" for name, (words, _) in given.items() if words], len(waiting)
 
 
 def reported(url, version, package):
