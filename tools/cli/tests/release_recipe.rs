@@ -26,6 +26,9 @@ const NOT_THIS_CHECKOUT: &str = "release build: git does not name {top}/tree as 
 /// What it says where Git fails to tell what is changed.
 const NO_CHANGES_TOLD: &str = "release build: git cannot tell what is changed here\n";
 
+/// The name that Git has for a tree without files.
+const NO_FILES: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
 #[test]
 fn a_build_is_printed_whole_or_refused() {
     let case = |what, stand_ins, err, calls| Case {
@@ -238,18 +241,6 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build(),
         ),
         case(
-            "an older git that cannot tell the revision either",
-            "old=1 git_status=128",
-            "release build: git cannot tell the revision\n",
-            calls_to_build(),
-        ),
-        case(
-            "a git that fails at whatever it is asked about changes",
-            "known=128 index_status=128",
-            NO_CHANGES_TOLD,
-            calls_to_build(),
-        ),
-        case(
             "a stop while git looks for changes",
             "during='kill -TERM $PPID'",
             "release build: stopped\n",
@@ -288,7 +279,7 @@ fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
         let done = done(profile, "");
         assert_environment(&done, "build", FLAGS);
         // Git's too: its variables would name another revision.
-        for question in ["show-toplevel", "rev-parse", "version", "git-path", "names"] {
+        for question in ["show-toplevel", "rev-parse", "git-path", "names"] {
             assert_environment(&done, question, "");
         }
         // And what is changed is asked in a repository that is neither the
@@ -296,6 +287,7 @@ fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
         let top = done.top.display();
         let wanted = [
             "GIT_ATTR_NOSYSTEM=1".to_owned(),
+            format!("GIT_ATTR_SOURCE={NO_FILES}"),
             "GIT_CONFIG_NOSYSTEM=1".to_owned(),
             format!("GIT_DIR={top}/tmp/"),
             "GIT_OBJECT_DIRECTORY=.git/objects".to_owned(),
@@ -306,8 +298,8 @@ fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
         for question in ["update-index", "status"] {
             let mut given = done.environment(question);
             for line in &mut given {
-                if line.starts_with(&wanted[2]) {
-                    line.truncate(wanted[2].len());
+                if line.starts_with(&wanted[3]) {
+                    line.truncate(wanted[3].len());
                 }
             }
             assert_eq!(given, wanted, "{question}");

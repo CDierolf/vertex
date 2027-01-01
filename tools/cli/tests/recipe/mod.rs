@@ -25,9 +25,7 @@ use std::process::Command;
 /// directory before the script has looked at it, and `remove` is what `rm`
 /// does. `toplevel` is the checkout that Git names, and `during` what
 /// happens while it looks for changes, which it must be asked for by arguments
-/// that leave none out. An `old` Git does not know how to leave the attributes
-/// in the checkout out, and `known` is the status of one that is asked whether
-/// it does. `rm` refuses a path outside the case's directory, and one with a `..`
+/// that leave none out. `rm` refuses a path outside the case's directory, and one with a `..`
 /// in it, which could lead there: so an `rm` that the recipe finds by PATH
 /// removes only what is the case's own, whatever a defect makes of its paths.
 /// When Cargo starts to build, `$top/left` gets every file of the checkout.
@@ -41,18 +39,11 @@ unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123
 put() { mkdir -p "${built%/*}" && echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
 refuses=0 arrange=: remove='rm "$@"' build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
-toplevel=$(pwd -P) top_status=0 changes='' changes_status=0 during=: no_path='' names_status=0 index_status=0 old=0 known=0 library=$top/libc.a hash=sha256sum comment_status=0
+toplevel=$(pwd -P) top_status=0 changes='' changes_status=0 during=: no_path='' names_status=0 index_status=0 library=$top/libc.a hash=sha256sum comment_status=0
 comment='  [     0]  GCC: one\n  [     9]  Linker: two\n'
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
-while :; do
-    case "$old $name $1" in
-    "1 git --attr-source="*) echo "stand-in: unknown option: $1" >&2 && exit 129 ;;
-    *" git --attr-source="*) shift ;;
-    *" git -c") shift 2 ;;
-    *) break ;;
-    esac
-done
+while [ "$name $1" = "git -c" ]; do shift 2; done
 case $name in
 git | readelf | sha256sum | rm) ;;
 *) echo "$name $*" >>"$top/calls" ;;
@@ -123,7 +114,6 @@ case "$name $1" in
     eval "$during"
     printf '%b' "$changes" && exit "$changes_status"
     ;;
-"git version") exit "$known" ;;
 "git ls-files") [ "$2" != -s ] || exit "$names_status" ;;
 "git update-index") cat >"$top/names" && exit "$index_status" ;;
 "readelf -p") printf "$comment" && exit "$comment_status" ;;
@@ -394,10 +384,6 @@ pub fn built(profile: &str, changed: &str) -> String {
          check: {file}: linked statically, and entered at vertex_entry, 0x1234\n"
     )
 }
-
-/// What stands after the revision where Git cannot tell what is changed.
-pub const UNKNOWN: &str =
-    ", NOT known to be the revision alone: only git 2.41 or newer can tell what is changed here";
 
 /// The calls of a release build up to Cargo's, and those after it.
 pub fn calls_to_build() -> String {

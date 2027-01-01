@@ -1,7 +1,7 @@
 //! Whether the recipe and `checks.sh` say that a build is not the revision
 //! alone, whatever Git is told not to show of what is changed or added.
 
-use super::{UNKNOWN, copy_while_none_starts, done_by};
+use super::{copy_while_none_starts, done_by};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -23,6 +23,8 @@ export HOME="$1/home"
     # The file with its line break as another system has it, and for Git's index.
     crlf() { printf 'good\r\n' >compiler/lib.rs && git add . 2>.git/said; }
     commit() { git add . 2>.git/said && git -c user.name=nobody -c user.email=nobody commit -q -m "a checkout"; }
+    # From here on a Git that does not know this variable, as none before 2.41 does.
+    older() { printf '#!/bin/sh\nunset GIT_ATTR_SOURCE\nexec /usr/bin/git "$@"\n' >../bin/git && chmod 755 ../bin/git; }
     inner() { mkdir inner && (cd inner && git init -q . && echo >file && commit) && commit; }
     rm "$1/bin/git" && mkdir -p "$HOME/.config/git" && cd "$1/tree" && printf '/target/\n' >.gitignore || exit 99
     for name in orchestration/capped ../bin/python3; do
@@ -55,15 +57,8 @@ fn said_by(script: &str, change: &str, hidden: bool) -> Vec<String> {
         .collect()
 }
 
-/// What is said of `count` changes, by the Git of this machine: one before
-/// 2.41 can tell of none.
+/// What is said of `count` changes.
 fn with(count: usize) -> String {
-    let mut git = Command::new("git");
-    git.args(["--attr-source=HEAD", "version"])
-        .env("PATH", "/usr/bin:/bin");
-    if !git.output().expect("git").status.success() {
-        return UNKNOWN.to_owned();
-    }
     if count == 0 {
         return String::new();
     }
@@ -86,14 +81,8 @@ fn hold(changes: &[(&str, &str)], hidden: bool, count: usize) {
 
 #[test]
 fn a_build_and_the_checks_say_what_the_recipe_says_of_the_revision() {
-    // The last is the same Git, which refuses the option as one before 2.41 does.
-    let older = r#"printf '#!/bin/sh\ncase $1 in --attr-source=*) exit 129 ;; esac\nexec /usr/bin/git "$@"\n' \
-        >../bin/git && chmod 755 ../bin/git && echo >compiler/build.rs"#;
-    for (change, said) in [
-        (":", with(0)),
-        ("echo >compiler/build.rs", with(1)),
-        (older, UNKNOWN.to_owned()),
-    ] {
+    for (change, count) in [(":", 0), ("echo >compiler/build.rs", 1)] {
+        let said = with(count);
         for (script, before) in [
             ("release-build.sh", "revision: "),
             ("release-build.sh --revision", "revision: "),
@@ -120,6 +109,10 @@ fn a_checkout_as_it_was_committed_is_the_revision_alone() {
         (
             "attributes of the revision, and a file whose line ends they leave as they are",
             "echo '* -text' >.gitattributes && printf 'good\\r\\n' >compiler/lib.rs && commit",
+        ),
+        (
+            "the same with a Git that does not know how to leave them out",
+            "echo '* -text' >.gitattributes && printf 'good\\r\\n' >compiler/lib.rs && commit && older",
         ),
         (
             "marked files that are not changed",
@@ -283,10 +276,11 @@ fn a_change_is_told_whatever_git_makes_of_the_file() {
 
 #[test]
 fn a_change_is_told_whatever_attributes_lie_in_the_checkout() {
-    // No revision has them, and the checkout ignores them, so that they are
-    // not told of themselves.
+    let crlf = "printf 'good\\r\\n' >compiler/lib.rs";
     let changes = [
-        ("text=auto", "printf 'good\\r\\n' >compiler/lib.rs"),
+        ("text=auto", crlf),
+        ("crlf", crlf),
+        ("eol=crlf", crlf),
         (
             "filter=same",
             "git config --global filter.same.clean 'echo good' && echo evil >compiler/lib.rs",
@@ -300,23 +294,41 @@ fn a_change_is_told_whatever_attributes_lie_in_the_checkout() {
             "printf '\\376\\377\\0g\\0o\\0o\\0d\\0\\n' >compiler/lib.rs",
         ),
     ];
-    for (hidden, staged) in [(false, ""), (true, " && git add . 2>.git/said")] {
-        let cases: Vec<_> = changes
-            .iter()
-            .flat_map(|change| [(".", change), ("compiler", change)])
-            .map(|(place, (attribute, change))| {
-                let change = format!(
-                    "echo .gitattributes >.git/info/exclude && {change} &&
-                     echo '* {attribute}' >{place}/.gitattributes{staged}"
-                );
-                (format!("{attribute} in {place}{staged}"), change)
-            })
-            .collect();
-        let cases: Vec<(&str, &str)> = cases
-            .iter()
-            .map(|(what, change)| (&**what, &**change))
-            .collect();
-        hold(&cases, hidden, 1);
+    let mut cases = vec![(
+        "a name for two attributes, given at the top and used below".to_owned(),
+        format!(
+            "{crlf} && echo '[attr]mine text=auto ident' >.gitattributes &&
+             echo '* mine' >compiler/.gitattributes"
+        ),
+    )];
+    for (attribute, change) in changes {
+        for place in [".", "compiler"] {
+            cases.push((
+                format!("{attribute} in {place}"),
+                format!("{change} && echo '* {attribute}' >{place}/.gitattributes"),
+            ));
+        }
+    }
+    // No revision has them, and the checkout ignores them, so that they are
+    // not told of themselves.
+    let ignored = "echo .gitattributes >.git/info/exclude";
+    for git in [":", "older"] {
+        for (hidden, staged) in [(false, ":"), (true, "git add . 2>.git/said")] {
+            let cases: Vec<_> = cases
+                .iter()
+                .map(|(what, change)| {
+                    (
+                        format!("{what}; {git}; {staged}"),
+                        format!("{ignored} && {change} && {git} && {staged}"),
+                    )
+                })
+                .collect();
+            let cases: Vec<(&str, &str)> = cases
+                .iter()
+                .map(|(what, change)| (&**what, &**change))
+                .collect();
+            hold(&cases, hidden, 1);
+        }
     }
 }
 
