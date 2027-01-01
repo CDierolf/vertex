@@ -4,7 +4,7 @@
 
 The names below are those of version 0.1.0. In another release its own version stands in their place, in the tag too.
 
-Download these files of the release into one directory, and run the commands there, in this order: `vertex-v0.1.0-x86_64-linux.tar.gz`, `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `provenance.sigstore.json` and `manifest.json`.
+Download these files of the release into one directory: `vertex-v0.1.0-x86_64-linux.tar.gz`, `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `provenance.sigstore.json` and `manifest.json`. To build the executable again you also need `vertex-v0.1.0-source.tar.gz`. Then run the commands there, section by section, in the order of this page.
 
 ## Who signed the list
 

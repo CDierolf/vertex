@@ -208,7 +208,7 @@ class TheRecord(unittest.TestCase):
             for key in ("ubuntu", "about", "in_the_executable", "reached", "not_linked", "not_referred_to"):
                 self.assertTrue(one[key], f"{one['id']}: {key}")
             self.assertTrue(all(re.fullmatch(r"[a-z0-9_-]+\.o", member) for member in one["not_linked"]))
-            self.assertTrue(all(re.fullmatch(r"[a-z0-9_]+", symbol) for symbol in one["not_referred_to"]))
+            self.assertTrue(all(re.fullmatch(r"[A-Za-z0-9_]+", symbol) for symbol in one["not_referred_to"]))
         self.assertEqual([(one["fixed_by_glibc"] or "")[:40] for one in entries], [
             "", "291aa680d8d24fe391e49f2c3b08dd8228e769da", "99bab4aa753d28c8fa081ba67063dc9b07b54f0c"])
 

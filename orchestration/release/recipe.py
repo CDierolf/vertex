@@ -10,6 +10,8 @@ import shlex
 import shutil
 import subprocess
 
+# Where the recipe builds the command, and where it builds the command's tests
+BUILT = ("target/x86_64-unknown-linux-gnu/release", "target/debug")
 FIELDS = ("executable", "sha-256", "revision", "profile", "toolchain", "linker", "C library", "flags", "check")
 
 
@@ -52,9 +54,22 @@ def _limited(root, directory, environment, command, *arguments):
     return done.stdout
 
 
+def emptied(root):
+    """Removes what earlier builds left where the recipe builds. Cargo goes by
+    the files' times: what it built from another state of the sources it takes
+    for the commit's, when a file was put back with its time (issue #137)."""
+    places = [root / name for name in BUILT]
+    for place in places:
+        if place.is_symlink():
+            raise Failed(f"{place}: it is a link, and what earlier builds left there is not removed")
+    for place in places:
+        if place.exists():
+            shutil.rmtree(place)
+
+
 def unsteered(root):
-    """Fails when there is a file outside the commit that can change what is
-    built. Cargo reads its configuration in CARGO_HOME and in each directory
+    """Fails when there is a configuration of Cargo's or a toolchain file
+    outside the commit that can change what is built. Cargo reads its configuration in CARGO_HOME and in each directory
     from the checkout upwards, and rustup looks there for a toolchain file;
     nothing that the recipe prints would show it. The variables that can do
     the same (RUSTFLAGS, CARGO_PROFILE_..., RUSTC_WRAPPER and the like) do

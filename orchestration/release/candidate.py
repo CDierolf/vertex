@@ -10,6 +10,8 @@ all of this holds:
     over changes in some file of it, and each file has the commit's bytes;
   - no Cargo configuration and no toolchain file lies where Cargo or rustup
     would find it outside the commit;
+  - nothing of an earlier build of the command or of its tests was there when
+    the recipe started: both directories in target/ are removed before it;
   - the recipe, run once, built the executable; linked again, with the
     linker's list of files switched on, it is the same file;
   - each file the linker opened belongs to a component that
@@ -108,13 +110,14 @@ def make(out, sources):
         version = components.version_of(ROOT)
         name = f"vertex-v{version}-x86_64-linux"
         pack = scratch / f"vertex-v{version}-link-inputs.tar"
+        recipe.emptied(ROOT)
         _step("the recipe, once")
         built = recipe.build(ROOT)
         executable = _taken(built, commit, scratch / "vertex")
         _step("the link again, for its list of files and the pack of its inputs")
         found, opened, library = _components(built, scratch, listing, pack, entry)
         _step("the link from that pack alone")
-        library |= {"source_files": _copied(given, entry, stage), "open_asked": entry["open_asked"] or "no day: it is not for a release",
+        library |= {"source_files": _copied(given, entry, stage), "open_asked": entry["open_asked"],
                     "open": _from_pack(built, pack, opened, entry, scratch)}
         beside = _beside(stage, pack, f"vertex-v{version}", commit)
         archive = stage / f"{name}.tar.gz"

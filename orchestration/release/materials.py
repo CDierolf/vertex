@@ -111,9 +111,10 @@ def _described(directory, digests, version):
 
 def git(*words):
     """What git says, as bytes. A program that core.fsmonitor names is not
-    asked: git takes its word for which files have changed. The modes in an
-    archive are git's usual ones, whatever tar.umask says."""
-    done = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "tar.umask=0002", *words], cwd=ROOT, stdin=subprocess.DEVNULL,
+    asked: git takes its word for which files have changed. A commit is not
+    shown in the place of another (git replace). The modes in an archive are
+    git's usual ones, whatever tar.umask says."""
+    done = subprocess.run(["git", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "tar.umask=0002", *words], cwd=ROOT, stdin=subprocess.DEVNULL,
                           capture_output=True, check=False)
     if done.returncode != 0:
         raise Refused(f"git {words[0]} gives status {done.returncode}: {done.stderr.decode(errors='backslashreplace').strip()}")
@@ -202,14 +203,17 @@ def _members(directory):
     return set(done.stdout.splitlines())
 
 
-def _unknown_names(one, has):
+def _unknown_names(one, members, functions):
     """What is wrong with the names in an entry. A member or a function that
     libc.a does not have is never linked or called, so a misspelt name would
-    pass for good news. One that it does not have is in not_in_libc_a too."""
-    names, absent = [*one["not_linked"], *one["not_referred_to"]], one.get("not_in_libc_a", [])
-    return [f"{one['id']}: libc.a has no {name}, and the record does not say so" for name in names if name not in has and name not in absent] + [
-        f"{one['id']}: the record says that libc.a has no {name}, and it has" for name in absent if name in has] + [
-        f"{one['id']}: not_in_libc_a has {name}, and neither of the two lists has it" for name in absent if name not in names]
+    pass for good news, and so would a function among the members. One that
+    it does not have is in not_in_libc_a too."""
+    names = [("member", name, members) for name in one["not_linked"]] + [("function", name, functions) for name in one["not_referred_to"]]
+    absent = one.get("not_in_libc_a", [])
+    return [f"{one['id']}: libc.a has no {kind} {name}, and the record does not say so"
+            for kind, name, has in names if name not in has and name not in absent] + [
+        f"{one['id']}: the record says that libc.a has no {name}, and it has" for name in absent if name in members | functions] + [
+        f"{one['id']}: not_in_libc_a has {name}, and neither of the two lists has it" for name in absent if name not in {name for _, name, _ in names}]
 
 
 def open_entries(entry, directory, linker, members):
@@ -219,11 +223,13 @@ def open_entries(entry, directory, linker, members):
     them, or the record says that it has not. None: nobody has asked."""
     if entry["open"] is None:
         return None
-    symbols = {symbol for one in entry["open"] for symbol in one["not_referred_to"]}
+    # The members' names too: one of them may be a function's
+    symbols = {name for one in entry["open"] for name in (*one["not_referred_to"], *one["not_linked"])}
     found, has = recipe.references(ROOT, linker, directory, sorted({CONTROL, *symbols}))
     if not found[CONTROL]:
         raise Refused(f"the linker does not say what refers to {CONTROL}, so its silence on others says nothing")
-    problems = [problem for one in entry["open"] for problem in _unknown_names(one, has | _members(directory))]
+    there = _members(directory)
+    problems = [problem for one in entry["open"] for problem in _unknown_names(one, there, has)]
     problems += [f"{one['id']}: the record says that {member} is not linked, and it is"
                 for one in entry["open"] for member in one["not_linked"] if member in members]
     problems += [f"{one['id']}: the record says that nothing linked refers to {symbol}, and this does: {', '.join(found[symbol])}"

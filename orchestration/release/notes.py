@@ -1,7 +1,7 @@
 """Fills the release's text, docs/release/release-notes.md, from the manifest.
 
 A field is written {{NAME}}. NAME is the path to a string or a number in the
-manifest, with dots, or `open_entries`: a list of the entries on the C
+manifest, with dots, or `open_entries`: the passage on the entries on the C
 library's security that have no fix.
 """
 
@@ -21,7 +21,7 @@ def filled(template, manifest):
 
 def _value(name, manifest):
     if name == "open_entries":
-        return _entries(manifest["c_library"]["open"])
+        return _entries(manifest["c_library"]["open"], manifest["c_library"]["open_asked"])
     value = manifest
     for part in name.split("."):
         value = value.get(part) if isinstance(value, dict) else None
@@ -30,8 +30,14 @@ def _value(name, manifest):
     return str(value)
 
 
-def _entries(entries):
+def _entries(entries, asked):
+    """The release's text has to be true with entries, without, and for a
+    version that nobody asked about, which a candidate can have."""
     if entries is None:
-        return "Nobody has asked: this version is not for a release."
-    return "\n".join(f"- {one['id']}: {one['about']}{GLIBC if one['fixed_by_glibc'] else ''}; "
-                     f"{'accepted: ' + one['accepted'] if one['accepted'] else 'not accepted'}" for one in entries) or "None."
+        return "Nobody has asked which entries on its security have no fix from Ubuntu: this version is not for a release."
+    if not entries:
+        return f"On {asked} there was no entry on its security without a fix from Ubuntu."
+    lines = [f"- {one['id']}: {one['about']}{GLIBC if one['fixed_by_glibc'] else ''}; "
+             f"{'accepted: ' + one['accepted'] if one['accepted'] else 'not accepted'}" for one in entries]
+    return (f"These entries on its security had no fix from Ubuntu on {asked}. For each it says whether the project's owner accepted it "
+            "for this release:\n\n" + "\n".join(lines))

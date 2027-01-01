@@ -132,8 +132,6 @@ The [full list](https://github.com/CDierolf/vertex/blob/v{{version}}/docs/handof
 
 `vertex` contains the GNU C Library, from Ubuntu's package {{c_library.package}} {{c_library.version}}. **A security fix in that library reaches you only with a new release of `vertex`**, not with your system's updates. The programs that you build do not contain it.
 
-These entries on its security had no fix from Ubuntu on {{c_library.open_asked}}. For each it says whether the project's owner accepted it for this release:
-
 {{open_entries}}
 
 ## Licences and sources
