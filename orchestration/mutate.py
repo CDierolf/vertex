@@ -55,11 +55,20 @@ import time
 
 
 def git(*arguments):
-    return subprocess.run(["git", *arguments], capture_output=True, text=True, check=True).stdout.strip()
+    """What git prints, but for the line break it ends with. Nothing else is
+    taken off: a worktree's name may end in a space or a line break, and
+    without it the name is that of the directory beside it."""
+    printed = subprocess.run(["git", *arguments], capture_output=True, check=True).stdout
+    return os.fsdecode(printed).removesuffix("\n")
 
 
 def refuse_unless_scratch():
     root = pathlib.Path(git("rev-parse", "--show-toplevel"))
+    here = pathlib.Path.cwd()
+    if not here.is_relative_to(root.resolve()):
+        # GIT_WORK_TREE can name another, and this run discards what is not
+        # committed in the one it is given.
+        sys.exit(f"mutate.py: git speaks of {str(root)!r}, and this was started in {str(here)!r}.")
     own = pathlib.Path(git("rev-parse", "--absolute-git-dir"))
     shared = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     scratch = "Make a scratch copy:\n  git worktree add --detach <scratch directory> <revision>"
