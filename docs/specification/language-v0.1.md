@@ -1,12 +1,12 @@
 # Vertex language v0.1 — bootstrap specification
 
 Status: Accepted for the v0.1 bootstrap compiler.
-Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006 and ADR-0008, the Claude coordinator for ADR-0009, ADR-0010, ADR-0012, ADR-0014 and ADR-0016. Each record names its own.
-Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012, ADR-0014 and ADR-0016 in `docs/decisions/`.
+Decision authority: the delegation in GOVERNANCE.md as it stood when each record was accepted: Claude and ChatGPT for ADR-0002 to ADR-0006, ADR-0008 and RFC-0005, the Claude coordinator for ADR-0009, ADR-0010, ADR-0012, ADR-0014 and ADR-0016. Each record names its own.
+Decision records: ADR-0002 to ADR-0006, ADR-0008 to ADR-0010, ADR-0012, ADR-0014 and ADR-0016 in `docs/decisions/`, and RFC-0005 in `docs/rfcs/`.
 
 This document and `grammar.ebnf` are normative.
-Each rule names the ADR decision it comes from, for example (D1) or (S5); the ADRs hold the reasoning and the rejected alternatives.
-Where this document and an ADR disagree, that is a defect to report, not a choice for the implementer.
+Each rule names the decision it comes from, for example (D1) or (S5); the records hold the reasoning and the rejected alternatives.
+Where this document and a record disagree, that is a defect to report, not a choice for the implementer.
 This document deliberately excludes future web syntax.
 
 ## 1. Scope
@@ -128,7 +128,7 @@ Things side by side add no depth (N2): the statements of a block, the arguments 
 In `if a { } else if b { } else { }` the three blocks have the same depth, and so do the two conditions.
 
 A source file in which a block or an expression is deeper than 128 is a syntax error (N3, N4).
-A level is opened by a token: the `{` of a block, a unary operator, the `(` of a parenthesised expression or of an argument list, and a binary operator, which opens the level of both its operands.
+A level is opened by a token: the `{` of a block, a unary operator, the `(` of a parenthesised expression, the `(` of an argument list unless the next token is `)` (Q1), and a binary operator, which opens the level of both its operands.
 The error is reported at the first token in source order that opens a level deeper than 128: the first token read that takes the part of the program read so far beyond the limit.
 A binary operator comes after its left operand and puts the whole of that operand one level deeper, so it is that token when the deepest part of its left operand was already at 128.
 
@@ -359,7 +359,7 @@ The table does not try to make different paths look different, which no list can
 It keeps a diagnostic on the lines the compiler meant, keeps terminal control sequences and the characters that explicitly direct reordering out of it, and lets the written path be read back.
 Text in a right-to-left script is still laid out by the terminal's own bidirectional rules.
 
-The compiler's other lines are escaped the same way (C5). `check`, `build` and a usage error write nothing to standard output. Every line the compiler writes to standard error that is not part of a diagnostic, such as one that reports a usage error, a source that cannot be read, an output that cannot be written or an internal error, has wording that is not normative, and is escaped: a path or other command-line argument that it quotes by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
+The compiler's other lines are escaped the same way (C5). `check`, `build` and a usage error write nothing to standard output, and `check` and `build` write nothing to standard error when they exit with status 0 (Q2). Every line the compiler writes to standard error that is not part of a diagnostic, such as one that reports a usage error, a source that cannot be read, an output that cannot be written or an internal error, has wording that is not normative, and is escaped: a path or other command-line argument that it quotes by the three rules for `<path>`, and the rest of its text by the rule for `<message>`, so that each is one line.
 
 | Kind | Reported for | Position |
 | --- | --- | --- |
