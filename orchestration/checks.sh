@@ -116,5 +116,6 @@ if ! revision=$(orchestration/release-build.sh --revision 2>"$log/out"); then
     sed 's/^/      /' "$log/out"
     exit 1
 fi
+sed 's/^/      /' "$log/out"
 printf 'revision %s\n' "${revision#revision: }"
 exit "$failed"

@@ -207,6 +207,11 @@ c_library() {
 # or replaced commits: those of the user, of the machine and of this checkout
 # can each hide a change. Of them all it takes over one list, .git/info/exclude,
 # beside the .gitignore files: what the checkout itself ignores is not told of.
+# The .gitattributes files of the checkout would still count, whoever put them
+# there, so git takes the attributes of the tree without files, which every git
+# knows, and compares byte for byte. It is an option and not GIT_ATTR_SOURCE
+# because a git before 2.41 knows neither: it refuses an option, and would pass
+# over a variable in silence.
 changes() {
     asked=$(mktemp -d 2>/dev/null) ||
         fail "no temporary directory can be made in ${TMPDIR:-/tmp}, to ask git there what is changed here"
@@ -224,7 +229,8 @@ changes() {
 
 in_asked() {
     env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
-        GIT_DIR="$asked" GIT_WORK_TREE="$root" GIT_OBJECT_DIRECTORY="$objects" git "$@"
+        GIT_DIR="$asked" GIT_WORK_TREE="$root" GIT_OBJECT_DIRECTORY="$objects" \
+        git --attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904 "$@"
 }
 
 # Of this checkout: GIT_DIR and the like, in the caller's environment, would
