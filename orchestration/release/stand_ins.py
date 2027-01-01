@@ -34,6 +34,12 @@ FILES = {"glibc_2.39.orig.tar.xz": b"the source\n", "glibc_2.39.orig.tar.xz.asc"
 GCC_FILES = {"gcc-13_13.3.0.orig.tar.gz": b"gcc's source\n", f"gcc-13_{LIBGCC}.debian.tar.xz": b"gcc's patches\n"}
 
 
+def accepted(entry):
+    """An acceptance of this open entry, as the record has one, for the entry as it is."""
+    return {"words": f"{entry['id']} is accepted, by the owner", "day": "2027-01-02",
+            "given_for": {key: entry[key] for key in ("about", "fixed_by_glibc", "assessment")}}
+
+
 def described(name, version, files):
     """The files of a source package, with the .dsc that names the others."""
     listed = "".join(f" {digest(data)} {len(data)} {file}\n" for file, data in files.items())

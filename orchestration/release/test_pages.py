@@ -135,6 +135,12 @@ class Pages(unittest.TestCase):
                 self.assertEqual({line[0] for line in self.asked()}, {"cosign"})
 
     # Review MT-2: the source archive is no Git repository, and the recipe stops there.
+    def test_verify_says_what_an_acceptance_counts_for(self):
+        """Findings MT-28 and MT-29: it was said to be for the release, which nothing ties it to."""
+        text = " ".join((PAGES / "VERIFY.md").read_text(encoding="utf-8").split())
+        for said in ("An acceptance counts only for what the record said of the entry when it was given", "may have been given for an earlier release"):
+            self.assertIn(said, text)
+
     def test_building_it_again(self):
         self.download("vertex-v0.1.0-source.tar.gz")
         done = self.run_here(commands("VERIFY.md", "Building it again"))

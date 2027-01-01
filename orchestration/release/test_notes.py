@@ -12,7 +12,7 @@ import notes  # noqa: E402
 from components import Refused  # noqa: E402
 
 ENTRIES = [{"id": "CVE-1", "about": "one thing", "fixed_by_glibc": None, "assessment": "not affected", "accepted": None},
-           {"id": "CVE-2", "about": "another", "fixed_by_glibc": "a commit", "assessment": "no way; some doubt", "accepted": "by the owner on a day"}]
+           {"id": "CVE-2", "about": "another", "fixed_by_glibc": "a commit", "assessment": "no way; some doubt", "accepted": "CVE-2, by the owner (2027-01-02)"}]
 MANIFEST = {"version": "0.1.0", "empty": "", "none": None, "yes": True, "a": {"b": {"zero": 0, "words": "some {{version}} words"}}, "list": ["x"],
             "c_library": {"open": ENTRIES, "open_asked": "2026-12-31"}}
 
@@ -27,9 +27,9 @@ class Filled(unittest.TestCase):
     def test_the_open_entries(self):
         self.assertEqual(notes.filled("Of it:\n\n{{open_entries}}\n", MANIFEST),
                          "Of it:\n\nThese entries on its security had no fix from Ubuntu on 2026-12-31. Each line says two things that stand apart: this project's own assessment "
-                         "of the entry for this executable, and whether the project's owner accepted it, by its name, for this release:\n\n"
+                         "of the entry for this executable, and whether the project's owner accepted it: by its name, on the day given, and for the assessment shown here:\n\n"
                          "- CVE-1: one thing. Assessment: not affected. Accepted: no\n"
-                         "- CVE-2: another. glibc has fixed it, and Ubuntu has not taken the fix over. Assessment: no way; some doubt. Accepted: by the owner on a day\n")
+                         "- CVE-2: another. glibc has fixed it, and Ubuntu has not taken the fix over. Assessment: no way; some doubt. Accepted: CVE-2, by the owner (2027-01-02)\n")
 
     # Second computation, SC-5: the words for a list stood there without one, and with "on no day".
     def test_no_open_entries(self):
