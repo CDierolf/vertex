@@ -103,6 +103,12 @@ jobs:
         run: python3 -I tests/conformance/test_official.py target/x86_64-unknown-linux-gnu/release/vertex target/debug/vertex
       - name: Conformance
         run: python3 -I tests/conformance/run.py target/x86_64-unknown-linux-gnu/release/vertex
+      # The release package (VTX-036), as orchestration/checks.sh tests it. It
+      # publishes nothing. Its last test links the release build once more and
+      # prints this runner's components, the versions of the packages they come
+      # from among them.
+      - name: Test of the release package
+        run: python3 -I -B -m unittest discover -s orchestration/release
 
   board:
     name: Task board
