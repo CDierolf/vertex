@@ -45,11 +45,13 @@ git() {
 
 # What is changed or added here, by git's own list, whatever its configuration
 # says: each of these settings can keep a change out of it, and some are set
-# for other reasons. What an ignore rule covers is not in it, as it is not for
-# orchestration/release/candidate.py.
+# for other reasons. What the checkout's own rules ignore, in .gitignore and
+# .git/info/exclude, is not in it. The user's list is the one exception: what it
+# holds is for every repository, and it may name a file that Cargo finds here.
 changes() {
-    git -c status.showUntrackedFiles=normal -c core.trustctime=true \
-        -c core.checkStat=default -c core.ignoreCase=false -c core.fsmonitor=false \
+    git -c status.showUntrackedFiles=normal -c core.excludesFile=/dev/null \
+        -c core.trustctime=true -c core.checkStat=default -c core.fileMode=true \
+        -c core.ignoreCase=false -c core.fsmonitor=false \
         status --porcelain --ignore-submodules=none
 }
 
