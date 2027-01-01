@@ -1,0 +1,216 @@
+//! Calls of the command that fail as a test says, by `strace`, in the cases of
+//! the start: `start_recovers.rs` has what the command ends in, and
+//! `start_calls.rs` which calls the start makes.
+
+use super::{
+    Case, Error, NEEDS_STRACE, WITHOUT_DEV_NULL, after_execve, outcomes, require_as_expected,
+    scratch,
+};
+use crate::common;
+use std::fs;
+
+/// The calls each log holds: those the start may make, and `execve`, after
+/// the last of which the command's calls begin.
+pub const LOGGED: &str =
+    "strace -qq -o st -e trace=execve,poll,fcntl,openat,dup,close,epoll_create1,write";
+
+/// Where a case runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Where {
+    /// `/dev` as the system has it.
+    InPlace,
+    /// An empty `/dev`, with the usual links and no `/dev/null`.
+    Absent,
+}
+
+/// What `strace` does with a call.
+#[derive(Debug, Clone, Copy)]
+pub enum Effect {
+    /// It is not made, and gives this error.
+    Error(&'static str),
+    /// It is not made, and gives this result.
+    Returns(u32),
+    /// The command gets this signal at it.
+    Signal(&'static str),
+}
+
+/// One call of the command, or several, that do not do what they are for.
+#[derive(Debug, Clone, Copy)]
+pub struct Fault {
+    /// The call's name.
+    pub call: &'static str,
+    /// What becomes of it.
+    pub effect: Effect,
+    /// Which of the command's calls of that name: `2` for the second alone,
+    /// `1+` for all, `1..3` for the first three.
+    pub when: &'static str,
+}
+
+impl Fault {
+    /// The same for the calls that `when` names.
+    pub const fn at(self, when: &'static str) -> Self {
+        Self { when, ..self }
+    }
+}
+
+/// Every `call` of the command fails with `error`.
+pub const fn every(call: &'static str, error: &'static str) -> Fault {
+    Fault {
+        call,
+        effect: Effect::Error(error),
+        when: "1+",
+    }
+}
+
+/// Every `call` of the command gives `result` and is not made.
+pub const fn answers(call: &'static str, result: u32) -> Fault {
+    Fault {
+        call,
+        effect: Effect::Returns(result),
+        when: "1+",
+    }
+}
+
+/// Every `call` of the command ends it by SIGSYS, as a filter does that
+/// kills.
+pub const fn kills(call: &'static str) -> Fault {
+    Fault {
+        call,
+        effect: Effect::Signal("SIGSYS"),
+        when: "1+",
+    }
+}
+
+/// A case whose injected calls the test reads in the log and [`Case`] does
+/// not count: how often the start asks is its own choice.
+pub fn case(state: &'static str, arguments: &'static str, status: i32, error: Error) -> Case {
+    Case {
+        counted: false,
+        ..Case::plain(state, arguments, status, error)
+    }
+}
+
+/// `case`, a build that must leave its output.
+pub fn builds(state: &'static str) -> Case {
+    Case {
+        made: "out ",
+        ..case(state, "build ok.vtx -o out", 0, Error::Nothing)
+    }
+}
+
+/// The logs of `cases`, each case run in `place` with `faults`, each of which
+/// must give what it says.
+pub fn logs_of(place: Where, faults: &[Fault], cases: &[Case]) -> Vec<String> {
+    let (printed, logs) = run(place, faults, cases);
+    require_as_expected(cases, &printed);
+    logs
+}
+
+/// The fields that each of `cases` printed, and its log, run in `place` with
+/// `faults`.
+///
+/// The innermost shell makes calls of the same names while it sets the
+/// descriptors, and the loader while it opens its libraries, and neither may
+/// see the faults. So every case is run once with no fault, to count those
+/// calls in its log, and then with each fault beginning after them, at the
+/// start's first call. The first run's results are not looked at.
+pub fn run(place: Where, faults: &[Fault], cases: &[Case]) -> (Vec<Vec<String>>, Vec<String>) {
+    let environment = match place {
+        Where::InPlace => format!("{NEEDS_STRACE}printf 'namespace\\tready\\n'\n"),
+        Where::Absent => {
+            format!("{NEEDS_STRACE}{WITHOUT_DEV_NULL}printf 'namespace\\tready\\n'\n")
+        }
+    };
+    let logged: Vec<Case> = cases
+        .iter()
+        .map(|case| Case {
+            outer: LOGGED.to_owned(),
+            ..case.clone()
+        })
+        .collect();
+    let first = scratch();
+    let found = outcomes(&first, &environment, "namespace\tready", &logged);
+    assert_eq!(found.len(), cases.len(), "{found:?}");
+
+    let injected: Vec<Case> = logged
+        .iter()
+        .zip(logs(&first, cases.len()))
+        .map(|(case, log)| Case {
+            outer: faults.iter().fold(case.outer.clone(), |outer, fault| {
+                format!("{outer} {}", injection(fault, &log))
+            }),
+            ..case.clone()
+        })
+        .collect();
+    let second = scratch();
+    let printed = outcomes(&second, &environment, "namespace\tready", &injected);
+    (printed, logs(&second, cases.len()))
+}
+
+/// The logs of the `count` cases run in `scratch`.
+pub fn logs(scratch: &common::Scratch, count: usize) -> Vec<String> {
+    (1..=count)
+        .map(|number| {
+            fs::read_to_string(scratch.join(format!("cases/case{number}/st")))
+                .expect("strace wrote its log")
+        })
+        .collect()
+}
+
+/// `strace`'s option for `fault`, counted from the start's first call, after
+/// those the shell and the loader make in `log`.
+fn injection(fault: &Fault, log: &str) -> String {
+    let name = format!("{}(", fault.call);
+    let start = from_the_start(log).len();
+    let before = log
+        .lines()
+        .take(log.lines().count() - start)
+        .filter(|line| line.starts_with(&name))
+        .count();
+    let shifted = |number: &str| before + number.parse::<usize>().expect("a number in `when`");
+    let when = match (fault.when.strip_suffix('+'), fault.when.split_once("..")) {
+        (Some(first), _) => format!("{}+", shifted(first)),
+        (None, Some((first, last))) => format!("{}..{}", shifted(first), shifted(last)),
+        (None, None) => shifted(fault.when).to_string(),
+    };
+    let effect = match fault.effect {
+        Effect::Error(error) => format!("error={error}"),
+        Effect::Returns(result) => format!("retval={result}"),
+        Effect::Signal(signal) => format!("signal={signal}"),
+    };
+    format!("-e inject={}:{effect}:when={when}", fault.call)
+}
+
+/// The lines of `log` from the start's first call, its `poll`, on.
+pub fn from_the_start(log: &str) -> Vec<&str> {
+    let calls = after_execve(log);
+    let polled = calls
+        .iter()
+        .position(|line| line.starts_with("poll("))
+        .unwrap_or_else(|| panic!("the start asks poll first:\n{log}"));
+    calls[polled..].to_vec()
+}
+
+/// The command's calls of `name` in `log`, the innermost shell's left out.
+pub fn calls_of<'a>(log: &'a str, name: &str) -> Vec<&'a str> {
+    let name = format!("{name}(");
+    after_execve(log)
+        .into_iter()
+        .filter(|line| line.starts_with(&name))
+        .collect()
+}
+
+/// Requires that `call` failed in the command by the fault, in each log:
+/// without that, a case would show nothing about it.
+pub fn require_injected(logs: &[String], cases: &[Case], call: &str) {
+    for (log, case) in logs.iter().zip(cases) {
+        assert!(
+            calls_of(log, call)
+                .iter()
+                .any(|line| line.ends_with("(INJECTED)")),
+            "{} `{}`: no {call} of the command was refused:\n{log}",
+            case.state,
+            case.arguments
+        );
+    }
+}

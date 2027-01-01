@@ -6,6 +6,8 @@
 
 #![allow(dead_code)]
 
+pub mod faults;
+
 use crate::common::{INVALID_TOKEN, RETURNS_7, Scratch, command_under_test, forking, wait_at_most};
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -265,10 +267,15 @@ pub fn check(environment: &str, marker: &str, cases: &[Case]) {
 
 /// [`check`] in `scratch`, where case N leaves its files in `cases/caseN`.
 pub fn check_in(scratch: &Scratch, environment: &str, marker: &str, cases: &[Case]) {
-    let printed = outcomes(scratch, environment, marker, cases);
+    require_as_expected(cases, &outcomes(scratch, environment, marker, cases));
+}
+
+/// Fails the test with every one of `cases` that differs from what it
+/// `printed`.
+pub fn require_as_expected(cases: &[Case], printed: &[Vec<String>]) {
     let differences: Vec<String> = cases
         .iter()
-        .zip(&printed)
+        .zip(printed)
         .filter_map(|(case, fields)| {
             let fields: Vec<&str> = fields.iter().map(String::as_str).collect();
             case.difference(&fields)
