@@ -4,7 +4,7 @@
 
 **This is an early version.** The language is still very small: a program can calculate, but it cannot read input or print. Its only result is its exit status. A later version may change the language.
 
-`vertex` contains the GNU C Library, which is under the GNU Lesser General Public License, and other parts with terms of their own. You may change that library and link `vertex` with it again: [licences and sources](#licences-and-sources).
+`vertex` contains the GNU C Library. That library and its use are covered by the GNU Lesser General Public License, version 2.1 or later. Other parts have terms of their own. You may change that library and link `vertex` with it again: [licences and sources](#licences-and-sources).
 
 A version that ends in `-rc.` and a number is a trial of how releases are made. Use the version without that ending as soon as there is one.
 

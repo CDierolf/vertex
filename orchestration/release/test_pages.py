@@ -192,7 +192,7 @@ class Pages(unittest.TestCase):
                            ("README.md", (PAGES.parents[1] / "README.md").read_text(encoding="utf-8").partition("\n## License\n")[2])):
             with self.subTest(name):
                 self.assertIn(said, text)
-                self.assertIn("GNU Lesser General Public License", " ".join(text.split()))
+                self.assertRegex(" ".join(text.split()), "library and its use are covered by the GNU Lesser General Public License, version 2.1 or")
 
     def test_the_terms_of_the_parser_that_bison_adds(self):
         """plural.o of glibc. The sentence is Bison's own, from the package bison 3.8.2 of Ubuntu 24.04."""

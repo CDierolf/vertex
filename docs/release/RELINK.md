@@ -43,7 +43,7 @@ ld --sysroot="$PWD" @gnu.txt &&
 
 ## The same file, with the release's own linker
 
-The release was linked with LLD, in the build that comes with Rust 1.100.1 (`version.txt` names it). It is at `$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld`. With that directory on `PATH`:
+The release was linked with LLD, in the build that comes with Rust 1.100.1 (`version.txt` names it; the section after this one has that Rust's archive and its SHA-256). It is at `$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld`. With that directory on `PATH`:
 
 ```sh
 tar -xf vertex-v0.1.0-link-inputs.tar.xz &&
