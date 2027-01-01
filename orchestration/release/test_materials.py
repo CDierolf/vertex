@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -62,6 +63,21 @@ class TheRealLink(unittest.TestCase):
                 materials.open_entries(entry, self.directory, self.linker, set())
             self.assertEqual(str(caught.exception), f"CVE-2026-145112: libc.a has no {kind} {name}, and the record does not say so")
 
+    def from_another_machine(self, pack):
+        """Writes into the pack what it would hold from a machine that is not
+        like this one: the linker's plugin, and the archives that libm.a names,
+        have paths that are not there, and only the pack has the archives.
+        Review MT-24: with this host's own pack the host's files take the place
+        of what the page's words leave out."""
+        [script] = self.directory.rglob("libm.a")
+        words, text = (self.directory / "response.txt").read_text(encoding="utf-8"), script.read_text(encoding="utf-8")
+        archives = re.findall(r"(?<= )/usr/(\S+\.a)", text)
+        self.assertEqual((len(archives), words.count("-plugin /usr/")), (2, 1))
+        files = {"response.txt": words.replace("-plugin /usr/", "-plugin /nowhere/").encode(), str(script.relative_to(self.directory)): text.replace(" /usr/", " /nowhere/").encode(),
+                 **{f"nowhere/{name}": (self.directory / "usr" / name).read_bytes() for name in archives}}
+        with tarfile.open(pack, "a") as archive:
+            materials.put(archive, self.pack.stem, [(name, data, 0o644) for name, data in files.items()], 0)
+
     def first_way(self, heading, path):
         """RELINK.md's commands under a heading, as they stand, with this
         host's own libc.a as `yours`, and with one that is not there."""
@@ -70,6 +86,7 @@ class TheRealLink(unittest.TestCase):
         here = self.top / heading
         here.mkdir()
         shutil.copy(self.pack, here / f"{self.pack.name}.xz")  # tar looks at what is in it
+        self.from_another_machine(here / f"{self.pack.name}.xz")
         [library] = self.directory.rglob("libc.a")
         shutil.copy(library, here / "mine.a")
         for a, b in (("/path/to/your/libc.a", "../mine.a"), ("your-program.vtx", str(ROOT / "examples/factorial.vtx"))):

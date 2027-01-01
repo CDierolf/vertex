@@ -154,8 +154,8 @@ def pack(path, files):
             archive.addfile(entry, io.BytesIO(data))
 system, root = world / "system", world / "checkout"
 libc, libgcc = system / "libc.a", system / "libgcc.a"
-packages = {"libc6-dev": ("%s", "glibc"), "libgcc-13-dev": ("%s", "gcc-13"), "zlib1g-dev": ("1.3-1", "zlib")}
-owners = {"libc.a": "libc6-dev", "crti.o": "libc6-dev", "libgcc.a": "libgcc-13-dev", "libz.a": "zlib1g-dev"}
+packages = {"libc6-dev": ("%s", "glibc"), "libgcc-13-dev": ("%s", "gcc-13"), "libgcc-15-dev": ("15.2.0-16ubuntu1", "gcc-15"), "zlib1g-dev": ("1.3-1", "zlib")}
+owners = {"libc.a": "libc6-dev", "crti.o": "libc6-dev", "libgcc.a": "libgcc-13-dev", "libgcc-15.a": "libgcc-15-dev", "libz.a": "zlib1g-dev"}
 if fault == "the installed C library is another version":
     packages["libc6-dev"] = ("2.39-0ubuntu8.12", "glibc")
 if fault == "the installed C library is a version that the banner's begins with":
@@ -169,6 +169,8 @@ if fault == "the libgcc is another one by the time of the build" and (root / "ta
 if b"ubuntu8.15" in libc.read_bytes():
     packages["libc6-dev"] = ("2.39-0ubuntu8.15", "glibc")
 if name == "cc":
+    if fault == "cc names another GCC's libgcc than it links" and words[0] == "-print-file-name=libgcc.a":
+        words[0] = "-print-file-name=libgcc-15.a"
     if words[0].startswith("-print-file-name="):
         print(system / words[0].partition("=")[2])
         sys.exit()

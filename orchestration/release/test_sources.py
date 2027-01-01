@@ -83,8 +83,8 @@ class Fetched(unittest.TestCase):
             for name, data in self.files.items():
                 (directory / name).write_bytes(data)
         self.out = self.world.top / "fetched"
-        one, two = (self.enterContext(served(directory)) for directory in (self.first, self.second))
-        self.addresses(f"{one}/{{file}}", f"{two}/{{file}}?of={{name}}-{{version}}")
+        self.one, self.two = (self.enterContext(served(directory)) for directory in (self.first, self.second))
+        self.addresses(f"{self.one}/{{file}}", f"{self.two}/{{file}}?of={{name}}-{{version}}")
         self.before = {path.name for path in self.world.top.iterdir()}
 
     def addresses(self, *addresses):
@@ -124,6 +124,15 @@ class Fetched(unittest.TestCase):
         # Each address is asked for the package and the version that the file is of
         for file, of in ((ORIG, f"glibc-{stand_ins.LIBC6}"), ("gcc-13_13.3.0.orig.tar.gz", f"gcc-13-{stand_ins.LIBGCC}")):
             self.assertRegex(done.stdout, rf"(?m)^sources: {re.escape(file)} from http://\S+/{re.escape(file)}\?of={re.escape(of)}$")
+
+    # Review MT-24: both records had the same addresses here, so either could be asked for the other's files.
+    def test_each_record_has_its_own_address(self):
+        for name, address, directory, others in (("c-library.json", self.one, self.first, self.world.gcc_files), ("gcc.json", self.two, self.second, self.world.files)):
+            self.world.change_record(lambda record: record.update(addresses=[f"{address}/{{file}}"]), name)
+            for file in others:
+                (directory / file).unlink()
+        done = self.fetch()
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
 
     def test_other_bytes_from_every_address(self):
         for data in (b"another\n", b"the source\nand more", b"the sourcE\n", b""):
@@ -259,7 +268,7 @@ class TheRecord(unittest.TestCase):
         shows = {"result": "not yet shown", "a_candidate_shows": "not affected"}
         self.assertEqual([one["assessment"] for one in entries], [shows, {"result": "no reachable path demonstrated; uncertainty remains", "a_candidate_shows": None}, shows])
         self.assertNotIn("not affected", json.dumps([{**one, "assessment": None} for one in entries]))
-        for word in ("--trace", "--trace-symbol", "ar t", "never from silence"):
+        for word in ("--trace", "--trace-symbol", "`<internal>: reference to NAME`", "ar t", "never from silence"):
             self.assertIn(word, self.record["assessment_and_acceptance"])
         for one in entries:
             for key in ("ubuntu", "about", "in_the_executable", "reached", "not_linked", "not_referred_to"):
@@ -275,6 +284,16 @@ class TheRecord(unittest.TestCase):
         names in the same member (review MT-12)."""
         [entry] = [one for one in self.record["versions"][0]["open"] if one["id"] == "CVE-2026-121757"]
         self.assertLessEqual({"fopen", "fopen64", "_IO_fopen", "_IO_fopen64", "__new_fopen", "__fopen_internal", "freopen", "freopen64", "setmntent"}, set(entry["not_referred_to"]))
+
+    def test_no_name_goes_from_an_entry_because_another_one_covers_it(self):
+        """Review MT-24. A candidate looks for each of them: in another link one
+        may be there without the others."""
+        names = {one["id"]: {*one["not_linked"], *one["not_referred_to"]} for one in self.record["versions"][0]["open"]}
+        for entry, wanted in (("CVE-2016-20013", {"sha256-crypt.o", "sha512-crypt.o", "crypt", "crypt_r"}),
+                              ("CVE-2026-121757", {"iconv_open.o", "newlocale.o", "uselocale.o", "setlocale", "iconv_open", "newlocale", "uselocale"}),
+                              ("CVE-2026-145112", {"regex.o", "rpmatch.o", "regcomp", "regexec", "re_search", "re_match", "rpmatch"})):
+            with self.subTest(entry):
+                self.assertLessEqual(wanted, names[entry])
 
 
 if __name__ == "__main__":

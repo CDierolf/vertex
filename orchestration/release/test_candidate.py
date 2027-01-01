@@ -351,7 +351,23 @@ class Refused(Candidate):
         newer = "13.3.0-6ubuntu2~24.04.3"
         self.world.change_record(lambda record: record["versions"].append(
             {"package": {**record["versions"][0]["package"], "version": newer}, "source": {**record["versions"][0]["source"], "version": newer}}), "gcc.json")
-        self.refused(f"libgcc.a is of libgcc-13-dev {newer} now, and was of {stand_ins.LIBGCC}", fault="the libgcc is another one by the time of the build")
+        self.refused(f"GCC's files are of libgcc-13-dev {newer}, and cc named the libgcc.a of libgcc-13-dev {stand_ins.LIBGCC} at the start", fault="the libgcc is another one by the time of the build")
+
+    # Review MT-20: a candidate came to exist, with gcc-15's source beside the files of gcc-13.
+    def test_a_libgcc_of_another_package_than_cc_named(self):
+        """Both packages are on record, each with its source, and SOURCES is the named one's."""
+        name, version = "gcc-15", "15.2.0-16ubuntu1"
+        files = stand_ins.described(name, version, {"gcc-15_15.2.0.orig.tar.gz": b"another gcc's source\n", f"gcc-15_{version}.debian.tar.xz": b"its patches\n"})
+        for file in self.world.gcc_files:
+            (self.world.sources / file).unlink()
+        for file, data in files.items():
+            (self.world.sources / file).write_bytes(data)
+        self.world.write(self.world.top / "system/libgcc-15.a", "another libgcc\n")
+        self.world.change_record(lambda record: record["versions"].append(
+            {"package": {"name": "libgcc-15-dev", "version": version, "sha256": "0" * 64, "linked": {"libgcc.a": digest(b"another libgcc\n")}},
+             "source": {"name": name, "version": version, "files": stand_ins.on_record(files)}}), "gcc.json")
+        self.refused(f"GCC's files are of libgcc-13-dev {stand_ins.LIBGCC}, and cc named the libgcc.a of libgcc-15-dev {version} at the start",
+                     fault="cc names another GCC's libgcc than it links")
 
     def test_gccs_sources_that_are_not_those_on_record(self):
         self.refused("gcc-13_13.3.0.orig.tar.gz: its SHA-256 is not the one on record", fault="GCC's sources change during the build")
