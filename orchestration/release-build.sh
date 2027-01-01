@@ -50,7 +50,11 @@
 set -u
 LC_ALL=C
 export LC_ALL
-root=$(cd "$(dirname "$0")/.." && pwd)
+# The path whole: `$(pwd)` would lose a line break at its end, and give the
+# path of another directory beside this one. So a dot ends what is read, and
+# the dot and the line break that pwd adds are taken off.
+root=$(cd "$(dirname "$0")/.." && pwd && printf .) || exit 1
+root=${root%??}
 target=x86_64-unknown-linux-gnu
 static="-C target-feature=+crt-static"
 entry="-C link-arg=-Wl,-e,vertex_entry"
@@ -98,6 +102,17 @@ with_flags() {
         CARGO_TARGET_DIR="$root/target" CARGO_BUILD_BUILD_DIR="$root/target" \
         RUSTFLAGS="$flags" \
         "$@"
+}
+
+# Goes to the root of the checkout, before anything is looked at, started or
+# removed there. Where its path has a line break in it, it goes nowhere:
+# orchestration/check_before_cargo.sh loses one at the end and would look at
+# the directory beside this one, and what a build prints is one value to a
+# line.
+enter_root() {
+    case $root in *'
+'*) fail "the path of this checkout has a line break in it, and the recipe works in no such place" ;; esac
+    cd "$root" || fail "$root cannot be entered"
 }
 
 before_cargo() {
@@ -299,16 +314,16 @@ case $#:${1:-release} in
 2:--test)
     # Before the change of directory, for a relative path.
     case $2 in /*) given=$2 ;; *) given=$PWD/$2 ;; esac
-    cd "$root" || fail "$root cannot be entered"
+    enter_root
     before_cargo
     test_file "$given"
     ;;
 0:release | 1:release | 1:debug)
-    cd "$root" || fail "$root cannot be entered"
+    enter_root
     build "${1:-release}"
     ;;
 1:--lint)
-    cd "$root" || fail "$root cannot be entered"
+    enter_root
     before_cargo
     with_flags "$static" cargo clippy --target "$target" --workspace --all-targets --locked -- -D warnings ||
         fail "clippy refuses the static build"
