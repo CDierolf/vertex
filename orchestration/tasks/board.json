@@ -893,7 +893,7 @@
       "status": "blocked",
       "base_sha": "63341a780f8e47df16ed7ac88a6fec2f352561f8",
       "branch": "fix/VTX-060-clean-means-clean",
-      "head_sha": "8c36a057d6aa956173ef5371a37c50d8b8292ff1",
+      "head_sha": "e6e0ae13491fd6c5adafdd5d825d2219e57e9301",
       "review": null,
       "blocker": "VTX-056 has merged (pull request #143) and has to be done on the board first: check_board.py takes no task as in progress before that. The work itself is done and waits for its review."
     }
