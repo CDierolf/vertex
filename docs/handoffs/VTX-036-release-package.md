@@ -22,7 +22,7 @@ This is a part of the task: the parts that publish and sign nothing. The board o
 ## Specification and ADR references
 - ADR-0015, condition 2 (one recipe) and condition 5 (the C library named and watched), and "The answers" of 2026-12-22.
 - RFC-0004, "Tiers of targets and their evidence". Nothing here calls Linux x86-64 supported. A release's text says "Tier 1 (provisional)" and quotes its record; that text comes with the next part.
-- LGPL 2.1, section 6. **No legal clearance is claimed.** What needs the owner or a lawyer is marked **[OWNER/LAWYER]** below.
+- LGPL 2.1, section 6. **No legal clearance is claimed.** What this file had marked for the owner or a lawyer has been decided since: "Known limitations and outstanding questions".
 
 ## Implementation and files changed
 | File | What |
@@ -51,7 +51,7 @@ A candidate is a directory with `vertex-v0.1.0-x86_64-linux.tar.gz`, `manifest.j
 - **A candidate on the runner as it is: this file said at `0aa4c69` that it would be refused, and that was wrong.** It was an inference that nobody had tried. Without lists, or with old ones, apt names the installed version as the one it would install, and the code of `0aa4c69` passed that. It is refused now in each case: without lists, with lists older than the limit of decision 7, and with fresh ones, which offer 2.39-0ubuntu8.14. The runner's image has old lists: on `e47567e` the tests printed that its list of `noble-updates` is of 2026-11-29. So `0aa4c69` would have passed 8.12 there, by that list.
 - The release job has to run `apt-get update --error-on=any` and install the current packages first. Without that option the command gives status 0 when a mirror cannot be reached.
 - **The digest alone does not name the C library.** 2.43-2ubuntu2.8 and 2.43-2ubuntu2.9 give the same executable. So the version is read from the package, and the archive that the linker opened must name that version in its own banner.
-- Three entries for 2.39-0ubuntu8.14 have no fix (OSV, asked on 2026-12-31): CVE-2016-20013, CVE-2026-121757, CVE-2026-145112. A release with them waits for the owner's acceptance.
+- Three entries for 2.39-0ubuntu8.14 have no fix (OSV, asked on 2026-12-31): CVE-2016-20013, CVE-2026-121757, CVE-2026-145112. A release with them waits for the owner's acceptance of each, by its name. What this project's own assessment of each is, is another thing: the second part's handoff has it.
 
 ## Decisions (accepted vs proposed)
 All are proposed; none changes an accepted decision.
@@ -120,10 +120,14 @@ None are skipped. Not covered: a host without dpkg and apt, where the check fail
 - `conformance.log` has the build host's paths. That is harmless on a runner; a candidate made on a person's machine is not for publishing.
 
 ## Known limitations and outstanding questions
-- **[OWNER/LAWYER]** Whether the notice in the archive is prominent enough for LGPL 2.1, section 6. Whether Rust 1.100.1 is among what that section excepts. Whether the Runtime Library Exception covers this link. What holds after a release is withdrawn. All four are from the preparation of 2026-12-23.
-- **[OWNER/LAWYER]** `plural.o` of glibc is made by Bison from `intl/plural.y`, which is LGPL. The parser that Bison adds has terms of its own, which were not read.
+- **Five questions on licences stood here, marked for the owner or a lawyer.** The coordinator decided them, on the owner's instruction of 2026-12-31 as the coordinator reports it, and each in the stricter reading. `VTX-036-release-materials.md`, "Licences: what is shipped, and why", has the reasons, the sentences of the licences, and how the owner adopts them or not. In short:
+  - *Is the notice prominent enough for LGPL 2.1, section 6:* it stands near the top of the release's text, in the archive's `NOTICE` and in `README.md`.
+  - *Is Rust 1.100.1 among what that section excepts:* not relied on. The link's inputs can be linked again with a C toolchain alone.
+  - *Does the Runtime Library Exception cover this link:* relied on for the executable as a whole. GCC's complete source is in the release in any case.
+  - *What holds after a release is withdrawn:* the files are offered for as long as the executable is, in the same release. If it is withdrawn, all of it goes, the executable first.
+  - *The terms of the parser that Bison adds to `plural.o`:* read. Bison's exception allows terms of one's own for a work that is no parser generator. `NOTICE` has it in full.
 - The licence headers of the `libgcc.a` members were read in GCC 13.3.0's source, for the members that either host takes. In 15.2.0 only the three licence texts were compared; they are the same.
-- The archive has no VERIFY.md and no RELINK.md, and a candidate has neither glibc's sources nor the link's inputs. **So a candidate as it is now does not yet meet LGPL 2.1, section 6, and is not for publishing.**
+- At this part's head the archive has no VERIFY.md and no RELINK.md, and a candidate has neither glibc's sources nor the link's inputs. **So a candidate of this part alone lacks what LGPL 2.1, section 6, asks for, and is not for publishing.** The second part adds them.
 - `README.md` does not name the download yet.
 
 ## Review findings and resolution
@@ -143,7 +147,7 @@ The same reviewer approved `e47567e` (R136-7 to R136-10: they are taken in the s
 ## Next ready tasks and blockers
 - Next on this task: `docs/release/VERIFY.md`, `RELINK.md` and `c-library.json`; `orchestration/release/c_library.py`, which asks OSV about the installed C library; the release's text; glibc's sources, Vertex's source and the link's inputs as files of the candidate.
 - The release workflow and its gate are in work in another session, on branches of their own.
-- The owner's: the three answers that ADR-0015 leaves to be adopted, the settings of the repository, the open CVE entries, and the release itself.
+- The owner's: the rule for the C library and signing, two of the answers that ADR-0015 leaves to be adopted, asked as one packet with the release workflow and each answered by itself; licence handling, the third, which the owner adopts, or not, by approving that workflow's pull request and authorising the release; the settings of the repository; CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112, each by its name; and the release itself.
 
 ## Owner approval if applicable
 None is asked for by this part.

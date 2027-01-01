@@ -2,10 +2,10 @@
 
 Task ID: VTX-036
 Primary: Claude (a session in the implementer's role)
-Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7`, with suggestions.
+Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7` and then `f62742e`, each with suggestions.
 Branch: `feat/VTX-036-release-materials`
 Base SHA: `02402ecb5ffd95e3bff0cb58721e3fe424ca6c3e`, `main` with pull request #138, merged in by `8e7251b`. Before it came `76f0a2e` (#135) by `4eceae2`, and `e9b0691`, with the first part (#136), by `7a0c882`. The branch was made from that part's branch, at `e47567e` since `dc2e35e`; what #136 changed after it is `NOTICE` and the first handoff alone.
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but the two handoffs and the board's entry is that of `848f527`.
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but the two handoffs and the board's entry is that of `b63cced`.
 Status: second part. A candidate now holds everything that a release is to publish, but for the signatures. Nothing was published, signed or uploaded. The task is not done: see "Next".
 
 The first part has a handoff of its own, `VTX-036-release-package.md`. What stands there is not said again here.
@@ -13,11 +13,11 @@ The first part has a handoff of its own, `VTX-036-release-package.md`. What stan
 ## Scope and acceptance criteria
 | The acceptance asks | Here |
 | --- | --- |
-| glibc's exact corresponding sources and any patches | `sources.py` fetches them, and `candidate.py` puts them beside the archive, each by the SHA-256 on record. They are for the version that was linked, or there is no candidate |
+| glibc's exact corresponding sources and any patches | `sources.py` fetches them, and `candidate.py` puts them beside the archive, each by the SHA-256 on record. They are for the version that was linked, or there is no candidate. The same for GCC, whose runtime files are linked too: "Licences: what is shipped, and why" |
 | Vertex's complete source or linkable objects | both: the commit's files, and a pack of all that the linker read |
 | Build and relink instructions sufficient to use a modified glibc | `RELINK.md`, also in the archive. Shown on a real candidate: "Relinking, shown" |
 | Each release names its C library's exact version, source and patch digest | `docs/release/c-library.json`, and `c_library` in the manifest |
-| An affected release is gated on the fix, or on the owner's explicit acceptance of the risk | `c_library.py` asks OSV and stops at an entry that is not on record, not accepted, or fixed by now, and at one on record that OSV does not return. **No entry is accepted: that is the owner's** |
+| An affected release is gated on the fix, or on the owner's explicit acceptance of the risk | `c_library.py` asks OSV and stops at an entry that is not on record, has no assessment, is not accepted, or is fixed by now, and at one on record that OSV does not return. **No entry is accepted: that is the owner's** |
 | The release's text says which memory-protection tests exist; it quotes its record | `docs/release/release-notes.md`, filled from the manifest |
 | How to verify | `VERIFY.md`, also in the archive. The commands on signatures have not been run on a release of Vertex |
 | The release workflow and the daily look | not on this branch. Each comes in a pull request of its own that the owner approves |
@@ -25,7 +25,7 @@ The first part has a handoff of its own, `VTX-036-release-package.md`. What stan
 ## Specification and ADR references
 - ADR-0015, conditions 2 and 5, and "The answers" of 2026-12-22.
 - RFC-0004, "The evidence record": its fields are in the manifest and in the release's text. The text says "Tier 1 (provisional)".
-- LGPL 2.1, section 6. **No legal clearance is claimed.**
+- LGPL 2.1, section 6; GPL 3, section 6, and the GCC Runtime Library Exception 3.1. **No legal clearance is claimed, and no lawyer has looked at this.** The section "Licences: what is shipped, and why" says what is shipped and why.
 
 ## What the approval of the first part asks of this one
 ChatGPT approved pull request #136 at `147f274`. By the coordinator's message, the approval says two things that this part has to answer: nothing may be published before a clean rebuild and its regression test exist; and R136-7 to R136-10, "the stale/foreign package-policy and git cleanliness hardening", must be verified here. The tests are in `orchestration/release/`.
@@ -45,38 +45,77 @@ All commands are `python3 -I orchestration/release/NAME`.
 | File | What |
 | --- | --- |
 | `docs/release/c-library.json` | for 2.39-0ubuntu8.14 and for the development host's 2.43-2ubuntu2.9: the package `libc6-dev` with the SHA-256 of each file that may be linked from it, the four source files, and the entries on its security that have no fix |
-| `docs/release/gcc.json` | the same of GCC's packages, `libgcc-13-dev` and the development host's `libgcc-15-dev`, without sources and entries; and what to do for a new version |
-| `sources.py OUT` | fetches the source files of the installed version, by those digests |
-| `c_library.py [--rehearsal] [VERSION]` | asks OSV about the version. 0 the entries on record, all accepted, and no other; 1 refused; 2 nothing can be said |
+| `docs/release/gcc.json` | the same of GCC's packages, `libgcc-13-dev` and the development host's `libgcc-15-dev`, with the three source files of each, without entries; and what to do for a new version |
+| `sources.py OUT` | fetches the source files of the installed glibc and of the installed GCC package, seven in all, by those digests |
+| `c_library.py [--rehearsal] [VERSION]` | asks OSV about the version. 0 the entries on record, all assessed and accepted, and no other; 1 refused; 2 nothing can be said |
 | `candidate.py OUT SOURCES` | as before, and with the materials |
 | `materials.py`, `host.py`, `notes.py`, `protection.py` | the materials and what is asked of the link; the machine, for the record; the release's text; the executable's own segments |
-| `docs/release/RELINK.md`, `VERIFY.md`, `release-notes.md`; one line in `NOTICE` | for the reader of a release. `release-notes.md` was written by another Claude session, on `feat/VTX-036-release-notes` |
-| `test_*.py`, `stand_ins.py` | 165 tests, those of the first part among them |
+| `docs/release/RELINK.md`, `VERIFY.md`, `release-notes.md`; parts of `NOTICE`; a paragraph in `README.md`, "License" | for the reader of a release. `release-notes.md` was written by another Claude session, on `feat/VTX-036-release-notes` |
+| `test_*.py`, `stand_ins.py` | 187 tests, those of the first part among them |
 
 A candidate, here of version 0.1.0, is a directory with these files, all but the last one listed in it:
 
 - `vertex-v0.1.0-x86_64-linux.tar.gz`, `vertex-v0.1.0-source.tar.gz`, `vertex-v0.1.0-link-inputs.tar.xz`
 - glibc's four: `.dsc`, `.orig.tar.xz`, `.orig.tar.xz.asc`, `.debian.tar.xz`
+- `vertex-v0.1.0-gcc-source.tar`: the three files of GCC's source package, unchanged, in one archive. On the release's host that is about 93 MB, and on the development host 109 MB; the rest of a candidate is about 31 MB
+- `NOTICE`, and the licence texts of GCC and of glibc as files of their own, `licenses-gcc-COPYING3` for one. Both are inside the link's inputs too
 - `manifest.json`, `conformance.log`, `release-notes.md`, `SHA256SUMS`
 
 **A candidate made on somebody's own machine stays there.** Its manifest and its text name the machine's system, kernel and processor, and the link's inputs its directories. None of that is in this file or in the repository.
 
+## Licences: what is shipped, and why
+The coordinator decided what follows, on the owner's instruction of 2026-12-31 as the coordinator reports it: that the questions on GCC and on licences are the coordinator's to settle, and do not go to the owner. Every mark **[OWNER/LAWYER]** of the two handoffs is settled here. The rule: **where a licence could be read in two ways, the release does what the stricter reading asks**, so that nothing depends on which one is right.
+
+This is no approval in the sense of `GOVERNANCE.md`, "The owner's approval", which a relayed message cannot be. ADR-0015 has the way: the owner adopts its answer on licences, or not, by approving the release workflow's pull request and authorising the release. No question is put to the owner for it.
+
+| What could be read in two ways | What the release does | Why |
+| --- | --- | --- |
+| The link's inputs hold `libgcc.a`, `libgcc_eh.a`, `crtbeginS.o` and `crtendS.o` unlinked. The Exception speaks of a combination with other modules, and not of these files alone (MT-14) | GCC's complete source, in exactly the version that was linked, is a file of the same release. `NOTICE` and the licence texts are in the pack and beside it | GPL 3, section 6 d, asks for "equivalent access to the Corresponding Source in the same way through the same place". It would allow another server with clear directions. This does not rely on one |
+| Is a notice prominent enough (LGPL 2.1, section 6) | It stands in three places: near the top of the release's text, in the archive's top-level `NOTICE`, and in `README.md`. Each says that the library is used, and that the library and its use are covered by its licence | The section asks for "prominent notice with each copy of the work that the Library is used in it and that the Library and its use are covered by this License". A test holds the sentence in all three |
+| For how long the files are offered | As long as the executable is, in the same release; the release's text says so. If a release is withdrawn, all of it goes, the executable first | Section 6 d of both licences: the same place. At no moment is the executable there without its sources |
+| Is Rust 1.100.1 among what section 6 excepts, as "normally distributed … with the major components … of the operating system" | Not relied on. The first way of `RELINK.md` needs a C toolchain alone: GNU `ld` links the pack with the changed library, without anything of Rust. For the second way, and for the same bytes as the released file, the page names Rust's own archive by its address and SHA-256 | "Relinking, shown". The archive's digest is from Rust's list for that version. The archive itself was not unpacked or run, and the signature on the list was not checked |
+| Does the Runtime Library Exception cover the link | It is relied on for one thing: that the executable as a whole need not be under GPL 3. The source of everything that is linked is public or in the release in any case | The Exception: "You have permission to propagate a work of Target Code formed by combining the Runtime Library with Independent Modules … provided that all Target Code was generated by Eligible Compilation Processes", and a process is eligible "if it is done using GCC, alone or with other GPL-compatible software, or if it is done without using any work based on GCC". glibc's part is compiled by GCC. Rust's part is compiled by `rustc` with LLVM, which is no work based on GCC |
+| `plural.o` of glibc: GNU Bison makes its source from `intl/plural.y`, and adds a parser with terms of its own | `NOTICE` has Bison's exception in full | The generated file is in no source archive: glibc's `Makefile` has it made during the build. So the terms were read in the file that Bison copies them from, `bison.m4` of both Bison packages of Ubuntu 24.04, which are the same: "As a special exception, you may create a larger work that contains part or all of the Bison parser skeleton and distribute that work under terms of your choice, so long as that work isn't itself a parser generator using the skeleton or a modified version thereof as a parser skeleton." `vertex` is no parser generator. That settles it. Which of the two packages made Ubuntu's glibc is not known, and makes no difference |
+
+- **Why one archive for GCC's source.** GitHub renames a release's file when its name has a character such as `~`, as the version of GCC on Ubuntu 24.04 has. The names in `SHA256SUMS` and in the `.dsc` would then not be those of the files.
+- **Size and time.** GitHub's limit is 2 GiB for a file, and none for a release. `sources.py` fetched the development host's seven files, 130 MB, in 17 seconds; each address has a time limit of 60 seconds without an answer. The release host's seven are 113 MB; they were fetched here too, by another script.
+- **The address is Launchpad's**, for GCC as for glibc. It keeps what `archive.ubuntu.com` deletes: on 2026-12-31 the version of gcc-13 before this one was still at the one, and no longer at the other.
+- Evidence: `gcc_sources.py` and `bison_terms.py` in `vertex-evidence/VTX-036/`, each with its output, and the fetched files.
+
 ## Relinking, shown
-Done on the development host, on the candidates of `ba0516e`, `7e45e9a` and `b7ef158`, each with the page that is in its archive, and with the same results. Only the paths that the page asks its reader for were put in. At `b7ef158` the changed library lay in `usr/lib64`, as `make install` leaves it; with one in `usr/lib/x86_64-linux-gnu` and the page's commands as they stand, the second way stopped and built nothing. The script, the changed member's source and the output are in `vertex-evidence/VTX-036/relink/`.
+Done on the development host, on the candidates of `ba0516e`, `7e45e9a`, `b7ef158`, `848f527` and `8b9441a`, each with the page that is in its archive, and with the same results. The way with GNU `ld` is new in the last one (`run5-8b9441a.txt`); it was run with `/usr/bin` and `/bin` alone on `PATH`, where neither `rustc` nor an LLD is. Only the paths that the page asks its reader for were put in. At `b7ef158` the changed library lay in `usr/lib64`, as `make install` leaves it; with one in `usr/lib/x86_64-linux-gnu` and the page's commands as they stand, the second way stopped and built nothing. The script, the changed member's source and the output are in `vertex-evidence/VTX-036/relink/`.
 
 The changed library is a copy of this host's `libc.a` in which one member, `xpg-strerror.o`, was replaced: it puts a mark before the text of an error.
 
 | | SHA-256 of the executable | What it says of a file that is not there |
 | --- | --- | --- |
 | released | `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622` | `No such file or directory (os error 2)` |
-| from the link's inputs, unchanged | the same | |
-| from the link's inputs, with the changed library | `cc2d0d1cc10f15665d38f5b8e367e33c1fd244b1845d02057f337514e9a12771` | `[changed C library] No such file or directory (os error 2)` |
+| from the link's inputs with the release's own linker, unchanged | the same | |
+| from the link's inputs with GNU `ld` 2.46, with the changed library | `e741c03042369e31293bd98eadd7fd228df0bed14bf8c930f2bd5d9a3d24e01b` | `[changed C library] No such file or directory (os error 2)` |
+| from the link's inputs with the release's own linker, with the changed library | `cc2d0d1cc10f15665d38f5b8e367e33c1fd244b1845d02057f337514e9a12771` | `[changed C library] No such file or directory (os error 2)` |
 | from Vertex's source, with the changed library | `cc2d0d1c…`, the same as the line above | the same as the line above |
 
-Both relinked files pass the recipe's `--check`, and compile a program that runs. The reviewer agent did the same with a whole glibc 2.43 built from the candidate's source files, both ways, and with 2.39-0ubuntu8.14 built from the files on record, the first way; its report is the first one on MT below. The prober's own build is under "Second computation". **Not tried:** an LLD other than Rust's; any of this on Ubuntu 24.04.
+All three relinked files pass the recipe's `--check`, and compile a program that runs. GNU `ld` warns of `getaddrinfo` and `getpwuid_r`, and the page says so. Conformance was not run on its result: it is the reader's own file, and no release. The reviewer agent did the same with a whole glibc 2.43 built from the candidate's source files, both ways, and with 2.39-0ubuntu8.14 built from the files on record, the first way; its report is the first one on MT below. The prober's own build is under "Second computation". **Not tried:** an LLD other than Rust's; another version of GNU `ld`; any of this on Ubuntu 24.04.
 
-## The three open entries
-`c-library.json` has each with what Ubuntu says, what is known of it in the executable, and what must not be linked or called. **None is accepted.**
+## CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112
+These are the entries on 2.39-0ubuntu8.14 that had no fix from Ubuntu on 2026-12-31. `c-library.json` has each with what Ubuntu says, what is known of it in the executable, and what must not be linked or called.
+
+**An assessment and an acceptance are two things, and the record, the manifest, the release's text and the lines of `c_library.py` have them apart** (ChatGPT's decision as architect, by the coordinator's message; no review):
+- The **assessment** is this project's own, and technical.
+- The **acceptance** of the risk is the owner's, by the name of the entry. It may come together with the authorisation of the release, and never from silence or from a general instruction. **None of the three is accepted.**
+- An entry that is not on record, one without an assessment, and one for which a fix is out each block a release, accepted or not. They stop a rehearsal too.
+
+| Entry | Assessment on record | What a candidate says of its own executable |
+| --- | --- | --- |
+| CVE-2016-20013 | not yet shown | "not affected", when its own link shows it |
+| CVE-2026-121757 | no reachable path demonstrated; uncertainty remains | the same words, whatever its link shows. Never "not affected" |
+| CVE-2026-145112 | not yet shown | "not affected", when its own link shows it |
+
+"Its own link shows it" means three looks at the exact candidate, and a candidate is refused when one of them says otherwise: the link took none of the members that the record names; the `libc.a` has each name on record, or the record says that it has not; and nothing linked refers to one of the functions. The manifest then has, under `c_library.open`, the assessment and the names it was shown for. To make the evidence again, unpack the same release's link inputs and ask their own linker: `assessment_and_acceptance` in `c-library.json` has the commands.
+
+No candidate of the release's own version has been made by this session, so nothing here calls the release "not affected" by any of the three. A Claude reviewer agent made one at `f62742e`, `38c3d2b9…`, with Ubuntu 24.04's two packages unpacked as data and stand-ins for `dpkg` and apt. The three looks passed there. It is not the release's candidate, and its manifest is older than these words.
+
+What each look is for:
 
 | Entry | A candidate is refused when | What that does not decide |
 | --- | --- | --- |
@@ -86,8 +125,8 @@ Both relinked files pass the recipe's `--check`, and compile a program that runs
 
 - Each name on record must be in that `libc.a`, a member's among its members and a function's among its functions, or the record says that it is not there: the linker says nothing of a name it does not know.
 - The linker itself says what refers to a function (`--trace-symbol`), in a link of its own whose result is thrown away. It is asked of `__libc_start_main` too, which every static link refers to: without an answer on that one, its silence on the others counts for nothing.
-- glibc has fixed the two of 2026 on its 2.39 branch, on 4 and 15 December. Both commits were read on glibc's own server. Neither fix is among the patches of 2.39-0ubuntu8.14.
-- The reviewer agent's report on the three is `vertex-evidence/coordinator/reviewer-036-open-cves.md`. It linked with 2.39-0ubuntu8.14; this session has not.
+- glibc has fixed CVE-2026-121757 and CVE-2026-145112 on its 2.39 branch, on 4 and 15 December. Both commits were read on glibc's own server. Neither fix is among the patches of 2.39-0ubuntu8.14.
+- The reviewer agent's report on all three, older than these words, is `vertex-evidence/coordinator/reviewer-036-open-cves.md`. It linked with 2.39-0ubuntu8.14; this session has not.
 
 ## Decisions (accepted vs proposed)
 All are proposed; none changes an accepted decision.
@@ -97,7 +136,7 @@ All are proposed; none changes an accepted decision.
 4. **The link's inputs are LLD's own `--reproduce` pack.** Every candidate is linked again from the pack alone, and must be the same file. The pack is not the same twice: it holds a name that rustc makes up each time.
 5. **OSV is asked a control question.** It answers "nothing" of a package it does not know, too. So it is asked about version 0 as well, which has entries; without them its answer counts for nothing. An answer with a field that is not known is none.
 6. **An entry with a fix is refused, accepted or not.** What was accepted is that there was none. The daily look needs this: before, a fix for an accepted entry would have passed unseen.
-7. **`--rehearsal` passes entries on record that nobody accepted**, and nothing else.
+7. **`--rehearsal` passes entries on record that are assessed and that nobody accepted**, and nothing else.
 8. **The conformance suite's reader looks at the executable itself**, unchanged. Three of its findings are what a position-independent executable is, and are let on by their exact words; every other one refuses the candidate, before the file is run.
 9. **The record says itself that the newest release's version stays in it** (`keep`), until a newer release is out. The daily look asks about that version, by the file on `main`. A test holds the sentence and the list of versions; which release is the newest it cannot know.
 10. **An entry on record that OSV does not return is refused**, accepted or not, in a rehearsal too. An answer that lacks what is known is no good news. When OSV is right, a reviewed change takes the entry off the record. What this cannot see: an entry that OSV leaves out and that is not on record; and a fix that is withdrawn, after which the line is that of the first day again.
@@ -106,14 +145,21 @@ All are proposed; none changes an accepted decision.
 13. **A candidate starts without what earlier builds left.** `target/x86_64-unknown-linux-gnu/release`, where the recipe builds the command, and `target/debug`, where its `--test` builds the command's tests, are removed before the recipe starts. Somebody who makes a candidate in a checkout of their own loses what was built there, and no more. A directory that is reached by a link is refused, and nothing is removed through it. The recipe does the same with the first of the two since pull request #138; this stays as a second safeguard, and nothing else removes `target/debug`.
 14. **Every linked file of a package is on record, by one rule** (the coordinator's decision on R136-8). Each version of a package stands in one place, `c-library.json` or `gcc.json`. When Ubuntu publishes a new GCC package, no candidate is made until somebody has fetched that package from the archive, compared it with the signed index, read the digests of its four files out of it, and added them to `gcc.json` in a reviewed change; `a_new_version` in that file has the command. Never from a machine where it is installed: that is what the record is there to check. All four packages on record were read that way on 2026-12-31. The development host's `libc.a` had been recorded from the installed file before; its digest came out the same.
 
+15. **GCC's source is a part of every release**, in the version of the package whose files were linked. `gcc.json` has the three files of each version, from the signed index, and a test holds it to the package's own source and version. The package is asked at the start and again of the linked file: one that was replaced during the build is refused.
+16. **Git answers about this checkout, or there is no candidate.** It gets `PATH`, `HOME` and `LC_ALL` alone. The recipe gets no variable that begins with `GIT_`. Before the first question, the top level that Git names must be this checkout's own root, by the real paths of both.
+    - `core.excludesFile` is `/dev/null` for every call, so that a list in the builder's home hides no added file. That flag replaces one setting by a file that is always empty, and brings no new risk.
+    - **Two lists inside the checkout still hide an added file:** `.git/info/exclude`, and a `.gitignore` that names itself. Git has no flag for either, short of asking for all ignored files, and among those is the build's own `target/`. Both can only be written by somebody who writes in the checkout already, and a fresh clone, as in the release's workflow, has neither.
+    - `sources.py` and `c_library.py` ask Git nothing.
+
 ## Exact test commands and observed results
 All on the development host.
 
 | Command | Observed |
 | --- | --- |
-| `orchestration/checks.sh` at `848f527` | exit 0; 16 of 16 checks pass, and the tree is clean after it |
-| `orchestration/capped python3 -I -B -m unittest discover -s orchestration/release` at `848f527` | 165 tests, OK, as a part of the line above |
-| `candidate.py OUT SOURCES` at `848f527`, with the real sources of 2.43-2ubuntu2.9 | status 0. The executable is `40118329…`, that of the first part's candidates; every file is in `SHA256SUMS` with its digest; 491 of 491 conformance fixtures, with those of #135 |
+| `orchestration/checks.sh` at `b63cced` | exit 0; 16 of 16 checks pass, in a fresh clone, and the tree is clean after it |
+| the release package's tests at `b63cced` | 187 tests, none skipped, OK, as a part of the line above |
+| `sources.py OUT` at `8b9441a` | status 0, 17 s: seven files, of glibc 2.43-2ubuntu2.9 and gcc-15 15.2.0-16ubuntu1, all from Launchpad |
+| `candidate.py OUT SOURCES` at `b63cced`, with those files | status 0. The executable is `40118329…`, that of the first part's candidates; every file is in `SHA256SUMS` with its digest; 491 of 491 conformance fixtures, with those of #135 |
 | the same in a clone of `4eceae2` whose records are wrong on purpose for two files that the linker takes here: another digest for `crtendS.o`, and none for `libm.a` (`notes/wrong-record.sh`) | status 1, and no `OUT`. Both files are named, each with its package, the version and the reason |
 | `materials.as_on_record` on the files of the four packages on record, as the archive serves them, unpacked as data (`notes/as_on_record.py`) | all pass. With one byte more, or as of another version, they are refused. So the release's own digests, of Ubuntu 24.04, have been seen to fit its packages; nothing was linked with them |
 | the reviewer agent's sequence for MT-10 (`notes/mt10.sh`), in a scratch clone at `0e3fcb7`: a word of `compiler/lexer/scanner.rs` changed, the recipe run, the file put back with its time, `git diff HEAD` empty, `candidate.py` | status 0, and the executable is `9ee002c3a51381bd96768b71c5f7e23a61250b0d3c0d8bf15a1bdf6ab1512469`: it has the changed words, and the manifest names `0e3fcb7` |
@@ -123,13 +169,16 @@ All on the development host.
 | the same with `--rehearsal` | status 0: the three entries, and "Not accepted: 3" |
 | `c_library.py 2.39-0ubuntu8.12` | status 1: no record of that version |
 | `c_library.py`, on this host | status 2: the record names no place to ask about 2.43-2ubuntu2.9 |
-| the checks of `SHA256SUMS` in `VERIFY.md`, on the candidates of `ba0516e`, `8122362`, `702be13`, `b064397`, `7e45e9a`, `b7ef158`, `2184919`, `4eceae2` and `848f527` | every line `OK`, the executable's among them |
+| the checks of `SHA256SUMS` in `VERIFY.md`, on the candidates of `ba0516e`, `8122362`, `702be13`, `b064397`, `7e45e9a`, `b7ef158`, `2184919`, `4eceae2`, `848f527`, `8b9441a` and `b63cced` | every line `OK`, the executable's among them |
 | "Building it again" in `VERIFY.md`, as it stands, on the candidates of `7e45e9a`, `b7ef158` and, with the recipe of #138, `848f527` (`notes/building-again-7e45e9a.txt`, `relink/again-b7ef158.txt`, `relink/again-848f527.txt`) | the recipe ends with 0 and names `40118329…`, the released executable's |
-| both ways of `RELINK.md`, as they stand, on the same three (`relink/run2-7e45e9a.txt`, `relink/run3-b7ef158.txt`, `relink/run4-848f527.txt`) | as under "Relinking, shown" |
-| the commands and claims of `release-notes.md`, on the same nine (`vertex-evidence/VTX-036/notes/check_notes.py`) | all as the page says |
+| the ways of `RELINK.md`, as they stand, on the same three and on `8b9441a` (`relink/run2-7e45e9a.txt`, `relink/run3-b7ef158.txt`, `relink/run4-848f527.txt`, `relink/run5-8b9441a.txt`) | as under "Relinking, shown" |
+| the commands and claims of `release-notes.md`, on the first nine of those and on `b63cced` (`vertex-evidence/VTX-036/notes/check_notes.py`) | all as the page says |
 
 - **Tests first**, but for `c_library.py`: its first version was written before its tests. The planted defects are what checks them.
-- **Planted defects:** 348 of one or a few lines each, and 343 were noticed. Three controls with nothing planted passed every test, as they must. Each counts as last run, at a commit since which its lines have not changed: 79 at `df25710`; 8 on `sources.py` at `702be13`; 79 on `candidate.py` at `3d2ea9f`, and two controls; 33 on `c_library.py` at `b064397`; 113 on `materials.py`, `recipe.py`, `notes.py`, the pages and the record at `b7ef158`; 6 on the two build directories at `1cadb0e`; 30 on the digests of linked files and the third control at `9689a9d`, one of them at `0e92ba9`. `planted/final/count.py` counts all but those 30 from the logs, and `planted/final/apply.py` found that one row of the older ones no longer applies: the comparison of `libc.a` alone, whose place the new rule took. It is not counted.
+- **Planted defects of this round** (MT-14 to MT-18, Git's root, assessment and acceptance): 64, and a control with nothing planted, which passed. At `8b9441a` 62 were noticed. The other two showed gaps: nothing held which address `sources.py` asks for GCC's files, and nothing held that only the texts of what comes from packages lie beside the pack. Both have a test since `1f60a0e` and are noticed.
+  - Sixteen rows of the older lists no longer applied, because this round changed their lines. They were put again on the new ones at `568c7fb`. One was not noticed: the manifest could lose the owner's acceptance. `b63cced` has a test for it.
+  - `planted/final/mt14.py` and `again-568c7fb.py` are the lists, with their logs beside them. With them the count is 412, and 407 were noticed; the five others are the ones below.
+- **Planted defects before this round:** 348 of one or a few lines each, and 343 were noticed. Three controls with nothing planted passed every test, as they must. Each counted as last run, at a commit since which its lines had not changed by `f62742e`: 79 at `df25710`; 8 on `sources.py` at `702be13`; 79 on `candidate.py` at `3d2ea9f`, and two controls; 33 on `c_library.py` at `b064397`; 113 on `materials.py`, `recipe.py`, `notes.py`, the pages and the record at `b7ef158`; 6 on the two build directories at `1cadb0e`; 30 on the digests of linked files and the third control at `9689a9d`, one of them at `0e92ba9`. `planted/final/count.py` counts all but those 30 from the logs, and `planted/final/apply.py` found that one row of the older ones no longer applies: the comparison of `libc.a` alone, whose place the new rule took. It is not counted.
   - Of the 30, one was not noticed at first: only the first version in a record was read. `0e92ba9` has a test for it.
   - 34 are in what MT-10 to MT-13 and SC-1 to SC-5 changed, the reviewer agent's four of MT-13 among them. One was not noticed at first: with the second build directory reached by a link, the first was removed before the refusal. `1cadb0e` holds that.
   - 5 were not noticed, and none can change a result. Four are the first handoff's: the tested file is a copy and not unpacked; the second link has another revision's profile; the archive's digest in the manifest, and the log, are not looked at once more at the end. The fifth reads the text of a release from the directory and not from the commit: since `3d2ea9f` the two are the same bytes, or there is no candidate. Only a change made and undone between two calls of git would show it.
@@ -162,6 +211,8 @@ It damaged 18 copies and noticed each; two controls passed.
 
 What it found is SC-1 to SC-5 below. They were fixed after it, so it has not seen this head's pages.
 
+**It is older than the rule on digests (decision 14), and than all that MT-14 to MT-18 changed. Of those there is no second computation.** The reason: they refuse, copy and compare, and give no result that the specification would let somebody compute another way. What is right is there given from outside, by Ubuntu's signed index. Of that, the reviewer agent read the 30 digests of linked files and the 4 of the packages again, by fetching the packages itself, and they are right (its verdict on `f62742e`). The digests of GCC's source files have been read by this session alone.
+
 ## Skipped tests and why
 None are skipped. Not covered: a host without `systemd-detect-virt`, where a candidate is refused; a source file so large that memory runs out.
 
@@ -174,16 +225,18 @@ None are skipped. Not covered: a host without `systemd-detect-virt`, where a can
 - The text and the pages in the archive are the commit's, and not the directory's. Each file of the checkout, and of the source archive, has the bytes that the commit has: both are compared with git's own names for them.
 
 ## Known limitations and outstanding questions
-- **For the owner:** whether each of the three entries is accepted for a release. Nothing here presumes it.
-- **[OWNER/LAWYER]** What the first part marks stays open. Of this part: whether these files beside the archive are enough for section 6; and for how long they are to be offered.
+- **For the owner:** whether CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112 are each accepted for a release. Nothing here presumes it.
+- **If the owner does not adopt signing**, these texts have to change before a release: in `VERIFY.md` the sections with `cosign` and `gh`, and "Check your download" in `release-notes.md`. They hold for a release that the workflow signed.
+- **Licences:** settled as "Licences: what is shipped, and why" says, and adopted by nobody yet. What is left is fact and not law: the archive with Rust that `RELINK.md` names was not tried.
+- An added file that a list inside the checkout hides is not seen: decision 16.
 - Whether the executable of the runner's updated packages is the one that the reviewer agent linked, `38c3d2b9…`, is seen at the first rehearsal.
 - When neither pocket gets anything for four days, there is no release until one does.
-- When Ubuntu publishes another glibc, a release needs a new entry in `c-library.json`, by hand: its digests, and what is open. For another GCC package it needs one in `gcc.json`: decision 14. A candidate is refused until then. Nothing tells of a new GCC package before a candidate is tried: the daily look asks about the C library alone.
+- When Ubuntu publishes another glibc, a release needs a new entry in `c-library.json`, by hand: its digests, and what is open. For another GCC package it needs one in `gcc.json`, with its source files: decisions 14 and 15. A candidate is refused until then. Nothing tells of a new GCC package before a candidate is tried: the daily look asks about the C library alone.
 - What a candidate does not remove: the rest of `target/`, in which Cargo keeps what `rustc` said of itself (`.rustc_info.json`), and Cargo's home. The recipe's `--test`, run by hand, still takes the tests that earlier builds left in `target/debug`; the file it tests is the one it is given.
-- `README.md` does not name the download yet: there is none.
+- `README.md` does not name the download yet: there is none. Its notice on the C library stands under "License" until then. Whoever adds the section on the download puts the notice there too.
 
 ## Review findings and resolution
-The reviewer agent approved this part at `0e3fcb7`, with suggestions: MT-10 to MT-13. This head is not reviewed. The findings came from reviews of the first part at `e47567e` (R136), of the daily look (CW), and of this part at `702be13` without `c_library.py` and at `0e3fcb7` (MT), same-vendor agent reviews all, and from the second computation (SC). The reports are `reviewer-036package-e47567e-session.md`, `reviewer-036watch-e8cd8d1-session.md`, `reviewer-036watch-4b2a9f3-session.md`, `reviewer-036materials-702be13-session.md` and `reviewer-036materials-0e3fcb7-session.md` in `vertex-evidence/coordinator/`, and the one named under "Second computation". Each finding that changed a program had its tests before the change. The two after SC-5 and R136-6 are the coordinator's, who read the code and the texts at `df25710`. The last one is this session's own.
+The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to MT-13, and at `f62742e`, with MT-14 to MT-18. This head is not reviewed. The findings came from reviews of the first part at `e47567e` (R136), of the daily look (CW), and of this part at `702be13` without `c_library.py` and at `0e3fcb7` (MT), same-vendor agent reviews all, and from the second computation (SC). The reports are `reviewer-036package-e47567e-session.md`, `reviewer-036watch-e8cd8d1-session.md`, `reviewer-036watch-4b2a9f3-session.md`, `reviewer-036materials-702be13-session.md`, `reviewer-036materials-0e3fcb7-session.md` and `reviewer-036part2-f62742e-session.md` in `vertex-evidence/coordinator/`, and the one named under "Second computation". Each finding that changed a program had its tests before the change. The two after SC-5 and R136-6 are the coordinator's, who read the code and the texts at `df25710`. The last one is this session's own.
 
 | Finding | Resolution |
 | --- | --- |
@@ -197,7 +250,7 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions: MT-10 to M
 | MT-2: "Building it again" stopped, for want of a Git repository | Fixed: it has the commands, Git's line among them. They are in that test too, and were run by hand on the real candidate |
 | MT-3: a misspelt name on the record switched its check off | Fixed: a name that this version's `libc.a` does not have is refused, unless the entry says so in `not_in_libc_a`, as for `crypt`; and what it says there must be so |
 | MT-4: the archive did not say where the release is | Fixed: `NOTICE` and `RELINK.md` have the address |
-| MT-5: the way by `,ccs=` can be decided by the link | Fixed: `fopen`, `fopen64`, `freopen` and `freopen64` are on record, and `setmntent`, which the report does not have. See "The three open entries" |
+| MT-5: the way by `,ccs=` can be decided by the link | Fixed: `fopen`, `fopen64`, `freopen` and `freopen64` are on record, and `setmntent`, which the report does not have. See the section on the three entries |
 | MT-6: what `RELINK.md` says was tried, and `libm.a` after a `make install` | Fixed. That the link stops for the two archives, and goes on once they are in the pack's `usr/lib64`, was tried here with this host's own |
 | MT-7: the archive was unpacked before the signature was checked | Fixed: the signature comes first, and the test looks at the order |
 | MT-8: nothing in a candidate says that the release workflow did not make it | **Declined** by the coordinator: the workflow publishes only what its own run has built, `candidate.py`'s text says that a candidate from somebody's own machine never leaves it, and its signatures would be missing |
@@ -207,6 +260,14 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions: MT-10 to M
 | MT-11: git shows another commit in the place of this one, when `git replace` told it to | Fixed for every call of git in these programs. The test has a checkout with another licence, which git calls clean |
 | MT-12: a member's name passed among the functions, and a function's among the members, where the linker knows nothing of it; `fopen` has more names | Fixed. Of the more names, `_IO_fopen` and `_IO_fopen64` are the report's, and `__new_fopen` and `__fopen_internal` were found beside them, in the same member |
 | MT-13: no test held who must have signed | Every word of the two commands is held now, as the page has them. That they are also `release.yml`'s is still to be tested: "Next" |
+| MT-14: the pack holds GCC's four files unlinked, no page says where their source is, the pack has no notice inside, and no mark asked about it | Fixed: GCC's complete source in the linked version is a file of the release, and the notices and texts are in the pack and beside it. "Licences: what is shipped, and why", and decision 15 |
+| MT-15: with `GIT_DIR` of another repository a candidate names that one's commit; with `GIT_WORK_TREE` an added file is not seen; `HOME`'s excludes file hides one | Fixed: decision 16. Tests with both variables, and with an excludes file in `HOME` by its usual name and by `core.excludesFile` |
+| MT-16: three defects that no test noticed | Each has a test: a file with the digest of another file of its package; a directory that `emptied` cannot remove; the second way of `RELINK.md` without `--sysroot`, and with a wrong one. All are noticed when planted |
+| MT-17: a `cp` that fails did not stop the first way of `RELINK.md` | Fixed: `&&` between the commands of both blocks. A test runs each block with a library that is not there |
+| MT-18: this file did not say that the second computation is older than the rule on digests | It says so, with the reason why there is no newer one: "Second computation" |
+| The same verdict: what has to change if the owner does not adopt signing | "Known limitations" |
+| R143-GPT-3, ChatGPT's finding on pull request #143, which the coordinator had applied here too: with `core.worktree` set, in a worktree's own configuration or in the shared one, Git answers about another checkout, and no variable is set | Fixed: decision 16. Two tests with a real linked worktree inside another checkout, one for each configuration, and one with a checkout whose name ends in a line break |
+| ChatGPT's decision on the three entries | Done: "CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112" |
 | SC-1: with a glibc in `lib64`, the second way of `RELINK.md` took the host's own library, and gave the released bytes | Fixed: the directory is named before the commands, with `usr/lib64` in it, and the build does not start when it has no `libc.a`. A test for each of the two, and by hand |
 | SC-2: `RELINK.md` did not say to check the downloads; `VERIFY.md`'s list left out the source archive | Fixed. A test holds that each page's list names every file that its commands read |
 | SC-3, SC-4: "in this order:" before files; "needs no Rust compiler", while the only LLD that was tried comes with Rust | Reworded: both pages say what is meant |
@@ -221,7 +282,8 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions: MT-10 to M
 - The workflow of the release and the daily look are in work in another session. They call the three commands above.
 - Once `VERIFY.md` and `release.yml` are on one branch, a test that they have the same commands.
 - The rehearsal on GitHub's runner, which the owner starts.
-- The owner's: the three entries, the three answers that ADR-0015 leaves to be adopted, the repository's settings, and the release itself.
+- The owner's: CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112, each by its name; the repository's settings; and the release itself.
+- **ADR-0015's three adoption answers are not adopted, and no text here reads as if they were.** The rule for the C library and signing are asked as one packet together with the release workflow, and each is answered by itself. Licence handling has no question of its own: the owner adopts it, or not, by approving that workflow's pull request and authorising the release.
 
 ## Owner approval if applicable
 None is asked for by this part.
