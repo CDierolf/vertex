@@ -1,7 +1,8 @@
 #!/bin/sh
 # The checks every revision must pass, each run with limits.
 # Prints one line for each check and the revision they ran on.
-# Exits with 1 when any check fails.
+# Exits with 1 when any check fails. The others still run, unless it is the
+# first: nothing is built in a checkout that the check before Cargo refuses.
 #
 # It builds into target/ of this checkout and nowhere else: cargo reuses a
 # build made from another worktree when the files it looks at are older,
@@ -66,6 +67,10 @@ counts() {
 
 check "before cargo"  orchestration/check_before_cargo.sh
 counts '^(tracked under target/|Cargo configurations|toolchain files): 0$'
+if [ "$passed" -eq 0 ]; then
+    echo "stopped: nothing is built in a checkout that orchestration/check_before_cargo.sh refuses"
+    exit 1
+fi
 check "format"        orchestration/capped cargo fmt --all --check
 check "lint"          orchestration/capped cargo clippy --workspace --all-targets --locked -- -D warnings
 check "test"          orchestration/capped cargo test --workspace --locked
@@ -110,10 +115,19 @@ counts '^(conformance fixtures|two errors, never counted as conformance|result):
 check "test of the release package" orchestration/capped python3 -I -B -m unittest discover -s orchestration/release
 counts '^(Ran |package: |linked: )'
 
-changes=$(git status --porcelain | wc -l | tr -d ' ')
-if [ "$changes" -eq 0 ]; then
-    printf 'revision %s\n' "$(git rev-parse HEAD)"
+# The revision of this checkout, or none: git's configuration can name another
+# top level. Asked as orchestration/check_before_cargo.sh asks it.
+toplevel=$(git rev-parse --show-toplevel && printf .)
+if [ "$toplevel" != "$root
+." ] || ! head=$(git rev-parse HEAD) || ! changes=$(git status --porcelain); then
+    echo "FAIL  revision"
+    echo "      git does not name $root as its top level, or cannot tell its commit or its changes"
+    exit 1
+fi
+if [ -z "$changes" ]; then
+    printf 'revision %s\n' "$head"
 else
-    printf 'revision %s with %s uncommitted or untracked file(s): NOT the revision alone\n' "$(git rev-parse HEAD)" "$changes"
+    count=$(printf '%s\n' "$changes" | wc -l | tr -d ' ')
+    printf 'revision %s with %s uncommitted or untracked file(s): NOT the revision alone\n' "$head" "$count"
 fi
 exit "$failed"
