@@ -167,10 +167,11 @@ impl Done {
 
 /// Runs the script on `arguments`, from a directory that is not the tree's,
 /// with what earlier builds left in place and an environment full of what
-/// must not reach the build.
+/// must not reach the build. Every path has a space in it: the script removes
+/// a directory, and a name that the shell split would be another's.
 fn done(arguments: &str, stand_ins: &str) -> Done {
     let scratch = Scratch::new();
-    let top = fs::canonicalize(scratch.path()).expect("the scratch directory");
+    let top = fs::canonicalize(scratch.directory("a case")).expect("the scratch directory");
     let write = |name: &str, text: &str| fs::write(top.join(name), text).expect("a scratch file");
     for file in LEFT.map(|file| format!("tree/target/{file}")) {
         let directory = top.join(&file);
@@ -213,8 +214,8 @@ fn done(arguments: &str, stand_ins: &str) -> Done {
         Command::new(script)
             .args(
                 arguments
-                    .replace("{top}", &top.display().to_string())
-                    .split_whitespace(),
+                    .split_whitespace()
+                    .map(|word| word.replace("{top}", &top.display().to_string())),
             )
             .current_dir(top.join("elsewhere"))
             .env_clear()
@@ -350,14 +351,14 @@ fn a_build_is_printed_whole_or_refused() {
         good(
             "a checkout that never built",
             "release",
-            "arrange='rm -r $top/tree/target'",
+            r#"arrange='rm -r "$top/tree/target"'"#,
             built("release", ""),
             calls_to_build() + VERSIONS,
         ),
         good(
             "a plain file where the directory to be removed would be",
             "release",
-            "at=$top/tree/target/x86_64-unknown-linux-gnu/release arrange='rm -r $at; echo a file >$at'",
+            r#"at=$top/tree/target/x86_64-unknown-linux-gnu/release arrange='rm -r "$at"; echo a file >"$at"'"#,
             built("release", ""),
             calls_to_build() + VERSIONS,
         ),
@@ -399,6 +400,12 @@ fn a_build_is_printed_whole_or_refused() {
             "what an earlier build left cannot be removed, and could be linked again",
             "remove='exit 1'",
             "release build: {top}/tree/target/x86_64-unknown-linux-gnu/release cannot be removed\n",
+            format!("{BEFORE}{CC}"),
+        ),
+        case(
+            "a symbolic link that leads nowhere",
+            r#"arrange='cd "$top/tree" && rm -r target && ln -s nowhere target'"#,
+            "release build: {top}/tree/target is a symbolic link, and nothing is removed through one\n",
             format!("{BEFORE}{CC}"),
         ),
         case(
@@ -498,7 +505,7 @@ fn nothing_is_removed_through_a_symbolic_link() {
     ] {
         let done = done(
             "release",
-            &format!("arrange='mv $top/{link} $top/away && ln -s $top/away $top/{link}'"),
+            &format!("arrange='cd \"$top\" && mv {link} away && ln -s \"$top/away\" {link}'"),
         );
         let wanted = format!(
             "stand-in: before cargo\nrelease build: {}/{link} is a symbolic link, and nothing is removed through one",
