@@ -26,14 +26,25 @@ _KINDS = {stat.S_IFREG: "a regular file", stat.S_IFDIR: "a directory", stat.S_IF
 _OWNER = stat.S_IRWXU
 
 
+class Gone(Exception):
+    """A step took the directory away, or put something else in its place."""
+
+
 class Directory:
-    """A fresh directory that is removed at the end of a `with`."""
+    """A fresh directory that is removed at the end of a `with`. What a step
+    puts in its place is not the runner's, and is not touched."""
 
     def __enter__(self):
         self.path = os.fsencode(tempfile.mkdtemp(prefix="vertex-conformance-"))
+        self.identity = _entry(self.path).identity
         return self
 
+    def is_there(self):
+        return os.path.lexists(self.path) and _entry(self.path).identity == self.identity
+
     def __exit__(self, *_):
+        if not self.is_there():
+            return
         os.chmod(self.path, 0o700)
         for parent, names, _ in os.walk(self.path):
             for name in names:
@@ -82,6 +93,8 @@ class Directory:
         """The directory itself, as `.`, and every entry under it, by its
         path from there. A directory whose mode keeps its owner out is opened
         for the time of the reading."""
+        if not self.is_there():
+            raise Gone
         found, opened = {b".": _entry(self.path)}, []
         waiting = [(self.path, found[b"."].mode)]
         try:

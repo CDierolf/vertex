@@ -38,9 +38,10 @@ class Runner:
         """What is wrong, each with the step it was seen in; empty if the
         fixture passes."""
         with tree.Directory() as directory:
-            if isinstance(fixture, Program):
-                return self._program(fixture, directory)
-            return self._case(fixture, directory)
+            try:
+                return (self._program if isinstance(fixture, Program) else self._case)(fixture, directory)
+            except tree.Gone:
+                return ["'.': a step took the directory it ran in away, or put something else in its place"]
 
     def _vertex(self, directory, arguments, umask=0o022, stdout=None):
         return process.run([self.vertex, *arguments], directory.path, self.seconds, umask, stdout)
