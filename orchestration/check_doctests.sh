@@ -17,8 +17,20 @@
 # It runs what the repository builds, so outside CI run it with limits:
 #     orchestration/capped orchestration/check_doctests.sh
 set -u
-root=$(cd "$(dirname "$0")/.." && pwd)
-cd "$root" || exit 2
+# The root by its whole path: `$(dirname "$0")` or `$(pwd)` would lose a line
+# break at the end of a name and give what lies beside it. A root with a line
+# break in it is refused, as orchestration/release-build.sh does. And by -P:
+# what is above a symbolic link is above the directory it leads to, for the
+# shell as for the system.
+unset CDPATH
+case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+cd -P "$here/.." || exit 2
+case $PWD in *'
+'*)
+    echo "${0##*/}: the path of this checkout has a line break in it, and no check works in such a place" >&2
+    exit 2
+    ;;
+esac
 
 out=$(CARGO_TERM_COLOR=never CARGO_TERM_QUIET=false cargo test --doc --workspace --locked 2>&1)
 status=$?

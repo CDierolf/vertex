@@ -1,0 +1,187 @@
+//! Whether what Git says is about the checkout that a script lies in, and what
+//! is not started where it is not, or where the check before Cargo refuses.
+
+use super::scripts::{seen, with_the_real_checks};
+use super::{Done, copy_while_none_starts, done_by};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+/// What Git can answer, other than that its top level is this checkout's.
+const OTHERWISE: [(&str, &str); 4] = [
+    ("another", "toplevel=$top/beside"),
+    (
+        "one whose name ends in a line break more",
+        "toplevel=\"$toplevel\n\"",
+    ),
+    ("none", "toplevel="),
+    ("this one, and then it fails", "top_status=128"),
+];
+
+/// Three files that the check before Cargo refuses where Git tracks them.
+const REFUSED: [&str; 3] = [
+    "target/tracked",
+    "compiler/.cargo/config.toml",
+    "compiler/rust-toolchain",
+];
+
+/// Two checkouts by the real Git: `tree`, and below its ignored `worktrees/` a
+/// linked worktree, `inner`, which tracks the file `$3` besides and holds an
+/// older build. Git's configuration names `tree` as the top level of `inner`,
+/// in the one of this worktree alone (`$2` is `worktree`), in the one that the
+/// repository's worktrees share (`local`), or not at all (`none`). Then the
+/// script `$4` of `inner`. `capped` notes what it is given and starts nothing.
+const NESTED: &str = r#"
+(
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_LITERAL_PATHSPECS
+    PATH=/usr/bin:/bin
+    rm "$1/bin/git" && cd "$1/tree" && printf '/target/\n/worktrees/\n' >.gitignore &&
+        printf '#!/bin/sh\necho "capped $*" >>"%s/calls"\n' "$1" >orchestration/capped &&
+        chmod 755 orchestration/capped && git init -q . && git add . &&
+        git -c user.name=nobody -c user.email=nobody commit -q -m "a checkout" &&
+        git worktree add -q --detach worktrees/inner && git config extensions.worktreeConfig true &&
+        cd worktrees/inner && mkdir -p "${3%/*}" target/x86_64-unknown-linux-gnu/release &&
+        echo tracked >"$3" && git add -f "$3" && echo older >target/x86_64-unknown-linux-gnu/release/vertex &&
+        { [ "$2" = none ] || git config "--$2" core.worktree "$1/tree"; }
+) || exit 99
+TMPDIR=$1 exec "$1/tree/worktrees/inner/orchestration/$4"
+"#;
+
+fn nested(configuration: &str, refused: &str, script: &str) -> Done {
+    let done = done_by("tree", "", |top| {
+        with_the_real_checks(top, &["tree"]);
+        let mut shell = Command::new("/bin/sh");
+        shell.args(["-c", NESTED, "sh"]).arg(top);
+        shell.args([configuration, refused, script]);
+        shell
+    });
+    let older = "tree/worktrees/inner/target/x86_64-unknown-linux-gnu/release/vertex";
+    let kept = fs::read_to_string(done.top.join(older)).expect("the older build");
+    assert_eq!(kept, "older\n", "{script}");
+    done
+}
+
+/// What the check before Cargo says where Git names another top level.
+fn not_this_checkout(root: &str) -> String {
+    format!(
+        "check_before_cargo.sh: git does not name {root} as its top level, so what it tracks is not this checkout's\n"
+    )
+}
+
+#[test]
+fn no_configuration_leads_the_check_before_cargo_to_the_checkout_around_it() {
+    for refused in REFUSED {
+        let found = nested("none", refused, "check_before_cargo.sh");
+        let (status, out, err, _) = seen(&found);
+        assert_eq!((status, err.as_str()), (Some(1), ""), "{refused}: {out}");
+        assert!(out.contains(&format!(":\n  {refused}\n")), "{out}");
+
+        for configuration in ["worktree", "local"] {
+            let about = format!("{refused}, {configuration}");
+            let said = not_this_checkout("{top}/tree/worktrees/inner");
+            let check = nested(configuration, refused, "check_before_cargo.sh");
+            let wanted = (Some(2), String::new(), said.clone(), "");
+            assert_eq!(seen(&check), wanted, "{about}");
+
+            // No removal, which `nested` sees, no Cargo and no other program.
+            let recipe = nested(configuration, refused, "release-build.sh");
+            let refusal =
+                "release build: orchestration/check_before_cargo.sh refuses this checkout\n";
+            let wanted = (Some(1), String::new(), said + refusal, "");
+            assert_eq!(seen(&recipe), wanted, "{about}");
+        }
+    }
+}
+
+#[test]
+fn the_check_before_cargo_asks_nothing_of_a_git_that_speaks_of_another_checkout() {
+    for (what, stand_ins) in OTHERWISE {
+        let done = done_by("tree", stand_ins, |top| {
+            with_the_real_checks(top, &["tree"]);
+            Command::new(top.join("tree/orchestration/check_before_cargo.sh"))
+        });
+        let wanted = (Some(2), String::new(), not_this_checkout("{top}/tree"), "");
+        assert_eq!(seen(&done), wanted, "{what}");
+        assert!(!done.top.join("environment-ls-files").exists(), "{what}");
+    }
+}
+
+#[test]
+fn checks_stops_where_the_check_before_cargo_refuses() {
+    let stopped = "stopped: nothing is built in a checkout that orchestration/check_before_cargo.sh refuses\n";
+    for (configuration, why) in [
+        ("none", "      target/tracked\n".to_owned()),
+        ("worktree", not_this_checkout("{top}/tree/worktrees/inner")),
+        ("local", not_this_checkout("{top}/tree/worktrees/inner")),
+    ] {
+        let done = nested(configuration, "target/tracked", "checks.sh");
+        let (status, out, err, calls) = seen(&done);
+        let wanted = (Some(1), "", "");
+        assert_eq!(
+            (status, err.as_str(), calls),
+            wanted,
+            "{configuration}: {out}"
+        );
+        assert!(out.starts_with("FAIL  before cargo\n"), "{out}");
+        assert!(out.contains(&why), "{configuration}: {out}");
+        assert!(out.ends_with(stopped), "{configuration}: {out}");
+    }
+}
+
+/// `checks.sh` of `tree` with stand-ins for all that it starts: each notes
+/// that it was started, and gives the status `capped_status`, or 0.
+fn checks_with(stand_ins: &str) -> Done {
+    done_by("tree", stand_ins, |top| {
+        let checks = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration/checks.sh");
+        copy_while_none_starts(&checks, &top.join("tree/orchestration/checks.sh"));
+        let text = r#"
+            for name in tree/orchestration/capped bin/python3; do
+                printf '#!/bin/sh\n. "%s/case"\necho "${0##*/} $*" >>"%s/calls"\nexit "${capped_status:-0}"\n' "$1" "$1" >"$1/$name"
+                chmod 755 "$1/$name"
+            done
+            TMPDIR=$1 exec "$1/tree/orchestration/checks.sh"
+        "#;
+        let mut shell = Command::new("/bin/sh");
+        shell.args(["-c", text, "sh"]).arg(top);
+        shell
+    })
+}
+
+#[test]
+fn checks_goes_on_after_any_other_check_has_failed() {
+    let passed = checks_with("");
+    let failed = checks_with("capped_status=1");
+    assert_eq!(passed.run.status, Some(0), "{:?}", seen(&passed));
+    assert_eq!(failed.run.status, Some(1), "{:?}", seen(&failed));
+    let (_, passed, ..) = seen(&passed);
+    let (_, failed, ..) = seen(&failed);
+    let named = |out: &str, how: &str| -> Vec<String> {
+        let lines = out.lines().filter_map(|line| line.strip_prefix(how));
+        lines.map(str::to_owned).collect()
+    };
+    let every = named(&passed, "pass  ");
+    assert!(every.len() > 15, "{passed}");
+    assert_eq!(named(&failed, "pass  "), ["before cargo"], "{failed}");
+    assert_eq!(named(&failed, "FAIL  "), every[1..], "{failed}");
+    let revision = "\nrevision 0123456789abcdef0123456789abcdef01234567\n";
+    assert!(passed.ends_with(revision) && failed.ends_with(revision));
+}
+
+#[test]
+fn checks_names_no_revision_that_is_not_its_own() {
+    let cannot = [
+        ("a commit it cannot tell", "git_status=128"),
+        ("changes it cannot tell", "changes_status=128"),
+    ];
+    for (what, stand_ins) in OTHERWISE.into_iter().chain(cannot) {
+        let done = checks_with(stand_ins);
+        let (status, out, ..) = seen(&done);
+        assert_eq!(status, Some(1), "{what}: {out}");
+        let wanted = "FAIL  revision\n      git does not name {top}/tree as its top level, or cannot tell its commit or its changes\n";
+        assert!(out.ends_with(wanted), "{what}: {out}");
+        assert!(!out.contains("\nrevision "), "{what}: {out}");
+    }
+    let done = checks_with(r"changes=' M a\n?? b\n'");
+    let changed = "\nrevision 0123456789abcdef0123456789abcdef01234567 with 2 uncommitted or untracked file(s): NOT the revision alone\n";
+    assert!(seen(&done).1.ends_with(changed), "{:?}", seen(&done));
+}

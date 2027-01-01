@@ -50,10 +50,17 @@
 set -u
 LC_ALL=C
 export LC_ALL
-# The path whole: `$(pwd)` would lose a line break at its end, and give the
-# path of another directory beside this one. So a dot ends what is read, and
-# the dot and the line break that pwd adds are taken off.
-root=$(cd "$(dirname "$0")/.." && pwd && printf .) || exit 1
+# `cd` looks where it is told to and nowhere else, here and in what this
+# starts.
+unset CDPATH
+# The path whole: `$(dirname "$0")` or `$(pwd)` would lose a line break at the
+# end of a name, and give the path of what lies beside it. So no command reads
+# the first, a dot ends what is read of the second, and the dot and the line
+# break that pwd adds are taken off. And by -P: what is above a symbolic link
+# is above the directory it leads to, for the shell as for the system, and not
+# in the checkout that holds the link.
+case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+root=$(cd -P "$here/.." && pwd && printf .) || exit 1
 root=${root%??}
 target=x86_64-unknown-linux-gnu
 static="-C target-feature=+crt-static"
@@ -105,10 +112,9 @@ with_flags() {
 }
 
 # Goes to the root of the checkout, before anything is looked at, started or
-# removed there. Where its path has a line break in it, it goes nowhere:
-# orchestration/check_before_cargo.sh loses one at the end and would look at
-# the directory beside this one, and what a build prints is one value to a
-# line.
+# removed there. Where its path has a line break in it, it goes nowhere: what a
+# build prints is one value to a line, and
+# orchestration/check_before_cargo.sh refuses such a checkout as well.
 enter_root() {
     case $root in *'
 '*) fail "the path of this checkout has a line break in it, and the recipe works in no such place" ;; esac
@@ -190,8 +196,15 @@ c_library() {
     printf 'C library: %s; %s, sha-256 %s\n' "$banner" "$archive" "$sum"
 }
 
+# Of this checkout: GIT_DIR and the like, in the caller's environment, would
+# give another's, and so can git's configuration. So git must name this root as
+# its top level, which orchestration/check_before_cargo.sh has asked as well,
+# before anything was removed or built.
 revision() {
-    head=$(git rev-parse HEAD) && changes=$(git status --porcelain) ||
+    toplevel=$(with_flags "" git rev-parse --show-toplevel && printf .)
+    [ "$toplevel" = "$root
+." ] || fail "git does not name $root as its top level, so the revision it tells is not this checkout's"
+    head=$(with_flags "" git rev-parse HEAD) && changes=$(with_flags "" git status --porcelain) ||
         fail "git cannot tell the revision"
     if [ -z "$changes" ]; then
         printf 'revision: %s\n' "$head"
@@ -286,10 +299,13 @@ started_by() {
         }'
 }
 
+# By the path it was given, an absolute one, for the check, the digest and the
+# tests: one that a `cd` makes of it can be another file's, past a symbolic
+# link or a line break.
 test_file() {
-    checked=$(check_file "$1") || exit 1
+    file=$1
+    checked=$(check_file "$file") || exit 1
     printf '%s\n' "$checked"
-    file=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
     before=$(sha256 "$file") || exit 1
     out=$(VERTEX_COMMAND=$file CARGO_TERM_COLOR=never CARGO_TERM_QUIET=false \
         CARGO_TARGET_DIR=$root/target CARGO_BUILD_BUILD_DIR=$root/target \
@@ -314,6 +330,9 @@ case $#:${1:-release} in
 2:--test)
     # Before the change of directory, for a relative path.
     case $2 in /*) given=$2 ;; *) given=$PWD/$2 ;; esac
+    # What the tests and the last line say of it is one line.
+    case $given in *'
+'*) fail "the path of the file to test has a line break in it, and the recipe names it in one line" ;; esac
     enter_root
     before_cargo
     test_file "$given"
