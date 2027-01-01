@@ -1,0 +1,12 @@
+section: 6.2, 6.1
+why: `build` writes the same diagnostics as `check` for the same source (O7), so its header has the path by the same three rules: U+001B and the line feed as `\u{h}`, and FF, which never occurs in UTF-8, as `\x{hh}`. The file has no `main`: 1:1.
+make: file a\x1b\xff\x0ab.vtx fn f() -> i64 { return 0 }\n
+argument: build
+argument: a\x1b\xff\x0ab.vtx
+argument: -o
+argument: out
+compiler: 1
+error: 1:1 missing-main
+path: a\u{1b}\x{ff}\u{a}b.vtx
+compiler-stdout: empty
+after: unchanged

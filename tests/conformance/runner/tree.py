@@ -22,16 +22,30 @@ class Entry:
 
 _KINDS = {stat.S_IFREG: "a regular file", stat.S_IFDIR: "a directory", stat.S_IFLNK: "a symbolic link",
           stat.S_IFIFO: "a FIFO", stat.S_IFSOCK: "a socket"}
+# What the runner needs of a directory to read it and to work in it.
+_OWNER = stat.S_IRWXU
+
+
+class Gone(Exception):
+    """A step took the directory away, or put something else in its place."""
 
 
 class Directory:
-    """A fresh directory that is removed at the end of a `with`."""
+    """A fresh directory that is removed at the end of a `with`. What a step
+    puts in its place is not the runner's, and is not touched."""
 
     def __enter__(self):
         self.path = os.fsencode(tempfile.mkdtemp(prefix="vertex-conformance-"))
+        self.identity = _entry(self.path).identity
         return self
 
+    def is_there(self):
+        return os.path.lexists(self.path) and _entry(self.path).identity == self.identity
+
     def __exit__(self, *_):
+        if not self.is_there():
+            return
+        os.chmod(self.path, 0o700)
         for parent, names, _ in os.walk(self.path):
             for name in names:
                 path = os.path.join(parent, name)
@@ -76,13 +90,36 @@ class Directory:
             raise ValueError(f"nothing is made by `{line}`")
 
     def entries(self):
-        """Every entry under the directory, by its path from there."""
-        found = {}
-        for parent, directories, files in os.walk(self.path):
-            for name in directories + files:
-                path = os.path.join(parent, name)
-                found[os.path.relpath(path, self.path)] = _entry(path)
+        """The directory itself, as `.`, and every entry under it, by its
+        path from there. A directory whose mode keeps its owner out is opened
+        for the time of the reading."""
+        if not self.is_there():
+            raise Gone
+        found, opened = {b".": _entry(self.path)}, []
+        waiting = [(self.path, found[b"."].mode)]
+        try:
+            while waiting:
+                parent, mode = waiting.pop()
+                if mode & _OWNER != _OWNER:
+                    os.chmod(parent, mode | _OWNER)
+                    opened.append((parent, mode))
+                for name in os.listdir(parent):
+                    path = os.path.join(parent, name)
+                    entry = found[os.path.relpath(path, self.path)] = _entry(path)
+                    if entry.kind == _KINDS[stat.S_IFDIR]:
+                        waiting.append((path, entry.mode))
+        finally:
+            for path, mode in reversed(opened):
+                os.chmod(path, mode)
         return found
+
+    def changes(self, before, expected=()):
+        """What differs from an earlier reading, in words. The directory
+        itself then gets the mode it had, so that the next step finds it as
+        this one did, and the runner can work in it."""
+        after = self.entries()
+        os.chmod(self.path, before[b"."].mode)
+        return changes(before, after, expected)
 
 
 def _entry(path):
