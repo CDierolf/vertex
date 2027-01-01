@@ -6,7 +6,52 @@ Reviewer: none yet
 Branch: `docs/VTX-051-first-hour`
 Base SHA: `5d0b809404036f17f02027c7f182733c9cb7a455`
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it
-Status: in progress. The message table below is complete, and VTX-052 starts from it.
+Status: the first of two changes, ready for review: `README.md`, this handoff and the board entry. The guide to the language follows on a branch of its own.
+
+## Scope and acceptance criteria
+
+The board's entry for VTX-051 is the contract. This change covers its first part. ChatGPT asked through the vendors' inbox for the README to come first, as the coordinator reports it; its six points and the coordinator's two are what the README was written to:
+
+1. what there is today, told apart from what is planned, at the top;
+2. the status, with the conformance numbers, a CI run and the handoff;
+3. that programs are written as machine code without LLVM, an assembler or a linker, and that the compiler itself is built with Rust and its linker;
+4. the later aims, each marked as proposed, accepted or planned, with its record;
+5. steps that were run on the commit, in the order in which somebody types them, with `Bool`, the exit status and "cannot print";
+6. how the work is done, in a few lines, and no review called independent;
+7. what changes weekly in one table, and a short list of what v0.1 still misses;
+8. every link checked.
+
+## The first hour
+
+What was done, in this order, before the specification or the compiler was opened: a clone as the README says, at the base SHA; its build steps; its example; then ten programs, with what was expected written down before the first compile. After that the programs were corrected from the messages alone, and small probes added. The Rust toolchain was already installed, so that step was not tried.
+
+| Program, as first written | Expected | Got |
+| --- | --- | --- |
+| Hello world, as in Rust | a word on how to print | `"` is an unexpected character, twice |
+| Sum of 1 to 10 with `for` and `+=` | one message for each thing that is missing | `.` is an unexpected character, twice |
+| Fibonacci, as in Go | "functions are declared with `fn`" | ``expected `fn`, found `func` `` |
+| Is it prime, with `bool` and `+=` | nearly legal | ``expected a type, found `bool` `` |
+| Greatest common divisor with a tail expression | 12, or "write `return`" | the message of place 4 |
+| Maximum with `if` as a value, and `i32` | 7, or "the only integer type is `i64`" | ``expected a type, found `i32` `` |
+| Collatz steps, as in Python | "a comment begins with `//`" | `#` is an unexpected character |
+| A number as a condition, a fraction, a string | four messages at once | the characters only; the types after they were gone |
+| Misspelt name, missing argument and `return`, a name twice | all at once | all six at once |
+| 300 as a result, and a division by zero | status 44 | status 44 |
+
+One of the ten compiled as first written, the last. What got in the way, ranked:
+
+1. The type `Bool` cannot be guessed, and neither the README nor the message names it.
+2. Nothing says that a program cannot print, and that the exit status is its only result.
+3. One message covers `for`, `loop`, `break`, `continue`, `var`, `elif`, `+=`, `++`, `:=` and a tail expression.
+4. Deep recursion ends in a segmentation fault without a word from Vertex. Section 5.4 leaves it undefined.
+5. `n // 2` is `n` and a comment, without a message.
+6. The README used `vertex` before it said how to build it, and did not say how the shell finds it.
+7. ``expected `->`, found `{` `` does not say that every function returns a value.
+8. `cannot assign to total` does not mention `let mut`.
+9. Errors in the grammar come one in a run, and no message shows the source line.
+10. There is no `vertex --version`.
+
+This README answers 1, 2 and 6, and says in short what 3 and 8 are about. 1, 2, 3, 7, 8 and half of 9 are in the table below, for VTX-052. 4 and 5 are for the guide. 10 is decided (ADR-0010, C2).
 
 ## Compiler messages: what they say today, and a proposal
 
@@ -154,3 +199,50 @@ Place 9 adds lines to standard error. `tools/cli/tests/many.rs` and `tools/cli/t
 - **More than one syntax error in a run.** The parser stops at the first (`compiler/parser/mod.rs`). Going on needs recovery in the parser, a larger change than wording.
 - **`vertex --version`.** ADR-0010, C2, decided it: a usage error until there is an accepted ADR on versioning.
 - **`n // 2` for an integer division.** It is a comment by section 2.2, and v0.1 has no warnings (section 4.5). The guide says so.
+
+## Specification and ADR references
+
+`docs/specification/language-v0.1.md`, sections 2.2, 2.3, 3.1, 4.5, 5.4, 6.1 and 6.2; ADR-0010, C2 and C6. This change decides nothing about the language.
+
+## Implementation and files changed
+
+- `README.md`: rewritten. New: "A first look" with what to know before writing a program, "Try it", "Status", "What is meant to set Vertex apart" and "How the work is done". Gone: the list of design goals, whose content is in the aims, and the paragraph on the native emitter of pull request #16, which called its review independent. Kept as they were: the paragraph on the release recipe, the commands for work on the compiler, the diagram and the roadmap table.
+- `orchestration/tasks/board.json` and `orchestration/tasks/README.md`: the entry VTX-051 and its row.
+- This handoff.
+
+## Exact test commands and observed results
+
+All on `0dbb9a461cc9dc648376f3e613b52ff9d6b32457`, which has main at `e9b0691` (#136) merged in. The commits after it change this handoff only.
+
+- **The README's steps**, taken out of the file by a script and run in a fresh clone of that commit, in order, through `orchestration/capped`: status 0, and the last line printed is `120`. The clone came from this repository's working copy and not from GitHub, and `rustup toolchain install` was left out, since the toolchain was there.
+- **`orchestration/checks.sh`**, with two build jobs and two test threads: 16 of 16 checks pass.
+- **Conformance**, in those checks and once by hand: `440 of 440 fixtures ran, 440 passed, 0 failed, 0 skipped`, and apart from them `16 of 16`, on the official executable, SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`.
+- **The CI run that the README links**, 53061488177, is on main at `5d0b809`. GitHub's public interface says that its step "Conformance" passed. Its log was not read, since that needs a login. The step fails unless every fixture passes and their numbers are those of `tests/conformance/counts.txt`, which are 440 and 16 at that commit.
+- **Links**: 43 in `README.md`; the 10 to the web answered 200, and the files and headings of the others exist.
+- **The messages** in the tables were printed by the official command built from the base SHA.
+
+## Skipped tests and why
+
+There is no new test: no code changes. A mutation check and a second computation are for code.
+
+## Correctness/security review notes
+
+The README tells a reader to run a script of this repository and to put a directory of the clone first in `PATH`, for that shell only.
+
+## Known limitations and outstanding questions
+
+- The README says what is open today: #130, #137, #103 and the list of what v0.1 misses. Whoever closes one of them changes that line.
+- The conformance numbers change when #135 merges.
+- The steps were tried on one machine, by an agent that knows other compilers.
+
+## Review findings and resolution
+
+None yet.
+
+## Next ready tasks and blockers
+
+VTX-052, the messages, can start from this handoff. The guide waits for this change, because both touch `README.md`. Nothing blocks.
+
+## Owner approval if applicable
+
+Nothing here is reserved to the owner.
