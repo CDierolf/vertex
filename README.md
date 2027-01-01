@@ -9,7 +9,7 @@ Vertex is an open-source, general-purpose programming language and integrated ap
 
 **Today** there is a compiler for a very small language, v0.1. It turns one source file into an executable for Linux on x86-64. It is not released yet, but you can [build it and try it](#try-it).
 
-**Planned, and not there yet:** strings, structures, a memory model, a standard library, concurrency, and the whole web and database side. [What is meant to set Vertex apart](#what-is-meant-to-set-vertex-apart) says how far each of these is.
+**Planned, and not there yet:** strings, structures, a memory model, a standard library, concurrency, and the whole web and database side. [What is meant to set Vertex apart](#what-is-meant-to-set-vertex-apart) says how far the larger aims are.
 
 ## A first look
 
@@ -63,7 +63,7 @@ vertex build examples/factorial.vtx -o factorial
 echo $?
 ```
 
-The last line prints `120`, the factorial of 5. `check` only looks for errors, and both commands are silent when all is well. When something is wrong, the message names the file, the line and the column.
+The last line prints `120`, the factorial of 5. `check` only looks for errors, and both commands are silent when all is well. When something is wrong in the program, the message names the file, the line and the column.
 
 ## Status
 
@@ -74,14 +74,16 @@ v0.1 is not published. The [task board](orchestration/tasks/board.json) has the 
 | [Specification of v0.1](docs/specification/language-v0.1.md) | accepted |
 | Compiler, from source to executable, for Linux on x86-64 | merged |
 | Conformance (VTX-011) | done: 440 of 440 fixtures pass on the official command. Counted apart, so do 16 of 16 sources with two errors each. [CI run on main](https://github.com/CDierolf/vertex/actions/runs/53061488177), [handoff](docs/handoffs/VTX-011-conformance.md) |
-| Release package (VTX-036) | first part merged ([#136](https://github.com/CDierolf/vertex/pull/136)): components, licences and a tested local candidate |
+| Release package (VTX-036) | first part merged ([#136](https://github.com/CDierolf/vertex/pull/136)): the list of components, licence texts and a tested local candidate |
 
-Still missing before v0.1:
+Still missing before v0.1, from the [release task](orchestration/tasks/board.json) (VTX-036) and the records linked here:
 
-- the fix for a fault in the release recipe ([#137](https://github.com/CDierolf/vertex/issues/137))
-- signing
-- the page on how to verify a release and link it again
-- the release workflow
+- a build that takes nothing from an earlier one: [#137](https://github.com/CDierolf/vertex/issues/137), required by [the review of #136](https://github.com/CDierolf/vertex/pull/136#pullrequestreview-6580417709), with a fix open in [#138](https://github.com/CDierolf/vertex/pull/138)
+- what the licences ask for beside the executable: the C library's sources, and what somebody needs to link the command again with another C library. Until then a candidate [is not for publishing](docs/handoffs/VTX-036-release-package.md#known-limitations-and-outstanding-questions)
+- signing, and the page on how to verify a release
+- a record of the C library, and a daily look for its fixes
+- the release workflow, and the release's text
+- the owner's decisions: on the [known limitations](docs/handoffs/VTX-011-conformance.md#what-must-reach-the-owner-before-v01-is-released), on the [contribution policy](GOVERNANCE.md#record-of-the-earlier-arrangement) and on the release itself
 
 ## What is meant to set Vertex apart
 
@@ -94,7 +96,7 @@ None of this works in v0.1. "Proposed" means that a design is written down and n
 | **One typed stack** from the database to the browser: typed queries, server rendering, reactive components, WebAssembly | planned: notes on [data](docs/architecture/data.md) and [web and UI](docs/architecture/web-ui.md) |
 | **Target independence**: what belongs to one processor or system is kept apart from what all share | the boundaries are accepted in [RFC-0004](docs/rfcs/0004-target-independence.md); Linux on x86-64 is the only target so far |
 | **Metaprogramming on the syntax tree**: programs that read and build typed syntax at compile time | proposed: [ADR-0007](docs/decisions/0007-first-class-ast.md) |
-| **Self-hosting**: the compiler written in Vertex | planned for v0.9 |
+| **Self-hosting**: the compiler written in Vertex | planned for v0.9 in the [roadmap](ROADMAP.md) |
 
 When two aims conflict, [PILLARS.md](PILLARS.md) gives the order: security and correctness first, then performance, then developer experience.
 
@@ -170,7 +172,7 @@ Release numbers are targets, not promises. The [release roadmap](ROADMAP.md) has
 
 ## How the work is done
 
-Christopher Dierolf directs the project and decides on releases, licence and governance. ChatGPT and Claude do the engineering, each under its own GitHub identity. Every change is reviewed by the vendor that did not write it, and CI has to pass before it is merged. [GOVERNANCE.md](GOVERNANCE.md) has the rules, and [.claude/](.claude/README.md) has the roles of Claude's agents.
+Christopher Dierolf directs the project and decides on releases, licence and governance. ChatGPT and Claude do the engineering, each under its own GitHub identity. By [GOVERNANCE.md](GOVERNANCE.md), every change is reviewed at its exact head by the vendor that did not write it, or by the owner or a reviewer whom the owner brings in, and CI has to pass before it is merged. [.claude/](.claude/README.md) has the roles of Claude's agents.
 
 A tool that plans tasks which can run side by side is in progress ([#103](https://github.com/CDierolf/vertex/pull/103)).
 
