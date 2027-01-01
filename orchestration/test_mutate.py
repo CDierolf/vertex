@@ -37,6 +37,9 @@ class Worktrees(unittest.TestCase):
             "PATH": f"{programs}:/usr/bin:/bin", "HOME": str(self.top), "GIT_CONFIG_NOSYSTEM": "1",
             **{f"GIT_{who}_{what}": "nobody" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")},
         }
+        # The user's own settings, which Git finds by HOME.
+        (self.top / ".config/git").mkdir(parents=True)
+        (self.top / ".config/git/ignore").write_text("notes\n", encoding="utf-8")
         self.neighbour = self.top / "copy"
         self.neighbour.mkdir()
         self.git("init", "-q")
@@ -65,6 +68,7 @@ class Worktrees(unittest.TestCase):
                 copy = self.top / f"copy{end}"
                 self.git("worktree", "add", "-q", "--detach", str(copy))
                 (self.neighbour / "file").write_text(UNCOMMITTED, encoding="utf-8")
+                (copy / "notes").write_text("ignored by the user's settings\n", encoding="utf-8")
 
                 run = self.mutate(copy)
 
