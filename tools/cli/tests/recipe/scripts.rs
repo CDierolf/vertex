@@ -16,7 +16,7 @@ const CHECKS: [&str; 4] = [
 ];
 
 /// Puts the real checks into the case's checkouts.
-fn with_the_real_checks(top: &Path, checkouts: &[&str]) {
+pub fn with_the_real_checks(top: &Path, checkouts: &[&str]) {
     let real = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration");
     for checkout in checkouts {
         let orchestration = top.join(checkout).join("orchestration");
@@ -27,7 +27,7 @@ fn with_the_real_checks(top: &Path, checkouts: &[&str]) {
 }
 
 /// What can be seen of a run, whatever the case's directory is called.
-fn seen(done: &Done) -> (Option<i32>, String, String, &str) {
+pub fn seen(done: &Done) -> (Option<i32>, String, String, &str) {
     let top = done.top.display().to_string();
     let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).replace(&top, "{top}");
     (
@@ -217,7 +217,7 @@ fn the_revision_that_the_checks_name_is_that_of_their_own_checkout() {
         "LC_ALL=C".to_owned(),
         format!("PATH={}/bin:/usr/bin:/bin", done.top.display()),
     ];
-    for command in ["ls-files", "status", "rev-parse"] {
+    for command in ["show-toplevel", "ls-files", "status", "rev-parse"] {
         assert_eq!(done.environment(command), wanted, "git {command}");
     }
 }

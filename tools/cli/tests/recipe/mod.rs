@@ -3,6 +3,7 @@
 //! are for.
 
 mod checkout;
+mod identity;
 mod scripts;
 
 use crate::common::{Run, Scratch, copy_while_none_starts, output_of};
@@ -21,7 +22,7 @@ use std::process::Command;
 /// the script leaves it. `hash` is what gives the digest of standard input,
 /// and `$n` counts the digests asked for. `arrange` changes the case's
 /// directory before the script has looked at it, and `remove` is what `rm`
-/// does. It refuses a path outside the case's directory, and one with a `..`
+/// does. `toplevel` is the checkout that Git names. `rm` refuses a path outside the case's directory, and one with a `..`
 /// in it, which could lead there: so an `rm` that the recipe finds by PATH
 /// removes only what is the case's own, whatever a defect makes of its paths.
 /// When Cargo starts to build, `$top/left` gets every file of the checkout.
@@ -35,7 +36,7 @@ unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123
 put() { mkdir -p "${built%/*}" && echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
 refuses=0 arrange=: remove='rm "$@"' build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
-changes='' library=$top/libc.a hash=sha256sum comment_status=0
+toplevel=$(pwd -P) top_status=0 changes='' changes_status=0 library=$top/libc.a hash=sha256sum comment_status=0
 comment='  [     0]  GCC: one\n  [     9]  Linker: two\n'
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
@@ -82,8 +83,14 @@ case "$name $1" in
     exit "$lint_status"
     ;;
 "cc "*) echo "$library" ;;
-"git rev-parse") echo 0123456789abcdef0123456789abcdef01234567 && exit "$git_status" ;;
-"git status") printf '%b' "$changes" ;;
+"git rev-parse")
+    if [ "$2" = --show-toplevel ]; then
+        mv "$top/environment-rev-parse" "$top/environment-show-toplevel"
+        echo "$toplevel" && exit "$top_status"
+    fi
+    echo 0123456789abcdef0123456789abcdef01234567 && exit "$git_status"
+    ;;
+"git status") printf '%b' "$changes" && exit "$changes_status" ;;
 "readelf -p") printf "$comment" && exit "$comment_status" ;;
 "readelf -sW") echo '     7: 0000000000001234   311 FUNC    GLOBAL HIDDEN    14 vertex_entry' ;;
 "readelf -hW")

@@ -20,6 +20,9 @@ use recipe::*;
 use std::fs;
 use std::path::Path;
 
+/// What the recipe says where Git names another top level than its root.
+const NOT_THIS_CHECKOUT: &str = "release build: git does not name {top}/tree as its top level, so the revision it tells is not this checkout's\n";
+
 #[test]
 fn a_build_is_printed_whole_or_refused() {
     let case = |what, stand_ins, err, calls| Case {
@@ -189,6 +192,30 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build(),
         ),
         case(
+            "changes that git cannot tell",
+            "changes_status=128",
+            "release build: git cannot tell the revision\n",
+            calls_to_build(),
+        ),
+        case(
+            "a git that speaks of another checkout",
+            "toplevel=$top/elsewhere",
+            NOT_THIS_CHECKOUT,
+            calls_to_build(),
+        ),
+        case(
+            "a git that speaks of one whose name ends in a line break more",
+            "toplevel=\"$toplevel\n\"",
+            NOT_THIS_CHECKOUT,
+            calls_to_build(),
+        ),
+        case(
+            "a git that fails after it named this checkout",
+            "top_status=128",
+            NOT_THIS_CHECKOUT,
+            calls_to_build(),
+        ),
+        case(
             "a Cargo without a version",
             "version_status=1",
             "release build: cargo or rustc does not say its version\n",
@@ -203,6 +230,7 @@ fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
         let done = done(profile, "");
         assert_environment(&done, "build", FLAGS);
         // Git's too: its variables would name another revision.
+        assert_environment(&done, "show-toplevel", "");
         assert_environment(&done, "rev-parse", "");
         assert_environment(&done, "status", "");
     }
