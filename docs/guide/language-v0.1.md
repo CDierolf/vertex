@@ -145,7 +145,7 @@ The compiler wants to see that a function always returns. For that it looks only
 
 ## Operators
 
-*Specification: [3 Syntax](../specification/language-v0.1.md#3-syntax), [5.1 Evaluation](../specification/language-v0.1.md#51-evaluation)*
+*Specification: [2.3 Tokens](../specification/language-v0.1.md#23-tokens), [3 Syntax](../specification/language-v0.1.md#3-syntax), [4.2 Types](../specification/language-v0.1.md#42-types), [5.1 Evaluation](../specification/language-v0.1.md#51-evaluation)*
 
 From the ones that bind least to the ones that bind most:
 

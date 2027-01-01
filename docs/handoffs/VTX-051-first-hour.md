@@ -291,11 +291,13 @@ orchestration/capped python3 -I docs/guide/check_examples.py VERTEX docs/guide/l
 
 - **No shell runs.** A command has one of four forms: `vertex check NAME.vtx`, `vertex build NAME.vtx -o NAME`, `./NAME` and `echo $?`. A name has no `/` and no `.`, so it stays in the directory. The script reads the whole page first and refuses it, with status 2, before anything runs.
 - **Only the file it was given runs as `vertex`**, whatever `PATH` says.
-- **No example drops out.** Any code fence but a `vertex` block and a `console` block is refused, also indented, quoted or with `~~~`.
+- **No fenced example drops out.** Any code fence but a `vertex` block and a `console` block is refused, also indented, quoted or with `~~~`. An example without a fence, such as one indented by four spaces or in `<pre>`, is not seen.
 
 What remains trusted is the compiler: a program from the page is compiled and run, and a v0.1 program can only calculate.
 
-The tests were written first. On the script before review R051, 7 of the 9 failed, among them one in which a page ran `touch`. Then twelve defects were planted in copies of the new script: eleven were noticed. The twelfth took out the test whether `VERTEX` may be executed, and makes no difference to the status: starting the file then fails, with status 2 as well.
+The tests were written first. On the script before review R051, as it is at `9de6e5d`, 5 of the 9 tests of this change fail, among them one in which a page ran `touch`. Then twelve defects were planted in copies of the new script: eleven were noticed. The twelfth took out the test whether `VERTEX` may be executed, and makes no difference to the status: starting the file then fails, with status 2 as well.
+
+**There is no second computation.** The script works out no answer of its own: it says whether what a program prints is, letter by letter, what the page shows. What the programs print comes from the compiler, which this change leaves as it is, and its tasks have their own second computations, such as the one in the handoff of VTX-009.
 
 Neither `orchestration/checks.sh` nor CI runs the script or its tests yet. That is VTX-055. Until then a message that changes makes the guide wrong without anybody noticing.
 
@@ -326,3 +328,16 @@ Neither `orchestration/checks.sh` nor CI runs the script or its tests yet. That 
 | R051-8: no commit was named | Named above |
 | R051-9: only section 5.4 was linked | Each heading that restates rules has its sections |
 | R051-10: three sentences were a little off | Corrected |
+
+**The second review**, a same-vendor agent review of `811ad666a046c78f061d7eabab01ff87e96f7310`: approved with suggestions. What is text is corrected here, by the coordinator. What is in the script or its tests is done in VTX-055, before CI runs them.
+
+| Finding | Resolution |
+| --- | --- |
+| R051-11: a program that never ends, or was not built, passes if the page shows the script's own words for it | VTX-055 |
+| R051-12: text of the page reaches the terminal or the log unescaped | VTX-055 |
+| R051-13: an example without a fence is not seen | The sentence above is limited to fences; VTX-055 gives the script the number of examples to expect |
+| R051-14: the tests leave open the rule that keeps a page in its directory, and three more | VTX-055 |
+| R051-15: "Operators" linked too few sections | Sections 2.3 and 4.2 added |
+| R051-16: the number of tests that failed before | Corrected to 5, counted again by the coordinator |
+| R051-17: a program's output is read without a limit | VTX-055; no v0.1 program can print |
+| R051-18: the README credited the reviews with a condition that the coordinator set | Corrected |
