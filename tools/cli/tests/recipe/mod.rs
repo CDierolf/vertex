@@ -21,8 +21,9 @@ use std::process::Command;
 /// the script leaves it. `hash` is what gives the digest of standard input,
 /// and `$n` counts the digests asked for. `arrange` changes the case's
 /// directory before the script has looked at it, and `remove` is what `rm`
-/// does. It is asked for nothing outside the case's directory: whatever a
-/// defect makes of the recipe's paths, no test removes what is not its own.
+/// does. It refuses a path outside the case's directory, and one with a `..`
+/// in it, which could lead there: so an `rm` that the recipe finds by PATH
+/// removes only what is the case's own, whatever a defect makes of its paths.
 /// When Cargo starts to build, `$top/left` gets every file of the checkout.
 /// What a stand-in says itself begins with `stand-in:`.
 pub const STAND_IN: &str = r#"#!/bin/sh
@@ -57,7 +58,10 @@ esac
 case "$name $1" in
 "rm "*)
     for path; do
-        case $path in -* | "$top"/*) continue ;; esac
+        case $path in
+        */../* | */..) ;;
+        -* | "$top"/*) continue ;;
+        esac
         echo "rm $*" >>"$top/calls"
         echo "stand-in: rm of what is not this case's: $path"
         exit 1
