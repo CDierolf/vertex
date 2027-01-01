@@ -1,8 +1,9 @@
 //! In which directory the scripts around the recipe work: the checks, and the
 //! recipe where it is given a file or started by a relative path.
 
-use super::{Done, copy_while_none_starts, done_by};
+use super::{BEFORE, Done, GOOD, TEST, before, copy_while_none_starts, done_by};
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 
@@ -93,6 +94,67 @@ fn a_file_with_a_line_break_in_its_path_is_not_tested_and_neither_is_its_neighbo
         let refusal = "release build: the path of the file to test has a line break in it, and the recipe names it in one line\n";
         let wanted = (Some(1), String::new(), refusal.to_owned(), "");
         assert_eq!(seen(&done), wanted, "{file:?} in {directory:?}");
+    }
+}
+
+#[test]
+fn the_file_tested_is_the_one_checked_whatever_link_leads_to_it() {
+    // Beside each there is one that the check refuses: where the shell takes
+    // `there/..` off as text, and where a line break at the end is lost.
+    for (given, link, to, directory, beside) in [
+        ("n/there/../vertex", "n/there", "mine/inner", "mine", "n"),
+        ("link/vertex", "link", "given\n", "given\n", "given"),
+    ] {
+        let done = done_by("tree", "", |top| {
+            for (directory, text) in [(directory, "good\n"), (beside, "wrong\n")] {
+                fs::create_dir_all(top.join(directory).join("inner")).expect("a directory");
+                fs::write(top.join(directory).join("vertex"), text).expect("a scratch file");
+            }
+            symlink(top.join(to), top.join(link)).expect("a link");
+            let mut recipe = Command::new(top.join("tree/orchestration/release-build.sh"));
+            recipe.arg("--test").arg(top.join(given));
+            recipe
+        });
+        let (status, out, err, calls) = seen(&done);
+        let wanted = (Some(0), format!("{BEFORE}{TEST}"));
+        assert_eq!((status, calls.to_owned()), wanted, "{given}: {err}");
+        let tested = format!("\ntested: {{top}}/{given}, sha-256 {GOOD}, ");
+        assert!(out.contains(&tested), "{given}: {out}");
+    }
+}
+
+#[test]
+fn a_script_reached_through_a_symbolic_link_works_where_it_lies() {
+    for script in CHECKS.into_iter().chain(["release-build.sh"]) {
+        // From the checkout beside it: back from a directory of the script's
+        // own, and by a link to its orchestration/.
+        let [by_name, back, linked] = [
+            "tree/orchestration",
+            "beside/there/../orchestration",
+            "beside/linked",
+        ]
+        .map(|orchestration| {
+            let done = done_by("beside", "pwd >>\"$top/where\"", |top| {
+                with_the_real_checks(top, &["tree", "beside"]);
+                symlink(top.join("tree/compiler"), top.join("beside/there")).expect("a link");
+                symlink(top.join("tree/orchestration"), top.join("beside/linked")).expect("a link");
+                let text = format!("TMPDIR=\"$1\" exec \"$1/{orchestration}/{script}\"");
+                let mut shell = Command::new("/bin/sh");
+                shell.args(["-c", &text, "sh"]).arg(top);
+                shell
+            });
+            let places = fs::read_to_string(done.top.join("where")).expect("where they started");
+            for place in places.lines() {
+                let tree = done.top.join("tree");
+                assert_eq!(Path::new(place), tree, "{script} in {orchestration}");
+            }
+            assert_eq!(done.kept("beside"), before(), "{script} in {orchestration}");
+            let (status, out, err, calls) = seen(&done);
+            let same = |text: &str| text.replace(orchestration, "tree/orchestration");
+            (status, same(&out), same(&err), calls.to_owned())
+        });
+        assert_eq!(back, by_name, "{script}");
+        assert_eq!(linked, by_name, "{script}");
     }
 }
 

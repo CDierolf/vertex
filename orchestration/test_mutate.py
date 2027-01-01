@@ -32,8 +32,7 @@ class Worktrees(unittest.TestCase):
         programs.mkdir()
         # No systemd-run here, as on a machine without one.
         for name, text in {"cargo": f"pwd >>'{self.top}/started'", "systemd-run": "exit 1"}.items():
-            (programs / name).write_text(f"#!/bin/sh\n{text}\n", encoding="utf-8")
-            (programs / name).chmod(0o755)
+            self.program(name, text)
         self.environment = {
             "PATH": f"{programs}:/usr/bin:/bin", "HOME": str(self.top), "GIT_CONFIG_NOSYSTEM": "1",
             **{f"GIT_{who}_{what}": "nobody" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")},
@@ -47,8 +46,12 @@ class Worktrees(unittest.TestCase):
         (self.top / "list.json").write_text(
             json.dumps([{"name": "a defect", "file": "file", "old": "a line", "new": "another"}]), encoding="utf-8")
 
-    def git(self, *arguments):
-        subprocess.run(["git", *arguments], cwd=self.neighbour, env=self.environment, check=True)
+    def program(self, name, text):
+        (self.top / "bin" / name).write_text(f"#!/bin/sh\n{text}\n", encoding="utf-8")
+        (self.top / "bin" / name).chmod(0o755)
+
+    def git(self, *arguments, cwd=None):
+        subprocess.run(["git", *arguments], cwd=cwd or self.neighbour, env=self.environment, check=True)
 
     def mutate(self, directory, **environment):
         """Starts mutate.py in `directory`, and gives what it did."""
@@ -71,17 +74,80 @@ class Worktrees(unittest.TestCase):
                 self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_a_worktree_it_was_not_started_in_is_refused(self):
-        # Git speaks of the worktree that these two variables name.
+        # Git speaks of the worktree that its configuration names.
         named, started = self.top / "named", self.top / "started in"
         for copy in (named, started):
             self.git("worktree", "add", "-q", "--detach", str(copy))
 
-        run = self.mutate(
-            started, GIT_DIR=str(self.neighbour / ".git/worktrees/named"), GIT_WORK_TREE=str(named))
+        self.git("config", "extensions.worktreeConfig", "true")
+        self.git("config", "--worktree", "core.worktree", str(named), cwd=started)
+
+        run = self.mutate(started)
 
         self.assertIn(f"mutate.py: git speaks of {str(named)!r}, and this was started in {str(started)!r}", run.stderr)
         self.assertEqual(run.returncode, 1)
         self.assertFalse((self.top / "started").exists(), "Cargo was started")
+
+    def test_no_variable_leads_it_to_the_checkout_around_the_scratch_copy(self):
+        outer, file = self.neighbour, self.neighbour / "file"
+        (outer / ".git/info/exclude").write_text("/worktrees/\n/target/\n", encoding="utf-8")
+        # Somebody works in the checkout during the run.
+        self.program(
+            "cargo", f"pwd >>'{self.top}/started'; cat '{file}' >>'{self.top}/seen'; echo meanwhile >>'{file}'")
+        for number, variables in enumerate((["GIT_WORK_TREE"], ["GIT_WORK_TREE", "GIT_DIR"])):
+            with self.subTest(variables=variables):
+                file.write_text(COMMITTED, encoding="utf-8")
+                copy = outer / f"worktrees/copy{number}"
+                self.git("worktree", "add", "-q", "--detach", str(copy))
+                values = {"GIT_WORK_TREE": str(outer), "GIT_DIR": str(outer / ".git")}
+
+                run = self.mutate(copy, **{name: values[name] for name in variables})
+
+                self.assertEqual(file.read_text(encoding="utf-8"), COMMITTED + "meanwhile\n" * 2, run.stderr)
+                self.assertNotIn("another", (self.top / "seen").read_text(encoding="utf-8"))
+                self.assertEqual((self.top / "started").read_text(encoding="utf-8"), f"{copy}\n" * 2)
+                self.assertIn("SURVIVED  a defect", run.stdout, run.stderr)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                (self.top / "started").unlink()
+
+    def assert_refused(self, run, copy, why):
+        self.assertEqual((copy / "file").read_text(encoding="utf-8"), UNCOMMITTED)
+        self.assertIn(why, run.stderr)
+        self.assertEqual(run.returncode, 1)
+        self.assertFalse((self.top / "started").exists(), "Cargo was started")
+
+    def test_no_variable_hides_work_that_is_not_committed(self):
+        # Another worktree's index, in which Git is told not to look at the file.
+        self.git("worktree", "add", "-q", "--detach", str(self.top / "other"))
+        self.git("update-index", "--assume-unchanged", "file", cwd=self.top / "other")
+        other = self.neighbour / ".git/worktrees/other"
+        for name, value in {"GIT_INDEX_FILE": other / "index", "GIT_DIR": other}.items():
+            with self.subTest(name=name):
+                copy = self.top / name
+                self.git("worktree", "add", "-q", "--detach", str(copy))
+                (copy / "file").write_text(UNCOMMITTED, encoding="utf-8")
+
+                self.assert_refused(self.mutate(copy, **{name: str(value)}), copy, "uncommitted changes")
+
+    def test_work_that_git_is_told_not_to_look_for_is_refused(self):
+        told = {
+            "assumed": [["update-index", "--assume-unchanged", "file"]],
+            "skipped": [["update-index", "--skip-worktree", "file"]],
+            "by the configuration": [],
+        }
+        for name, commands in told.items():
+            with self.subTest(name=name):
+                copy = self.top / name
+                self.git("config", "core.ignoreStat", "false" if commands else "true")
+                self.git("worktree", "add", "-q", "--detach", str(copy))
+                self.git("config", "--unset", "core.ignoreStat")
+                for command in commands:
+                    self.git(*command, cwd=copy)
+                (copy / "file").write_text(UNCOMMITTED, encoding="utf-8")
+                # From below the root, where Git lists what is there and no more.
+                (copy / "below").mkdir()
+
+                self.assert_refused(self.mutate(copy / "below"), copy, "told not to look for changes in 'file'")
 
 
 if __name__ == "__main__":
