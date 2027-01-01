@@ -38,6 +38,11 @@
 #    and the test of the sources, which refuses such a file, would never
 #    run.
 #
+# Before that, git must name the root of this checkout as its top level. Its
+# configuration can name another (core.worktree), and a directory without a
+# .git is a part of the checkout around it: git then says what that one
+# tracks, and nothing of this one. Found by ChatGPT on pull request #143.
+#
 # It reads the index, so a file that is staged and not yet committed counts.
 # It builds and runs nothing, so it needs no limits. It looks at no Cargo
 # configuration above the root of the checkout or in CARGO_HOME: what is set
@@ -65,6 +70,15 @@ failed=0
 git() {
     env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} git "$@"
 }
+
+# A dot ends what is read, so that no line break is lost but the one that git
+# adds: without it a name that ends in one is that of the directory beside it.
+toplevel=$(git rev-parse --show-toplevel && printf .)
+if [ "$toplevel" != "$PWD
+." ]; then
+    echo "${0##*/}: git does not name $PWD as its top level, so what it tracks is not this checkout's" >&2
+    exit 2
+fi
 
 if ! outputs=$(git ls-files -- target); then
     echo "git ls-files failed: cannot tell what is tracked under target/"

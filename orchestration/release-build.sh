@@ -197,8 +197,13 @@ c_library() {
 }
 
 # Of this checkout: GIT_DIR and the like, in the caller's environment, would
-# give another's.
+# give another's, and so can git's configuration. So git must name this root as
+# its top level, which orchestration/check_before_cargo.sh has asked as well,
+# before anything was removed or built.
 revision() {
+    toplevel=$(with_flags "" git rev-parse --show-toplevel && printf .)
+    [ "$toplevel" = "$root
+." ] || fail "git does not name $root as its top level, so the revision it tells is not this checkout's"
     head=$(with_flags "" git rev-parse HEAD) && changes=$(with_flags "" git status --porcelain) ||
         fail "git cannot tell the revision"
     if [ -z "$changes" ]; then
