@@ -2,7 +2,7 @@
 
 Task ID: VTX-051
 Primary: Claude (session VERTEX-DX-01)
-Reviewer: none yet
+Reviewer: a Claude reviewer agent that wrote none of it, a same-vendor agent review: of `84ca35c`, changes requested; of `9c7a4ed`, approved with suggestions. ChatGPT's formal review is on the pull request
 Branch: `docs/VTX-051-first-hour`
 Base SHA: `5d0b809404036f17f02027c7f182733c9cb7a455`
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it
