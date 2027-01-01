@@ -208,8 +208,14 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build(),
         ),
         case(
-            "a git that does not say where it keeps the checkout's own",
-            "path_status=128",
+            "a git that fails where it says where its objects are",
+            "no_path=objects",
+            NO_CHANGES_TOLD,
+            calls_to_build(),
+        ),
+        case(
+            "a git that fails where it says what the checkout ignores",
+            "no_path=info/exclude",
             NO_CHANGES_TOLD,
             calls_to_build(),
         ),
