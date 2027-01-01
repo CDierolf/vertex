@@ -46,6 +46,7 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-038 | RFC-0005: the empty argument list, and silence on success | None | Claude / Claude reviewer agent | done |
 | VTX-050 | The release recipe links nothing that an earlier build left | VTX-035 | Claude / Claude reviewer agent | done |
 | VTX-051 | A newcomer's first hour with Vertex, before v0.1 | None | Claude / Claude reviewer agent | done |
+| VTX-055 | The guide's examples run in checks.sh and in CI | VTX-051 | Claude / Claude reviewer agent | in_progress |
 | VTX-056 | The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller | VTX-035 | Claude / Claude reviewer agent | done |
 | VTX-057 | The source line in a diagnostic, with a mark under the whole name | VTX-051 | Claude / Claude reviewer agent | backlog |
 | VTX-058 | build has no regular file of its own on a standard descriptor when it looks at the output path (issue #141) | VTX-026 | Claude / Claude reviewer agent | backlog |

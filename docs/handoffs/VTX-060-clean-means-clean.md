@@ -17,7 +17,7 @@ Commits:
 - `bdb9551`, `6e37413`, `317b9f0`: a case of its own for a Git before 2.41; `049600b`: this file and the board entry, as reviewed the third time;
 - `eceef24`, `3ef31e4`: that case is gone again, the tests first, since such a Git can tell the changes too (R060-10 to R060-12);
 - then this file and the board entry.
-Status: approved at `f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5` by the reviewer agent, with two suggestions (R060-13, R060-14). `main` at `4362656a1de4b97c69c07e8d59db7dff0545014b` is merged in since, where the board has VTX-056 as done, so this task is in progress there. That head needs the same reviewer's confirmation and ChatGPT's formal review.
+Status: approved at `f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5` by the reviewer agent, with two suggestions (R060-13, R060-14). `main` at `4362656a1de4b97c69c07e8d59db7dff0545014b` is merged in since, where the board has VTX-056 as done, so this task is in progress there. So is `main` at `3daf7f02f355cd06de8edc11019ec2e5592e58c4`, which has VTX-055 (#146). That head needs the same reviewer's confirmation and ChatGPT's formal review.
 
 ## Scope and acceptance criteria
 VTX-060's entry in `orchestration/tasks/board.json`: R056-9 and R056-10 from the review of pull request #143.
@@ -148,7 +148,7 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 R056-11 is VTX-055's.
 
 ## Next ready tasks and blockers
-The board has VTX-056 as done since #145, and this entry went from blocked to in progress with the merge of `main`. VTX-055 (#146) changes `orchestration/checks.sh` as well: the one that merges second takes the other in.
+The board has VTX-056 as done since #145, and this entry went from blocked to in progress with the merge of `main`. VTX-055 (#146) changes `orchestration/checks.sh` as well. It merged first and is in here since: its two checks stand beside this task's change, and the two touch no line in common.
 
 ## Owner approval if applicable
 None needed: no change of the language, of an accepted decision or of governance.

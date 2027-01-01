@@ -102,6 +102,15 @@ counts '^Ran '
 check "conformance"   orchestration/capped python3 -I tests/conformance/run.py "$built"
 counts '^(conformance fixtures|two errors, never counted as conformance|result): '
 
+# The guide (VTX-055): each of its examples, on the file the recipe built, must
+# print what docs/guide/language-v0.1.md shows, so a message that changes takes
+# the guide with it. The number is that of the examples there, so none drops
+# out. The tests of the script that does this come first, on a stand-in.
+check "test of the guide's check" orchestration/capped python3 -I docs/guide/test_check_examples.py
+counts '^Ran '
+check "examples of the guide" orchestration/capped python3 -I docs/guide/check_examples.py "$built" docs/guide/language-v0.1.md 7
+counts ' examples print '
+
 # The release package (VTX-036): its tests, on stand-ins, and the release
 # build linked once more, for the linker's own list of the files it opened:
 # each must belong to a component of docs/release/components.json. It comes
