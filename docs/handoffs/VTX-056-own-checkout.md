@@ -2,7 +2,7 @@
 
 Task ID: VTX-056
 Primary: Claude (Claude Code; the infrastructure session)
-Reviewer: a Claude reviewer agent, a same-vendor agent review, and ChatGPT. The Claude reviewer agent asked for changes at `669991939695954f5f0b1d360bfccd47fd2083f1` (R056-1 to R056-5, below) and has not seen the changes when this is written; ChatGPT has not reviewed it.
+Reviewer: a Claude reviewer agent, a same-vendor agent review, and ChatGPT. The Claude reviewer agent asked for changes at `669991939695954f5f0b1d360bfccd47fd2083f1` (R056-1 to R056-5) and approved `86b54d06bcaa254cb983ad6664848059464e94cf` with three suggestions (R056-6 to R056-8). ChatGPT read the draft of pull request #143 and asked for two noted cases to be closed before its formal review. Neither has seen what came after that when this is written.
 Branch: `fix/VTX-056-own-checkout`
 Base SHA: `48f9c8e5c798a33a5c114372dcf17ea50308c7e1`, the head of pull request #138 (VTX-050), with `main` at `76f0a2e` in it
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
@@ -13,8 +13,10 @@ Commits, each part's tests before its fix:
 - `8dc9ae5`, `806013b`: Git's variables;
 - `6699919`: the board entry and this file, as first reviewed;
 - `d40877a`, `d193724`, `ebfe98e`, `698bdf6`, `4d4670a`, `b10ff62`: R056-1 to R056-4, the tests first. At `4d4670a` one case of `test_mutate.py` expects a wrong name and fails; `b10ff62` corrects it. `0878482` changes the words of one message;
-- then this file again, and the merge of `main` at `02402ec`, which is pull request #138 squashed and has the tree of the base.
-Status: ready for the second review.
+- `3811cee`: this file again; `86b54d0`: the merge of `main` at `02402ec`, which is pull request #138 squashed and has the tree of the base; `2e7a706`: the coordinator's merge of `main` at `8a3096e`;
+- `acc41c5`, `41253e6`, `aa60afc`: R056-6 to R056-8 and ChatGPT's two cases, the tests first;
+- then this file and the board entry.
+Status: ready for the third review.
 
 ## Scope and acceptance criteria
 VTX-056's entry in `orchestration/tasks/board.json`: what the reviews of pull request #138 left for a change of its own, and what shares the cause of R138-GPT-1. A script that read its root by `$(… && pwd)` lost a line break at the end of the name, and worked in the directory beside it.
@@ -31,12 +33,12 @@ VTX-056's entry in `orchestration/tasks/board.json`: what the reviews of pull re
 None changes. ADR-0015, condition 2 (one documented recipe); ADR-0011's X3, whose checks before Cargo `check_before_cargo.sh` makes.
 
 ## Implementation and files changed
-- **`orchestration/mutate.py`**: `git()` takes off the one line break that Git ends with and nothing else, and reads bytes, since Python's text mode makes a line break of a carriage return. Every call of Git gets `PATH`, `HOME` and `LC_ALL` alone, as in the shell scripts. It refuses to run where the worktree Git names does not hold the directory it was started in, and where `git ls-files -v` shows a file that Git is told not to look at.
+- **`orchestration/mutate.py`**: `git()` takes off the one line break that Git ends with and nothing else, and reads bytes, since Python's text mode makes a line break of a carriage return. Every call of Git gets `PATH`, `HOME` and `LC_ALL` alone, as in the shell scripts. It refuses to run where the top level that Git names is not the directory of the nearest `.git`, going up from the physical working directory, and where `git ls-files -v` shows a file that Git is told not to look at.
 - **`orchestration/test_mutate.py`**, new: the real script and the real Git in a scratch directory, with a stand-in for Cargo. It takes about a second. `checks.sh` runs it after "harness", and `.github/workflows/ci.yml` as one more step at the end of the job "Task board".
-- **`checks.sh`, `check_before_cargo.sh`, `check_doctests.sh`, `check_sources_test.sh`**: the same lines in each. They go to the root first, by `cd -P`, and look at `$PWD`, so that the root's path does not pass through `$(…)`. A line break in it: status 2, and a line on standard error.
-- **`release-build.sh`**: the root by `cd -P` too; `--test FILE` refuses a file whose path has a line break in it, and uses the path as it was given for the check, the digests and the tests; `CDPATH` is unset; `revision()` asks Git through `with_flags`, as the recipe already runs Cargo.
+- **`checks.sh`, `check_before_cargo.sh`, `check_doctests.sh`, `check_sources_test.sh`**: the same lines in each. They take the script's directory from `$0` by `${0%/*}`, go to the root first, by `cd -P`, and look at `$PWD`, so that neither path passes through `$(…)`. A line break in it: status 2, and a line on standard error.
+- **`release-build.sh`**: the same for its root, which it reads with a dot at the end; `--test FILE` refuses a file whose path has a line break in it, and uses the path as it was given for the check, the digests and the tests; `CDPATH` is unset; `revision()` asks Git through `with_flags`, as the recipe already runs Cargo.
 - **Git in `check_before_cargo.sh` and `checks.sh`**: a function `git` of the script, which starts the real one with `PATH`, `HOME` and `LC_ALL` alone.
-- **The recipe's tests**: `release_recipe.rs` (459 lines), `recipe/mod.rs` (377, the stand-ins and the runs), `recipe/checkout.rs` (101) and `recipe/scripts.rs` (246). They are one test binary as before, so the recipe's list of silent test files stays as it is.
+- **The recipe's tests**: `release_recipe.rs` (459 lines), `recipe/mod.rs` (377, the stand-ins and the runs), `recipe/checkout.rs` (101) and `recipe/scripts.rs` (264). They are one test binary as before, so the recipe's list of silent test files stays as it is.
 - The task's entry in `orchestration/tasks/board.json`, its row in `orchestration/tasks/README.md`, and this file.
 
 ## Decisions (accepted vs proposed)
@@ -64,6 +66,12 @@ Cargo and rustc 1.100.1; `CARGO_BUILD_JOBS=2`, `RUST_TEST_THREADS=2`; everything
 
 At `b10ff62` all 5 and all 19 pass.
 
+**6. After the second review.** At `acc41c5`, before the fixes:
+- `mutate.py`, 1 of 7 tests fails. Started in a worktree inside another checkout, with `core.worktree` naming that checkout in the worktree's own configuration, or in the one that the repository's worktrees share once `extensions.worktreeConfig` is on, it ran there to the end. The case with `GIT_COMMON_DIR` passes already; that it can fail is among the planted defects.
+- `release_recipe.rs`, 1 of 19 fails: `beside/end<LF>/check_before_cargo.sh` worked in the checkout to which `beside/end` leads.
+
+At `aa60afc` all 7 and all 19 pass. By hand, with the real Git and two checkouts of which one tracks what it must not: the five scripts through `end` and through `end<LF>`, in `dash`, `bash`, `bash --posix` and `busybox sh`. Before, all 20 starts through `end<LF>` worked in the wrong checkout; after, all 40 work in the right one.
+
 **Planted defects of the first round**, `orchestration/mutate.py --tests "-p vertex-cli --test release_recipe"` at `ebadd8e`, all of them scripts that parse:
 - in the lines changed here: `31 caught, 0 survived, 0 not applying or not compiling, of 31`;
 - VTX-050's again, since its tests were moved: all 29 of its first list, and all 12 of its second, last time's survivor among them. Two of the 12 had to be anchored anew, because their text now occurs twice.
@@ -73,11 +81,15 @@ At `b10ff62` all 5 and all 19 pass.
 - VTX-050's two lists and the four of R138-1 and R138-3 again, 43 different ones, at `b10ff62`: all caught. One had to be anchored anew;
 - in `mutate.py`, 16 by hand against `test_mutate.py` at `b10ff62`: 15 caught. The survivor: Git without `LC_ALL`. It makes no difference, because nothing that `mutate.py` reads from Git is translated.
 
+**Planted defects after the second review**, at `aa60afc`, all of them scripts that parse:
+- in the five shell scripts: the 40 above on the lines as they are now, three other ways in each script to take its directory from `$0`, and the 43 older ones: `98 caught, 0 survived, 0 not applying or not compiling, of 98`. No run hit a limit, and the directory that the two removals name was still there;
+- in `mutate.py`, 24 by hand against `test_mutate.py`: all caught. Among them the look as it was before, the nearest `.git` taken wrongly in four ways, and R056-7's: only `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` taken out. The one that survived last time, Git without `LC_ALL`, was not planted again.
+
 **`orchestration/checks.sh`** in a fresh scratch worktree of the head: in the report to the coordinator, which names the head.
 
 ## Skipped tests and why
 - **A second computation from the specification**: none. Nothing here has a meaning that the specification gives. In its place, the official executable must stay the same bytes.
-- **CI**: not run by this session. The new step has run here only, by its command.
+- **CI**: not run by this session. The coordinator reports that it passed at `2e7a706` (run 53081512398, both jobs), the new step with it; what came after has not been through it when this is written.
 - **Git older than the one here**: not tried.
 
 ## Correctness/security review notes
@@ -91,18 +103,14 @@ At `b10ff62` all 5 and all 19 pass.
 - "**`CDPATH` in the environment**": no longer so. It is unset, and the recipe works in its own checkout.
 - "**A line break at the end of a path, elsewhere than here**": done by this task.
 
-**The scripts work in the tree that `$0` leads to.** Of the three ways into a neighbour that the review of `48f9c8e` names, two are left: a link one level down in the neighbour to the other checkout's script itself; and the script found by `PATH`, as in `bash release-build.sh`, or read from standard input, from a directory one level down in the neighbour. In each the check, the removal and Cargo all work in that one tree. This is not counted as a defect. Since `cd -P`, a link to the other checkout's `orchestration/` leads to that other checkout, where the script lies, and so does `..` after a link (R056-4): `a_script_reached_through_a_symbolic_link_works_where_it_lies`. The root's line was tried by hand for each of these, in the three shells for the links and in one for the other two.
+**The scripts work in the tree that `$0` leads to.** Of the three ways into a neighbour that the review of `48f9c8e` names, two are left: a link one level down in the neighbour to the other checkout's script itself; and the script found by `PATH`, as in `bash release-build.sh`, or read from standard input, from a directory one level down in the neighbour. In each the check, the removal and Cargo all work in that one tree. This is not counted as a defect. Since `cd -P`, a link to the other checkout's `orchestration/` leads to that other checkout, where the script lies, and so does `..` after a link (R056-4): `a_script_works_where_it_lies_however_it_is_reached`. The root's line, as it was at `b10ff62`, was tried by hand for each of these, in three shells for the links and in one for the other two.
 
-**Noticed, and left as it is**, since it is outside the five parts and the five findings:
-- **`mutate.py` and `core.worktree`.** A worktree's own configuration can name the checkout around it (`extensions.worktreeConfig`, and `git config --worktree core.worktree`). `mutate.py` then works there, as in R056-1: tried, and a line written there during the run was gone. A worktree that lies elsewhere is refused. To compare the root with the nearest directory that holds a `.git` would refuse both.
-- **A link whose own name ends in a line break.** `$(dirname "$0")` loses it: `end<LF>/release-build.sh`, with `end<LF>` leading to an `orchestration/`, works where `end` leads, if there is one. Tried in the three shells on the root's line.
-- **`orchestration/release/candidate.py`** gives Git the caller's environment, with which it asks for the commit, for changes and for the flags. From reading it; not tried.
-- **A comment in `release-build.sh`**, above `enter_root`, says that `check_before_cargo.sh` loses a line break at the end of a path. Since this task it refuses one.
+**Noticed, and left as it is**: `orchestration/release/candidate.py` gives Git the caller's environment, with which it asks for the commit, for changes and for the flags. From reading it; not tried. The coordinator has it looked at in part 2 of the release materials.
 
 ## Review findings and resolution
 R138-1, R138-2, R138-3 and R138-4 (the Claude reviewer agent's, pull request #138): resolved above, parts 2, 5, 2 and 4.
 
-The Claude reviewer agent's on this change, at `6699919`, all five accepted by the coordinator:
+The Claude reviewer agent's on this change, R056-1 to R056-5 at `6699919` and R056-6 to R056-8 at `86b54d0`, and ChatGPT's two on the draft, as the coordinator passed them on. The coordinator accepted all of them:
 
 | Finding | Resolution |
 | --- | --- |
@@ -111,11 +119,15 @@ The Claude reviewer agent's on this change, at `6699919`, all five accepted by t
 | R056-3 (P3): work in files that Git is told not to look at | Fixed in `d193724`, for the whole worktree also where it was started below its root. `test_work_that_git_is_told_not_to_look_for_is_refused`, `test_no_variable_hides_work_that_is_not_committed` |
 | R056-4 (P3): `..` after a symbolic link | Fixed in `ebfe98e`: `cd -P` in the five root lines, and FILE's path as given ("Decisions") |
 | R056-5 (P4): `GIT_CONFIG_COUNT` | In the list above |
+| R056-6 (P4), and ChatGPT's first: `core.worktree` leads `mutate.py` into the checkout around it, by two ways | Fixed in `41253e6`: the nearest `.git` decides. `test_no_configuration_leads_it_to_the_checkout_around_the_scratch_copy`, both ways, from the root and from below it |
+| ChatGPT's second: a line break at the end of a link's own name | Fixed in `aa60afc`, in the five scripts. `a_script_works_where_it_lies_however_it_is_reached` |
+| R056-7 (P4): no test holds that Git's other variables are dropped | `acc41c5`: `test_no_variable_makes_a_primary_checkout_pass_for_a_scratch_copy`, by `GIT_COMMON_DIR` |
+| R056-8 (P4): the comment above `enter_root` | Corrected in `aa60afc` |
 
 `mutate.py` was corrected from the findings and compared with the reviewer's own version afterwards. They differ in one thing that counts: the reviewer's asks `git ls-files -v` from the directory it was started in, which lists only what is below it.
 
 ## Next ready tasks and blockers
-No blocker. `main` at `02402ec` is merged in. VTX-050 closes with this one's merge.
+No blocker. `main` at `8a3096e` is merged in. VTX-050 closes with this one's merge.
 
 ## Owner approval if applicable
 Not needed in the coordinator's reading, which the reviewer may question: GOVERNANCE.md reserves the repository's "workflow settings", and a step that runs a test is not one.
