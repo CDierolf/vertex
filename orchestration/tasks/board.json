@@ -829,6 +829,25 @@
       "blocker": null
     },
     {
+      "id": "VTX-051",
+      "title": "A newcomer's first hour with Vertex, before v0.1",
+      "depends_on": [],
+      "allowed_paths": [
+        "README.md",
+        "docs/guide/",
+        "docs/handoffs/VTX-051-first-hour.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Somebody who has not read the specification or the compiler follows README.md at 5d0b809 in a scratch clone: builds the command, compiles the example, runs it, and writes ten small programs with the usual mistakes of somebody who knows Rust, Go or Python, with what was expected written down before the first compile. What got in the way is ranked, ten entries at most, each with what would have helped. The task has two changes. The first: README.md says at the top what there is today and what is planned, gives the steps in the order in which somebody types them, each run on the commit, gives the status with links to its evidence, marks each later aim as proposed, accepted or planned with its record, calls no review independent, and has no section on downloading a release, which VTX-036 brings; and the handoff has, for each message of the compiler that should be better, the program, the message today and a proposed wording that is true for every program that reaches the same place. The second: docs/guide/language-v0.1.md, a short guide to the language as it is in v0.1. Every program and every message shown there was compiled and run on its commit, and what does not exist yet is called that. No compiler code changes under this task, and new files in examples/ are not part of it. The task is done when both changes have merged.",
+      "status": "in_progress",
+      "base_sha": "5d0b809404036f17f02027c7f182733c9cb7a455",
+      "branch": "docs/VTX-051-first-hour",
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
       "id": "VTX-056",
       "title": "The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller",
       "depends_on": [
