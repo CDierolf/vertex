@@ -282,7 +282,13 @@ class Refused(Candidate):
                 names(linked, referred, absent)
                 self.refused(f"CVE-2026-145112: {words}")
         names(["regex.o", "sha256-crypt.o"], ["regexec", "crypt"], ["sha256-crypt.o", "crypt"])
-        self.assertEqual(self.world.candidate().returncode, 0)
+        # An acceptance is handed on in its own words, and the assessment stays what it was
+        self.world.change_record(lambda record: record["versions"][0]["open"][0].update(accepted="by the owner, on a day"))
+        out = self.world.top / "accepted"
+        self.assertEqual(self.world.candidate(str(out), str(self.world.sources)).returncode, 0)
+        [entry] = json.loads((out / "manifest.json").read_text(encoding="utf-8"))["c_library"]["open"]
+        self.assertEqual((entry["assessment"], entry["accepted"]), ("some doubt", "by the owner, on a day"))
+        self.assertIn(" Assessment: some doubt. Accepted: by the owner, on a day\n", (out / "release-notes.md").read_text(encoding="utf-8"))
 
     def test_an_executable_with_too_few_protections_never_runs(self):
         for fault, words in (("the executable has writable code", "segment 0 can be both written and executed"),
