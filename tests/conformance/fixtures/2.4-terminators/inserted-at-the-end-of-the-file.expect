@@ -1,0 +1,7 @@
+section: 2.4, 3.1
+why: There is no next token after `x`, so a terminator is inserted, at the byte immediately after `x`, where `:` or `=` is required. The error is there, and not at the end of the file, three spaces on.
+generate: 1 x fn main() -> i64 {\n    let x\x20\x20\x20
+compiler: 1
+error: 2:10 syntax
+compiler-stdout: empty
+output: none

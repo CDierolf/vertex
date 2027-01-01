@@ -14,6 +14,7 @@ directory right.
 It is no compiler, and nothing here is evidence about one.
 """
 
+import errno
 import functools
 import signal
 import struct
@@ -52,7 +53,17 @@ def code_traps(address, *, blocks=True, after_the_write=b"", text=TRAP_MESSAGE):
 EXITS_71_WHEN_CLOSED = bytes.fromhex("4883f8f7" "750c") + code_exits(71)
 # write(1, the message again) if RAX is negative: test, jns.
 TURNS_TO_STANDARD_OUTPUT = bytes.fromhex("4885c0" "790c" "bf01000000" "b801000000" "0f05")
-OPEN, CLOSE, PAUSE, NANOSLEEP, ALARM, FORK = 2, 3, 34, 35, 37, 57
+
+
+def writes_a_file_after(error):
+    """open("behind", O_WRONLY | O_CREAT, 0644) if RAX is -`error`, what
+    `write` gave: cmp and jne; the name from the stack: mov rax, push, mov
+    rdi, rsp; mov esi, edx and eax, syscall."""
+    opens = b"\x48\xb8" + b"behind\0\0" + bytes.fromhex("50" "4889e7" "be41000000" "baa4010000" "b802000000" "0f05")
+    return b"\x48\x83\xf8" + struct.pack("b", -error) + b"\x75" + bytes([len(opens)]) + opens
+
+
+OPEN, CLOSE, PAUSE, NANOSLEEP, ALARM, FORK, CHMOD = 2, 3, 34, 35, 37, 57, 90
 
 
 def call(number, *arguments):
@@ -72,6 +83,11 @@ def before_exit(address, steps, data):
 def code_writes_a_file(address):
     """open("left-behind", O_WRONLY | O_CREAT, 0644)"""
     return before_exit(address, lambda name: call(OPEN, name, 0o101, 0o644), b"left-behind\0")
+
+
+def code_opens_the_directory_to_all(address):
+    """chmod(".", 0755)"""
+    return before_exit(address, lambda name: call(CHMOD, name, 0o755), b".\0")
 
 
 def code_closes_its_streams_and_waits(address):
@@ -125,6 +141,7 @@ BUILT = {
     "program-signal": dict(code=bytes.fromhex("0f0b")),
     "program-hangs": dict(code=bytes.fromhex("ebfe")),
     "program-writes-a-file": dict(code=code_writes_a_file),
+    "program-opens-the-directory-to-all": dict(code=code_opens_the_directory_to_all),
     "program-closes-its-streams-and-waits": dict(code=code_closes_its_streams_and_waits),
     "program-leaves-a-child": dict(code=code_leaves_a_child),
 }
@@ -135,6 +152,8 @@ TRAPS = {
     "trap-does-not-block-sigpipe": dict(blocks=False),
     "trap-exits-71-when-closed": dict(after_the_write=EXITS_71_WHEN_CLOSED),
     "trap-turns-to-standard-output": dict(after_the_write=TURNS_TO_STANDARD_OUTPUT),
+    "trap-writes-a-file-when-closed": dict(after_the_write=writes_a_file_after(errno.EBADF)),
+    "trap-writes-a-file-on-a-broken-pipe": dict(after_the_write=writes_a_file_after(errno.EPIPE)),
 }
 
 SCRIPT = '''#!/usr/bin/python3 -I
@@ -223,6 +242,11 @@ def main(arguments):
         fail(1, path + b":1:1: error[syntax]: no\\n")
     if DEFECT == "check-writes-a-file" and check:
         open(b"left-behind", "wb").close()
+    if DEFECT == "check-opens-the-directory-to-all" and check:
+        os.chmod(b".", 0o755)
+    if DEFECT == "check-removes-its-directory" and check:
+        os.unlink(path)
+        os.rmdir(os.getcwdb())
     if DEFECT == "warns":
         sys.stderr.buffer.write(path + b":1:1: warning: an unused variable\\n")
     if DEFECT == "speaks":
@@ -254,6 +278,7 @@ ON_THE_SOURCE = {{
     "changes-the-mode-of-the-source": lambda path, _: os.chmod(path, 0o600),
     "removes-the-source": lambda path, _: os.unlink(path),
     "writes-into-a-subdirectory": lambda *_: rewrites(b"sub/left-behind", b""),
+    "fills-and-shuts-a-subdirectory": lambda *_: (rewrites(b"sub/left-behind", b""), os.chmod(b"sub", 0o600)),
 }}
 
 def is_second_build():
@@ -325,6 +350,8 @@ def write_output(path, data):
         data += bytes(8192) + os.urandom(8)
     if DEFECT == "writes-one-byte-more":
         data += b"\\0"
+    if DEFECT == "writes-an-empty-output":
+        data = b""
     if DEFECT == "writes-in-place":
         with open(path, "wb") as file:
             file.write(data)
@@ -339,9 +366,24 @@ def write_output(path, data):
         os.chmod(temporary, 0o755)
     if DEFECT == "not-executable":
         os.chmod(temporary, 0o644)
+    if DEFECT == "not-readable":
+        os.chmod(temporary, 0o100)
+    if DEFECT == "readable-by-its-group":
+        os.chmod(temporary, 0o140)
+    if DEFECT == "without-any-mode":
+        os.chmod(temporary, 0)
     if DEFECT == "second-file":
         open(path + b".map", "wb").close()
     os.rename(temporary, path)
+    if DEFECT.startswith("directory-with-mode-"):
+        os.chmod(b".", int(DEFECT[-4:], 8))
+    if DEFECT in ("renames-its-directory", "puts-another-directory-in-its-place", "puts-a-link-in-its-place"):
+        directory = os.getcwdb()
+        os.rename(directory, directory + b".taken")
+        if DEFECT == "puts-another-directory-in-its-place":
+            os.mkdir(directory)
+        if DEFECT == "puts-a-link-in-its-place":
+            os.symlink(directory + b".taken", directory)
     if DEFECT == "fails-after-writing":
         sys.exit(1)
 
