@@ -2,7 +2,7 @@
 
 Task ID: VTX-060
 Primary: Claude (Claude Code; the infrastructure session)
-Reviewer: a Claude reviewer agent, a same-vendor agent review, approved `f26a92bbdbfd170e45791dcdfe4356bcad0bdd56` with five suggestions (R060-1 to R060-5), and the coordinator asked for one more round on them. It requested changes at `dad6748db14f28b86f023957262a444860d710a4` for one finding, R060-6, with three smaller ones (R060-7 to R060-9), and approved `049600b09f6946457a6b18cbc4abd15ce9e1eabc` with three suggestions (R060-10 to R060-12). Nobody has reviewed what came after that when this is written.
+Reviewer: a Claude reviewer agent, a same-vendor agent review, approved `f26a92bbdbfd170e45791dcdfe4356bcad0bdd56` with five suggestions (R060-1 to R060-5), and the coordinator asked for one more round on them. It requested changes at `dad6748db14f28b86f023957262a444860d710a4` for one finding, R060-6, with three smaller ones (R060-7 to R060-9), and approved `049600b09f6946457a6b18cbc4abd15ce9e1eabc` with three suggestions (R060-10 to R060-12). It approved `f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5` with two (R060-13, R060-14).
 Branch: `fix/VTX-060-clean-means-clean`
 Base SHA: `63341a780f8e47df16ed7ac88a6fec2f352561f8`, the head of pull request #143 (VTX-056). `main` at `8f05549`, which is #143 squashed and has the same tree, is merged in
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
@@ -17,7 +17,7 @@ Commits:
 - `bdb9551`, `6e37413`, `317b9f0`: a case of its own for a Git before 2.41; `049600b`: this file and the board entry, as reviewed the third time;
 - `eceef24`, `3ef31e4`: that case is gone again, the tests first, since such a Git can tell the changes too (R060-10 to R060-12);
 - then this file and the board entry.
-Status: ready for review. VTX-056 has merged. The board has this task as blocked until VTX-056 is done there as well, since `check_board.py` takes no task as in progress before what it depends on is done.
+Status: approved at `f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5` by the reviewer agent, with two suggestions (R060-13, R060-14). `main` at `4362656a1de4b97c69c07e8d59db7dff0545014b` is merged in since, where the board has VTX-056 as done, so this task is in progress there. That head needs the same reviewer's confirmation and ChatGPT's formal review.
 
 ## Scope and acceptance criteria
 VTX-060's entry in `orchestration/tasks/board.json`: R056-9 and R056-10 from the review of pull request #143.
@@ -106,7 +106,7 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 **`orchestration/checks.sh`** is run in full once, in a fresh worktree of the commit that holds this file. So its result cannot stand here: the coordinator is told it, for the pull request.
 
 ## Why there is no second computation
-`GOVERNANCE.md` asks for one where the output can be computed another way, or for the reason. This output could be: a program could compare each file with the commit's. It was left out because every case in `recipe/clean.rs` makes its change itself, in a repository of a few files, and so has the right answer before the script is asked. What a second program would add is another way to read a checkout, and what went wrong here was never the reading, but a way of hiding a change that nobody had thought of. Against that, three reviews by an agent that did not write the change looked for such ways, and found R060-1, R060-2 and R060-6.
+`GOVERNANCE.md` asks for one where the output can be computed another way, or for the reason. This output could be: a program could compare each file with the commit's. It was left out because every case in `recipe/clean.rs` makes its change itself, in a repository of a few files, and so has the right answer before the script is asked. What a second program would add is another way to read a checkout. Twice the reading itself was wrong (R060-1, R060-6: Git converted a file before it compared it), and each time what was missing was a way of hiding a change that nobody had thought of. Against that, three reviews by an agent that did not write the change looked for such ways, and found R060-1, R060-2 and R060-6.
 
 ## Skipped tests and why
 - **CI**: not run by this session.
@@ -142,11 +142,13 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 | R060-10 (P3): with a Git before 2.41 both scripts tell less than on `main` | Fixed in `3ef31e4`: it is asked like any other, and its failure is refused like any other's |
 | R060-11 (P4): with such a Git the tests in `clean.rs` test nothing, and do not say so | Gone with it: they ask the same of every Git |
 | R060-12 (P4): no test for such a Git that names another top level | Gone with it: there is one way through `revision()`, and the tests of the top level hold it |
+| R060-13 (P4): every case of an attribute in the tests changes the same Rust file, so a line in `info/attributes` that covered only `*.rs` would pass them | Left for the next change of these tests. The line covers every file, and the verdict calls the code right |
+| R060-14 (P4): "what went wrong here was never the reading" was not true of R060-1 and R060-6 | Corrected above, by the coordinator, with the merge of `main` |
 
 R056-11 is VTX-055's.
 
 ## Next ready tasks and blockers
-When the board has VTX-056 as done, this entry goes from blocked to in progress.
+The board has VTX-056 as done since #145, and this entry went from blocked to in progress with the merge of `main`. VTX-055 (#146) changes `orchestration/checks.sh` as well: the one that merges second takes the other in.
 
 ## Owner approval if applicable
 None needed: no change of the language, of an accepted decision or of governance.
