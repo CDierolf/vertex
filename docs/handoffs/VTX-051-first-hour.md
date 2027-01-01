@@ -271,12 +271,15 @@ Branch `docs/VTX-051-guide`, which has the first change merged in. It is reviewe
 
 **What the guide is.** It shows the language as it is in v0.1 to somebody who programs in another one: seven programs with their sessions, the operators, how to read an error, what happens at run time, a table for people who come from Rust, Go or Python, and what does not exist yet. It is not normative and says so, and under each heading that restates rules it links their sections. Entries 4 and 5 of the ranked list are answered there: deep recursion in the words of section 5.4, without a number of calls, and `n // 2`.
 
-**What ran, and on which commit.** All on `2f4805ce3a4237d4282fd59d71c6c25cdefb6d8d`, with the official command that its recipe built, SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`. The commit after it changes this handoff only.
+**What ran, and on which commit.** All on `1bf104325c04fab5b6acb4c9258fefe9bd7afc2b`, which has main at `cc647c8` and the README's change at `1992c0b` merged in, with the official command that its recipe built, SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`. The commit after it changes this handoff only.
 
 - The guide's examples: `7 of 7 examples print what language-v0.1.md shows`.
 - The script's tests: 9 tests, all pass.
-- `orchestration/checks.sh`, in two lanes as above: 16 of 16 checks pass, conformance 440 of 440 and 16 of 16 apart.
-- The links in `README.md` and in the guide, headings included: all good.
+- `orchestration/checks.sh`, in two lanes as above: 16 of 16 checks pass, conformance 491 of 491 and 17 of 17 apart.
+- The links in `README.md` (52 different ones) and in the guide (22), headings included: all good.
+- Not run again: the README's steps in a fresh clone. No line of them changed since they ran on `7602600`.
+
+The guide and its script were run the same way on `2f4805c`, before that merge, and have not changed since.
 
 **How the examples are checked.**
 
