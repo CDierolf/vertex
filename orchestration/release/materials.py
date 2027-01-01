@@ -4,12 +4,14 @@ section 6): the C library's own source files, Vertex's source at the commit,
 and the inputs of the link.
 
 docs/release/c-library.json is the record of the C library. For each version
-that may be linked it has the SHA-256 of its libc.a, those of its source
-files, taken from the distribution's signed index, and the entries on its
-security that have no fix. A version that is not there is refused: somebody
-adds it first, in a change that is reviewed. The entry of the newest release's
-version stays, also when the distribution has moved on, until a newer release
-is out: the daily look asks about that version, by the record on main.
+that may be linked it has the SHA-256 of each file that the linker may take
+from its package, those of its source files, taken from the distribution's
+signed index, and the entries on its security that have no fix. A version that
+is not there is refused: somebody adds it first, in a change that is reviewed.
+The entry of the newest release's version stays, also when the distribution has
+moved on, until a newer release is out: the daily look asks about that version,
+by the record on main. docs/release/gcc.json has the same of the packages of
+GCC's runtime files, without sources and entries.
 """
 
 import gzip
@@ -31,6 +33,8 @@ from components import Refused, sha256
 
 ROOT = components.ROOT
 RECORD = components.MATERIALS / "c-library.json"
+# The records that have `package`: a package's version, and its files' digests
+RECORDS = (RECORD, components.MATERIALS / "gcc.json")
 # The start files of the C library refer to it, in every static link
 CONTROL = "__libc_start_main"
 
@@ -55,6 +59,23 @@ def of_version(version):
         if one["version"] == version:
             return one
     raise Refused(f"{RECORD.relative_to(ROOT)} has no record of glibc {version}")
+
+
+def as_on_record(taken):
+    """Refuses each file that the linker took from a package, unless a record
+    has that version of the package with the file's SHA-256. `taken` gives the
+    package of each path. What dpkg and apt say of a package is the same when
+    somebody else's repository serves it under the archive's names."""
+    entries = [one["package"] for path in RECORDS for one in json.loads(path.read_text(encoding="utf-8"))["versions"]]
+    linked = {(one["name"], one["version"]): one["linked"] for one in entries}
+    problems = []
+    for path, package in sorted(taken.items()):
+        known, digest = linked.get((package.name, package.version), {}).get(path.name), sha256(path)
+        if digest != known:
+            reason = f"its SHA-256 is not the one on record, and is {digest}" if known else "no record has its SHA-256"
+            problems.append(f"{path}, of the package {package.name} {package.version}: {reason}")
+    if problems:
+        raise Refused("\n".join(problems))
 
 
 def installed():

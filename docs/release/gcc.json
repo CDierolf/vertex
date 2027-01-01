@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "what": "The packages of GCC's runtime files that a release may link, each with the SHA-256 of every file that the linker may take from it. c-library.json has the same for the C library, under `package`. orchestration/release/candidate.py refuses a file of a package that neither of the two has",
+  "a_new_version": "Fetch the package from the archive, and compare its SHA-256 with the one in the Packages list that the signed InRelease names. Read the files out of it (`dpkg-deb --fsys-tarfile PACKAGE.deb | tar -xO ./usr/lib/gcc/x86_64-linux-gnu/13/libgcc.a | sha256sum`), not from a machine where it is installed. Add an entry here, in a change that is reviewed. An entry that no release will link again may go",
+  "versions": [
+    {
+      "of": "Ubuntu 24.04, the release's build host",
+      "digests_from": "the signed index (InRelease, Packages) of noble-updates and noble-security, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
+      "package": {
+        "name": "libgcc-13-dev",
+        "version": "13.3.0-6ubuntu2~24.04.2",
+        "sha256": "577669ab6c521d0b874575d0a680b716cbc8bbdcd03840551c61fe249a4b7b4c",
+        "linked": {
+          "crtbeginS.o": "9d73a8bcd6a5259d5640e28ba429c2f8975fa3c4803f95f75a6278d111e03462",
+          "crtendS.o": "08f17ae6a37ff864aa73ecd88a2d313ab6f501e34fc33f45e95792b6dd1f221a",
+          "libgcc.a": "d9376c55f97863a4e5fbb6c6beca2591b319bf786f3a7ca56da8964c5662171f",
+          "libgcc_eh.a": "f853cbbf842ff8714cc8dd986e2fd5bb309d34d490b0707203223ee4d52c76bc"
+        }
+      }
+    },
+    {
+      "of": "the development host; not for a release",
+      "digests_from": "the signed index (InRelease, Packages) of its release, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
+      "package": {
+        "name": "libgcc-15-dev",
+        "version": "15.2.0-16ubuntu1",
+        "sha256": "32fa5bde1891f46fd4f422e466c863fb78e834b634e1aa08211c8eea68870af5",
+        "linked": {
+          "crtbeginS.o": "178f90d86c9bf8c3bf0746e288bed4af492c4b65397d54caf386a9b807d8e2c5",
+          "crtendS.o": "b4b7d9001893f0baf4ebfbe12df8d5cf0dd7f69643a5caae04d956d1a443b246",
+          "libgcc.a": "d9c2e7a0c0f3dbfc0ff2dec153b0d044cf49d66d64d736b5d1db8ae25ca9c75e",
+          "libgcc_eh.a": "050160c9613ecf99b449bb34743fb8b2f4aafb3ae03a38a63e69a6926f956140"
+        }
+      }
+    }
+  ]
+}

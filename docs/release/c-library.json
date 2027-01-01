@@ -11,8 +11,25 @@
     {
       "version": "2.39-0ubuntu8.14",
       "of": "Ubuntu 24.04, the release's build host",
-      "digests_from": "the signed index (InRelease, Sources) of noble-updates and noble-security, read on 2026-12-31; libc_a from the package libc6-dev, whose own SHA-256 is in the same index",
-      "libc_a": "3f9afadbae3a820a7d2d91295daffdaff8d6c812eb681debd0b7f51ed7db2ca9",
+      "digests_from": "the signed index (InRelease, Sources, Packages) of noble-updates and noble-security, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
+      "package": {
+        "name": "libc6-dev",
+        "version": "2.39-0ubuntu8.14",
+        "sha256": "1ee6a7cef6d2ee9afb84dad70f68723ec749110503d0ea70485beec2d1487d54",
+        "linked": {
+          "crti.o": "077ccb6c68db1794da3ee262c4a16a3c6f8e902845dd0829110ad4b7065e5aa3",
+          "crtn.o": "a2266079f95b84ccc2162ebbf279bcd78858a748aa1882e0bdb912316c76a58f",
+          "libc.a": "3f9afadbae3a820a7d2d91295daffdaff8d6c812eb681debd0b7f51ed7db2ca9",
+          "libdl.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "libm-2.39.a": "07f819a1dde208fd783513a9cc5d4df87ecfd7cd93b748079db73a5967333a4e",
+          "libm.a": "420cd3c406f6f8c12deb3d1291146e9c091ee015a7c39eaf2237f01e80d6f0ae",
+          "libmvec.a": "a775c33f9d7a18c547a111467b7f855340da8a38e454adb5e869f11ca4036abf",
+          "libpthread.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "librt.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "libutil.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "rcrt1.o": "9438d15c4bac893a0e3aad2c2c86ccbceb59d5872bd07101949f237ee1c92a8b"
+        }
+      },
       "files": [
         {
           "file": "glibc_2.39-0ubuntu8.14.dsc",
@@ -115,8 +132,25 @@
     {
       "version": "2.43-2ubuntu2.9",
       "of": "the development host; not for a release",
-      "digests_from": "the signed index (InRelease, Sources) of its release's updates and security suites, read on 2026-12-31; libc_a from the installed package, which dpkg --verify finds unchanged",
-      "libc_a": "e40497ee886d5e52b0cc95c460563dd69ee869abe6148917847bda79320de271",
+      "digests_from": "the signed index (InRelease, Sources, Packages) of its release's updates and security suites, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
+      "package": {
+        "name": "libc6-dev",
+        "version": "2.43-2ubuntu2.9",
+        "sha256": "369a136f17d4a6962249a46f6088ef0d9efa9b7f5af495e613aa412d70378aac",
+        "linked": {
+          "crti.o": "077ccb6c68db1794da3ee262c4a16a3c6f8e902845dd0829110ad4b7065e5aa3",
+          "crtn.o": "a2266079f95b84ccc2162ebbf279bcd78858a748aa1882e0bdb912316c76a58f",
+          "libc.a": "e40497ee886d5e52b0cc95c460563dd69ee869abe6148917847bda79320de271",
+          "libdl.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "libm-2.43.a": "6517ee333d7410b77f8a36b3841a7d95510c8643d50f6a50f8afbf361a428cff",
+          "libm.a": "a3e037975e7fb816d8a1d69f4a8aec71071700539aa2eb8743b805a905179e7a",
+          "libmvec.a": "85ac05390efeaf0bdf59b1ce61e70d09c8e8c716e30b722127a7a7c8d145c757",
+          "libpthread.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "librt.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "libutil.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "rcrt1.o": "75c40260f996747732aeaac415985947403f7992916bc5d35465e1f9e6c93082"
+        }
+      },
       "files": [
         {
           "file": "glibc_2.43-2ubuntu2.9.dsc",

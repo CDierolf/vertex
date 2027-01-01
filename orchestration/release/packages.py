@@ -79,7 +79,8 @@ def offered(package, now=None):
     release itself is not asked for its date: it never changes.
 
     Whose repository offers the version is not looked at, and neither is
-    whether the two pockets' lists have this package at all."""
+    whether the two pockets' lists have this package at all. What stands
+    against a foreign or an old one is materials.as_on_record."""
     code, said, error = _ask("apt-cache", "policy", package.name)
     installed, candidate = (re.findall(rf"^  {word}: (\S+)$", said, re.M) for word in ("Installed", "Candidate"))
     if code != 0 or installed != [package.version] or len(candidate) != 1 or candidate == ["(none)"]:

@@ -20,11 +20,13 @@ all of this holds:
     and the lists of the release's two pockets are ones that the archive
     signed in the last four days (`apt-get update --error-on=any` fetches
     them); their files are as the package installed them, and the C library's
-    archive names that package's version. Which repository a package is from
-    is not checked: one from somebody else's, under the archive's own names,
-    passes;
-  - docs/release/c-library.json has that version, with the SHA-256 of the
-    archive, and SOURCES holds that version's source files and no other;
+    archive names that package's version;
+  - each file that the linker took from a package has the SHA-256 that
+    docs/release/c-library.json or gcc.json has for it in that version of the
+    package. They were read from the archive's own packages, so one from
+    somebody else's repository, under the archive's names, is refused here;
+  - c-library.json has the C library's version, and SOURCES holds that
+    version's source files and no other;
   - linked from the pack of the link's inputs alone, it is the same file; and
     for each open entry on the C library's security, no member of libc.a is
     in it, and nothing in it refers to a function, of which the record says
@@ -189,8 +191,9 @@ def _components(built, scratch, listing, pack, entry):
         if (newest := packages.offered(package)) != package.version:
             raise Refused(f"{package.name} {package.version} is installed, and a repository offers {newest}")
     library = _c_library(built, again, opened)
-    if (library["source_version"], library["sha256"]) != (entry["version"], entry["libc_a"]):
-        raise Refused(f"libc.a is not the one on record for {entry['version']}: {library['source_version']}, sha-256 {library['sha256']}")
+    if library["source_version"] != entry["version"]:
+        raise Refused(f"libc.a is of glibc {library['source_version']} now, and was of {entry['version']}")
+    materials.as_on_record({path: package for one in found for path, package in one.taken.items() if package})
     return found, files, library
 
 
