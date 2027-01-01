@@ -103,7 +103,7 @@ The findings of #142 that this change takes are in the first table.
 
 ## Next ready tasks and blockers
 - `main` at `8f05549` (#143) is merged in. Only the two board files conflicted, and every entry of both sides is kept.
-- On the board the task is `blocked` at this head: `check_board.py` lets no task be in progress while one that it depends on is not done, and on `main` at `8f05549` VTX-051 is not. #145 marks it done. With that merged, the entry becomes `in_progress` and its blocker goes.
+- On the board the task was `blocked` until #145 marked VTX-051 done: `check_board.py` lets no task be in progress while one that it depends on is not done. Since `main` at `4362656` was merged in, the entry is `in_progress`.
 
 ## Owner approval if applicable
 `GOVERNANCE.md` reserves "the repository's rulesets and workflow settings" to the owner. The coordinator, who gave this task, reads that as the settings on GitHub, and not as a step that runs a test. The step is a commit of its own, so that it can be looked at, or left out, by itself.
