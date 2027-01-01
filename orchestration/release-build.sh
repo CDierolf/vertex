@@ -14,7 +14,8 @@
 #       output, one `name: value` to a line: the executable's path and
 #       SHA-256, the revision, the profile, the toolchain, the linker, the C
 #       library linked into it and the flags. Cargo's messages go to
-#       standard error.
+#       standard error. It first removes what earlier builds left for that
+#       target and profile, and so compiles every crate each time.
 #   orchestration/release-build.sh --check FILE
 #       Says whether FILE is that command by what the file itself shows: an
 #       executable for x86-64 with no program interpreter and no shared
@@ -49,7 +50,11 @@
 set -u
 LC_ALL=C
 export LC_ALL
-root=$(cd "$(dirname "$0")/.." && pwd)
+# The path whole: `$(pwd)` would lose a line break at its end, and give the
+# path of another directory beside this one. So a dot ends what is read, and
+# the dot and the line break that pwd adds are taken off.
+root=$(cd "$(dirname "$0")/.." && pwd && printf .) || exit 1
+root=${root%??}
 target=x86_64-unknown-linux-gnu
 static="-C target-feature=+crt-static"
 entry="-C link-arg=-Wl,-e,vertex_entry"
@@ -97,6 +102,17 @@ with_flags() {
         CARGO_TARGET_DIR="$root/target" CARGO_BUILD_BUILD_DIR="$root/target" \
         RUSTFLAGS="$flags" \
         "$@"
+}
+
+# Goes to the root of the checkout, before anything is looked at, started or
+# removed there. Where its path has a line break in it, it goes nowhere:
+# orchestration/check_before_cargo.sh loses one at the end and would look at
+# the directory beside this one, and what a build prints is one value to a
+# line.
+enter_root() {
+    case $root in *'
+'*) fail "the path of this checkout has a line break in it, and the recipe works in no such place" ;; esac
+    cd "$root" || fail "$root cannot be entered"
 }
 
 before_cargo() {
@@ -192,19 +208,31 @@ revision() {
     fi
 }
 
+# Removes the directory of this target and profile, so that the file found
+# there afterwards is one this run put there, of crates it compiled, linked
+# now. Cargo cannot be asked what is old:
+# - it goes by the times of the sources. Where one was changed, built and put
+#   back with its old time, it took the changed code for fresh and linked it,
+#   under the name of a revision that does not hold it (issue #137);
+# - it does not see that libc.a has changed: it would put back what it linked
+#   with the old one, a C library without its fixes, under the new one's name.
+# The directory, and not a list of crates, which would have to follow the
+# workspace's. And by rm: with no crate named, `cargo clean --release --target`
+# removes target/release/ and leaves the target's own (Cargo 1.100.1).
+# What a symbolic link leads to may be somebody else's, so it is not touched.
+remove_older() {
+    for path in "$root/target" "$root/target/$target" "$1"; do
+        [ ! -L "$path" ] || fail "$path is a symbolic link, and nothing is removed through one"
+    done
+    rm -rf "$1" || fail "$1 cannot be removed"
+}
+
 build() {
     profile=$1
     built=$root/target/$target/$profile/vertex
     before_cargo
     library=$(c_library) || exit 1
-    # So that the file found there afterwards is one this run put there.
-    rm -f "$built" || fail "$built cannot be removed"
-    # And one it linked now. Cargo does not see that libc.a has changed: it
-    # would put back what it linked with the old one, a C library without its
-    # fixes, under the new one's name. So it is told to forget the command.
-    set -- clean --locked --target "$target" -p vertex-cli
-    [ "$profile" = debug ] || set -- "$@" --release
-    with_flags "$static $entry" cargo "$@" >&2 || fail "cargo clean failed"
+    remove_older "$root/target/$target/$profile"
     set -- build --locked --target "$target" -p vertex-cli --bin vertex
     [ "$profile" = debug ] || set -- "$@" --release
     with_flags "$static $entry" cargo "$@" >&2 || fail "cargo build failed"
@@ -286,16 +314,16 @@ case $#:${1:-release} in
 2:--test)
     # Before the change of directory, for a relative path.
     case $2 in /*) given=$2 ;; *) given=$PWD/$2 ;; esac
-    cd "$root" || fail "$root cannot be entered"
+    enter_root
     before_cargo
     test_file "$given"
     ;;
 0:release | 1:release | 1:debug)
-    cd "$root" || fail "$root cannot be entered"
+    enter_root
     build "${1:-release}"
     ;;
 1:--lint)
-    cd "$root" || fail "$root cannot be entered"
+    enter_root
     before_cargo
     with_flags "$static" cargo clippy --target "$target" --workspace --all-targets --locked -- -D warnings ||
         fail "clippy refuses the static build"
