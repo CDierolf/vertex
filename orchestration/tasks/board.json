@@ -764,7 +764,7 @@
       "status": "in_progress",
       "base_sha": "8f05549",
       "branch": "feat/VTX-036-release-materials",
-      "head_sha": "b396402",
+      "head_sha": "511fc81",
       "review": null,
       "blocker": null
     },
