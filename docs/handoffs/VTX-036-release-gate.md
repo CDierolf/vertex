@@ -4,9 +4,9 @@ Task ID: VTX-036, the release gate only (`gate.py`). The release package and the
 Primary: Claude (vertex-architecture)
 Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT
 Branch: feat/VTX-036-release-gate
-Base SHA: 6e41ce0758bf1cd7e9086f4485709e596637ecc3
-Head SHA: 12e6e4b93f0c848f07c4bb6d7ea7be14c32d23b3 (the code; this handoff is the commit after it)
-Status: approved at 81b92b0 with five findings, all taken; the difference waits for vertex-review. Local, not pushed
+Base SHA: e9b0691d087a6ea2b32103002b7c9275beb6159f (`main` with the release package, merged in as 2e1faf3; the branch began at 6e41ce0758bf1cd7e9086f4485709e596637ecc3)
+Head SHA: 891311f1ee0b0657fa7e50c3a15f97fced204cad (the code; this handoff is the commit after it)
+Status: vertex-review approved 81b92b0 and 6b536ca. The merge of `main` and the tests for R036-6 wait for its confirmation, then ChatGPT's review. `gate.py` is the file of 6b536ca
 
 ## Scope and acceptance criteria
 
@@ -35,7 +35,7 @@ It changes nothing about the language, the ABI or the IR.
 ## Implementation and files changed
 
 - `orchestration/release/gate.py`: Python's standard library and `git show`. It sends GET requests only, follows no redirect and no next page to another server, and never prints the token.
-- `orchestration/release/test_gate.py`: 39 tests against a server on this machine that stands in for GitHub.
+- `orchestration/release/test_gate.py`: 41 tests against a server on this machine that stands in for GitHub.
 - This handoff.
 
 ## Decisions (accepted vs proposed)
@@ -48,10 +48,10 @@ No accepted decision changes. Choices made here, for the reviewer:
 
 ## Exact test commands and observed results
 
-At 12e6e4b93f0c848f07c4bb6d7ea7be14c32d23b3, on Linux x86-64 with Python 3.13.7:
+At 891311f1ee0b0657fa7e50c3a15f97fced204cad, on Linux x86-64 with Python 3.13.7:
 
-- `orchestration/capped python3 -I orchestration/release/test_gate.py`: 39 tests, OK.
-- `orchestration/capped python3 -I -B -m unittest discover -s orchestration/release`: 39 tests, OK. This is the command that the release package's pull request adds to `orchestration/checks.sh` and CI.
+- `orchestration/capped python3 -I orchestration/release/test_gate.py`: 41 tests, OK.
+- `orchestration/checks.sh`: exit 0 on a clean tree. Its last check, "test of the release package", which came with `main`, runs `python3 -I -B -m unittest discover -s orchestration/release`: 107 tests, of which 41 are the gate's. The author runs it again on the commit with this handoff, which changes nothing else; the pull request says what came of it.
 - `python3 -I orchestration/check_board.py` and `python3 -I orchestration/check_harness.py`: pass.
 
 **Expected results first.**
@@ -68,8 +68,11 @@ At 12e6e4b93f0c848f07c4bb6d7ea7be14c32d23b3, on Linux x86-64 with Python 3.13.7:
 | the reviewer's, at 81b92b0 | 26 others | 19 survived, 4 of which would pass a wrong release (R036-3) |
 | 5, at f009f89 | 126: the 78, the 26 and 22 for the new code | 7 survived; tests made sharper |
 | 6, at 12e6e4b | 125 | 124 caught, 1 survived |
+| the reviewer's, at 6b536ca | 62, of them 37 new | 7 survived, 3 of which would pass a wrong release (R036-6) |
+| 7, at 891311f | 130: the 125, the reviewer's three of R036-6 and two more on the pages | 128 caught, 2 survived |
 
-- *The survivor* compares the author's login without regard to case. It makes no difference: GitHub has no two logins that differ only in case, and both names come from GitHub.
+- *The other survivor of round 7* asks for more than 100 reviews on a page. It makes no difference: GitHub gives 100 at most, and so does the stand-in.
+- *The survivor of rounds 6 and 7* compares the author's login without regard to case. It makes no difference: GitHub has no two logins that differ only in case, and both names come from GitHub.
 - *One of the reviewer's 26 is no longer planted.* It printed a value of an answer without quotes. The code now does that, because one function escapes every line, and a defect that takes this away is caught.
 
 **On GitHub's real answers.** The gate's functions ran without a login on `vitejs/vite`, which has nothing to do with this project, again at 12e6e4b. Checks 2 and 4 passed; checks 3 and 5 refused, rightly, since that project has other reviewers. On the list of pull requests the gate followed GitHub's link to the second page and stopped at a limit of two, set for that run; no list of several pages was read to its end. The first such run found that API version 2026-03-10 lacks a field; with it, every release would have ended in "nothing can be said".
@@ -77,9 +80,9 @@ At 12e6e4b93f0c848f07c4bb6d7ea7be14c32d23b3, on Linux x86-64 with Python 3.13.7:
 ## Skipped tests and why
 
 - **No second computation.** The gate compares fields of GitHub's answers with fixed values and works nothing out that could be computed another way. The run on real answers is what checks the reading of those fields.
-- `orchestration/checks.sh` was not run by the author; the coordinator runs it.
+- `orchestration/checks.sh` on the first two heads was run by vertex-review, at 81b92b0 and at 6b536ca: exit 0 both times. It did not run the gate's tests then. The coordinator did not run it on either. On this head the author ran it (above).
 - **Never tried: the gate with a token, and on this repository.** The first time will be the rehearsal of the release workflow. A permission that the workflow's token lacks would give status 2.
-- No step of CI runs these tests until the release package's pull request is on `main`. After that, `main` is merged into this branch, so that CI runs them on the head that is reviewed last.
+- CI has not run on this branch yet, since it was not pushed when this was written. Its step "Test of the release package", which came with `main`, runs these tests too.
 
 ## Correctness/security review notes
 
@@ -92,6 +95,7 @@ At 12e6e4b93f0c848f07c4bb6d7ea7be14c32d23b3, on Linux x86-64 with Python 3.13.7:
 
 - **Somebody must act before March 2028.** GitHub supports an API version for 24 months after the next one; 2026-03-10 followed this one. After that GitHub answers 410, and the gate stops every release until check 3 finds the merge commit in another way.
 - A bot's review has to hold the full SHA of the last head in its text, as the merge gate asks. That the text covers the whole change, the gate cannot see.
+- **An approval that names only the short SHA is refused.** By the coordinator's reading of GitHub, ChatGPT's approvals have the full 40 characters from #117 on, and those of #114 to #116 have the 7-character form. So a commit that one of those three merged could not be released on ChatGPT's approval. The gate stays strict. The way out is a review that names the head in full.
 - It knows who opened a pull request, not who wrote it, and it does not look at what was merged before this commit.
 - An approval by a reviewer whom the owner brought in is not counted. The owner's own approval is the way out.
 - A run of CI that a later push cancelled is refused until it is run again.
@@ -112,14 +116,14 @@ vertex-review approved 81b92b0 with nonblocking suggestions. It is a same-vendor
 | R036-3 (P3): 19 of 26 planted defects survive | Tests added. The exact queries are held, and one stand-in filters CI's runs by the query as GitHub does |
 | R036-4 (P4): cases that pass and are not named | A full page of reviews without a next link: the gate asks for the next page. An outsider's pull request needs the owner. `prevent_self_review` is refused. The rest is in the file's "What it cannot see" |
 | R036-5 (P4): a lost `--tag` gives a rehearsal's pass | Fixed: one of `--tag` and `--rehearsal` has to be given |
+| R036-6 (P4, at 6b536ca): three defects in the code for R036-4 would pass a wrong release, and no test notices | Tests added; the code was right and is unchanged. An outsider's pull request with the owner's approval of an earlier head, or a dismissed one. Up to 350 reviews that the stand-in cuts into pages by the query, as GitHub does, without naming a next page |
 
 Before that the coordinator read the file and asked for this handoff; that was not a review.
 
 ## Next ready tasks and blockers
 
-- The release package's pull request merges first.
-- Then `main` is merged in here, and the review is made on that head.
-- `release.yml` calls this file in its first job.
+- vertex-review confirms the difference from 6b536ca, then the coordinator opens the pull request.
+- `release.yml` calls this file in its first job. Its branch takes `main` when this is there.
 
 ## Owner approval if applicable
 
