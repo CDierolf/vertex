@@ -109,6 +109,19 @@ The author of the text also chose and wrote the runs. The second Claude session'
 - A failed `poll` with a refused `fcntl` leaves a closed descriptor closed, today and after. The record reads section 6.3's "still as it was" as allowing it when the source is opened. The guardian found that it does not hold in `build` while the output path is looked at. That is so today as well, and the record names it as a departure. It is issue #141.
 - The false `EBADF`: a debug build ends with 134 where the release build gives 2, and where descriptor 2 is open it writes the standard library's line, which is new. Today's row G has the same difference between the builds.
 
+### What became of the starts that end with 134 today
+The sets are those of RFC-0006, "Validation". Debug and release are added together.
+
+| Set | 134 today | Then |
+| --- | --- | --- |
+| E66's matrix, release: `/dev/null` in place and absent | 4,220 | 2,337 end with 2, 357 with 1, 446 with 0; 1,080 stay 134 (issue #95) |
+| E66's matrix, debug: all ten environments | 29,080 | 12,676 end with 2, 2,460 with 1, 3,144 with 0; 10,800 stay 134 (issue #95) |
+| What the matrix lacks: `poll` failing with `EAGAIN` or `ENOMEM`, limits of 0 and 2 | 3,220 | none stays 134 |
+| `close` killed or refused, alone and with `fcntl` refused, `poll` failing or a limit of 2, 3 or 4 | 11,544 | 9,088 end with 0, 1 or 2; 2,000 with 159; 456 stay 134 |
+| A call changed by its count, in most rows together with a failing `poll` (`strace`) | 2,072 | 1,324 end with 0 or 2; 324 with 137; 424 stay 134 |
+| Two faults at once, and `EINTR` (`strace`) | 930 | 440 end with 0 or 2; 180 with 137; 310 stay 134 |
+| `epoll_create1` killed, with `fcntl` refused, `poll` failing or a low limit (seccomp) | 836 | all 159 |
+
 ## Review findings and resolution
 The specification guardian's report on 4df9d60 (a same-vendor agent report):
 

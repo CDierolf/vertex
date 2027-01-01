@@ -4,7 +4,7 @@ Task: VTX-049, its first step
 Author: Claude (Claude Code; session vertex-architecture)
 Reviewer: which reports and approvals the final head has is on that pull request, not here
 Decision authority: delegated agents, both vendors (`GOVERNANCE.md`, "Delegated engineering authority"). A specification guardian's report of exactly what changes for a user comes first. The owner is told and may overrule it. **Whether v0.1 waits for this change, or takes it, is the owner's** (ADR-0012, W3; VTX-011's questions 2 to 4), and this record does not answer it.
-Form: an RFC, which `AGENTS.md` asks for where a security boundary changes: this record amends ADR-0012's W4, and so the exception for `unsafe` in ADR-0011's X3. W4 says of its text that "A byte that differs is an amendment of W4, by the first row" (ADR-0012, line 910). This record was first written as ADR-0019 and moved here before it was in force. Nothing merged names that number, so it is free.
+Form: an RFC, which `AGENTS.md` asks for where a security boundary changes: this record amends ADR-0012's W4, and so the exception for `unsafe` in ADR-0011's X3. W4 says of its text that "A byte that differs is an amendment of W4, by the first row" (ADR-0012, line 910). It was first written as ADR-0019, a number that nothing merged names.
 Supersedes: none. It amends ADR-0012's W4: its steps 1, 4, 5 and 6, rows B, E, E′, G and G′ of its decision table, "Its property", its cost, "What is not fixed", its withdrawn question to the owner, its limitation for a user, its safety argument and its pinned text. In W2 it amends "What the fix leaves" and what the text says part by part. "What the records then read" has each. The entry of ADR-0017 is not changed by a byte.
 Date: 2026-12-31
 
@@ -54,7 +54,7 @@ W4's rows A, C, D and F stay. These take the place of rows B, E, E′, G and G�
 | E1 | as D, but step 3 fails; `fcntl` is refused with an error other than `EBADF` | as E, then `close` of each, `epoll_create1` for each | returns, each filled | the command line's status with the placeholder there, as row F | 134 |
 | E′ | as E1, under a filter that kills `fcntl` or `F_GETFL` | as E | is killed | 159 | 159 |
 | G | as F or E1, but `epoll_create1` is refused for one, or its descriptor lands on another number | as F or E1 up to that one, then two `rt_sigaction`, one `write` if `poll` did not report 2, `exit_group` | ends | 2; 134 in a debug build where it landed elsewhere because `fcntl` answered falsely | 2 from F, 134 from E1; 134 in the same debug case |
-| G′ | as F, E1 or B5, under a filter that kills `epoll_create1` | as that row | is killed | 159 | 159 from F, 134 from E1 and B5 |
+| G′ | as F, E1 or B5, under a filter that kills `epoll_create1`; or as E1, under one that kills `close` | as that row | is killed | 159 | 159 from F, 134 from E1 and B5 |
 
 ### The cases that decide the design
 Each was asked, or left open, by the author of the tests, who derived the expected ends from W4 without this record's text ("Validation"). The coordinator decided them.
@@ -454,6 +454,8 @@ None of these is edited in place before the code changes: until the implementing
 | 38 | 1043, issue #95 | "another error", after the list in 1041 | "an error other than `EINTR`, `EINVAL`, `ENOMEM` and `EAGAIN`" |
 | 39 | ADR-0016, 496, row 12 in `absent` | an abort with two causes, which "ADR-0012 keeps … among #69's and #79's cases" | status 2, with the line where standard error is usable. Nothing is left to decide there |
 | 40 | ADR-0017, 400, 402 and 404, its items 1, 3 and 5 | what the file, the test's copy and the pinned text are since: "the text ADR-0017 gives" | of VTX-035's step. Since this record's step they are this record's |
+| 41 | ADR-0012, 1090, what W4 adds to a start | "`fcntl` and `epoll_create1` only where today's runtime aborts" | `epoll_create1` only there; `fcntl(F_GETFD)` also after a `poll` that failed |
+| 42 | ADR-0016, 619, the `ENFILE` form of the abort | among the ways to it are "the race, row E at a full table and row B at a full table" | of these the race alone, as in row 29 |
 
 - **ADR-0011 stays as W4 and U1 have it.** X3 lists nine `unsafe`, seven foreign functions, one structure and one `global_asm!`, and all of that is unchanged. What it says of the calls' arguments and of the constants is said through W4's sentences, rows 15 and 16.
 - **ADR-0015, V5**, counts 134 at the limits. It is a measurement of the command of that day, and stays one.
@@ -532,7 +534,7 @@ Named here because requirement 1 has exceptions, and because the owner is told.
 7. **`poll` answers the start and then fails for the runtime, with `fcntl` refused and no `/dev/null`.** Today the runtime learns nothing and leaves each descriptor as it is, and the command runs. Then row E1 has closed the one open only as a path and filled it. A path that names it gives 2 where it gave 0 (9 starts); 3 more give 2 as before, with another message. At a limit of 3 or 5 it happens with `/dev/null` in place.
 8. **False answers, without a low limit.**
    - `fcntl` calls an open descriptor closed, `poll` fails for the start alone, and there is no `/dev/null`: 2 where it was 0 or 1, and 134 in a debug build, with all three usable.
-   - `poll` calls an open descriptor closed for the start alone, `/dev/null` is refused to the start, and `fcntl` is refused: **the start closes an open descriptor and puts its placeholder there.** What the command writes there is lost: `check` of a wrong program ends with 1, as before, and its message is gone. What it reads or prints there fails: `check /dev/stdin` of a right program and `--help` give 2 where they gave 0. Today the start returns. In the safety argument below this is the case that is not covered.
+   - `poll` calls an open descriptor closed for the start alone, `/dev/null` is refused to the start, and `fcntl` is refused: **the start closes an open descriptor and puts its placeholder there.** What the command writes there is lost: `check` of a wrong program ends with 1, as before, and its message is gone. What it reads or prints there fails: `check /dev/stdin` of a right program and `--help` give 2 where they gave 0. Today the start returns. At a limit of three open files `/dev/null` is refused by itself, so there two faults are enough; the status is 2 with today's command as well, and the message is lost. In the safety argument below this is the case that is not covered.
 
 **Every call of the start, against a fault that meets it and spares the runtime's.** "Runs" is an end by the command line's own status.
 
@@ -610,18 +612,18 @@ W4's argument (ADR-0012, lines 929 to 945) stands but for this. Nothing here add
 ## Validation
 **What was run on this text**, on 2026-12-31, by the author of the text: Linux 7.0.0-56 on x86-64, rustc 1.100.1, the release recipe's flags, debug and release, each run under `orchestration/capped`. The programs: today's, release SHA-256 `40118329…`, the release candidate's, and debug `1147f41e…`; and the pinned text's, release `2cd2a141…` and debug `507b9c19…`. The expected ends were written before each run and compared by a script. The rows, scripts and expectations are in the evidence folder, `VTX-036/questions/fix-2c/v2/`, which is not in the repository. Status and both streams were compared whole.
 
-Each row of the table is a set of starts that were made twice, once with today's command and once with this text. "Differ" counts those that do not end with 134 today and then have another status or another output. Debug and release are added together.
+Each row of the table is a set of starts that were made twice, once with today's command and once with this text. "Differ" counts those that do not end with 134 today and then have another status or another output. Debug and release are added together. What became of the starts that end with 134 today is in the handoff (`docs/handoffs/VTX-049-start-records.md`).
 
-| Set | Starts | Work today | Differ | 134 today | Then |
-| --- | --- | --- | --- | --- | --- |
-| E66's matrix, release: `/dev/null` in place and absent | 18,360 | 14,140 | 0 | 4,220 | 2,337 end with 2, 357 with 1, 446 with 0; 1,080 stay 134 (issue #95) |
-| E66's matrix, debug: all ten environments | 104,760 | 75,680 | 0 | 29,080 | 12,676 end with 2, 2,460 with 1, 3,144 with 0; 10,800 stay 134 (issue #95) |
-| What the matrix lacks: `poll` failing with `EAGAIN` or `ENOMEM`, limits of 0 and 2 | 8,640 | 5,420 | 0 | 3,220 | none stays 134 |
-| `close` killed or refused, alone and with `fcntl` refused, `poll` failing or a limit of 2, 3 or 4 | 42,336 | 30,792 | 0 | 11,544 | 9,088 end with 0, 1 or 2; 2,000 with 159; 456 stay 134 |
-| A call changed by its count, in most rows together with a failing `poll` (`strace`) | 6,264 | 4,192 | **484** | 2,072 | 1,324 end with 0 or 2; 324 with 137; 424 stay 134 |
-| Two faults at once, and `EINTR` (`strace`) | 2,592 | 1,662 | 0 | 930 | 440 end with 0 or 2; 180 with 137; 310 stay 134 |
-| `epoll_create1` killed, with `fcntl` refused, `poll` failing or a low limit (seccomp) | 1,944 | 1,108 | 0 | 836 | all 159 |
-| E1, E25, the end cases and the starts in secure-execution mode | 5,612 | 5,612 | 0 | none | |
+| Set | Starts | Work today | Differ |
+| --- | --- | --- | --- |
+| E66's matrix, release: `/dev/null` in place and absent | 18,360 | 14,140 | 0 |
+| E66's matrix, debug: all ten environments | 104,760 | 75,680 | 0 |
+| What the matrix lacks: `poll` failing with `EAGAIN` or `ENOMEM`, limits of 0 and 2 | 8,640 | 5,420 | 0 |
+| `close` killed or refused, alone and with `fcntl` refused, `poll` failing or a limit of 2, 3 or 4 | 42,336 | 30,792 | 0 |
+| A call changed by its count, in most rows together with a failing `poll` (`strace`) | 6,264 | 4,192 | **484** |
+| Two faults at once, and `EINTR` (`strace`) | 2,592 | 1,662 | 0 |
+| `epoll_create1` killed, with `fcntl` refused, `poll` failing or a low limit (seccomp) | 1,944 | 1,108 | 0 |
+| E1, E25, the end cases and the starts in secure-execution mode | 5,612 | 5,612 | 0 |
 
 - **The 484** are those of "What gets worse", 1. The starts at a low limit with a false and with a true `fcntl` are under 2 there and are not in this table.
 - **Where a start ended with 134 and now ends with 0, 1 or 2**, its end was compared as well. With `fcntl` refused it is today's end of the same start without the filter, but for `--help`, whose printing needs `fcntl` itself. At a limit of 1 or 2 it is status 2, with a message where standard error is usable. That the start's own line is one `write` is held by a test.
@@ -666,14 +668,14 @@ None that this record needs answered. Issues #95, #98 and #120 are other questio
 4. **What gets worse.** Four things. Each was seen only with a tool, or a sandbox made for the test, that interferes with the program. We know of no real one that does.
    - **An interference that hits one of two equal calls and spares the other**, because it counts calls or lasts only a moment. Today the program makes some calls once, and then it makes them twice. Such a tool can crash it, or end it with status 2, where it runs today, in some cases with everything open. This goes to the other cases of issue #98.
    - **A sandbox that wrongly tells the program that an open file is closed** can now crash it, if the program may also have only nine open files or fewer. Where it worked, or ended with a message, it then ends without one. The wrong answer itself is issue #120. A way to make this rarer was tried. It does not end it, and has a price of its own.
-   - **Three faults at once, one of them a wrong answer, can make it close a stream that is open.** Then what it writes there is lost, and its status stays right only where nothing was to be read or printed there: a source on standard input can no longer be read, and `--help` can end with 2.
+   - **Two or three faults at once, one of them a wrong answer, can make it close a stream that is open.** Then what it writes there is lost, and its status stays right only where nothing was to be read or printed there: a source on standard input can no longer be read, and `--help` can end with 2.
    - One kind of crash becomes another.
 
    This record does not accept any of them for you; they are written down with their numbers.
-   **One of them by name, since you were once asked about it:** a sandbox that kills a program for the call `fcntl`. In an ordinary start `check` never makes that call, today or after this change. What is new is that the program makes it when its first look at the three streams (`poll`) has failed. If that look fails only once, such a sandbox ends a start that works today. We do not hold the change for it. You may decide otherwise.
+   **One of them by name, since you were once asked about it:** a sandbox that kills a program for the call `fcntl`. In an ordinary start `check` never makes that call, today or after this change. The program looks at the three streams twice when it starts (`poll`). Today it makes the call only if the second look fails. Then it makes it also if the first one fails. Where only the first one does, such a sandbox ends a start that works today. We do not hold the change for it. You may decide otherwise.
 5. **What stays.** A sandbox that refuses `poll` with "not permitted" still crashes every start (issue #95). What a sandbox kills stays killed. And where a sandbox makes both checks fail, `build` can still take its own unfinished file for the output that it was told to write to.
 6. **What was run, and what was not.** The numbers are under "Validation". One machine and one kernel. The agent that wrote the change also wrote the runs. Another Claude agent worked out what each start must end with from a description, without having seen the code, and wrote tests that agree. That is no independent review.
-7. **What stays yours**: whether v0.1 takes this, and whether it waits for it. You decided that v0.1 is not released with the crash of issue #69, and directed that issue #79 be fixed before release. This change removes most of what is left of both. If v0.1 does not take it, those crashes stay, and only you can allow that. The code is not merged before you have said so. You can also overrule the record. Before the second pull request merges, that undoes four pointers. After it, the file, its copy and the tests go back, and the crashes are back.
+7. **What stays yours**: whether v0.1 takes this, and whether it waits for it. You decided that v0.1 is not released with the crash of issue #69, and directed that issue #79 be fixed before release. This change removes most of what is left of both. If v0.1 does not take it, those crashes stay, and only you can allow that. The code is not merged before you have said so. You can also overrule the record. Before the second pull request merges, that undoes four short notes in older records. After it, the file, its copy and the tests go back, and the crashes are back.
 
 ## Follow-up
 - The coordinator puts "What gets worse", 1 and 4 to 7, on issue #98, and 2 and 8 on issue #120 when this merges, and tells the owner of them by name.
