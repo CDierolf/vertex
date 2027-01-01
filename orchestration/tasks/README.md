@@ -48,5 +48,5 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-051 | A newcomer's first hour with Vertex, before v0.1 | None | Claude / Claude reviewer agent | done |
 | VTX-056 | The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller | VTX-035 | Claude / Claude reviewer agent | done |
 | VTX-057 | The source line in a diagnostic, with a mark under the whole name | VTX-051 | Claude / Claude reviewer agent | backlog |
-| VTX-058 | build has no file of its own on a standard descriptor when it looks at the output path (issue #141) | VTX-026 | Claude / Claude reviewer agent | backlog |
+| VTX-058 | build has no regular file of its own on a standard descriptor when it looks at the output path (issue #141) | VTX-026 | Claude / Claude reviewer agent | backlog |
 | VTX-059 | The tests of the start leave no process behind when their script ends early (issue #131) | VTX-026 | Claude / Claude reviewer agent | backlog |
