@@ -4,9 +4,9 @@ Task ID: VTX-055
 Primary: Claude (Claude Code; the developer experience session)
 Reviewer: a Claude reviewer agent that wrote none of it, a same-vendor agent review: approved `4192d9a9cf5444a927c2e810272a6858c68a98ba` with suggestions. What came after that SHA has no review when this is written, and ChatGPT's formal review is still to come
 Branch: `test/VTX-055-guide-in-ci`
-Base SHA: `26d8c17fc6a0c37a86873a94085ce26e0de4dcc5`, the head of #142; `main` at `3e12c7a` (#142) has the same tree and is merged in
+Base SHA: `26d8c17fc6a0c37a86873a94085ce26e0de4dcc5`, the head of #142; `main` at `3e12c7a` (#142) has the same tree and is merged in, and so is `main` at `8f05549` (#143)
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
-Status: the suggestions are taken. It waits for #143 (VTX-056), which changes `orchestration/checks.sh` and merges first.
+Status: the suggestions are taken and `main` with #143 is merged in. Ready for the review of what came after `4192d9a`.
 
 ## Scope and acceptance criteria
 `docs/guide/language-v0.1.md` shows seven programs with what they print. `orchestration/checks.sh` and CI now run them with the official command, so a message that changes fails the check until the guide is changed too. Before CI may run the script, the reviews of #142 asked for this:
@@ -29,7 +29,7 @@ Section 6.2 of the specification: the wording of messages is not normative. The 
 - `docs/guide/check_examples.py`, and its tests in `docs/guide/test_check_examples.py`. The stand-in for `vertex` in the tests now makes a shell script of the program on the page, so each test shows what its program does.
 - `orchestration/checks.sh`: two checks after the conformance, which take the file that the recipe built.
 - `.github/workflows/ci.yml`: one step, "Examples of the guide", after "Conformance", in a commit of its own.
-- `.claude/skills/vertex-checks/SKILL.md`: three rows of its table, for these two checks and for the test of the release package (VTX-036).
+- `.claude/skills/vertex-checks/SKILL.md`: its table has a row for each of the 19 checks of `orchestration/checks.sh` now, in the same order. New are these two checks, the test of the release package (VTX-036) and the test of the mutation tool (VTX-056). It also says that "before cargo" asks for Git's top level, and where `checks.sh` stops.
 - `docs/handoffs/VTX-051-first-hour.md`, the board entry with its row, and this file.
 
 Three things that nobody had asked for came out of the tests:
@@ -43,13 +43,11 @@ None.
 ## Exact test commands and observed results
 Everything that was built ran through `orchestration/capped`, with two build jobs and two test threads.
 
-**`orchestration/checks.sh` on `67cb172182a8e3539d71db2b1afcab6594d5c51c`**, a clean tree: 18 of 18 checks pass, the two new ones among them. The reviewer ran it on `4192d9a`, with the same result. It has not run on the commits after that one, and has to once `main` with #143 is merged in.
+**`orchestration/checks.sh` on `c1abd3574c48b3d255a13b9fb1244a9c8988f3dc`**, a clean tree with `main` at `8f05549` merged in: 19 of 19 checks pass. What comes after that commit changes this file, and may change the task's entry on the board, and nothing else. Before the merge, 18 of 18 passed on `67cb172`, and for the reviewer on `4192d9a`.
 
 - Conformance: 491 of 491 fixtures, and apart from them 17 of 17 sources with two errors.
 - The official command: SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, as on `main`.
-- "test of the guide's check": 17 tests, in 7 seconds; they are 22 since. "examples of the guide": `7 of 7 examples print what language-v0.1.md shows`.
-
-**On `659cf7ceb1153f7173c4d64a5a885932ec22ac9b`**, which has all three suggestions: the script's 22 tests pass, `check_board.py` and `check_harness.py` pass, and the guide's examples are 7 of 7 with the same official command, which was not built again, since nothing that goes into it has changed. The commit after it changes this file only.
+- "test of the guide's check": 22 tests, in 7 seconds. "examples of the guide": `7 of 7 examples print what language-v0.1.md shows`.
 
 **The step in CI**, its two lines taken out of `ci.yml` and run by `bash -e`: the same results.
 
@@ -94,13 +92,14 @@ The review of `4192d9a`: approved, nothing blocks. The coordinator asked for all
 | --- | --- |
 | R055-1: no test had a wrong example among right ones, so a script that runs only the first one passed them all; an inexact comparison and a shared directory went unnoticed as well | The three tests that the reviewer wrote are in. Each of the seven defects fails at least one |
 | R055-2: a program that crashes passed when the page did not ask for its status | A command that a signal ended fails its example, unless the next command is `echo $?`. The script goes by how the program ended, and not by the number: a program may return 143 by itself, and passes. The same holds for the compiler |
-| R055-3: three checks were missing in the table of `.claude/skills/vertex-checks/SKILL.md` | The three rows are in, and the path is in the task's entry on the board. Nothing else in that file has changed |
+| R055-3: three checks were missing in the table of `.claude/skills/vertex-checks/SKILL.md` | The three rows are in, and the path is in the task's entry on the board |
+| R056-11, from the review of #143, which the coordinator gave to this task: the same table had no row for the test of the mutation tool, and did not say that "before cargo" asks for Git's top level, or that `checks.sh` stops when it fails | All three are in, as the scripts do it. No rule about review or merging has changed |
 
 The findings of #142 that this change takes are in the first table.
 
 ## Next ready tasks and blockers
-- #143 (VTX-056) adds a check to `orchestration/checks.sh` and a step to the workflow as well. Whichever merges second merges `main` first.
-- On the board the task is `blocked`: `check_board.py` lets no task be in progress while one that it depends on is not done, and VTX-051 is not marked done there yet.
+- `main` at `8f05549` (#143) is merged in. Only the two board files conflicted, and every entry of both sides is kept.
+- On the board the task is `blocked` at this head: `check_board.py` lets no task be in progress while one that it depends on is not done, and on `main` at `8f05549` VTX-051 is not. #145 marks it done. With that merged, the entry becomes `in_progress` and its blocker goes.
 
 ## Owner approval if applicable
 `GOVERNANCE.md` reserves "the repository's rulesets and workflow settings" to the owner. The coordinator, who gave this task, reads that as the settings on GitHub, and not as a step that runs a test. The step is a commit of its own, so that it can be looked at, or left out, by itself.
