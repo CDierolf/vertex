@@ -84,16 +84,16 @@ def source_name(session):
     for command in commands:
         if not (command == STATUS or START.fullmatch(command) or COMPILE.fullmatch(command)):
             raise ValueError(f"not a command this check runs: {quoted(command)}")
-    compiled = [match for match in map(COMPILE.fullmatch, commands) if match]
-    if not compiled:
-        raise ValueError(f"a session without `vertex check` or `vertex build`: {quoted(session)}")
-    return compiled[0][1] or compiled[0][2]
+    names = {match[1] or match[2] for match in map(COMPILE.fullmatch, commands) if match}
+    if len(names) != 1:
+        raise ValueError(f"a session has to compile one program, and no other: {quoted(session)}")
+    return names.pop()
 
 
 def examples(text):
     """The file name, the program and the session of each example, in order."""
     found = blocks(text)
-    if not found or [tag for tag, _ in found] != list(TAGS) * (len(found) // 2):
+    if [tag for tag, _ in found] != list(TAGS) * (len(found) // 2):
         raise ValueError("each `vertex` block needs one `console` block after it")
     pairs = zip(found[::2], found[1::2])
     return [(source_name(session), program, session) for (_, program), (_, session) in pairs]

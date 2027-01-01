@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -58,7 +59,8 @@ class CheckExamples(unittest.TestCase):
             [sys.executable, "-I", SCRIPT, vertex or self.vertex, guide,
              str(text.count("```vertex\n")) if count is None else count],
             env={**os.environ, "PATH": before + os.environ["PATH"]}, timeout=60,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+            input=b"input of the check\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            check=False)
         return done.returncode, done.stdout.decode("utf-8")
 
     def check_here(self, text, **limits):
@@ -92,6 +94,9 @@ class CheckExamples(unittest.TestCase):
                 session = f"{START}$ echo $?\n{status}\n$ echo $?\n0\n"
                 self.assertEqual(self.check(page(session, program + "\n"))[0], 0)
 
+    def test_a_program_has_nothing_to_read(self):
+        self.assertEqual(self.check(page(START, "cat\n"))[0], 0)
+
     def test_standard_error_is_read(self):
         session = START + "one\ntwo\n"
         self.assertEqual(self.check(page(session, "echo one\necho two >&2\n"))[0], 0)
@@ -106,12 +111,14 @@ class CheckExamples(unittest.TestCase):
                 self.assertIn("./a: not built", output)
 
     def test_a_program_that_does_not_end_fails_whatever_the_page_shows(self):
-        programs = ("exec sleep 20", "exec sleep 20 >&- 2>&-", "while :; do echo; done")
+        programs = ("exec sleep 10", "exec sleep 10 >&- 2>&-", "while :; do echo; done")
         for program in programs:
             for shown in ("", "(stopped after 0.3 seconds)\n"):
                 with self.subTest(program=program, shown=shown):
                     text = page(START + shown, program + "\n")
+                    begin = time.monotonic()
                     status, output = self.check_here(text, SECONDS=0.3, BYTES=1 << 30)
+                    self.assertLess(time.monotonic() - begin, 8)
                     self.assertEqual(status, 1, output[:200])
                     self.assertIn("./a: stopped after 0.3 seconds", output)
 
@@ -182,8 +189,15 @@ class CheckExamples(unittest.TestCase):
         pages.append("```vertex\na program\n")
         for text in pages:
             with self.subTest(text=text):
-                status, output = self.check(page(BUILD) + "\n" + text)
+                # With the number that is right when the second one drops out.
+                status, output = self.check(page(BUILD) + "\n" + text, count="1")
                 self.assertEqual(status, 2, output)
+
+    def test_a_session_is_about_one_program(self):
+        for other in ("$ vertex check b.vtx\n", "$ vertex build b.vtx -o b\n"):
+            with self.subTest(other=other):
+                self.assertEqual(self.check(page(BUILD + other))[0], 2)
+                self.assertEqual(self.check(page(other + BUILD))[0], 2)
 
     def test_a_page_without_examples_is_refused(self):
         for count in ("0", "1"):
