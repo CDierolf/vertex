@@ -868,7 +868,7 @@
       "branch": "test/VTX-055-guide-in-ci",
       "head_sha": null,
       "review": null,
-      "blocker": "VTX-051 is not done: pull request #142 has to merge first. The work goes on meanwhile on the branch, which begins at the head of #142."
+      "blocker": "VTX-051 is not marked done on this board yet, though both of its pull requests, #139 and #142, have merged. Nothing else is in the way."
     }
   ]
 }
