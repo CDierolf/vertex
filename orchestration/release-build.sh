@@ -196,29 +196,38 @@ c_library() {
     printf 'C library: %s; %s, sha-256 %s\n' "$banner" "$archive" "$sum"
 }
 
+# What is changed or added here, by git's own list, whatever its configuration
+# says: each of these settings can keep a change out of it, and some are set
+# for other reasons. What an ignore rule covers is not in it, as it is not for
+# orchestration/release/candidate.py.
+changes() {
+    with_flags "" git -c status.showUntrackedFiles=normal -c core.trustctime=true \
+        -c core.checkStat=default -c core.ignoreCase=false -c core.fsmonitor=false \
+        status --porcelain --ignore-submodules=none
+}
+
 # Of this checkout: GIT_DIR and the like, in the caller's environment, would
 # give another's, and so can git's configuration. So git must name this root as
 # its top level, which orchestration/check_before_cargo.sh has asked as well,
 # before anything was removed or built.
+#
+# git does not look at a file marked as unchanged or as left out of the working
+# tree, and its list is silent about it: `ls-files -v` gives those another
+# letter than H, or M for one in conflict. They are counted, and not refused. In
+# a sparse checkout the mark is right, but what it leaves out is missing from
+# the build, which can succeed without it.
 revision() {
     toplevel=$(with_flags "" git rev-parse --show-toplevel && printf .)
     [ "$toplevel" = "$root
 ." ] || fail "git does not name $root as its top level, so the revision it tells is not this checkout's"
-    head=$(with_flags "" git rev-parse HEAD) && changes=$(with_flags "" git status --porcelain) ||
+    head=$(with_flags "" git rev-parse HEAD) && changes=$(changes) && marks=$(with_flags "" git ls-files -v) ||
         fail "git cannot tell the revision"
-    if [ -z "$changes" ]; then
-        printf 'revision: %s\n' "$head"
-    else
-        count=0
-        set -f
-        IFS='
-'
-        for _ in $changes; do count=$((count + 1)); done
-        unset IFS
-        set +f
-        printf 'revision: %s with %s uncommitted or untracked file(s): NOT the revision alone\n' \
-            "$head" "$count"
-    fi
+    changed=$(printf '%s\n' "$changes" | grep -c .)
+    unseen=$(printf '%s\n' "$marks" | grep -c '^[^HM] ')
+    but=
+    [ "$changed" -eq 0 ] || but="$changed uncommitted or untracked file(s)"
+    [ "$unseen" -eq 0 ] || but="${but:+$but and }$unseen file(s) that git is told not to look at"
+    printf 'revision: %s%s\n' "$head" "${but:+ with $but: NOT the revision alone}"
 }
 
 # Removes the directory of this target and profile, so that the file found

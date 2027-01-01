@@ -43,6 +43,16 @@ git() {
     env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} git "$@"
 }
 
+# What is changed or added here, by git's own list, whatever its configuration
+# says: each of these settings can keep a change out of it, and some are set
+# for other reasons. What an ignore rule covers is not in it, as it is not for
+# orchestration/release/candidate.py.
+changes() {
+    git -c status.showUntrackedFiles=normal -c core.trustctime=true \
+        -c core.checkStat=default -c core.ignoreCase=false -c core.fsmonitor=false \
+        status --porcelain --ignore-submodules=none
+}
+
 check() {
     name=$1
     shift
@@ -117,17 +127,23 @@ counts '^(Ran |package: |linked: )'
 
 # The revision of this checkout, or none: git's configuration can name another
 # top level. Asked as orchestration/check_before_cargo.sh asks it.
+#
+# git does not look at a file marked as unchanged or as left out of the working
+# tree, and its list is silent about it: `ls-files -v` gives those another
+# letter than H, or M for one in conflict. They are counted, and not refused. In
+# a sparse checkout the mark is right, but what it leaves out is missing from
+# the build, which can succeed without it.
 toplevel=$(git rev-parse --show-toplevel && printf .)
 if [ "$toplevel" != "$root
-." ] || ! head=$(git rev-parse HEAD) || ! changes=$(git status --porcelain); then
+." ] || ! head=$(git rev-parse HEAD) || ! changes=$(changes) || ! marks=$(git ls-files -v); then
     echo "FAIL  revision"
     echo "      git does not name $root as its top level, or cannot tell its commit or its changes"
     exit 1
 fi
-if [ -z "$changes" ]; then
-    printf 'revision %s\n' "$head"
-else
-    count=$(printf '%s\n' "$changes" | wc -l | tr -d ' ')
-    printf 'revision %s with %s uncommitted or untracked file(s): NOT the revision alone\n' "$head" "$count"
-fi
+changed=$(printf '%s\n' "$changes" | grep -c .)
+unseen=$(printf '%s\n' "$marks" | grep -c '^[^HM] ')
+but=
+[ "$changed" -eq 0 ] || but="$changed uncommitted or untracked file(s)"
+[ "$unseen" -eq 0 ] || but="${but:+$but and }$unseen file(s) that git is told not to look at"
+printf 'revision %s%s\n' "$head" "${but:+ with $but: NOT the revision alone}"
 exit "$failed"
