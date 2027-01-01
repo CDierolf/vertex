@@ -53,12 +53,13 @@ class TheRealLink(unittest.TestCase):
         print("open entries on this host: nothing of", ", ".join(one["id"] for one in entries), "is linked or called, with", self.said["C library"])
 
     def test_a_name_that_this_library_does_not_have_is_refused(self):
-        for names in ({"not_referred_to": ["regexecc"]}, {"not_linked": ["regexx.o"]}):
+        for kind, names in (("function", {"not_referred_to": ["regexecc"]}), ("member", {"not_linked": ["regexx.o"]}),
+                            ("function", {"not_referred_to": ["regex.o"]}), ("member", {"not_linked": ["regexec"]})):
             entry = {"open": [{**self.entry["open"][2], **names}]}
             [name] = [*names.values()][0]
             with self.subTest(name), self.assertRaises(components.Refused) as caught:
                 materials.open_entries(entry, self.directory, self.linker, set())
-            self.assertEqual(str(caught.exception), f"CVE-2026-145112: libc.a has no {name}, and the record does not say so")
+            self.assertEqual(str(caught.exception), f"CVE-2026-145112: libc.a has no {kind} {name}, and the record does not say so")
 
     def test_the_first_way_of_relink_gives_the_released_executable(self):
         """Its commands as they stand, with this host's own libc.a as `yours`."""

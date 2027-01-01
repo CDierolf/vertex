@@ -14,7 +14,7 @@ from components import Refused  # noqa: E402
 ENTRIES = [{"id": "CVE-1", "about": "one thing", "fixed_by_glibc": None, "accepted": None},
            {"id": "CVE-2", "about": "another", "fixed_by_glibc": "a commit", "accepted": "by the owner on a day"}]
 MANIFEST = {"version": "0.1.0", "empty": "", "none": None, "yes": True, "a": {"b": {"zero": 0, "words": "some {{version}} words"}}, "list": ["x"],
-            "c_library": {"open": ENTRIES}}
+            "c_library": {"open": ENTRIES, "open_asked": "2026-12-31"}}
 
 
 class Filled(unittest.TestCase):
@@ -25,10 +25,16 @@ class Filled(unittest.TestCase):
         self.assertEqual(notes.filled("{{a.b.words}}", MANIFEST), "some {{version}} words")
 
     def test_the_open_entries(self):
-        self.assertEqual(notes.filled("On:\n\n{{open_entries}}\n", MANIFEST),
-                         "On:\n\n- CVE-1: one thing; not accepted\n- CVE-2: another; glibc has fixed it, and Ubuntu has not taken the fix over; accepted: by the owner on a day\n")
-        self.assertEqual(notes.filled("{{open_entries}}", {"c_library": {"open": []}}), "None.")
-        self.assertEqual(notes.filled("{{open_entries}}", {"c_library": {"open": None}}), "Nobody has asked: this version is not for a release.")
+        self.assertEqual(notes.filled("Of it:\n\n{{open_entries}}\n", MANIFEST),
+                         "Of it:\n\nThese entries on its security had no fix from Ubuntu on 2026-12-31. For each it says whether the project's owner accepted it "
+                         "for this release:\n\n- CVE-1: one thing; not accepted\n- CVE-2: another; glibc has fixed it, and Ubuntu has not taken the fix over; accepted: by the owner on a day\n")
+
+    # Second computation, SC-5: the words for a list stood there without one, and with "on no day".
+    def test_no_open_entries(self):
+        self.assertEqual(notes.filled("{{open_entries}}", {"c_library": {"open": [], "open_asked": "2026-12-31"}}),
+                         "On 2026-12-31 there was no entry on its security without a fix from Ubuntu.")
+        self.assertEqual(notes.filled("{{open_entries}}", {"c_library": {"open": None, "open_asked": None}}),
+                         "Nobody has asked which entries on its security have no fix from Ubuntu: this version is not for a release.")
 
     def test_a_field_without_a_value(self):
         for name in ("unknown", "a.unknown", "version.more", "a", "a.b", "list", "list.0", "empty", "none", "yes", "", " version", "a..b"):

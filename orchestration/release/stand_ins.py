@@ -40,6 +40,8 @@ exec "$@"
 RECIPE = """
 root = pathlib.Path(__file__).resolve().parents[1]
 built = root / "target/x86_64-unknown-linux-gnu/release/vertex"
+with open(world / "left.log", "a") as log:
+    print(" ".join(["build", *sys.argv[1:2]]), *sorted(str(path.relative_to(root)) for path in root.glob("target/**/*") if path.name.startswith("old")), file=log)
 if sys.argv[1:] == []:
     if fault == "the build fails":
         sys.exit("error: could not compile")

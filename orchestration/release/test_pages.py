@@ -7,6 +7,7 @@ RELINK.md's first way is in test_materials.py, on the real link of this host.
 
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -20,6 +21,8 @@ import stand_ins  # noqa: E402  (Python runs with -I, which leaves this director
 
 PAGES = HERE.parents[1] / "docs/release"
 NAME = "vertex-v0.1.0-x86_64-linux"
+SOURCE, INPUTS = "vertex-v0.1.0-source.tar.gz", "vertex-v0.1.0-link-inputs.tar.xz"
+RECIPE = "RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh\n"
 ASKED = f"""#!/bin/sh
 unpacked=packed
 [ -d {NAME} ] && unpacked=unpacked
@@ -83,6 +86,25 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.named(section), read)
         self.assertEqual(self.named((PAGES / "VERIFY.md").read_text(encoding="utf-8").partition("\n## ")[0]), read)
 
+    # Second computation, SC-2: VERIFY.md's list left out the source archive, and RELINK.md did not say to check what it uses.
+    def test_each_page_names_the_files_that_its_commands_read(self):
+        for page, listed in (("VERIFY.md", r"\A(.*?)\n## "), ("RELINK.md", r"\A(.*?)\n## ")):
+            with self.subTest(page):
+                text = (PAGES / page).read_text(encoding="utf-8")
+                blocks = "".join(re.findall(r"^```sh\n(.*?)^```$", text, re.M | re.S))
+                read = set(re.findall(r"[\w.-]+\.(?:tar\.[gx]z|json)|SHA256SUMS(?![\w.])", blocks))
+                self.assertIn("SHA256SUMS", read)
+                self.assertLessEqual(read, set(re.findall(r"`([\w.-]+)`", re.search(listed, text, re.S)[1])))
+
+    def test_relink_checks_what_it_uses(self):
+        names = [INPUTS, SOURCE, "SHA256SUMS", *sorted(self.world.files)]
+        self.download(*names)
+        done = self.run_here(commands("RELINK.md", "The files are the ones on the list"))
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(sorted(done.stdout.splitlines()), sorted(f"{name}: OK" for name in names if name != "SHA256SUMS"))
+        (self.here / INPUTS).write_bytes(b"another\n")
+        self.assertNotEqual(self.run_here(commands("RELINK.md", "The files are the ones on the list")).returncode, 0)
+
     def test_the_commands_of_verify(self):
         self.download(f"{NAME}.tar.gz", "SHA256SUMS", "SHA256SUMS.sigstore.json", "provenance.sigstore.json", "manifest.json")
         done = self.run_here(self.verify())
@@ -90,13 +112,15 @@ class Pages(unittest.TestCase):
         self.assertEqual(done.stdout.splitlines(), [
             "manifest.json: OK", f"{NAME}.tar.gz: OK",
             "manifest.json: OK", f"{NAME}.tar.gz: OK", f"{NAME}/vertex: OK", "0"])
-        cosign, gh = self.asked()
-        # Review MT-7: nothing is unpacked before the signature is looked at
-        self.assertEqual(cosign[:3], ["cosign", "packed", "verify-blob"])
-        self.assertEqual(cosign[-1], "SHA256SUMS")
-        self.assertEqual(gh[:5], ["gh", "unpacked", "attestation", "verify", f"{NAME}/vertex"])
-        for option, value in (("--source-digest", self.commit), ("--source-ref", "refs/tags/v0.1.0"), ("--bundle", "provenance.sigstore.json")):
-            self.assertEqual(gh[gh.index(option) + 1], value)
+        # Review MT-7: nothing is unpacked before the signature is looked at. MT-13: every word, so that
+        # nobody else's repository, workflow or tag passes, and no machine but GitHub's own
+        self.assertEqual([" ".join(words) for words in self.asked()], [
+            "cosign packed verify-blob --bundle SHA256SUMS.sigstore.json "
+            "--certificate-identity https://github.com/CDierolf/vertex/.github/workflows/release.yml@refs/tags/v0.1.0 "
+            "--certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS",
+            f"gh unpacked attestation verify {NAME}/vertex --bundle provenance.sigstore.json --repo CDierolf/vertex "
+            "--signer-workflow CDierolf/vertex/.github/workflows/release.yml --source-ref refs/tags/v0.1.0 "
+            f"--source-digest {self.commit} --deny-self-hosted-runners"])
 
     def test_without_the_commit_the_last_command_is_not_run_and_the_last_line_is_not_0(self):
         for case, manifest in (("no file", None), ("no commit in it", "{\n}\n")):
@@ -115,17 +139,39 @@ class Pages(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn(f"sha-256: {stand_ins.digest(stand_ins.EXECUTABLE)}", done.stdout.splitlines())
 
+    def second_way(self, **changes):
+        """Its commands up to the build, in whose place cc is asked which
+        libc.a it takes."""
+        self.download(SOURCE)
+        text = commands("RELINK.md", "From Vertex's source")
+        for a, b in {RECIPE: "cc -print-file-name=libc.a\n", "/path/to/your/glibc": str(self.here / "mine"), **changes}.items():
+            self.assertEqual(text.count(a), 1, a)
+            text = text.replace(a, b)
+        return self.run_here(text)
+
     def test_the_second_way_of_relink_takes_the_changed_library(self):
-        """Up to the build, in whose place cc is asked which libc.a it takes."""
-        self.download("vertex-v0.1.0-source.tar.gz")
+        """Where `make install` puts it, and where Ubuntu has it."""
+        for place, changes in (("usr/lib64", {}), ("usr/lib/x86_64-linux-gnu", {"$G/usr/lib64": "$G/usr/lib/x86_64-linux-gnu"})):
+            with self.subTest(place):
+                library = self.here / "mine" / place / "libc.a"
+                library.parent.mkdir(parents=True)
+                library.write_bytes(b"!<arch>\n")
+                done = self.second_way(**changes)
+                self.assertEqual((done.returncode, done.stderr), (0, ""))
+                self.assertEqual([pathlib.Path(line).resolve() for line in done.stdout.splitlines()], [library] * 2)
+                shutil.rmtree(self.here / "mine")
+                shutil.rmtree(self.here / "vertex-v0.1.0")
+                shutil.rmtree(self.here / "relink")
+
+    # Second computation, SC-1: with the library elsewhere, cc took the host's own, and the result was the released executable.
+    def test_the_second_way_of_relink_stops_without_a_library(self):
         library = self.here / "mine/usr/lib/x86_64-linux-gnu/libc.a"
         library.parent.mkdir(parents=True)
         library.write_bytes(b"!<arch>\n")
-        text = commands("RELINK.md", "From Vertex's source")
-        self.assertEqual(text.count("RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh\n"), 1)
-        done = self.run_here(text.replace("RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh\n", "cc -print-file-name=libc.a\n"), G=str(self.here / "mine"))
-        self.assertEqual((done.returncode, done.stderr), (0, ""))
-        self.assertEqual(pathlib.Path(done.stdout.strip()).resolve(), library)
+        done = self.second_way()
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(done.stdout, "")
+        self.assertIn(f"{self.here}/mine/usr/lib64/libc.a", done.stderr)
 
     # Review MT-4: whoever got the archive elsewhere could not find the C library's source from it.
     def test_the_archive_says_where_the_release_is(self):

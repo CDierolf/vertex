@@ -30,7 +30,7 @@ class Candidate(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.world = stand_ins.World(scratch.name)
         self.out = self.world.out
-        self.before = {path.name for path in self.world.top.iterdir()} | {"capped.log"}
+        self.before = {path.name for path in self.world.top.iterdir()} | {"capped.log", "left.log"}
 
 
 class Made(Candidate):
@@ -240,8 +240,12 @@ class Refused(Candidate):
             self.world.change_record(lambda record: record["versions"][0]["open"][0].update(
                 not_linked=linked, not_referred_to=referred, not_in_libc_a=absent))
         for linked, referred, absent, words in (
-                (["regex.o"], ["regexecc"], [], "libc.a has no regexecc, and the record does not say so"),
-                (["regexx.o"], ["regexec"], [], "libc.a has no regexx.o, and the record does not say so"),
+                (["regex.o"], ["regexecc"], [], "libc.a has no function regexecc, and the record does not say so"),
+                (["regexx.o"], ["regexec"], [], "libc.a has no member regexx.o, and the record does not say so"),
+                (["regex.o", "regexec"], [], [], "libc.a has no member regexec, and the record does not say so"),
+                ([], ["regexec", "regex.o"], [], "libc.a has no function regex.o, and the record does not say so"),
+                (["regex.o", "regexec"], [], ["regexec"], "the record says that libc.a has no regexec, and it has"),
+                ([], ["regexec", "regex.o"], ["regex.o"], "the record says that libc.a has no regex.o, and it has"),
                 (["regex.o"], ["regexec"], ["regexec"], "the record says that libc.a has no regexec, and it has"),
                 (["regex.o"], ["regexec"], ["regex.o"], "the record says that libc.a has no regex.o, and it has"),
                 (["regex.o"], ["regexec"], ["crypt"], "not_in_libc_a has crypt, and neither of the two lists has it")):
@@ -303,6 +307,47 @@ class Refused(Candidate):
                 path.unlink()
         self.assertEqual(self.world.candidate(HOME=str(home), CARGO_HOME=str(home / "elsewhere")).returncode, 0)
 
+    # Review MT-10: Cargo goes by the files' times, so what was built from another state passed for the commit's.
+    def test_what_earlier_builds_left_is_gone_when_the_recipe_starts(self):
+        """In the directories of the command's build and of its tests. The
+        rest of target/ stays: the recipe does not build there."""
+        target = self.world.checkout / "target"
+        for name in ("x86_64-unknown-linux-gnu/release/deps/old.rlib", "x86_64-unknown-linux-gnu/release/.fingerprint/a/old", "debug/deps/old-test",
+                     "x86_64-unknown-linux-gnu/debug/old", "doc/old"):
+            self.world.write(target / name, "of another state\n")
+        done = self.world.candidate()
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        rest = "target/doc/old target/x86_64-unknown-linux-gnu/debug/old"
+        self.assertEqual((self.world.top / "left.log").read_text(encoding="utf-8").splitlines(),
+                         [f"build {rest}", f"build {rest}", f"build --check {rest}", f"build --test {rest}"])
+
+    def test_a_build_directory_that_is_a_link(self):
+        """What it points to is somebody's own, and stays."""
+        elsewhere = self.world.top / "elsewhere"
+        self.world.write(elsewhere / "deps/old.rlib", "of another state\n")
+        self.before |= {"elsewhere"}
+        for name in ("x86_64-unknown-linux-gnu/release", "debug"):
+            with self.subTest(name):
+                place = self.world.checkout / "target" / name
+                place.parent.mkdir(parents=True, exist_ok=True)
+                place.symlink_to(elsewhere)
+                self.refused(f"{place}: it is a link, and what earlier builds left there is not removed\n")
+                self.assertTrue((elsewhere / "deps/old.rlib").is_file())
+                self.assertFalse(self.world.capped_log.exists())
+                place.unlink()
+
+    # Review MT-11: git shows another commit in the place of this one, under its name.
+    def test_a_commit_that_git_is_told_to_replace(self):
+        commit = self.world.git("rev-parse", "HEAD")
+        self.world.write(self.world.checkout / "LICENSE", "another licence\n")
+        self.world.git("commit", "-q", "-a", "-m", "another")
+        other = self.world.git("rev-parse", "HEAD")
+        self.world.git("reset", "-q", "--soft", commit)
+        self.world.git("replace", commit, other)
+        self.assertEqual((self.world.git("rev-parse", "HEAD"), self.world.git("status", "--porcelain")), (commit, ""))
+        self.refused("the checkout is not a clean commit:\nM  LICENSE\n")
+        self.assertFalse(self.world.capped_log.exists())
+
     def test_a_file_that_git_is_told_not_to_look_at(self):
         for flag, back in (("--assume-unchanged", "--no-assume-unchanged"), ("--skip-worktree", "--no-skip-worktree")):
             with self.subTest(flag):
@@ -350,8 +395,8 @@ class Refused(Candidate):
         self.world.change_record(lambda record: record["versions"][0].update(ecosystem=None, open_asked=None, open=None))
         self.assertEqual(self.world.candidate().returncode, 0)
         library = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))["c_library"]
-        self.assertEqual((library["open_asked"], library["open"]), ("no day: it is not for a release", None))
-        self.assertIn("Nobody has asked: this version is not for a release.", (self.out / "release-notes.md").read_text(encoding="utf-8"))
+        self.assertEqual((library["open_asked"], library["open"]), (None, None))
+        self.assertIn("Nobody has asked which entries on its security have no fix from Ubuntu: this version is not for a release.", (self.out / "release-notes.md").read_text(encoding="utf-8"))
 
     def test_a_member_of_that_name_in_another_archive_does_not_matter(self):
         done = self.world.candidate(fault="another archive has a member with that name")
