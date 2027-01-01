@@ -31,6 +31,17 @@ WRONG = {"the executable has writable code": stand_in.elf(load_flags=7, **OWN_FO
          "the executable is cut short": EXECUTABLE[:-1]}
 FILES = {"glibc_2.39.orig.tar.xz": b"the source\n", "glibc_2.39.orig.tar.xz.asc": b"its signature\n",
          f"glibc_{LIBC6}.debian.tar.xz": b"the patches\n"}
+GCC_FILES = {"gcc-13_13.3.0.orig.tar.gz": b"gcc's source\n", f"gcc-13_{LIBGCC}.debian.tar.xz": b"gcc's patches\n"}
+
+
+def described(name, version, files):
+    """The files of a source package, with the .dsc that names the others."""
+    listed = "".join(f" {digest(data)} {len(data)} {file}\n" for file, data in files.items())
+    return {**files, f"{name}_{version}.dsc": f"Format: 3.0 (quilt)\nSource: {name}\nVersion: {version}\nChecksums-Sha256:\n{listed}Files:\n x\n".encode()}
+
+
+def on_record(files):
+    return [{"file": name, "sha256": digest(data), "bytes": len(data)} for name, data in files.items()]
 
 CAPPED = """#!/bin/sh
 echo "${1##*/} ${2:-} ${3:-}" >>"$WORLD/capped.log"
@@ -50,6 +61,8 @@ if sys.argv[1:] == []:
         path.write_text(path.read_text().replace("ubuntu8.14", "ubuntu8.15"))
     if fault == "the sources change during the build":
         (world / "sources/glibc_2.39.orig.tar.xz").write_text("another source\\n")
+    if fault == "GCC's sources change during the build":
+        (world / "sources/gcc-13_13.3.0.orig.tar.gz").write_text("another source\\n")
     if fault == "texts change during the build, and back":
         for text in ("LICENSE", "docs/release/NOTICE", "docs/release/RELINK.md", "docs/release/VERIFY.md", "docs/release/licenses/gcc/COPYING3"):
             (root / text).write_text("for a moment")
@@ -151,11 +164,13 @@ if fault == "libc.a is of another package":
     owners["libc.a"] = "zlib1g-dev"
 if fault == "the installed libgcc is an old version":
     packages["libgcc-13-dev"] = ("13.3.0-6ubuntu2~24.04.1", "gcc-13")
+if fault == "the libgcc is another one by the time of the build" and (root / "target/x86_64-unknown-linux-gnu/release/vertex").exists():
+    packages["libgcc-13-dev"] = ("13.3.0-6ubuntu2~24.04.3", "gcc-13")
 if b"ubuntu8.15" in libc.read_bytes():
     packages["libc6-dev"] = ("2.39-0ubuntu8.15", "glibc")
 if name == "cc":
     if words[0].startswith("-print-file-name="):
-        print(libc)
+        print(system / words[0].partition("=")[2])
         sys.exit()
     out = pathlib.Path(words[words.index("-o") + 1])
     listed = [word.partition("=")[2] for word in words if word.startswith("--dependency-file=")]
@@ -173,6 +188,8 @@ if name == "cc":
                 inputs = {str(file)[1:]: file.read_bytes() for file in (libc, libgcc)}
                 if fault == "the pack lacks a file":
                     del inputs[str(libgcc)[1:]]
+                if fault == "the pack holds a NOTICE":
+                    inputs["NOTICE"] = b"somebody's"
                 if fault == "the pack holds another C library":
                     inputs[str(libc)[1:]] += b"other"
                 pack(pathlib.Path(word.partition("=")[2]), inputs)
@@ -288,9 +305,8 @@ class World:
         self.write(self.top / "system/crti.o", "crti\n")
         (self.top / "toolchain").mkdir()
         self.sources.mkdir()
-        listed = "".join(f" {digest(data)} {len(data)} {name}\n" for name, data in FILES.items())
-        self.files = {**FILES, f"glibc_{LIBC6}.dsc": f"Format: 3.0 (quilt)\nSource: glibc\nVersion: {LIBC6}\nChecksums-Sha256:\n{listed}Files:\n x\n".encode()}
-        for name, data in self.files.items():
+        self.files, self.gcc_files = described("glibc", LIBC6, FILES), described("gcc-13", LIBGCC, GCC_FILES)
+        for name, data in (self.files | self.gcc_files).items():
             (self.sources / name).write_bytes(data)
         for suite in ("noble-updates", "noble-security"):
             self.list(suite)
@@ -310,11 +326,11 @@ class World:
         self.write(self.checkout / "docs/release/components.json", json.dumps(listing))
         library = {"name": "libc6-dev", "version": LIBC6, "sha256": "0" * 64, "linked": {"libc.a": digest(f"{BANNER}\n".encode())}}
         gcc = {"name": "libgcc-13-dev", "version": LIBGCC, "sha256": "0" * 64, "linked": {"libgcc.a": digest(b"libgcc\n")}}
-        self.records = {"gcc.json": {"schema": 1, "versions": [{"package": gcc}]}}
+        source = {"name": "gcc-13", "version": LIBGCC, "files": on_record(self.gcc_files)}
+        self.records = {"gcc.json": {"schema": 1, "addresses": [], "versions": [{"package": gcc, "source": source}]}}
         self.records["c-library.json"] = {"schema": 1, "package": "libc6-dev", "source": "glibc", "addresses": [], "osv": "", "versions": [
-            {"version": LIBC6, "package": library, "files": [
-                {"file": name, "sha256": digest(data), "bytes": len(data)} for name, data in self.files.items()],
-             "ecosystem": "Ubuntu:24.04:LTS", "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "fixed_by_glibc": "abc, on a day",
+            {"version": LIBC6, "package": library, "files": on_record(self.files),
+             "ecosystem": "Ubuntu:24.04:LTS", "open_asked": "2026-12-31", "open": [{"id": "CVE-2026-145112", "about": "regcomp", "fixed_by_glibc": "abc, on a day", "assessment": {"result": "not yet shown", "a_candidate_shows": "not affected"},
                                                                                              "not_linked": ["regex.o"], "not_referred_to": ["regcomp", "regexec"], "accepted": None}]}]}
         for name, record in self.records.items():
             self.write(self.checkout / "docs/release" / name, json.dumps(record))

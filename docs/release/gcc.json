@@ -1,11 +1,15 @@
 {
   "schema": 1,
   "what": "The packages of GCC's runtime files that a release may link, each with the SHA-256 of every file that the linker may take from it. c-library.json has the same for the C library, under `package`. orchestration/release/candidate.py refuses a file of a package that neither of the two has",
-  "a_new_version": "Fetch the package from the archive, and compare its SHA-256 with the one in the Packages list that the signed InRelease names. Read the files out of it (`dpkg-deb --fsys-tarfile PACKAGE.deb | tar -xO ./usr/lib/gcc/x86_64-linux-gnu/13/libgcc.a | sha256sum`), not from a machine where it is installed. Add an entry here, in a change that is reviewed. An entry that no release will link again may go",
+  "a_new_version": "Fetch the package from the archive, and compare its SHA-256 with the one in the Packages list that the signed InRelease names. Read the files out of it (`dpkg-deb --fsys-tarfile PACKAGE.deb | tar -xO ./usr/lib/gcc/x86_64-linux-gnu/13/libgcc.a | sha256sum`), not from a machine where it is installed. Add an entry here, in a change that is reviewed. An entry that no release will link again may go. Under `source`, name the source package that the Packages list names, with its files and their SHA-256 from the Sources list of the same signed InRelease.",
+  "addresses": [
+    "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/{name}/{version}/{file}"
+  ],
+  "source": "Each version has the files of the source package that its package is built from, by the signed index. orchestration/release/sources.py fetches them, each for its SHA-256 here, and a release has them in one file beside the link's inputs, which hold GCC's files as they are. In one, because GitHub gives a file another name when its own has a character such as ~. The address is Launchpad's, which keeps the files of a version that a newer one has replaced. archive.ubuntu.com does not: on 2026-12-31 it no longer had gcc-13 13.3.0-6ubuntu2~24.04, and Launchpad had it",
   "versions": [
     {
       "of": "Ubuntu 24.04, the release's build host",
-      "digests_from": "the signed index (InRelease, Packages) of noble-updates and noble-security, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
+      "digests_from": "the signed index (InRelease, Packages, Sources) of noble-updates and noble-security, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
       "package": {
         "name": "libgcc-13-dev",
         "version": "13.3.0-6ubuntu2~24.04.2",
@@ -16,11 +20,32 @@
           "libgcc.a": "d9376c55f97863a4e5fbb6c6beca2591b319bf786f3a7ca56da8964c5662171f",
           "libgcc_eh.a": "f853cbbf842ff8714cc8dd986e2fd5bb309d34d490b0707203223ee4d52c76bc"
         }
+      },
+      "source": {
+        "name": "gcc-13",
+        "version": "13.3.0-6ubuntu2~24.04.2",
+        "files": [
+          {
+            "file": "gcc-13_13.3.0.orig.tar.gz",
+            "sha256": "3b85d91bf38d1b858d9d01134f4046b3359731968ed4e6e912d29717a35d1a46",
+            "bytes": 92761021
+          },
+          {
+            "file": "gcc-13_13.3.0-6ubuntu2~24.04.2.debian.tar.xz",
+            "sha256": "462b17f6abc53ae532da3c363272a7f769a074104e20d65e6359f69e9dba3ca5",
+            "bytes": 646848
+          },
+          {
+            "file": "gcc-13_13.3.0-6ubuntu2~24.04.2.dsc",
+            "sha256": "ecb2742f6afe4629ea8302c7d7def886c43104bd452005b612cd141cba9096c4",
+            "bytes": 39535
+          }
+        ]
       }
     },
     {
       "of": "the development host; not for a release",
-      "digests_from": "the signed index (InRelease, Packages) of its release, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
+      "digests_from": "the signed index (InRelease, Packages, Sources) of its release, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
       "package": {
         "name": "libgcc-15-dev",
         "version": "15.2.0-16ubuntu1",
@@ -31,6 +56,27 @@
           "libgcc.a": "d9c2e7a0c0f3dbfc0ff2dec153b0d044cf49d66d64d736b5d1db8ae25ca9c75e",
           "libgcc_eh.a": "050160c9613ecf99b449bb34743fb8b2f4aafb3ae03a38a63e69a6926f956140"
         }
+      },
+      "source": {
+        "name": "gcc-15",
+        "version": "15.2.0-16ubuntu1",
+        "files": [
+          {
+            "file": "gcc-15_15.2.0.orig.tar.gz",
+            "sha256": "3063dafdeed9fb9565f099b2560379bce08dae2b461ed4e30dd8d999f5f5747c",
+            "bytes": 105962230
+          },
+          {
+            "file": "gcc-15_15.2.0-16ubuntu1.debian.tar.xz",
+            "sha256": "1c8154422ea6352d5453b1f27884a6639170d66725b7bb3e372baa1fc43b6f96",
+            "bytes": 3015048
+          },
+          {
+            "file": "gcc-15_15.2.0-16ubuntu1.dsc",
+            "sha256": "4effae608555a1ac18393b059270c1d3c27ca3d05accaa528babe40cd22c0ade",
+            "bytes": 47488
+          }
+        ]
       }
     }
   ]

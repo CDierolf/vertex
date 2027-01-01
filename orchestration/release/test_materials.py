@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 
 import components  # noqa: E402  (Python runs with -I, which leaves this directory out)
 import materials  # noqa: E402
+import recipe  # noqa: E402
 
 ROOT = HERE.parents[1]
 CALLS = """
@@ -61,11 +62,12 @@ class TheRealLink(unittest.TestCase):
                 materials.open_entries(entry, self.directory, self.linker, set())
             self.assertEqual(str(caught.exception), f"CVE-2026-145112: libc.a has no {kind} {name}, and the record does not say so")
 
-    def test_the_first_way_of_relink_gives_the_released_executable(self):
-        """Its commands as they stand, with this host's own libc.a as `yours`."""
-        page = (ROOT / "docs/release/RELINK.md").read_text(encoding="utf-8").partition("## From the inputs of the link\n")[2].partition("\n## ")[0]
+    def first_way(self, heading, path):
+        """RELINK.md's commands under a heading, as they stand, with this
+        host's own libc.a as `yours`, and with one that is not there."""
+        page = (ROOT / "docs/release/RELINK.md").read_text(encoding="utf-8").partition(f"## {heading}\n")[2].partition("\n## ")[0]
         [text] = re.findall(r"^```sh\n(.*?)^```$", page, re.M | re.S)
-        here = self.top / "first way"
+        here = self.top / heading
         here.mkdir()
         shutil.copy(self.pack, here / f"{self.pack.name}.xz")  # tar looks at what is in it
         [library] = self.directory.rglob("libc.a")
@@ -73,10 +75,26 @@ class TheRealLink(unittest.TestCase):
         for a, b in (("/path/to/your/libc.a", "../mine.a"), ("your-program.vtx", str(ROOT / "examples/factorial.vtx"))):
             self.assertEqual(text.count(a), 1)
             text = text.replace(a, b)
-        done = subprocess.run([str(ROOT / "orchestration/capped"), "sh", "-e", "-c", text], cwd=here, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                              env={**os.environ, "PATH": f"{self.linker.parent}:{os.environ['PATH']}"}, check=False)
+
+        def run(words):
+            return subprocess.run([str(ROOT / "orchestration/capped"), "sh", "-c", words], cwd=here, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  env={**os.environ, "PATH": path}, check=False)
+        # Review MT-17: without the changed library the link went on, and gave the released executable
+        self.assertNotEqual(run(text.replace("../mine.a", "../none.a")).returncode, 0)
+        self.assertFalse((here / self.pack.stem / "vertex").exists())
+        done = run(text)
         self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
-        self.assertEqual(components.sha256(here / self.pack.stem / "vertex"), self.said["sha-256"])
+        return here / self.pack.stem / "vertex"
+
+    def test_the_first_way_of_relink_needs_a_c_toolchain_alone(self):
+        """Nothing of Rust: the linker is GNU ld, and no other directory is on PATH."""
+        made = self.first_way("From the inputs of the link", "/usr/bin:/bin")
+        self.assertIn(b"GNU C Library", made.read_bytes())
+        recipe.run(ROOT, "--check", str(made))
+
+    def test_with_the_releases_linker_it_gives_the_released_executable(self):
+        made = self.first_way("The same file, with the release's own linker", f"{self.linker.parent}:{os.environ['PATH']}")
+        self.assertEqual(components.sha256(made), self.said["sha-256"])
 
     def test_a_linked_object_that_calls_it_is_named(self):
         changed = self.top / "changed"

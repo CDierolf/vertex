@@ -76,15 +76,20 @@ class Fetched(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.world = stand_ins.World(scratch.name)
+        self.files = {**self.world.files, **self.world.gcc_files}
         self.first, self.second = self.world.top / "first", self.world.top / "second"
         for directory in (self.first, self.second):
             directory.mkdir()
-            for name, data in self.world.files.items():
+            for name, data in self.files.items():
                 (directory / name).write_bytes(data)
         self.out = self.world.top / "fetched"
         one, two = (self.enterContext(served(directory)) for directory in (self.first, self.second))
-        self.world.change_record(lambda record: record.update(addresses=[f"{one}/{{file}}", f"{two}/{{file}}?of={{version}}"]))
+        self.addresses(f"{one}/{{file}}", f"{two}/{{file}}?of={{name}}-{{version}}")
         self.before = {path.name for path in self.world.top.iterdir()}
+
+    def addresses(self, *addresses):
+        for name in ("c-library.json", "gcc.json"):
+            self.world.change_record(lambda record: record.update(addresses=list(addresses)), name)
 
     def fetch(self, *words):
         return self.world.command("sources.py", *(words or (str(self.out),)))
@@ -100,8 +105,8 @@ class Fetched(unittest.TestCase):
     def test_all_files_and_no_other(self):
         done = self.fetch()
         self.assertEqual((done.returncode, done.stderr), (0, ""))
-        self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, self.world.files)
-        self.assertEqual(done.stdout.splitlines()[-1], f"sources: glibc 2.39-0ubuntu8.14, 4 files in {self.out}")
+        self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, self.files)
+        self.assertEqual(done.stdout.splitlines()[-1], f"sources: glibc 2.39-0ubuntu8.14 and gcc-13 {stand_ins.LIBGCC}, 7 files in {self.out}")
 
     def test_the_candidate_takes_them(self):
         self.assertEqual(self.fetch().returncode, 0)
@@ -112,7 +117,7 @@ class Fetched(unittest.TestCase):
         (self.first / f"glibc_{stand_ins.LIBC6}.dsc").write_bytes(b"another\n")
         done = self.fetch()
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, self.world.files)
+        self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, self.files)
         self.assertRegex(done.stdout, rf"(?m)^sources: {re.escape(ORIG)} not from http://\S+: HTTPError: HTTP Error 404")
         self.assertRegex(done.stdout, r"(?m)^sources: \S+\.dsc not from http://\S+: another file$")
 
@@ -125,7 +130,7 @@ class Fetched(unittest.TestCase):
 
     def test_no_more_is_read_than_the_record_says(self):
         address = self.enterContext(served(self.first, Endless))
-        self.world.change_record(lambda record: record.update(addresses=[address]))
+        self.addresses(address)
         self.refused("no address has the file with the SHA-256 on record")
         self.assertLess(Endless.sent, 32)
 
@@ -133,11 +138,11 @@ class Fetched(unittest.TestCase):
         for handler, words in ((BrokenOff, "IncompleteRead"), (NoHttp, "BadStatusLine")):
             broken = self.enterContext(served(self.first, handler))
             with self.subTest(words):
-                self.world.change_record(lambda record: record.update(addresses=[broken]))
+                self.addresses(broken)
                 self.refused("no address has the file with the SHA-256 on record")
                 self.assertIn(words, self.fetch().stderr)
                 with served(self.second) as whole:
-                    self.world.change_record(lambda record: record.update(addresses=[broken, f"{whole}/{{file}}"]))
+                    self.addresses(broken, f"{whole}/{{file}}")
                     self.assertEqual(self.fetch().returncode, 0)
                 shutil.rmtree(self.out)
 
@@ -160,6 +165,10 @@ class Fetched(unittest.TestCase):
     def test_a_c_library_that_is_not_on_record(self):
         self.world.change_record(lambda record: record["versions"][0].update(version="2.39-0ubuntu8.13"))
         self.refused("docs/release/c-library.json has no record of glibc 2.39-0ubuntu8.14")
+
+    def test_a_libgcc_that_is_not_on_record(self):
+        self.world.change_record(lambda record: record["versions"][0]["package"].update(version="13.3.0-6ubuntu2~24.04.1"), "gcc.json")
+        self.refused(f"docs/release/gcc.json has no record of libgcc-13-dev {stand_ins.LIBGCC}")
 
     def test_where_they_may_go(self):
         self.refused("it is there already", str(self.first))
@@ -215,6 +224,24 @@ class TheRecord(unittest.TestCase):
                 self.assertNotIn("installed", one["digests_from"])
         self.assertEqual([one["version"] for one in self.record["versions"]], [one["package"]["version"] for one in entries[:2]])
 
+    def test_where_gccs_source_is(self):
+        """Review MT-14. sources.py fetches these, and a release has them. The package says what source it is built from."""
+        gcc = json.loads((RECORD.parent / "gcc.json").read_text(encoding="utf-8"))
+        # Launchpad keeps the files of a version that a newer one has replaced; the archive does not
+        self.assertEqual(gcc["addresses"], ["https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/{name}/{version}/{file}"])
+        for one in gcc["versions"]:
+            source, package = one["source"], one["package"]
+            with self.subTest(package["name"]):
+                self.assertEqual((source["name"], source["version"]), (package["name"].replace("libgcc-", "gcc-").removesuffix("-dev"), package["version"]))
+                upstream = source["version"].rpartition("-")[0]
+                self.assertEqual([file["file"] for file in source["files"]], [
+                    f"{source['name']}_{upstream}.orig.tar.gz", *(f"{source['name']}_{source['version']}.{end}" for end in ("debian.tar.xz", "dsc"))])
+                for file in source["files"]:
+                    self.assertEqual(sorted(file), ["bytes", "file", "sha256"])
+                    self.assertRegex(file["sha256"], r"\A[0-9a-f]{64}\Z")
+                    self.assertGreater(file["bytes"], 0)
+                self.assertIn("Sources", one["digests_from"])
+
     def test_where_to_ask_for_each_version_that_a_release_may_link(self):
         self.assertEqual([(one["ecosystem"], one["open_asked"]) for one in self.record["versions"]], [("Ubuntu:24.04:LTS", "2026-12-31"), (None, None)])
         self.assertIsNone(self.record["versions"][1]["open"])
@@ -224,6 +251,12 @@ class TheRecord(unittest.TestCase):
         entries = self.record["versions"][0]["open"]
         self.assertEqual([(one["id"], one["accepted"]) for one in entries], [
             ("CVE-2016-20013", None), ("CVE-2026-121757", None), ("CVE-2026-145112", None)])
+        # ChatGPT's decision: `not affected` is for the exact candidate to show, and of the converter nobody says it
+        shows = {"result": "not yet shown", "a_candidate_shows": "not affected"}
+        self.assertEqual([one["assessment"] for one in entries], [shows, {"result": "no reachable path demonstrated; uncertainty remains", "a_candidate_shows": None}, shows])
+        self.assertNotIn("not affected", json.dumps([{**one, "assessment": None} for one in entries]))
+        for word in ("--trace", "--trace-symbol", "ar t", "never from silence"):
+            self.assertIn(word, self.record["assessment_and_acceptance"])
         for one in entries:
             for key in ("ubuntu", "about", "in_the_executable", "reached", "not_linked", "not_referred_to"):
                 self.assertTrue(one[key], f"{one['id']}: {key}")

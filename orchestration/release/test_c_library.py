@@ -71,7 +71,7 @@ class Asked(unittest.TestCase):
 
     # Finding CW-1: each of these answers gave status 0, also when nobody had accepted anything.
     def test_an_entry_on_record_that_osv_does_not_return(self):
-        crypt = {"id": "CVE-2016-20013", "about": "crypt", "accepted": None}
+        crypt = {"id": "CVE-2016-20013", "about": "crypt", "assessment": {"result": "no way", "a_candidate_shows": None}, "accepted": None}
         gone = "{}: on record, and OSV does not return it for glibc " + VERSION
         both = [gone.format("CVE-2026-145112"), gone.format("CVE-2016-20013")]
         self.world.change_record(lambda record: record["versions"][0]["open"].append(crypt))
@@ -87,7 +87,7 @@ class Asked(unittest.TestCase):
                 for words in ([], ["--rehearsal"]):
                     with self.subTest(case, accepted=accepted, words=words):
                         said = self.ask(1, *words).splitlines()
-                        waiting = [] if accepted or words or len(lines) == 2 else ["CVE-2026-145112: not accepted: regcomp"]
+                        waiting = [] if accepted or words or len(lines) == 2 else ["CVE-2026-145112: not accepted: regcomp. Assessment: not yet shown"]
                         self.assertEqual(said, ["c-library: refused:", *lines, *waiting])
             self.osv.answers[VERSION] = [{"vulns": [REGEX], "next_page_token": "1"}, {"vulns": [{"id": "UBUNTU-CVE-2016-20013"}]}]
             self.assertEqual(len(self.ask(0, "--rehearsal").splitlines()), 3)
@@ -95,20 +95,32 @@ class Asked(unittest.TestCase):
     def test_an_entry_that_is_accepted(self):
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
         self.accept()
-        self.assertEqual(self.ask(0).splitlines()[0], "c-library: CVE-2026-145112: accepted: by the owner on 2027-01-02")
+        self.assertEqual(self.ask(0).splitlines()[0], "c-library: CVE-2026-145112: accepted: by the owner on 2027-01-02. Assessment: not yet shown")
 
     def test_an_entry_that_is_not_accepted(self):
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
         for words in ("", None):
             with self.subTest(words):
                 self.accept(words)
-                self.assertEqual(self.ask(1), "c-library: refused:\nCVE-2026-145112: not accepted: regcomp\n")
+                self.assertEqual(self.ask(1), "c-library: refused:\nCVE-2026-145112: not accepted: regcomp. Assessment: not yet shown\n")
+
+    def test_an_acceptance_without_an_assessment_counts_for_nothing(self):
+        """ChatGPT's decision: the two stand apart, and an entry without the
+        first blocks a release, whatever the second says."""
+        self.osv.answers[VERSION] = {"vulns": [REGEX]}
+        for accepted in ("by the owner on 2027-01-02", None):
+            self.accept(accepted)
+            for assessment in (None, {"result": "", "a_candidate_shows": None}):
+                self.world.change_record(lambda record: record["versions"][0]["open"][0].update(assessment=assessment))
+                for words in ([], ["--rehearsal"]):
+                    with self.subTest(accepted=accepted, assessment=assessment, words=words):
+                        self.assertEqual(self.ask(1, *words).splitlines()[:2], ["c-library: refused:", "CVE-2026-145112: not accepted: there is no assessment of it on record"])
 
     def test_a_rehearsal_goes_on_with_an_entry_that_is_not_accepted(self):
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
         for words in (["--rehearsal"], ["--rehearsal", VERSION]):
             self.assertEqual(self.ask(0, *words).splitlines(), [
-                "c-library: CVE-2026-145112: not accepted: regcomp",
+                "c-library: CVE-2026-145112: not accepted: regcomp. Assessment: not yet shown",
                 f"c-library: glibc {VERSION}: OSV has no entry but those on record. Not accepted: 1. A release stops here, and a rehearsal goes on"])
         self.accept()
         self.assertEqual(self.ask(0, "--rehearsal"), self.ask(0))
@@ -169,7 +181,7 @@ class Asked(unittest.TestCase):
                 for fixes, line in zip(([], ["2.39-0ubuntu8.15"], ["2.39-0ubuntu8.16", "2.39-0ubuntu8.15"], []), lines, strict=True):
                     with self.subTest(case, words=words, fixes=fixes):
                         self.osv.answers[VERSION] = {"vulns": [*([] if entry is REGEX else [REGEX]), *first, day(entry, *fixes)]}
-                        waiting = [] if words else ["CVE-2026-145112: not accepted: regcomp"]
+                        waiting = [] if words else ["CVE-2026-145112: not accepted: regcomp. Assessment: not yet shown"]
                         if line or waiting:
                             self.assertEqual(self.ask(1, *words).splitlines(), ["c-library: refused:", *([line] if line else []), *waiting])
                         else:

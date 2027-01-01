@@ -5,6 +5,7 @@ too, so nothing here asks the network, or shows that a signature holds.
 RELINK.md's first way is in test_materials.py, on the real link of this host.
 """
 
+import json
 import pathlib
 import re
 import shutil
@@ -21,8 +22,9 @@ import stand_ins  # noqa: E402  (Python runs with -I, which leaves this director
 
 PAGES = HERE.parents[1] / "docs/release"
 NAME = "vertex-v0.1.0-x86_64-linux"
-SOURCE, INPUTS = "vertex-v0.1.0-source.tar.gz", "vertex-v0.1.0-link-inputs.tar.xz"
+SOURCE, INPUTS, GCC = "vertex-v0.1.0-source.tar.gz", "vertex-v0.1.0-link-inputs.tar.xz", "vertex-v0.1.0-gcc-source.tar"
 RECIPE = "RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh\n"
+ASKS_CC = ": >none.o && cc -print-file-name=libc.a && cc '-###' none.o 2>&1 | grep -o -e '--sysroot=[^ \"]*'\n"
 ASKED = f"""#!/bin/sh
 unpacked=packed
 [ -d {NAME} ] && unpacked=unpacked
@@ -97,7 +99,7 @@ class Pages(unittest.TestCase):
                 self.assertLessEqual(read, set(re.findall(r"`([\w.-]+)`", re.search(listed, text, re.S)[1])))
 
     def test_relink_checks_what_it_uses(self):
-        names = [INPUTS, SOURCE, "SHA256SUMS", *sorted(self.world.files)]
+        names = [GCC, INPUTS, SOURCE, "SHA256SUMS", *sorted(self.world.files)]
         self.download(*names)
         done = self.run_here(commands("RELINK.md", "The files are the ones on the list"))
         self.assertEqual((done.returncode, done.stderr), (0, ""))
@@ -144,7 +146,7 @@ class Pages(unittest.TestCase):
         libc.a it takes."""
         self.download(SOURCE)
         text = commands("RELINK.md", "From Vertex's source")
-        for a, b in {RECIPE: "cc -print-file-name=libc.a\n", "/path/to/your/glibc": str(self.here / "mine"), **changes}.items():
+        for a, b in {RECIPE: ASKS_CC, "/path/to/your/glibc": str(self.here / "mine"), **changes}.items():
             self.assertEqual(text.count(a), 1, a)
             text = text.replace(a, b)
         return self.run_here(text)
@@ -158,7 +160,10 @@ class Pages(unittest.TestCase):
                 library.write_bytes(b"!<arch>\n")
                 done = self.second_way(**changes)
                 self.assertEqual((done.returncode, done.stderr), (0, ""))
-                self.assertEqual([pathlib.Path(line).resolve() for line in done.stdout.splitlines()], [library] * 2)
+                *libraries, sysroot = done.stdout.splitlines()
+                self.assertEqual([pathlib.Path(line).resolve() for line in libraries], [library] * 2)
+                # Review MT-16: without it the linker takes this system's own files for the paths in libm.a
+                self.assertEqual(sysroot, f"--sysroot={self.here / 'mine'}")
                 shutil.rmtree(self.here / "mine")
                 shutil.rmtree(self.here / "vertex-v0.1.0")
                 shutil.rmtree(self.here / "relink")
@@ -172,6 +177,33 @@ class Pages(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertEqual(done.stdout, "")
         self.assertIn(f"{self.here}/mine/usr/lib64/libc.a", done.stderr)
+
+    # Review MT-14, and the coordinator's decision to ship what the stricter reading of a licence asks for.
+    def test_the_pages_name_gccs_source(self):
+        for name in ("RELINK.md", "NOTICE"):
+            with self.subTest(name):
+                self.assertIn("vertex-v0.1.0-gcc-source.tar" if name == "RELINK.md" else "GCC's complete source", (PAGES / name).read_text(encoding="utf-8"))
+
+    def test_that_it_holds_the_library_is_said_where_people_look_first(self):
+        said = "GNU C Library"
+        notes = (PAGES / "release-notes.md").read_text(encoding="utf-8")
+        for name, text in (("NOTICE", (PAGES / "NOTICE").read_text(encoding="utf-8").partition("\nThe GNU C Library (glibc)\n")[2].partition("\n\n")[0]),
+                           ("release-notes.md", notes.partition("\n## ")[0]),
+                           ("README.md", (PAGES.parents[1] / "README.md").read_text(encoding="utf-8").partition("\n## License\n")[2])):
+            with self.subTest(name):
+                self.assertIn(said, text)
+                self.assertIn("GNU Lesser General Public License", " ".join(text.split()))
+
+    def test_the_terms_of_the_parser_that_bison_adds(self):
+        """plural.o of glibc. The sentence is Bison's own, from the package bison 3.8.2 of Ubuntu 24.04."""
+        notice = " ".join((PAGES / "NOTICE").read_text(encoding="utf-8").split())
+        self.assertIn("As a special exception, you may create a larger work that contains part or all of the Bison parser skeleton and distribute that work under "
+                      "terms of your choice, so long as that work isn't itself a parser generator using the skeleton or a modified version thereof as a parser skeleton.", notice)
+
+    def test_the_rust_that_the_second_way_needs_is_fixed(self):
+        [version] = {json.loads((PAGES / "components.json").read_text(encoding="utf-8"))["toolchain"]}
+        page = (PAGES / "RELINK.md").read_text(encoding="utf-8")
+        self.assertRegex(page, rf"<https://static\.rust-lang\.org/dist/20\d\d-\d\d-\d\d/rust-{re.escape(version)}-x86_64-unknown-linux-gnu\.tar\.xz>[^|]*`[0-9a-f]{{64}}`")
 
     # Review MT-4: whoever got the archive elsewhere could not find the C library's source from it.
     def test_the_archive_says_where_the_release_is(self):
