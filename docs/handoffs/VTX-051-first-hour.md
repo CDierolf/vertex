@@ -2,7 +2,7 @@
 
 Task ID: VTX-051
 Primary: Claude (session VERTEX-DX-01)
-Reviewer: a Claude reviewer agent that wrote none of it, a same-vendor agent review: of `84ca35c`, changes requested; of `9c7a4ed`, approved with suggestions. ChatGPT's formal review is on the pull request
+Reviewer: a Claude reviewer agent that wrote none of it, a same-vendor agent review: of `84ca35c`, changes requested; of `9c7a4ed` and of `1992c0b`, approved with suggestions. When this line was written, ChatGPT's formal review of #139 was still to come
 Branch: `docs/VTX-051-first-hour`
 Base SHA: `5d0b809404036f17f02027c7f182733c9cb7a455`
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it
@@ -251,6 +251,9 @@ Since then #137 is fixed (#138), so it is off the list, and the status table has
 | R139-6: this file did not name everything that is gone, and the pull request's description gave the wrong SHA for the checks | Fixed here. The description is the coordinator's; the SHA is above |
 | R139-7 (on `9c7a4ed`): the owner's decisions are more than the three named | Fixed in `7602600`: limitations and departures, the C library and its open security entries, licences and signing, the contribution policy, the release |
 | R139-8 (on `9c7a4ed`): this file named no reviewer | Fixed, at the top |
+| R139-9 (on `1992c0b`): the sentence on sessions was not true of the one that coordinates | Fixed with the guide, in the reviewer's words |
+| R139-10 (on `1992c0b`): the repository's settings and the follow-ups of #138 were missing from the list | Fixed with the guide: both are on it |
+| R139-11 (on `1992c0b`): the line on ChatGPT's review said more than there was | Fixed with the guide, at the top |
 
 ## Next ready tasks and blockers
 
@@ -264,7 +267,7 @@ Nothing here is reserved to the owner.
 
 Branch `docs/VTX-051-guide`, which has the first change merged in. It is reviewed after the first has merged.
 
-**Files.** `docs/guide/language-v0.1.md`, the guide; `docs/guide/check_examples.py`, which runs its examples, and `docs/guide/test_check_examples.py`, its tests; two links in `README.md`; this section.
+**Files.** `docs/guide/language-v0.1.md`, the guide; `docs/guide/check_examples.py`, which runs its examples, and `docs/guide/test_check_examples.py`, its tests; in `README.md`, two links and the corrections R139-9 and R139-10; this section.
 
 **What the guide is.** It shows the language as it is in v0.1 to somebody who programs in another one: seven programs with their sessions, the operators, how to read an error, what happens at run time, a table for people who come from Rust, Go or Python, and what does not exist yet. It is not normative and says so, and under each heading that restates rules it links their sections. Entries 4 and 5 of the ranked list are answered there: deep recursion in the words of section 5.4, without a number of calls, and `n // 2`.
 
