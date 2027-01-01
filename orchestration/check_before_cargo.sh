@@ -43,8 +43,17 @@
 # configuration above the root of the checkout or in CARGO_HOME: what is set
 # outside the repository is outside every check.
 set -u
-root=$(cd "$(dirname "$0")/.." && pwd)
-cd "$root" || exit 2
+# The root by its whole path: `$(pwd)` would lose a line break at its end and
+# give the directory beside this one. One with a line break in it is refused,
+# as orchestration/release-build.sh does.
+unset CDPATH
+cd "$(dirname "$0")/.." || exit 2
+case $PWD in *'
+'*)
+    echo "${0##*/}: the path of this checkout has a line break in it, and no check works in such a place" >&2
+    exit 2
+    ;;
+esac
 failed=0
 
 if ! outputs=$(git ls-files -- target); then

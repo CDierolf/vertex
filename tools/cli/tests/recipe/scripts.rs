@@ -81,7 +81,10 @@ fn cdpath_leads_no_script_elsewhere() {
             done_by("tree", "", |top| {
                 with_the_real_checks(top, &["tree"]);
                 fs::create_dir_all(top.join("beside/orchestration")).expect("a directory");
-                let text = format!("cd \"$1/tree\" && {first}exec \"orchestration/{script}\"");
+                // Temporary files in the case too, where its `rm` removes them.
+                let text = format!(
+                    "TMPDIR=\"$1\"; cd \"$1/tree\" && {first}exec \"orchestration/{script}\""
+                );
                 let mut shell = Command::new("/bin/sh");
                 shell.args(["-c", &text, "sh"]).arg(top);
                 shell

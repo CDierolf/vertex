@@ -7,8 +7,18 @@
 # build made from another worktree when the files it looks at are older,
 # so a shared target directory can report another revision's results.
 set -u
-root=$(cd "$(dirname "$0")/.." && pwd)
-cd "$root" || exit 2
+# The root by its whole path: `$(pwd)` would lose a line break at its end and
+# give the directory beside this one. One with a line break in it is refused,
+# as orchestration/release-build.sh does.
+unset CDPATH
+cd "$(dirname "$0")/.." || exit 2
+root=$PWD
+case $root in *'
+'*)
+    echo "${0##*/}: the path of this checkout has a line break in it, and no check works in such a place" >&2
+    exit 2
+    ;;
+esac
 CARGO_TARGET_DIR=$root/target
 export CARGO_TARGET_DIR
 # A Cargo configuration's build.build-dir moves Cargo's intermediate files

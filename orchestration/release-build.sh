@@ -50,6 +50,9 @@
 set -u
 LC_ALL=C
 export LC_ALL
+# `cd` looks where it is told to and nowhere else, here and in what this
+# starts.
+unset CDPATH
 # The path whole: `$(pwd)` would lose a line break at its end, and give the
 # path of another directory beside this one. So a dot ends what is read, and
 # the dot and the line break that pwd adds are taken off.
@@ -314,6 +317,9 @@ case $#:${1:-release} in
 2:--test)
     # Before the change of directory, for a relative path.
     case $2 in /*) given=$2 ;; *) given=$PWD/$2 ;; esac
+    # test_file would lose one at the end of a name, and test another file.
+    case $given in *'
+'*) fail "the path of the file to test has a line break in it, and the recipe names it in one line" ;; esac
     enter_root
     before_cargo
     test_file "$given"
