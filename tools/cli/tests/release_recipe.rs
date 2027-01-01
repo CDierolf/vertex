@@ -163,6 +163,14 @@ impl Done {
             .map(str::to_owned)
             .collect()
     }
+
+    /// What earlier builds left in the checkout `tree` and is there still.
+    fn kept(&self, tree: &str) -> Vec<&'static str> {
+        let target = self.top.join(tree).join("target");
+        let mut kept = LEFT.to_vec();
+        kept.retain(|file| target.join(file).is_file());
+        kept
+    }
 }
 
 /// Runs the script on `arguments`, from a directory that is not the tree's,
@@ -170,15 +178,15 @@ impl Done {
 /// must not reach the build. Every path has a space in it: the script removes
 /// a directory, and a name that the shell split would be another's.
 fn done(arguments: &str, stand_ins: &str) -> Done {
+    done_in("tree", arguments, stand_ins)
+}
+
+/// The same in a checkout of another name, beside the one named `tree`.
+fn done_in(checkout: &str, arguments: &str, stand_ins: &str) -> Done {
     let scratch = Scratch::new();
     let top = fs::canonicalize(scratch.directory("a case")).expect("the scratch directory");
     let write = |name: &str, text: &str| fs::write(top.join(name), text).expect("a scratch file");
-    for file in LEFT.map(|file| format!("tree/target/{file}")) {
-        let directory = top.join(&file);
-        fs::create_dir_all(directory.parent().expect("a parent")).expect("a directory");
-        write(&file, "good\n");
-    }
-    for directory in ["tree/orchestration", "bin", "elsewhere"] {
+    for directory in ["bin", "elsewhere"] {
         fs::create_dir_all(top.join(directory)).expect("a directory");
     }
     write("case", stand_ins);
@@ -201,17 +209,22 @@ fn done(arguments: &str, stand_ins: &str) -> Done {
     ] {
         copy_while_none_starts(&top.join("stand-in"), &top.join(name));
     }
-    let orchestration = top.join("tree/orchestration");
-    copy_while_none_starts(
-        &top.join("stand-in"),
-        &orchestration.join("check_before_cargo.sh"),
-    );
-    let script = orchestration.join("release-build.sh");
-    let original = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration");
-    copy_while_none_starts(&original.join("release-build.sh"), &script);
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration/release-build.sh");
+    for tree in ["tree", checkout] {
+        for file in LEFT.map(|file| format!("{tree}/target/{file}")) {
+            let directory = top.join(&file);
+            fs::create_dir_all(directory.parent().expect("a parent")).expect("a directory");
+            write(&file, "good\n");
+        }
+        let orchestration = top.join(tree).join("orchestration");
+        fs::create_dir_all(&orchestration).expect("a directory");
+        let check = orchestration.join("check_before_cargo.sh");
+        copy_while_none_starts(&top.join("stand-in"), &check);
+        copy_while_none_starts(&script, &orchestration.join("release-build.sh"));
+    }
 
     let run = Run::of(output_of(
-        Command::new(script)
+        Command::new(top.join(checkout).join("orchestration/release-build.sh"))
             .args(
                 arguments
                     .split_whitespace()
@@ -515,9 +528,36 @@ fn nothing_is_removed_through_a_symbolic_link() {
         assert_eq!(done.run.status, Some(1), "{link}");
         assert_eq!(done.calls, format!("{BEFORE}{CC}"), "{link}");
         // Found through the link, so that the link is still there too.
-        let mut left = LEFT.to_vec();
-        left.retain(|file| done.top.join("tree/target").join(file).is_file());
-        assert_eq!(left, LEFT, "{link}");
+        assert_eq!(done.kept("tree"), LEFT, "{link}");
+    }
+}
+
+#[test]
+fn a_checkout_with_a_line_break_in_its_path_is_refused_and_its_neighbour_left_alone() {
+    // `$(pwd)` gives the first one's path as that of its neighbour, `tree`.
+    for checkout in ["tree\n", "tr\nee"] {
+        for arguments in ["release", "debug", "--lint", "--test vertex"] {
+            let done = done_in(checkout, arguments, "");
+            let what = format!("{arguments} in {checkout:?}");
+            assert_eq!(done.kept("tree"), LEFT, "the neighbour's, {what}");
+            assert_eq!(done.kept(checkout), LEFT, "its own, {what}");
+            assert_eq!(done.calls, "", "{what}");
+            assert_eq!(
+                done.run.lines(),
+                [
+                    "release build: the path of this checkout has a line break in it, and the recipe works in no such place"
+                ],
+                "{what}"
+            );
+            assert_eq!(
+                (done.run.status, done.run.stdout),
+                (Some(1), vec![]),
+                "{what}"
+            );
+        }
+        // It enters no checkout.
+        let done = done_in(checkout, "--check vertex", "");
+        assert_eq!(done.run.status, Some(0), "--check in {checkout:?}");
     }
 }
 
