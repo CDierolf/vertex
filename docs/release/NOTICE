@@ -1,0 +1,50 @@
+Vertex
+Copyright (c) 2026 Null Vertex LLC
+MIT License: LICENSE
+
+The executable `vertex` is linked statically: beside Vertex's own code it holds
+code of components named below, each under its own terms. Every component whose
+files the linker opened is named, also where it took nothing from them. The file
+components.txt in the release's archive names the version of each. The directory
+licenses/ has the texts, unchanged; where a component is offered under several
+licences, it has the MIT text.
+
+The GNU C Library (glibc)
+  This executable uses the GNU C Library. The library and its use are covered
+  by the GNU Lesser General Public License, version 2.1 or (at your option) any
+  later version: licenses/glibc/COPYING.LIB-2.39 or COPYING.LIB-2.43, by the
+  library's version. Copyright (C) Free Software Foundation, Inc. Notices of
+  other copyright owners whose code is in the library: LICENSES-2.39 or
+  LICENSES-2.43 in the same directory.
+
+GCC's runtime files (libgcc, libgcc_eh, crtbeginS.o, crtendS.o)
+  GNU General Public License, version 3 or later, with the GCC Runtime Library
+  Exception, version 3.1: licenses/gcc/COPYING3, licenses/gcc/COPYING.RUNTIME.
+  Its software floating point: GNU Lesser General Public License, version 2.1 or
+  later, with a permission to link: licenses/gcc/COPYING.LIB. Copyright (C)
+  Free Software Foundation, Inc.
+
+Rust's standard library, 1.100.1
+  MIT or Apache License 2.0: licenses/rust/COPYRIGHT, licenses/rust/LICENSE-MIT.
+  Copyright (c) The Rust Project Contributors. By Rust's own notice for this
+  library it also holds:
+    library/core/src/unicode: Copyright 1991-2024 Unicode, Inc., under the
+      Unicode License v3, licenses/rust/Unicode-3.0.txt
+    library/backtrace: Copyright 2014 Alex Crichton, MIT or Apache License 2.0
+    library/std/src/sync/mpmc: Copyright 2019 The Crossbeam Project Developers,
+      MIT or Apache License 2.0
+
+compiler_builtins 0.1.160
+  licenses/compiler_builtins/LICENSE.txt
+
+Crates that Rust's standard library is built with, under the MIT License:
+  addr2line 0.27.1        licenses/addr2line/LICENSE-MIT
+  adler2 2.0.1            licenses/adler2/LICENSE-MIT
+  cfg-if 1.0.4            licenses/cfg-if/LICENSE-MIT
+  gimli 0.34.0            licenses/gimli/LICENSE-MIT
+  hashbrown 0.17.1        licenses/hashbrown/LICENSE-MIT
+  libc 0.2.189            licenses/libc/LICENSE-MIT
+  memchr 2.8.3            licenses/memchr/LICENSE-MIT
+  miniz_oxide 0.9.1       licenses/miniz_oxide/LICENSE-MIT.md
+  object 0.39.1           licenses/object/LICENSE-MIT
+  rustc-demangle 0.1.28   licenses/rustc-demangle/LICENSE-MIT
