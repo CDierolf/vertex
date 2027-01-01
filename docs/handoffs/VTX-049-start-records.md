@@ -4,7 +4,7 @@ Task ID: VTX-049, its first step: the records. RFC-0006, which amends ADR-0012's
 Primary: Claude (the session vertex-architecture)
 Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's report on 4df9d60 is answered here; it confirms the next head
 Branch: `docs/VTX-049-start-records`
-Base SHA: `6e41ce0` (`main`)
+Base SHA: `e9b0691` (`main`), merged in once. The branch began at `6e41ce0`, and the record cites lines there. Of the files that it cites, `main` has changed one since: the specification, outside section 6.3
 Head SHA: the branch's head, which the report to the coordinator names
 Status: RFC-0006 is marked Accepted in this pull request and is in force when it merges, with both vendors' approval of the exact final head. No code, no test and no specification text changes on this branch. Nothing is pushed. The pull request does not merge before the owner has had the report on it.
 
@@ -82,7 +82,7 @@ On the text of this branch:
 | The same in debug on five wrong starts made from this text: `fcntl` asked where `poll` reports none, or where `/dev/null` opens; asked before `/dev/null` is opened; `F_GETFL` in place of `F_GETFD` after a failed `poll`, or both | each fails a test of `start_calls.rs`. The second is noticed only by the test that requirement 1 names |
 | `quotes.py` (evidence folder, `VTX-049/`): 79 quotations looked for in the lines they cite, at `6e41ce0` | all found |
 | `nm -D --undefined-only` on ordinary builds of today's sources and of the new text | the same names, 83 in debug and 82 in release |
-| `/usr/bin/python3 -I orchestration/check_board.py` | "Validated 37 tasks; dependency graph is acyclic." |
+| `/usr/bin/python3 -I orchestration/check_board.py`, with `main` merged in | "Validated 38 tasks; dependency graph is acyclic." |
 | `/usr/bin/python3 -I orchestration/check_harness.py` | "Validated 5 agents, 9 skills, the settings and the command guard." |
 
 ## Skipped tests and why
@@ -100,7 +100,7 @@ Where a reviewer's time is best spent:
    - 2: a false `EBADF` at a limit of nine open files or fewer; 210 of 486 and 36 of 850 rows a build. Here a success can become a crash. A variant that makes it rarer was built and measured on these rows alone. The coordinator decided against it, for the reasons in the record.
 3. **The safety argument for `close` of a number that may not be open**, and for what is kept by `mem::forget`.
 4. **The table "What the records then read"**: whether a sentence is missing.
-5. **The specification**: whether section 6.3 needs a word. The record says no.
+5. **The specification**: whether section 6.3 needs a word. The record says no. RFC-0005's new sentence in section 6.2, that `check` and `build` write nothing to standard error with status 0, holds for the start: it writes its line only where it ends with status 2.
 
 The author of the text also chose and wrote the runs. The second Claude session's tests are the one check that did not start from the text. Neither is an independent review.
 
