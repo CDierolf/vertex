@@ -92,7 +92,7 @@ def refuse_unless_scratch():
     # `git status` is silent about both, and git lists from where it runs.
     if hidden := re.findall(r"^(?:[a-z]|S) (.*)$", git("ls-files", "-v", cwd=root), re.M):
         sys.exit(f"mutate.py: git is told not to look for changes in {hidden[0]!r}, one of {len(hidden)} such "
-                 "file(s), and what is changed there would be discarded.")
+                 "file(s), so this run cannot tell what it would discard.")
     return root
 
 
