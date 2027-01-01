@@ -23,6 +23,9 @@ use std::path::Path;
 /// What the recipe says where Git names another top level than its root.
 const NOT_THIS_CHECKOUT: &str = "release build: git does not name {top}/tree as its top level, so the revision it tells is not this checkout's\n";
 
+/// What it says where Git fails to tell what is changed.
+const NO_CHANGES_TOLD: &str = "release build: git cannot tell what is changed here\n";
+
 #[test]
 fn a_build_is_printed_whole_or_refused() {
     let case = |what, stand_ins, err, calls| Case {
@@ -90,14 +93,11 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build() + VERSIONS,
         ),
         good(
-            "files that git is told not to look at, beside two it looks at",
-            "",
-            r"marks='H a\nh b\nM c\nS d\nm e\n'",
-            built(
-                "release",
-                " with 3 file(s) that git is told not to look at: NOT the revision alone",
-            ),
-            calls_to_build() + VERSIONS,
+            "the revision alone, for which nothing is built",
+            "--revision",
+            "refuses=1",
+            "revision: 0123456789abcdef0123456789abcdef01234567\n".to_owned(),
+            String::new(),
         ),
         case(
             "a checkout that check_before_cargo.sh refuses",
@@ -204,13 +204,37 @@ fn a_build_is_printed_whole_or_refused() {
         case(
             "changes that git cannot tell",
             "changes_status=128",
-            "release build: git cannot tell the revision\n",
+            NO_CHANGES_TOLD,
             calls_to_build(),
         ),
         case(
-            "files of which git cannot tell whether it looks at them",
-            "marks_status=128",
-            "release build: git cannot tell the revision\n",
+            "a git that does not say where it keeps the checkout's own",
+            "path_status=128",
+            NO_CHANGES_TOLD,
+            calls_to_build(),
+        ),
+        case(
+            "a git that cannot list what it tracks",
+            "names_status=128",
+            NO_CHANGES_TOLD,
+            calls_to_build(),
+        ),
+        case(
+            "a git that cannot take that list",
+            "index_status=128",
+            NO_CHANGES_TOLD,
+            calls_to_build(),
+        ),
+        case(
+            "no place for the repository in which git is asked",
+            r#"arrange='rmdir "$top/tmp"'"#,
+            "release build: no temporary directory can be made in {top}/tmp, to ask git there what is changed here\n",
+            calls_to_build(),
+        ),
+        case(
+            "a stop while git looks for changes",
+            "during='kill -TERM $PPID'",
+            "release build: stopped\n",
             calls_to_build(),
         ),
         case(
@@ -246,10 +270,30 @@ fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
         let done = done(profile, "");
         assert_environment(&done, "build", FLAGS);
         // Git's too: its variables would name another revision.
-        assert_environment(&done, "show-toplevel", "");
-        assert_environment(&done, "rev-parse", "");
-        assert_environment(&done, "status", "");
-        assert_environment(&done, "marks", "");
+        for question in ["show-toplevel", "rev-parse", "git-path", "names"] {
+            assert_environment(&done, question, "");
+        }
+        // And what is changed is asked in a repository that is neither the
+        // user's nor the checkout's to set.
+        let top = done.top.display();
+        let wanted = [
+            "GIT_ATTR_NOSYSTEM=1".to_owned(),
+            "GIT_CONFIG_NOSYSTEM=1".to_owned(),
+            format!("GIT_DIR={top}/tmp/"),
+            "GIT_OBJECT_DIRECTORY=.git/objects".to_owned(),
+            format!("GIT_WORK_TREE={top}/tree"),
+            "LC_ALL=C".to_owned(),
+            format!("PATH={top}/bin:/usr/bin:/bin"),
+        ];
+        for question in ["update-index", "status"] {
+            let mut given = done.environment(question);
+            for line in &mut given {
+                if line.starts_with(&wanted[2]) {
+                    line.truncate(wanted[2].len());
+                }
+            }
+            assert_eq!(given, wanted, "{question}");
+        }
     }
     assert_environment(&done("--lint", ""), "clippy", STATIC);
 }
@@ -487,7 +531,8 @@ fn any_other_word_is_answered_with_the_usage() {
         err: "usage: orchestration/release-build.sh [release|debug]\n\
               usage: orchestration/release-build.sh --check FILE\n\
               usage: orchestration/release-build.sh --test FILE\n\
-              usage: orchestration/release-build.sh --lint\n",
+              usage: orchestration/release-build.sh --lint\n\
+              usage: orchestration/release-build.sh --revision\n",
         calls: String::new(),
     };
     hold(&[

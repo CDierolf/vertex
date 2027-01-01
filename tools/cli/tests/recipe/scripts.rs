@@ -151,7 +151,7 @@ fn a_script_works_where_it_lies_however_it_is_reached() {
                 ] {
                     symlink(top.join(to), top.join(link)).expect("a link");
                 }
-                let text = format!("cd \"{place}\" && TMPDIR=\"$1\" exec sh \"{name}{script}\"");
+                let text = format!("cd \"{place}\" && exec sh \"{name}{script}\"");
                 let mut shell = Command::new("/bin/sh");
                 shell.args(["-c", &text, "sh"]).arg(top);
                 shell
@@ -184,10 +184,7 @@ fn cdpath_leads_no_script_elsewhere() {
             done_by("tree", "", |top| {
                 with_the_real_checks(top, &["tree"]);
                 fs::create_dir_all(top.join("beside/orchestration")).expect("a directory");
-                // Temporary files in the case too, where its `rm` removes them.
-                let text = format!(
-                    "TMPDIR=\"$1\"; cd \"$1/tree\" && {first}exec \"orchestration/{script}\""
-                );
+                let text = format!("cd \"$1/tree\" && {first}exec \"orchestration/{script}\"");
                 let mut shell = Command::new("/bin/sh");
                 shell.args(["-c", &text, "sh"]).arg(top);
                 shell
@@ -204,20 +201,17 @@ fn cdpath_leads_no_script_elsewhere() {
 }
 
 #[test]
-fn the_revision_that_the_checks_name_is_that_of_their_own_checkout() {
+fn the_check_before_cargo_gives_git_none_of_the_callers_variables() {
     let done = done_by("tree", "", |top| {
         with_the_real_checks(top, &["tree"]);
-        let mut shell = Command::new("/bin/sh");
-        let text = "TMPDIR=\"$1\" exec \"$1/tree/orchestration/checks.sh\"";
-        shell.args(["-c", text, "sh"]).arg(top);
-        shell
+        Command::new(top.join("tree/orchestration/check_before_cargo.sh"))
     });
     let wanted = [
         "HOME=/home".to_owned(),
         "LC_ALL=C".to_owned(),
         format!("PATH={}/bin:/usr/bin:/bin", done.top.display()),
     ];
-    for command in ["show-toplevel", "ls-files", "status", "marks", "rev-parse"] {
+    for command in ["show-toplevel", "ls-files"] {
         assert_eq!(done.environment(command), wanted, "git {command}");
     }
 }

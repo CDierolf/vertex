@@ -44,7 +44,7 @@ const NESTED: &str = r#"
         echo tracked >"$3" && git add -f "$3" && echo older >target/x86_64-unknown-linux-gnu/release/vertex &&
         { [ "$2" = none ] || git config "--$2" core.worktree "$1/tree"; }
 ) || exit 99
-TMPDIR=$1 exec "$1/tree/worktrees/inner/orchestration/$4"
+exec "$1/tree/worktrees/inner/orchestration/$4"
 "#;
 
 fn nested(configuration: &str, refused: &str, script: &str) -> Done {
@@ -139,7 +139,7 @@ fn checks_with(stand_ins: &str) -> Done {
                 printf '#!/bin/sh\n. "%s/case"\necho "${0##*/} $*" >>"%s/calls"\nexit "${capped_status:-0}"\n' "$1" "$1" >"$1/$name"
                 chmod 755 "$1/$name"
             done
-            TMPDIR=$1 exec "$1/tree/orchestration/checks.sh"
+            exec "$1/tree/orchestration/checks.sh"
         "#;
         let mut shell = Command::new("/bin/sh");
         shell.args(["-c", text, "sh"]).arg(top);
@@ -205,19 +205,49 @@ fn checks_goes_on_after_any_other_check_has_failed() {
 #[test]
 fn checks_names_no_revision_that_is_not_its_own() {
     let cannot = [
-        ("a commit it cannot tell", "git_status=128"),
-        ("changes it cannot tell", "changes_status=128"),
-        ("marks it cannot tell", "marks_status=128"),
+        (
+            "a commit it cannot tell",
+            "git_status=128",
+            "git cannot tell the revision",
+        ),
+        (
+            "changes it cannot tell",
+            "changes_status=128",
+            "git cannot tell what is changed here",
+        ),
     ];
-    for (what, stand_ins) in OTHERWISE.into_iter().chain(cannot) {
+    let another = "git does not name {top}/tree as its top level, so the revision it tells is not this checkout's";
+    let otherwise = OTHERWISE.map(|(what, stand_ins)| (what, stand_ins, another));
+    for (what, stand_ins, why) in otherwise.into_iter().chain(cannot) {
         let done = checks_with(stand_ins);
         let (status, out, ..) = seen(&done);
         assert_eq!(status, Some(1), "{what}: {out}");
-        let wanted = "FAIL  revision\n      git does not name {top}/tree as its top level, or cannot tell its commit or its changes\n";
-        assert!(out.ends_with(wanted), "{what}: {out}");
+        let wanted = format!("FAIL  revision\n      release build: {why}\n");
+        assert!(out.ends_with(&wanted), "{what}: {out}");
         assert!(!out.contains("\nrevision "), "{what}: {out}");
     }
     let done = checks_with(r"changes=' M a\n?? b\n'");
     let changed = "\nrevision 0123456789abcdef0123456789abcdef01234567 with 2 uncommitted or untracked file(s): NOT the revision alone\n";
     assert!(seen(&done).1.ends_with(changed), "{:?}", seen(&done));
+}
+
+#[test]
+fn checks_that_are_stopped_leave_no_log_and_go_no_further() {
+    let stopped = r#"[ "$1" != orchestration/check_doctests.sh ] || kill -TERM $PPID"#;
+    let done = checks_with(stopped);
+    let (status, out, err, calls) = seen(&done);
+    assert_eq!((status, err.as_str()), (Some(1), ""), "{out}");
+    assert!(calls.ends_with("check_doctests.sh\n"), "{calls}");
+}
+
+#[test]
+fn checks_without_a_place_for_the_log_starts_none() {
+    let done = done_by("tree", "", |top| {
+        with_the_real_checks(top, &["tree"]);
+        fs::remove_dir(top.join("tmp")).expect("no temporary directory");
+        Command::new(top.join("tree/orchestration/checks.sh"))
+    });
+    let (status, out, err, calls) = seen(&done);
+    assert_eq!((status, out.as_str(), calls), (Some(1), "", ""), "{err}");
+    assert!(err.contains("{top}/tmp"), "{err}");
 }

@@ -23,9 +23,9 @@ use std::process::Command;
 /// the script leaves it. `hash` is what gives the digest of standard input,
 /// and `$n` counts the digests asked for. `arrange` changes the case's
 /// directory before the script has looked at it, and `remove` is what `rm`
-/// does. `toplevel` is the checkout that Git names, and `marks` how it lists
-/// the files it tracks. Git must be asked for every change, by arguments that
-/// leave none out. `rm` refuses a path outside the case's directory, and one with a `..`
+/// does. `toplevel` is the checkout that Git names, and `during` what
+/// happens while it looks for changes, which it must be asked for by arguments
+/// that leave none out. `rm` refuses a path outside the case's directory, and one with a `..`
 /// in it, which could lead there: so an `rm` that the recipe finds by PATH
 /// removes only what is the case's own, whatever a defect makes of its paths.
 /// When Cargo starts to build, `$top/left` gets every file of the checkout.
@@ -39,7 +39,7 @@ unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123
 put() { mkdir -p "${built%/*}" && echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
 refuses=0 arrange=: remove='rm "$@"' build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
-toplevel=$(pwd -P) top_status=0 changes='' changes_status=0 marks='H a\n' marks_status=0 library=$top/libc.a hash=sha256sum comment_status=0
+toplevel=$(pwd -P) top_status=0 changes='' changes_status=0 during=: path_status=0 names_status=0 index_status=0 library=$top/libc.a hash=sha256sum comment_status=0
 comment='  [     0]  GCC: one\n  [     9]  Linker: two\n'
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
@@ -61,7 +61,8 @@ case "$name $1" in
 "cargo "* | "git "*)
     case "$*" in
     "rev-parse --show-toplevel") note=show-toplevel ;;
-    "ls-files -v") note=marks ;;
+    "rev-parse --git-path "*) note=git-path ;;
+    "ls-files -s "*) note=names ;;
     *) note=$1 ;;
     esac
     env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$note"
@@ -95,23 +96,22 @@ case "$name $1" in
     ;;
 "cc "*) echo "$library" ;;
 "git rev-parse")
-    if [ "$2" = --show-toplevel ]; then
-        echo "$toplevel" && exit "$top_status"
-    fi
+    case $2 in
+    --show-toplevel) echo "$toplevel" && exit "$top_status" ;;
+    --git-path) echo ".git/$3" && exit "$path_status" ;;
+    esac
     echo 0123456789abcdef0123456789abcdef01234567 && exit "$git_status"
     ;;
 "git status")
-    if [ "$*" != "status --porcelain --ignore-submodules=none" ]; then
+    if [ "$*" != "status --porcelain --untracked-files=all --ignore-submodules=none" ]; then
         echo "stand-in: git is not asked for every change: $*" >&2
         exit 97
     fi
+    eval "$during"
     printf '%b' "$changes" && exit "$changes_status"
     ;;
-"git ls-files")
-    if [ "$2" = -v ]; then
-        printf '%b' "$marks" && exit "$marks_status"
-    fi
-    ;;
+"git ls-files") [ "$2" != -s ] || exit "$names_status" ;;
+"git update-index") cat >"$top/names" && exit "$index_status" ;;
 "readelf -p") printf "$comment" && exit "$comment_status" ;;
 "readelf -sW") echo '     7: 0000000000001234   311 FUNC    GLOBAL HIDDEN    14 vertex_entry' ;;
 "readelf -hW")
@@ -253,7 +253,7 @@ pub fn done_by(checkout: &str, stand_ins: &str, command: impl FnOnce(&Path) -> C
     let scratch = Scratch::new();
     let top = fs::canonicalize(scratch.directory("a case")).expect("the scratch directory");
     let write = |name: &str, text: &str| fs::write(top.join(name), text).expect("a scratch file");
-    for directory in ["bin", "elsewhere"] {
+    for directory in ["bin", "elsewhere", "tmp"] {
         fs::create_dir_all(top.join(directory)).expect("a directory");
     }
     write("case", stand_ins);
@@ -294,9 +294,9 @@ pub fn done_by(checkout: &str, stand_ins: &str, command: impl FnOnce(&Path) -> C
             .current_dir(top.join("elsewhere"))
             .env_clear()
             .env("PATH", format!("{}/bin:/usr/bin:/bin", top.display()))
+            .env("TMPDIR", top.join("tmp"))
             .envs([
                 ("HOME", "/home"),
-                ("TMPDIR", "/tmp"),
                 ("CARGO_HOME", "/cargo"),
                 ("RUSTUP_HOME", "/rustup"),
                 ("RUSTUP_TOOLCHAIN", "1.2.3"),
@@ -316,6 +316,9 @@ pub fn done_by(checkout: &str, stand_ins: &str, command: impl FnOnce(&Path) -> C
             ]),
     ));
 
+    // Whatever became of it, it leaves no temporary file behind.
+    let left = fs::read_dir(top.join("tmp")).map_or(0, Iterator::count);
+    assert_eq!(left, 0, "left in TMPDIR: {stand_ins}");
     let read = |name: &str| fs::read_to_string(top.join(name)).expect("what a stand-in noted");
     Done {
         run,
@@ -399,7 +402,7 @@ pub fn assert_environment(done: &Done, command: &str, flags: &str) {
         format!("RUSTFLAGS={flags}"),
         "RUSTUP_HOME=/rustup".to_owned(),
         "RUSTUP_TOOLCHAIN=1.2.3".to_owned(),
-        "TMPDIR=/tmp".to_owned(),
+        format!("TMPDIR={top}/tmp"),
     ];
     assert_eq!(done.environment(command), wanted, "{command}");
 }
