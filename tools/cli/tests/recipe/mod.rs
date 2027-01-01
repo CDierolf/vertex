@@ -20,8 +20,10 @@ use std::process::Command;
 /// the script leaves it. `hash` is what gives the digest of standard input,
 /// and `$n` counts the digests asked for. `arrange` changes the case's
 /// directory before the script has looked at it, and `remove` is what `rm`
-/// does. When Cargo starts to build, `$top/left` gets every file under
-/// `target/`. What a stand-in says itself begins with `stand-in:`.
+/// does. It is asked for nothing outside the case's directory: whatever a
+/// defect makes of the recipe's paths, no test removes what is not its own.
+/// When Cargo starts to build, `$top/left` gets every file of the checkout.
+/// What a stand-in says itself begins with `stand-in:`.
 pub const STAND_IN: &str = r#"#!/bin/sh
 name=${0##*/}
 top=$(cd "${0%/*}/.." && pwd)
@@ -52,10 +54,18 @@ case "$name $1" in
 "cargo "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$1" ;;
 esac
 case "$name $1" in
-"rm "*) PATH=/usr/bin:/bin && eval "$remove" ;;
+"rm "*)
+    for path; do
+        case $path in -* | "$top"/*) continue ;; esac
+        echo "rm $*" >>"$top/calls"
+        echo "stand-in: rm of what is not this case's: $path"
+        exit 1
+    done
+    PATH=/usr/bin:/bin && eval "$remove"
+    ;;
 "cargo build")
     echo "stand-in: builds"
-    (cd "$top/tree/target" 2>/dev/null && find * ! -type d | sort) >"$top/left"
+    (cd "$top/tree" && find * ! -type d | LC_ALL=C sort) >"$top/left"
     case " $* " in *" --release "*) profile=release ;; *) profile=debug ;; esac
     built=$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex
     eval "$build"
@@ -107,19 +117,43 @@ pub const BUILD: &str =
 pub const TEST: &str = "cargo test -p vertex-cli --locked --no-fail-fast\n";
 pub const LINT: &str = "cargo clippy --target x86_64-unknown-linux-gnu --workspace --all-targets --locked -- -D warnings\n";
 
-/// What earlier builds left under `target/`, for the host and for the target:
-/// a library that Cargo would link again when it takes it for fresh by the
-/// times of its sources, and an executable linked with an older C library.
-pub const LEFT: [&str; 8] = [
-    "debug/build/older.rlib",
-    "debug/vertex",
-    "release/build/older.rlib",
-    "release/vertex",
-    "x86_64-unknown-linux-gnu/debug/build/older.rlib",
-    "x86_64-unknown-linux-gnu/debug/vertex",
-    "x86_64-unknown-linux-gnu/release/build/older.rlib",
-    "x86_64-unknown-linux-gnu/release/vertex",
+/// The directories in which earlier builds left something, for the host and
+/// for the target, and what Cargo leaves in each: its locks, a library that it
+/// would link again when it takes it for fresh by the times of its sources,
+/// and an executable linked with an older C library.
+const BUILT: [&str; 4] = [
+    "target/debug",
+    "target/release",
+    "target/x86_64-unknown-linux-gnu/debug",
+    "target/x86_64-unknown-linux-gnu/release",
 ];
+const IN_EACH: [&str; 6] = [
+    ".cargo-build-lock",
+    ".cargo-lock",
+    "build/vertex-compiler/0123456789abcdef/out/older.rlib",
+    "incremental/older.o",
+    "vertex",
+    "vertex.d",
+];
+/// The other files of the checkout.
+const BESIDE: [&str; 6] = [
+    "compiler/lib.rs",
+    "orchestration/check_before_cargo.sh",
+    "orchestration/release-build.sh",
+    "target/.rustc_info.json",
+    "target/CACHEDIR.TAG",
+    "target/x86_64-unknown-linux-gnu/CACHEDIR.TAG",
+];
+
+/// Every file of a checkout that has built before, in order.
+pub fn before() -> Vec<String> {
+    let built = BUILT
+        .iter()
+        .flat_map(|directory| IN_EACH.map(|file| format!("{directory}/{file}")));
+    let mut files: Vec<String> = built.chain(BESIDE.map(str::to_owned)).collect();
+    files.sort();
+    files
+}
 
 /// One run of the script. In its texts `{top}` is the case's directory and
 /// `{given}` the file in it that the `--test` cases name.
@@ -153,11 +187,11 @@ impl Done {
             .collect()
     }
 
-    /// What earlier builds left in the checkout `tree` and is there still.
-    pub fn kept(&self, tree: &str) -> Vec<&'static str> {
-        let target = self.top.join(tree).join("target");
-        let mut kept = LEFT.to_vec();
-        kept.retain(|file| target.join(file).is_file());
+    /// The files of [`before`] that are still in the checkout `tree`.
+    pub fn kept(&self, tree: &str) -> Vec<String> {
+        let tree = self.top.join(tree);
+        let mut kept = before();
+        kept.retain(|file| tree.join(file).is_file());
         kept
     }
 }
@@ -172,6 +206,17 @@ pub fn done(arguments: &str, stand_ins: &str) -> Done {
 
 /// The same in a checkout of another name, beside the one named `tree`.
 pub fn done_in(checkout: &str, arguments: &str, stand_ins: &str) -> Done {
+    done_by(checkout, stand_ins, |top| {
+        let mut script = Command::new(top.join(checkout).join("orchestration/release-build.sh"));
+        let fill = |word: &str| word.replace("{top}", &top.display().to_string());
+        script.args(arguments.split_whitespace().map(fill));
+        script
+    })
+}
+
+/// What the command did that `command` gives for the case's directory, with
+/// the same around it.
+pub fn done_by(checkout: &str, stand_ins: &str, command: impl FnOnce(&Path) -> Command) -> Done {
     let scratch = Scratch::new();
     let top = fs::canonicalize(scratch.directory("a case")).expect("the scratch directory");
     let write = |name: &str, text: &str| fs::write(top.join(name), text).expect("a scratch file");
@@ -200,25 +245,19 @@ pub fn done_in(checkout: &str, arguments: &str, stand_ins: &str) -> Done {
     }
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration/release-build.sh");
     for tree in ["tree", checkout] {
-        for file in LEFT.map(|file| format!("{tree}/target/{file}")) {
+        for file in before().iter().map(|file| format!("{tree}/{file}")) {
             let directory = top.join(&file);
             fs::create_dir_all(directory.parent().expect("a parent")).expect("a directory");
             write(&file, "good\n");
         }
         let orchestration = top.join(tree).join("orchestration");
-        fs::create_dir_all(&orchestration).expect("a directory");
         let check = orchestration.join("check_before_cargo.sh");
         copy_while_none_starts(&top.join("stand-in"), &check);
         copy_while_none_starts(&script, &orchestration.join("release-build.sh"));
     }
 
     let run = Run::of(output_of(
-        Command::new(top.join(checkout).join("orchestration/release-build.sh"))
-            .args(
-                arguments
-                    .split_whitespace()
-                    .map(|word| word.replace("{top}", &top.display().to_string())),
-            )
+        command(&top)
             .current_dir(top.join("elsewhere"))
             .env_clear()
             .env("PATH", format!("{}/bin:/usr/bin:/bin", top.display()))

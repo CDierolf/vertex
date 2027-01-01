@@ -118,7 +118,7 @@ fn a_build_is_printed_whole_or_refused() {
         ),
         case(
             "a symbolic link that leads nowhere",
-            r#"arrange='cd "$top/tree" && rm -r target && ln -s nowhere target'"#,
+            r#"arrange='rm -r "$top/tree/target" && ln -s nowhere "$top/tree/target"'"#,
             "release build: {top}/tree/target is a symbolic link, and nothing is removed through one\n",
             format!("{BEFORE}{CC}"),
         ),
