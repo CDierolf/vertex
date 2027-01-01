@@ -3,6 +3,7 @@
 //! are for.
 
 mod checkout;
+mod scripts;
 
 use crate::common::{Run, Scratch, copy_while_none_starts, output_of};
 use std::fs;
