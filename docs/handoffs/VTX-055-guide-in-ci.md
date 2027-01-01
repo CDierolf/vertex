@@ -1,0 +1,94 @@
+# Engineering handoff
+
+Task ID: VTX-055
+Primary: Claude (Claude Code; the developer experience session)
+Reviewer: none yet when this is written
+Branch: `test/VTX-055-guide-in-ci`
+Base SHA: `26d8c17fc6a0c37a86873a94085ce26e0de4dcc5`, the head of #142; `main` at `3e12c7a` (#142) has the same tree and is merged in
+Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
+Status: ready for review.
+
+## Scope and acceptance criteria
+`docs/guide/language-v0.1.md` shows seven programs with what they print. `orchestration/checks.sh` and CI now run them with the official command, so a message that changes fails the check until the guide is changed too. Before CI may run the script, the reviews of #142 asked for this:
+
+| Asked | Done | Shown by, in `docs/guide/test_check_examples.py` |
+| --- | --- | --- |
+| R051-11: a program that was stopped or not built fails, whatever the page shows | The reason is no longer a part of the output that is compared. It fails the example by itself | `test_a_program_that_was_not_built_…`, `…_that_does_not_end_…`, `…_that_prints_too_much_fails_whatever_the_page_shows` |
+| R051-12: text of the page is printed as escapes only, and begins no line | Every line of the page or of a program is printed as Python writes a string: in quotation marks, in ASCII | `test_text_of_the_page_stays_text`: 18 texts in 8 places |
+| R051-13: the number of examples is given | A third argument, 7 for the guide. Another number is refused before anything runs | `test_the_page_has_the_number_of_examples_it_should_have` |
+| R051-14: tests for the rule on names, standard error, the status after a signal, and `echo $?` | 17 more refused commands, and two tests | `test_no_other_command_runs`, `test_standard_error_is_read`, `test_the_status_of_a_program` |
+| R051-17: output is read up to a fixed size | 65,536 bytes for each command; then the program is stopped and the example fails | `test_a_program_that_prints_too_much_…` |
+| R051-19, R051-20 | Corrected in `docs/handoffs/VTX-051-first-hour.md` | |
+
+**R051-12 goes further than the finding.** GitHub's runner does not only take a line that begins with `::`. By its source (`src/Runner.Common/ActionCommand.cs`, read on 2026-12-31), it leaves out blanks at the start first, so the lines of a printed difference that begin with a space would have been commands. It also takes `##[` anywhere in a line. So each line begins with a quotation mark after its sign, and `##[` is printed as `#\x23[`. This was read and not tried in CI.
+
+## Specification and ADR references
+Section 6.2 of the specification: the wording of messages is not normative. The guide's check does not make it so. It holds the guide to what the compiler says, and not the other way round.
+
+## Implementation and files changed
+- `docs/guide/check_examples.py`, and its tests in `docs/guide/test_check_examples.py`. The stand-in for `vertex` in the tests now makes a shell script of the program on the page, so each test shows what its program does.
+- `orchestration/checks.sh`: two checks after the conformance, which take the file that the recipe built.
+- `.github/workflows/ci.yml`: one step, "Examples of the guide", after "Conformance", in a commit of its own.
+- `docs/handoffs/VTX-051-first-hour.md`, the board entry with its row, and this file.
+
+Three things that nobody had asked for came out of the tests:
+- A session that compiles two programs is refused. The script wrote the program under the first name and ran on.
+- Bytes that are not UTF-8 no longer become U+FFFD, which a page could show.
+- A program has nothing to read on standard input. That was so, and is now tested.
+
+## Decisions (accepted vs proposed)
+None.
+
+## Exact test commands and observed results
+Everything that was built ran through `orchestration/capped`, with two build jobs and two test threads.
+
+**`orchestration/checks.sh` on `67cb172182a8e3539d71db2b1afcab6594d5c51c`**, a clean tree: 18 of 18 checks pass, the two new ones among them. The commit after it adds this file and changes nothing else.
+
+- Conformance: 491 of 491 fixtures, and apart from them 17 of 17 sources with two errors.
+- The official command: SHA-256 `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, as on `main`.
+- "test of the guide's check": 17 tests, in 7 seconds. "examples of the guide": `7 of 7 examples print what language-v0.1.md shows`.
+
+**The step in CI**, its two lines taken out of `ci.yml` and run by `bash -e`: the same results.
+
+**Tests first.**
+
+- R051-13: the tests of `ef84ae9` on the script of `26d8c17`: 6 of 10 fail.
+- The others: the tests of this change on the script of `ef84ae9`, which has the number and nothing else: 6 of 17 fail, in 94 places. The tests for R051-14 pass there, as they should: the script was right and only unguarded.
+
+**With the official command**, on copies of the guide:
+
+- one word of a message changed: that example fails, `6 of 7`, status 1, and the two lines that differ are printed;
+- a program with `while true { }` whose page shows `(stopped after 20 seconds)`, as in R051-11: it fails, status 1;
+- 6 or 8 in the place of 7: refused, status 2.
+
+**Planted defects.** 45 single changes, each in a copy of the script, with the tests run on it: 42 were noticed. They hold the ones that the review of `811ad66` describes. The three others:
+
+- without the test whether `VERTEX` may be executed, starting it fails, with status 2 as well;
+- a time limit of 10 seconds instead of 20, and a limit of 4,096 bytes instead of 65,536. Both values are choices, and the tests set their own.
+
+A first round, on `d07928d`, left eight: these three and five more. Three of the five came from the number of examples, which now catches an open last block and a page without examples as well. So the tests for fences give the number that would let a dropped example pass, and a condition that had become superfluous is gone. The other two showed what was missing: a test of standard input, and the rule of one program in a session.
+
+## Skipped tests and why
+- **No second computation.** For the guide's seven sessions the script works out no answer of its own: it compares what the official command and its programs print with the page. The compiler is as it was.
+- **The step in CI has not run yet** when this is written. Its two commands were run here as they stand in the file, by `bash -e`.
+- **Python 3.12**, which the runner has by default, was not tried here. 3.13.7 and 3.14.4 were.
+
+## Correctness/security review notes
+- **A change to a Markdown page cannot run a command in CI.** No shell runs, four forms of a command are accepted, and the whole page is read and accepted before the first one starts. What remains trusted is the compiler, and the programs that it builds: a v0.1 program can only calculate.
+- **This guards against the page, and not against a change of the script, its tests or the workflow.** Such a change runs in CI as any other code of a pull request does, with a token that can only read.
+
+## Known limitations and outstanding questions
+- An eighth example that is not in a fence, such as one indented by four spaces or in `<pre>`, is still not seen. The seven cannot become that unnoticed, since their number would change.
+- Whoever adds an example to the guide changes the number in `orchestration/checks.sh` and in `.github/workflows/ci.yml`.
+- VTX-052 changes the message in line 3:5 of `broken.vtx`. From now on, its change has to bring the guide's line with it, or this check fails.
+- `.claude/skills/vertex-checks/SKILL.md` lists the checks in a table. The two new ones are not in it, and neither is the test of the release package (VTX-036). The file is outside this task's paths.
+
+## Review findings and resolution
+None yet on this change. The findings of #142 that it takes are in the first table.
+
+## Next ready tasks and blockers
+- #143 (VTX-056) adds a check to `orchestration/checks.sh` and a step to the workflow as well. Whichever merges second merges `main` first.
+- On the board the task is `blocked`: `check_board.py` lets no task be in progress while one that it depends on is not done, and VTX-051 is not marked done there yet.
+
+## Owner approval if applicable
+`GOVERNANCE.md` reserves "the repository's rulesets and workflow settings" to the owner. The coordinator, who gave this task, reads that as the settings on GitHub, and not as a step that runs a test. The step is a commit of its own, so that it can be looked at, or left out, by itself.
