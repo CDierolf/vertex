@@ -2,9 +2,9 @@
 
 Task ID: VTX-049, its first step: the records. RFC-0006, which amends ADR-0012's W4
 Primary: Claude (the session vertex-architecture)
-Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's reports on 4df9d60, 6ca7b71, f3809b0, 7f2ff43 and 8ba04a9, and the reviewer's on 6ca7b71, f3809b0, 7f2ff43 and 8ba04a9 (the last three approved with suggestions, each for that head only), are answered here; both are to confirm the next head
+Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's reports on 4df9d60, 6ca7b71, f3809b0, 7f2ff43, 8ba04a9 and 0e76b26, and the reviewer's on 6ca7b71, f3809b0, 7f2ff43, 8ba04a9 and 0e76b26 (the last four approved with suggestions, each for that head only), are answered here; both are to confirm the next head
 Branch: `docs/VTX-049-start-records`
-Base SHA: `4362656` (`main`), merged in last; `8f05549` and `e9b0691` before. The branch began at `6e41ce0`, and the record cites lines there. Of the files that it cites, `main` has changed three since: the specification, outside section 6.3; VTX-011's handoff, outside the questions that the record names; and `orchestration/checks.sh`
+Base SHA: `3daf7f0` (`main`), merged in last; `4362656`, `8f05549` and `e9b0691` before. The branch began at `6e41ce0`, and the record cites lines there. Of the files that it cites, `main` has changed three since: the specification, outside section 6.3; VTX-011's handoff, outside the questions that the record names; and `orchestration/checks.sh`
 Head SHA: the branch's head, which the report to the coordinator names
 Status: RFC-0006 is marked Accepted in this pull request and is in force when it merges, with both vendors' approval of the exact final head. No code, no test and no specification text changes on this branch. It is pull request #149, which does not merge before the owner has had the report on it.
 
@@ -105,11 +105,11 @@ On the text of this branch:
 | The same in debug on five wrong starts made from the record's first text, not repeated on this one: `fcntl` asked where `poll` reports none, or where `/dev/null` opens; asked before `/dev/null` is opened; `F_GETFL` in place of `F_GETFD` after a failed `poll`, or both | each fails a test of `start_calls.rs`. The second is noticed only by the test that requirement 1 names |
 | `quotes.py` (evidence folder, `VTX-049/`): 110 quotations looked for in the lines they cite, at `6e41ce0` | all found |
 | `nm -D --undefined-only` on ordinary builds of today's sources and of the new text | the same names, 83 in debug and 82 in release |
-| `/usr/bin/python3 -I orchestration/check_board.py`, with `main` merged in | "Validated 45 tasks; dependency graph is acyclic." |
+| `/usr/bin/python3 -I orchestration/check_board.py`, with `main` merged in | "Validated 46 tasks; dependency graph is acyclic." |
 | `/usr/bin/python3 -I orchestration/check_harness.py` | "Validated 5 agents, 9 skills, the settings and the command guard." |
 
 ## Skipped tests and why
-- `orchestration/checks.sh`: the coordinator runs it on the final head. The reviewer reports that it passed whole on f3809b0. The branch changes no code.
+- `orchestration/checks.sh`: the reviewer reports that it passed whole on f3809b0, and on 0e76b26 with `main` at `3daf7f0` in it. Text alone has changed since. The branch changes no code.
 - The timing, E67 (as root, and with a preloaded library), W4's reproduction scripts, ADR-0017's starts on the new executable, and CI: they belong to the implementing step's head, and the board entry asks for them.
 - Another machine, kernel or C library: there is none here.
 
@@ -195,7 +195,7 @@ The reviewer's review of f3809b0 (vertex-review, a same-vendor agent review): ap
 | R049-9: a refused `close` is enough for row E | Row E, case 6, and row 2 of "What the records then read"; "What stays" |
 | R049-10: small numbers | `format!`, the lines of the diff, the run of row E1's case, the 108 starts without a fault, `/dev/null` in place at the low limits, and the job that was stopped on purpose |
 
-The readings of 7f2ff43 and then of 8ba04a9, by both. Text only, corrected by the coordinator; `main` at `3daf7f0` (#146) is merged in with the second of them:
+The readings of 7f2ff43, 8ba04a9 and 0e76b26, by both. Text only, corrected by the coordinator; `main` at `3daf7f0` (#146) is merged in since the second of them:
 
 | Finding | Resolution |
 | --- | --- |
@@ -206,7 +206,11 @@ The readings of 7f2ff43 and then of 8ba04a9, by both. Text only, corrected by th
 | R049-14, R049-15: three sentences for the owner | Points 6 and 9. The 60 starts that look like issue #79 and are counted under #98 are named |
 | G4-1 and R049-17, found separately, on 8ba04a9: the owner was told that all crashes that stay would be asked about | Points 6 and 9, "What stays" and VTX-011's list have the two groups: 135 starts that the decision of 2026-12-11 covers, the 60 among them, and 75 that no question names yet |
 | R049-16: a false answer that comes once, at a limit below three | "One failure that comes once and goes", and "What the search does not show" |
-| R049-18: requirement 2 has a second exception | Row E under a refused `close` |
+| R049-18, G5-3 and R049-21: requirement 2 has more exceptions than it named | It refers to "What stays", without a count |
+| G5-1, G5-4, R049-20 and R049-22, on 0e76b26: the 75 are issue #79's case, at limits of 3 and 4, and the owner's points did not say so | The reviewer measured both groups on the command before W4. "What stays", rows 18, 30 and 49, "Compatibility and migration" and the owner's points 6 and 9 |
+| G5-2: the list of what no answer allows was too short | Beside the two questions and in point 9: everything under "What gets worse" and "What stays" but the 135 |
+| R049-19: nobody had the duty to ask about the 75 | "Follow-up", here, and the board entry: the coordinator, with a yes and with a no. Issue #141 with it |
+| R049-23: the base and the number of tasks in this file | Above |
 
 ChatGPT's answer on the design, which it gave as conditions and not as an approval of a text:
 
@@ -239,6 +243,7 @@ Corrections made while the record was written:
   5. the mutation check, with every survivor argued.
 - **If v0.1 takes the change**: the conformance run and the release candidate again, and VTX-011's list for the owner written again. Question 4 falls away, 2 (a), 2 (b), 2 (c) and 2 (e) are narrowed to what row B3′ and the race leave, 2 (d), 1 and 5 gain cases, and 3 stays.
 - **If v0.1 does not take it**: the implementing step does not merge before v0.1 is released.
+- **In both cases**, before VTX-011's list is put to the owner: the coordinator writes into it the 75 starts with a refused `close` at a limit of 3 or 4, as a letter of question 2, and issue #141 (RFC-0006, "Follow-up").
 
 ## Owner approval if applicable
 None is claimed. The owner is told of this record and may overrule it. Two questions are the owner's, each alone: whether v0.1 takes the change, and whether v0.1 waits for it.
