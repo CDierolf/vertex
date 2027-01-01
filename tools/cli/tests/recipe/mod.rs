@@ -13,8 +13,8 @@ use std::process::Command;
 
 /// Every stand-in: one script, which acts by the name it is started under.
 ///
-/// It notes the call and the environment of each of Cargo's commands, and
-/// does what the case says:
+/// It notes the call of each of Cargo's commands, and the environment of
+/// Cargo's and Git's, and does what the case says:
 /// `$top/case` may set any of the words below. An executable is a file that
 /// holds the word `good`, or another for one that is not entered at
 /// `vertex_entry`. Only `put` touches it, so that an older one stays where
@@ -52,7 +52,7 @@ case "$name $1" in
     echo "$name 1.2.3 (stand-in)"
     exit "$version_status"
     ;;
-"cargo "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$1" ;;
+"cargo "* | "git "*) env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$1" ;;
 esac
 case "$name $1" in
 "rm "*)
@@ -179,10 +179,10 @@ pub struct Done {
 }
 
 impl Done {
-    /// The environment that `cargo COMMAND` was given.
+    /// The environment that Cargo's or Git's `command` was given.
     pub fn environment(&self, command: &str) -> Vec<String> {
         fs::read_to_string(self.top.join(format!("environment-{command}")))
-            .unwrap_or_else(|error| panic!("cargo {command} was not started: {error}"))
+            .unwrap_or_else(|error| panic!("{command} was not started: {error}"))
             .lines()
             .map(str::to_owned)
             .collect()
@@ -277,6 +277,10 @@ pub fn done_by(checkout: &str, stand_ins: &str, command: impl FnOnce(&Path) -> C
                 ("CARGO_TARGET_DIR", "/another"),
                 ("RUSTC_WRAPPER", "/bin/false"),
                 ("VERTEX_COMMAND", "/another"),
+                ("GIT_DIR", "/another/.git"),
+                ("GIT_WORK_TREE", "/another"),
+                ("GIT_INDEX_FILE", "/another/.git/index"),
+                ("GIT_LITERAL_PATHSPECS", "1"),
             ]),
     ));
 
@@ -348,8 +352,8 @@ pub fn calls_to_build() -> String {
 }
 pub const VERSIONS: &str = "cargo --version\nrustc --version\n";
 
-/// Requires that `cargo COMMAND` was given exactly this environment, with
-/// `flags`.
+/// Requires that Cargo's or Git's `command` was given exactly this
+/// environment, with `flags`.
 pub fn assert_environment(done: &Done, command: &str, flags: &str) {
     let top = done.top.display();
     let wanted = [
@@ -365,5 +369,5 @@ pub fn assert_environment(done: &Done, command: &str, flags: &str) {
         "RUSTUP_TOOLCHAIN=1.2.3".to_owned(),
         "TMPDIR=/tmp".to_owned(),
     ];
-    assert_eq!(done.environment(command), wanted, "cargo {command}");
+    assert_eq!(done.environment(command), wanted, "{command}");
 }

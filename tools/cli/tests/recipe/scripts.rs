@@ -99,3 +99,63 @@ fn cdpath_leads_no_script_elsewhere() {
         assert_eq!(seen(&with), seen(&without), "{script}");
     }
 }
+
+#[test]
+fn the_revision_that_the_checks_name_is_that_of_their_own_checkout() {
+    let done = done_by("tree", "", |top| {
+        with_the_real_checks(top, &["tree"]);
+        let mut shell = Command::new("/bin/sh");
+        let text = "TMPDIR=\"$1\" exec \"$1/tree/orchestration/checks.sh\"";
+        shell.args(["-c", text, "sh"]).arg(top);
+        shell
+    });
+    let wanted = [
+        "HOME=/home".to_owned(),
+        "LC_ALL=C".to_owned(),
+        format!("PATH={}/bin:/usr/bin:/bin", done.top.display()),
+    ];
+    for command in ["ls-files", "status", "rev-parse"] {
+        assert_eq!(done.environment(command), wanted, "git {command}");
+    }
+}
+
+/// Two repositories by the real Git: the case's checkout, which tracks the
+/// three things that must not be tracked, and `beside`, which tracks none.
+/// Then `check_before_cargo.sh` in the first, with the variables given.
+const TWO_REPOSITORIES: &str = r#"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_LITERAL_PATHSPECS
+PATH=/usr/bin:/bin
+cd "$1/tree" && mkdir -p compiler/.cargo && echo >compiler/.cargo/config.toml && echo >compiler/rust-toolchain &&
+    git init -q . && git add -f target/debug/vertex compiler && git init -q "$1/beside" || exit 99
+export $2
+exec orchestration/check_before_cargo.sh
+"#;
+
+#[test]
+fn the_check_before_cargo_asks_git_about_its_own_checkout() {
+    for variables in [
+        "HOME",
+        "GIT_DIR=../beside/.git",
+        "GIT_INDEX_FILE=../beside/.git/index",
+        "GIT_DIR=../beside/.git GIT_WORK_TREE=../beside",
+        "GIT_LITERAL_PATHSPECS=1",
+    ] {
+        let done = done_by("tree", "", |top| {
+            with_the_real_checks(top, &["tree"]);
+            let mut shell = Command::new("/bin/sh");
+            shell
+                .args(["-c", TWO_REPOSITORIES, "sh"])
+                .arg(top)
+                .arg(variables);
+            shell
+        });
+        let findings = "tracked under target/, which must hold only what a build makes:\n  \
+             target/debug/vertex\n\
+             a Cargo configuration, which Cargo would read before any test runs:\n  \
+             compiler/.cargo/config.toml\n\
+             a toolchain file, which rustup would read before Cargo starts:\n  \
+             compiler/rust-toolchain\n";
+        let wanted = (Some(1), findings.to_owned(), String::new(), "");
+        assert_eq!(seen(&done), wanted, "{variables}");
+    }
+}

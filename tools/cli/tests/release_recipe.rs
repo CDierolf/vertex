@@ -200,7 +200,11 @@ fn a_build_is_printed_whole_or_refused() {
 #[test]
 fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
     for profile in ["release", "debug"] {
-        assert_environment(&done(profile, ""), "build", FLAGS);
+        let done = done(profile, "");
+        assert_environment(&done, "build", FLAGS);
+        // Git's too: its variables would name another revision.
+        assert_environment(&done, "rev-parse", "");
+        assert_environment(&done, "status", "");
     }
     assert_environment(&done("--lint", ""), "clippy", STATIC);
 }
