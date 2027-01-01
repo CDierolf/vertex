@@ -34,7 +34,7 @@ This is [examples/factorial.vtx](examples/factorial.vtx). What to know before yo
 - `if`, `else` and `while` are there. `for`, `break` and `+=` are not.
 - A comment begins with `//`.
 
-The [specification](docs/specification/language-v0.1.md) has all the rules.
+The [guide to the language in v0.1](docs/guide/language-v0.1.md) shows how to write programs, with a table for people who come from Rust, Go or Python. The [specification](docs/specification/language-v0.1.md) has all the rules.
 
 ## Try it
 
@@ -163,6 +163,7 @@ Release numbers are targets, not promises. The [release roadmap](ROADMAP.md) has
 | [tools/cli/](tools/cli/) | The `vertex` command |
 | [examples/](examples/) | Example programs |
 | [tests/conformance/](tests/conformance/) | Conformance fixtures and their runner |
+| [docs/guide/](docs/guide/language-v0.1.md) | Guide to the language as it is in v0.1 |
 | [docs/specification/](docs/specification/) | Language specification and grammar |
 | [docs/rfcs/](docs/rfcs/), [docs/decisions/](docs/decisions/) | Design proposals and decision records |
 | [docs/architecture/](docs/architecture/) | Compiler and platform designs |
