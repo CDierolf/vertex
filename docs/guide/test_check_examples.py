@@ -50,13 +50,15 @@ class CheckExamples(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def check(self, text, vertex=None, first_in_path=None):
-        """The status and the output of the script for a page."""
+    def check(self, text, vertex=None, first_in_path=None, count=None):
+        """The status and the output of the script for a page and the number
+        of its examples, or `count`."""
         guide = self.root / "page.md"
         guide.write_text(text, encoding="utf-8")
         before = f"{first_in_path.parent}:" if first_in_path else ""
         done = subprocess.run(
-            [sys.executable, "-I", SCRIPT, vertex or self.vertex, guide], text=True,
+            [sys.executable, "-I", SCRIPT, vertex or self.vertex, guide,
+             str(text.count("```vertex\n")) if count is None else count], text=True,
             env={**os.environ, "PATH": before + os.environ["PATH"]}, timeout=60,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
         return done.returncode, done.stdout
@@ -106,7 +108,18 @@ class CheckExamples(unittest.TestCase):
                 self.assertEqual(status, 2, output)
 
     def test_a_page_without_examples_is_refused(self):
-        self.assertEqual(self.check("# Title\n")[0], 2)
+        for count in ("0", "1"):
+            with self.subTest(count=count):
+                self.assertEqual(self.check("# Title\n", count=count)[0], 2)
+
+    def test_the_page_has_the_number_of_examples_it_should_have(self):
+        two = page(BUILD) + page(BUILD)
+        self.assertEqual(self.check(two, count="2")[0], 0)
+        for count in ("1", "3", "0", "", "-2", "2.0", "two", "\u0662"):
+            with self.subTest(count=count):
+                status, output = self.check(two, count=count)
+                self.assertEqual(status, 2, output)
+                self.assertNotIn("pass", output)
 
     def test_no_other_command_runs(self):
         made = self.root / "made"
@@ -136,7 +149,7 @@ class CheckExamples(unittest.TestCase):
         guide = self.root / "page.md"
         guide.write_text(page(BUILD, "endless\n"), encoding="utf-8")
         with redirect_stdout(StringIO()) as output:
-            status = module.main([str(self.vertex), str(guide)])
+            status = module.main([str(self.vertex), str(guide), "1"])
         self.assertEqual(status, 1)
         self.assertIn("stopped after 1 second", output.getvalue())
 

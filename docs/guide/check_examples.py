@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Run the examples of a guide and compare them with what the guide shows.
 
-    orchestration/capped python3 -I docs/guide/check_examples.py VERTEX GUIDE
+    orchestration/capped python3 -I docs/guide/check_examples.py VERTEX GUIDE COUNT
 
-VERTEX is the compiler's command and GUIDE a Markdown file. In it, each block
+VERTEX is the compiler's command, GUIDE a Markdown file and COUNT the number
+of its examples, so that none can drop out unnoticed. In the file, each block
 tagged `vertex` is a program, and the block tagged `console` after it is a
 session with that program: lines that begin with `$ ` are commands, the
 others what they print. Each session runs in an empty directory of its own.
@@ -20,7 +21,8 @@ NAME holds letters, digits, `_` and `-`, so it stays in that directory, and
 any code fence but those of the two tags, is refused before anything runs.
 
 Exits with 0 when every session prints exactly what the guide shows, with 1
-when one does not, and with 2 when VERTEX or the guide is refused.
+when one does not, and with 2 when VERTEX or the guide is refused, a guide
+with another number of examples among them.
 """
 import difflib
 import os
@@ -34,6 +36,7 @@ NAME = r"[A-Za-z][A-Za-z0-9_-]*"
 COMPILE = re.compile(rf"vertex (?:check ({NAME}\.vtx)|build ({NAME}\.vtx) -o {NAME})")
 START = re.compile(rf"\./({NAME})")
 STATUS = "echo $?"
+COUNT = re.compile("[1-9][0-9]{0,3}")
 FENCES = ("```", "~~~")
 TAGS = ("vertex", "console")
 SECONDS = 20
@@ -110,9 +113,11 @@ def run(vertex, name, program, session):
     return printed
 
 
-def check(vertex, guide):
+def check(vertex, guide, count):
     """Runs every example of `guide`, reports each, and returns the status."""
     found = examples(guide.read_text(encoding="utf-8"))
+    if len(found) != count:
+        raise ValueError(f"{len(found)} examples, and not {count}")
     failed = 0
     for name, program, session in found:
         printed = run(vertex, name, program, session)
@@ -127,15 +132,15 @@ def check(vertex, guide):
 
 
 def main(arguments):
-    if len(arguments) != 2:
-        print("usage: check_examples.py VERTEX GUIDE", file=sys.stderr)
+    if len(arguments) != 3 or not COUNT.fullmatch(arguments[2]):
+        print("usage: check_examples.py VERTEX GUIDE COUNT", file=sys.stderr)
         return 2
     vertex, guide = Path(arguments[0]).resolve(), Path(arguments[1])
     if not (vertex.is_file() and os.access(vertex, os.X_OK)):
         print(f"{vertex}: not a file that can be run", file=sys.stderr)
         return 2
     try:
-        return check(vertex, guide)
+        return check(vertex, guide, int(arguments[2]))
     except (OSError, ValueError) as error:
         print(f"{guide}: {error}", file=sys.stderr)
         return 2
