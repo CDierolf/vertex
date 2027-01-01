@@ -522,6 +522,19 @@ class Refused(Candidate):
         self.refused("other bytes than the commit has, and git status does not say so: LICENSE\n")
         self.assertFalse(self.world.capped_log.exists())
 
+    # With core.fileMode off git says nothing of a file's mode, and its bytes are the commit's.
+    def test_a_mode_that_is_not_as_the_commit_has_it(self):
+        self.world.git("config", "core.fileMode", "false")
+        for name, mode in (("LICENSE", 0o755), ("orchestration/release-build.sh", 0o644)):
+            with self.subTest(name):
+                path = self.world.checkout / name
+                before = path.stat().st_mode
+                path.chmod(mode)
+                self.assertEqual(self.world.git("status", "--porcelain"), "")
+                self.refused(f"the checkout is not a clean commit:\n M {name}\n")
+                path.chmod(before)
+        self.assertFalse(self.world.capped_log.exists())
+
     def test_another_repository_in_the_commit(self):
         self.world.git("update-index", "--add", "--cacheinfo", f"160000,{self.world.git('rev-parse', 'HEAD')},part")
         self.world.git("commit", "-q", "-m", "a part from elsewhere")
