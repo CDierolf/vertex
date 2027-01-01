@@ -18,8 +18,7 @@ KINDS = (b"source-too-large", b"invalid-token", b"integer-out-of-range", b"synta
 # A line of this form is taken for the header of a diagnostic. With a word that
 # is no kind it is not: the form of the other lines is the compiler's own (C5).
 HEADER = re.compile(rb"^.+?:[0-9]+:[0-9]+: error\[(?:" + b"|".join(KINDS) + rb")\]: ", re.MULTILINE)
-NOTHING_THERE = ("the runner lets `check` and `build` write nothing there with status 0, since it cannot tell a warning (S6) "
-                 "from another line; the specification does not decide about another line (issue #127)")
+NOTHING_THERE = "section 6.2 lets `check` and `build` write nothing there with status 0 (Q2)"
 OUTPUT = b"out"
 PERMISSIONS = 0o777
 # How a program that traps is run again, and what the report calls it.
@@ -153,9 +152,8 @@ def _compiler(outcome, fixture, path, arguments, usage=False):
     if not usage and outcome.stdout:
         said.append(f"standard output has {shown(outcome.stdout)}, expected nothing")
     said += _diagnostic(outcome.stderr, fixture.error, path)
-    # The runner's own rule. S6 excludes warnings, and whether `check` and
-    # `build` may write another line the specification does not decide (issue
-    # #127). Of `--help` and `-h` nothing is asked: ADR-0010, "Follow-up".
+    # Section 6.2 (Q2). Of `--help` and `-h` nothing is asked: RFC-0005
+    # leaves them as ADR-0010, "Follow-up", has them.
     if fixture.status == 0 and not usage and outcome.stderr:
         said.append(f"standard error has {shown(outcome.stderr)}, and {NOTHING_THERE}")
     return said + _escapes(outcome.stderr, arguments, fixture.error)

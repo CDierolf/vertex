@@ -282,9 +282,9 @@ class CountsTest(RunnerTest):
 
 class StandardErrorTest(RunnerTest):
     """What the compiler writes there. `check` and `build` with status 0:
-    nothing (section 6.2, Q2). `--help` and `-h`: what
-    they like (ADR-0010, "Follow-up"). And no line of any of them that is not
-    escaped (section 6.2, C5)."""
+    nothing (section 6.2, Q2). `--help` and `-h`: what they like (ADR-0010,
+    "Follow-up"). And no line of any of them that is not escaped (section 6.2,
+    C5)."""
 
     def test_warning_for_an_accepted_source(self):
         self.add("a/accepted.expect", ACCEPTED, b"text\n")
