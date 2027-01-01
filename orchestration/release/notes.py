@@ -39,4 +39,4 @@ def _entries(entries, asked):
         return f"On {asked} there was no entry on its security without a fix from Ubuntu."
     lines = [f"- {one['id']}: {one['about']}.{GLIBC if one['fixed_by_glibc'] else ''} Assessment: {one['assessment']}. Accepted: {one['accepted'] or 'no'}" for one in entries]
     return (f"These entries on its security had no fix from Ubuntu on {asked}. Each line says two things that stand apart: this project's own assessment "
-            "of the entry for this executable, and whether the project's owner accepted it, by its name, for this release:\n\n" + "\n".join(lines))
+            "of the entry for this executable, and whether the project's owner accepted it: by its name, on the day given, and for the assessment shown here:\n\n" + "\n".join(lines))

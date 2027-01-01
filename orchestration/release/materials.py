@@ -15,6 +15,7 @@ by the record on main. docs/release/gcc.json has the same of the packages of
 GCC's runtime files, without entries.
 """
 
+import datetime
 import gzip
 import hashlib
 import io
@@ -39,6 +40,8 @@ RECORDS = (RECORD, components.MATERIALS / "gcc.json")
 # The start files of the C library refer to it, in every static link
 CONTROL = "__libc_start_main"
 NOT_AFFECTED = "not affected"
+# What the release's text says of an open entry, and so what its acceptance is given for
+GIVEN_FOR = ("about", "fixed_by_glibc", "assessment")
 
 
 def may_be_made(out):
@@ -319,20 +322,31 @@ def not_assessed(one):
 
 def acceptance(one):
     """The words in which the owner accepted an open entry that is assessed,
-    or None; and why an acceptance on record counts for nothing. It was given
-    for what the entry's line showed then, `about` and the assessment's
-    `result`: nobody has accepted what either says since (finding CW-14)."""
+    with the day, or None; and why an acceptance on record counts for nothing.
+    It is by the entry's name, and for what the release's text says of it:
+    nobody has accepted what that says since (findings CW-14 and MT-25). The
+    names that a candidate looks for are not in that text and no part of it.
+    Whether the words say yes is for the reviewer who reads them."""
     given = one["accepted"]
     if not given:
         return None, ""
-    shown = given.get("given_for") if isinstance(given, dict) else None
-    said = [given.get("words"), shown.get("about"), shown.get("result")] if isinstance(shown, dict) else [None]
-    if not all(isinstance(text, str) and text for text in said):
+    if not isinstance(given, dict) or not isinstance(given.get("given_for"), dict):
         return None, "the acceptance on record does not say what it was given for"
-    words, *then = said
-    if then != [one["about"], one["assessment"]["result"]]:
+    words, day = given.get("words"), given.get("day")
+    if not isinstance(words, str) or not re.search(rf"(?<![\w-]){re.escape(one['id'])}(?![\w-])", words):
+        return None, "the words of the acceptance on record do not name the entry"
+    if not _is_day(day):
+        return None, "the acceptance on record has no day"
+    if given["given_for"] != {key: one[key] for key in GIVEN_FOR}:
         return None, "the acceptance was given for another assessment"
-    return words, ""
+    return f"{words} ({day})", ""
+
+
+def _is_day(text):
+    try:
+        return datetime.date.fromisoformat(text).isoformat() == text
+    except (TypeError, ValueError):
+        return False
 
 
 def _assessed(one):

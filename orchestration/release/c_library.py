@@ -18,9 +18,9 @@ apart. The assessment is this project's own, and technical. The acceptance of
 the risk is the owner's, by the entry's name; it may come together with the
 approval of a release, and never from silence or a general instruction. One
 without an assessment counts for nothing, and so does one that was given for
-another assessment than the one on record: its line says so. What an
-assessment comes to for one executable is for its candidate to show:
-candidate.py.
+something else than what is on record now, or that lacks the entry's name or
+its day: the line says which. What an assessment comes to for one executable
+is for its candidate to show: candidate.py.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
 The daily look reads what is refused: the first line on standard error is
@@ -83,11 +83,19 @@ def check(version, rehearsal=False):
     bare = {name for name, one in on_record.items() if materials.not_assessed(one)}
     problems += [f"{name}: not accepted: {materials.not_assessed(one)}" for name, one in on_record.items() if name in bare]
     given = {name: materials.acceptance(one) for name, one in on_record.items() if name not in bare}
-    waiting = [f"{name}: not accepted: {f'{why}. Today: ' if why else ''}{on_record[name]['about']}. Assessment: {on_record[name]['assessment']['result']}"
-               for name, (words, why) in given.items() if name in there and not words]
+    waiting = [f"{name}: not accepted: {_today(on_record[name], why)}" for name, (words, why) in given.items() if name in there and not words]
     if problems or (waiting and not rehearsal):
         raise Refused("\n".join(problems + ([] if rehearsal else waiting)))
     return waiting + [f"{name}: accepted: {words}. Assessment: {on_record[name]['assessment']['result']}" for name, (words, _) in given.items() if words], len(waiting)
+
+
+def _today(one, why):
+    """What there is to accept. When an acceptance is there and does not count,
+    the line says why, and has all that one is given for."""
+    line = f"{one['about']}. Assessment: {one['assessment']['result']}"
+    if not why:
+        return line
+    return f"{why}. Today: {line}. A candidate shows: {one['assessment']['a_candidate_shows'] or 'nothing'}. Fixed by glibc: {one['fixed_by_glibc'] or 'no'}"
 
 
 def reported(url, version, package):

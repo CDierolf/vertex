@@ -37,7 +37,7 @@ GCC_FILES = {"gcc-13_13.3.0.orig.tar.gz": b"gcc's source\n", f"gcc-13_{LIBGCC}.d
 def accepted(entry):
     """An acceptance of this open entry, as the record has one, for the entry as it is."""
     return {"words": f"{entry['id']} is accepted, by the owner", "day": "2027-01-02",
-            "given_for": {key: entry[key] for key in ("about", "fixed_by_glibc", "assessment")}}
+            "given_for": json.loads(json.dumps({key: entry[key] for key in ("about", "fixed_by_glibc", "assessment")}))}
 
 
 def described(name, version, files):

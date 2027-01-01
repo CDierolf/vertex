@@ -284,10 +284,11 @@ class Refused(Candidate):
         names(["regex.o", "sha256-crypt.o"], ["regexec", "crypt"], ["sha256-crypt.o", "crypt"])
         # An acceptance is handed on in its own words and with its day, and the assessment stays what it was
         # Findings CW-14 and MT-25: and no longer, once a candidate says something else of it than when it was given
-        self.world.change_record(lambda record: [one.update(accepted=stand_ins.accepted(one)) for one in record["versions"][0]["open"]])
         words = "CVE-2026-145112 is accepted, by the owner (2027-01-02)"
-        for shows, result, words, said in ((None, "some doubt", words, words), ("reachable", "reachable", None, "no")):
-            self.world.change_record(lambda record: record["versions"][0]["open"][0]["assessment"].update(a_candidate_shows=shows))
+        for change, result, words, said in (
+                (lambda one: one.update(accepted=stand_ins.accepted(one)), "some doubt", words, words),
+                (lambda one: one["assessment"].update(a_candidate_shows="reachable"), "reachable", None, "no")):
+            self.world.change_record(lambda record: change(record["versions"][0]["open"][0]))
             out = self.world.top / f"accepted-{result}"
             self.assertEqual(self.world.candidate(str(out), str(self.world.sources)).returncode, 0)
             [entry] = json.loads((out / "manifest.json").read_text(encoding="utf-8"))["c_library"]["open"]

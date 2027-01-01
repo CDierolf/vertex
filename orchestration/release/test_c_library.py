@@ -121,7 +121,7 @@ class Asked(unittest.TestCase):
     # Findings CW-14, MT-25 and MT-27. test_acceptance.py has every case; here is what the lines say of them.
     def test_an_acceptance_that_does_not_count_is_said_with_the_entry_of_today(self):
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
-        [entry] = self.world.records["c-library.json"]["versions"][0]["open"]
+        [entry] = json.loads((self.world.checkout / "docs/release/c-library.json").read_text())["versions"][0]["open"]
         given, shown = stand_ins.accepted(entry), entry["assessment"]
         today = "Today: regcomp. Assessment: {}. A candidate shows: {}. Fixed by glibc: {}"
         for now, accepted, reason, said in (
