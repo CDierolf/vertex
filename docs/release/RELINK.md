@@ -2,7 +2,7 @@
 
 The executable `vertex` holds code of the GNU C Library (glibc), which is under the GNU Lesser General Public License, version 2.1 or later. You may change that library and link the executable with it again, for your own use, and debug the result. Vertex's own terms (MIT) forbid none of it.
 
-What you need are files of the same release. The names here are those of version 0.1.0; in another release its own version stands in their place:
+What you need are files of the same release, which is at <https://github.com/CDierolf/vertex/releases>. The names here are those of version 0.1.0; in another release its own version stands in their place:
 
 | File | What it is |
 | --- | --- |
@@ -29,6 +29,7 @@ ld.lld @response.txt
 - `ld.lld` is LLD. The release was linked with the one that comes with Rust 1.100.1 (`version.txt` names it), and these commands were tried with that one alone. It is at `$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld`.
 - Without the `cp`, the result is the released executable, byte for byte. Each release candidate is checked for that.
 - If you change more of glibc than `libc.a`, or build another version of it, replace its other files in that directory too: `rcrt1.o`, `crti.o`, `crtn.o`, `libm.a` with the archives that it names, and `libpthread.a`, `libdl.a`, `librt.a` and `libutil.a`.
+- `libm.a` is a text that names two archives by their full paths. After a `make install` these can be in `/usr/lib64`, as `/usr/lib64/libm-2.43.a` and `/usr/lib64/libmvec.a`. Then put both into `usr/lib64` of that directory: the linker looks for every path below it, and stops when one is not there.
 
 ## From Vertex's source
 
@@ -53,4 +54,8 @@ PATH=$PWD/../relink:$PATH RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.s
 
 ## Building glibc from its source
 
-`dpkg-source -x glibc_*.dsc` (from the package `dpkg-dev`) unpacks the source and applies the patches. How to build it is in its files `INSTALL` and `debian/rules`. Nobody has tried a glibc built from these files for this page: what was tried is a `libc.a` with one changed member, and glibc's packages of another version.
+`dpkg-source -x glibc_*.dsc` (from the package `dpkg-dev`) unpacks the source and applies the patches. How to build it is in its files `INSTALL` and `debian/rules`. On 31 December 2026 two Claude agents of this project followed this page as it was then. Each changed one of glibc's messages, and the new `vertex` printed the changed one:
+
+- a `libc.a` with one changed member, both ways;
+- a whole glibc 2.43 built from the source files of a release candidate, both ways;
+- glibc 2.39-0ubuntu8.14, the version on Ubuntu 24.04, built from its source files, the first way.

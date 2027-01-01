@@ -70,7 +70,7 @@ A source file may have at most 16 MiB, and blocks and expressions may be nested 
 
 ## Check your download
 
-Download `SHA256SUMS`, `SHA256SUMS.sigstore.json` and `provenance.sigstore.json` along with the archive. [VERIFY.md](https://github.com/CDierolf/vertex/blob/v{{version}}/docs/release/VERIFY.md) has the commands. They show that the files belong together, that this project's release workflow signed them, and from which commit the executable was built.
+Download `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `provenance.sigstore.json` and `manifest.json` along with the archive. [VERIFY.md](https://github.com/CDierolf/vertex/blob/v{{version}}/docs/release/VERIFY.md) has the commands. They show that the files belong together, that this project's release workflow signed them, and from which commit the executable was built.
 
 The executable `vertex` in the archive has {{executable.bytes}} bytes and this SHA-256:
 

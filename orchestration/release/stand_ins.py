@@ -182,6 +182,7 @@ elif name == "ld.lld":
         known = {"__libc_start_main": "libc-start.o", "regcomp": "regex.o", "regexec": "regex.o"}
         if fault == "the C library lacks a function on record":
             del known["regexec"]
+            print(f"{inputs[1]}(other.o): definition of regexec")
         for one in asked:  # of a name that no input has, it says nothing
             if one in known:
                 print(f"<internal>: reference to {one}\\n{inputs[0]}({known[one]}): lazy definition of {one}")

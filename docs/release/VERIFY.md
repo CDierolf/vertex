@@ -1,22 +1,12 @@
 # Checking a release of `vertex`
 
-**When this file was written, no release of Vertex had been signed.** So the commands under "Who made the files" had not been run on a release of Vertex then. In this form they were run on releases of other projects, on 31 December 2026, and refused another tag, another commit, another workflow and another file there. The other commands were run on what this page describes.
+**When this file was written, no release of Vertex had been signed.** So the commands with `cosign` and `gh` had not been run on a release of Vertex then. In this form they were run on releases of other projects, on 31 December 2026, and refused another tag, another commit, another workflow and another file there. The other commands were run on what this page describes.
 
 The names below are those of version 0.1.0. In another release its own version stands in their place, in the tag too.
 
-## The files are the ones on the list
+Download these files of the release into one directory, and run the commands there, in this order: `vertex-v0.1.0-x86_64-linux.tar.gz`, `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `provenance.sigstore.json` and `manifest.json`.
 
-In the directory with the files you downloaded, `SHA256SUMS` among them:
-
-```sh
-sha256sum --check --strict --ignore-missing SHA256SUMS
-tar -xzf vertex-v0.1.0-x86_64-linux.tar.gz
-sha256sum --check --strict --ignore-missing SHA256SUMS
-```
-
-The second check covers the executable too, `vertex-v0.1.0-x86_64-linux/vertex`. Every line must end in `OK`. `--ignore-missing` passes over the files that you did not download, so look that the ones you did are named. This shows that the files belong together, not who made them.
-
-## Who made the files
+## Who signed the list
 
 The list, `SHA256SUMS`, is signed by the project's release workflow, at the release's tag. [cosign](https://github.com/sigstore/cosign) checks that. It was tried with version 3.1.7:
 
@@ -27,13 +17,25 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   SHA256SUMS
 ```
 
-It must print `Verified OK`.
+It must print `Verified OK`. If it does not, do not unpack the archive.
+
+## The files are the ones on the list
+
+```sh
+sha256sum --check --strict --ignore-missing SHA256SUMS
+tar -xzf vertex-v0.1.0-x86_64-linux.tar.gz
+sha256sum --check --strict --ignore-missing SHA256SUMS
+```
+
+The second check covers the executable too, `vertex-v0.1.0-x86_64-linux/vertex`. Every line must end in `OK`. `--ignore-missing` passes over the files that you did not download, so look that the ones you did are named. This shows that the files belong together; who made them, only the signature on the list shows.
+
+## Where the executable was built
 
 A second statement says where the executable was built: by which workflow, from which commit, on GitHub's own machine. [GitHub's command line](https://cli.github.com) checks that, without a login. It was tried with version 2.106.0. The first line takes the commit from `manifest.json`, which is on the signed list:
 
 ```sh
 commit=$(sed -n 's/^  "commit": "\([0-9a-f]*\)",$/\1/p' manifest.json)
-gh attestation verify vertex-v0.1.0-x86_64-linux/vertex \
+test -n "$commit" && gh attestation verify vertex-v0.1.0-x86_64-linux/vertex \
   --bundle provenance.sigstore.json \
   --repo CDierolf/vertex \
   --signer-workflow CDierolf/vertex/.github/workflows/release.yml \
@@ -42,7 +44,7 @@ gh attestation verify vertex-v0.1.0-x86_64-linux/vertex \
 echo $?
 ```
 
-The last line must print `0`. Where its output is not a terminal, `gh` prints nothing else when all is well.
+The last line must print `0`. Where its output is not a terminal, `gh` prints nothing else when all is well. Without `manifest.json` the last line prints `1`, and `gh` is not asked: it would not compare an empty commit at all.
 
 Leave no part of these commands out: without the tag, files from a run of a changed workflow on some branch would pass too, and without `--bundle`, `gh` asks GitHub for the statement and wants a login. Both commands show which workflow file, at which tag, made the files. They do not show who made the tag: who may make one is a rule that the project sets on GitHub.
 
@@ -55,7 +57,16 @@ Leave no part of these commands out: without the tag, files from a run of a chan
 
 ## Building it again
 
-Vertex's source, `vertex-v0.1.0-source.tar.gz`, has the recipe: `RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh`. It prints the SHA-256 of what it built. With the same Rust and the same versions of the packages in the manifest, that should be the released executable's. It was the same in several directories of one machine. When this file was written, no two machines had been compared.
+Vertex's source, `vertex-v0.1.0-source.tar.gz`, has the recipe. It needs Rust 1.100.1, `gcc`, `binutils` and Git:
+
+```sh
+tar -xzf vertex-v0.1.0-source.tar.gz
+cd vertex-v0.1.0
+git init -q && git add -A && git -c user.name=me -c user.email=me@localhost commit -q -m source
+RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh
+```
+
+The recipe asks Git which files are the source's, and stops where there is no commit. So the third line makes one; its name does not reach the executable. The recipe prints the SHA-256 of what it built. With the same Rust and the same versions of the packages in the manifest, that should be the released executable's. It was the same in several directories of one machine. When this file was written, no two machines had been compared.
 
 ## What this does not show
 

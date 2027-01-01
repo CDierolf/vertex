@@ -17,7 +17,8 @@ The GNU C Library (glibc)
   LICENSES-2.43 in the same directory.
   You may change the library and link this executable with it again: RELINK.md.
   The library's complete source, with the distribution's changes, Vertex's
-  source and the inputs of the link are files of the same release as this one.
+  source and the inputs of the link are files of the same release as this one:
+  https://github.com/CDierolf/vertex/releases
 
 GCC's runtime files (libgcc, libgcc_eh, crtbeginS.o, crtendS.o)
   GNU General Public License, version 3 or later, with the GCC Runtime Library

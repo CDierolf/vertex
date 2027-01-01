@@ -31,12 +31,15 @@ def relink(root, linker, directory):
 
 
 def references(root, linker, directory, symbols):
-    """Which linked files, or members of archives, refer to each symbol. It
-    takes a link of its own, whose result nobody wants: asking for a symbol
-    puts it into the file. For that the linker names itself, `<internal>`."""
+    """Which linked files, or members of archives, refer to each symbol, and
+    which of the symbols libc.a has: of a name that it does not know, the
+    linker says nothing. It takes a link of its own, whose result nobody
+    wants: asking for a symbol puts it into the file. For that the linker
+    names itself, `<internal>`."""
     said = _limited(root, directory, dict(os.environ), str(linker), "@response.txt", "-o", "asked", *(f"--trace-symbol={one}" for one in symbols))
     lines = re.findall(r"^(.+): reference to (\S+)$", said, re.M)
-    return {symbol: [pathlib.PurePath(file).name for file, name in lines if name == symbol and file != "<internal>"] for symbol in symbols}
+    has = set(re.findall(r"^(?:.*/)?libc\.a\(.+\): (?:lazy )?definition of (\S+)$", said, re.M))
+    return {symbol: [pathlib.PurePath(file).name for file, name in lines if name == symbol and file != "<internal>"] for symbol in symbols}, has
 
 
 def _limited(root, directory, environment, command, *arguments):

@@ -212,6 +212,12 @@ class TheRecord(unittest.TestCase):
         self.assertEqual([(one["fixed_by_glibc"] or "")[:40] for one in entries], [
             "", "291aa680d8d24fe391e49f2c3b08dd8228e769da", "99bab4aa753d28c8fa081ba67063dc9b07b54f0c"])
 
+    def test_every_way_to_a_mode_with_a_character_set_is_on_record(self):
+        """Review MT-5. glibc's own members open files by a name that is not
+        for others, _IO_new_fopen, and with a mode of their own."""
+        [entry] = [one for one in self.record["versions"][0]["open"] if one["id"] == "CVE-2026-121757"]
+        self.assertLessEqual({"fopen", "fopen64", "freopen", "freopen64", "setmntent"}, set(entry["not_referred_to"]))
+
 
 if __name__ == "__main__":
     unittest.main()

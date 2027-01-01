@@ -60,12 +60,6 @@ class TheRealLink(unittest.TestCase):
                 materials.open_entries(entry, self.directory, self.linker, set())
             self.assertEqual(str(caught.exception), f"CVE-2026-145112: libc.a has no {name}, and the record does not say so")
 
-    def test_every_way_to_a_mode_with_a_character_set_is_on_record(self):
-        """Review MT-5. glibc's own members open files by a name that is not
-        for others, _IO_new_fopen, and with a mode of their own."""
-        [entry] = [one for one in self.entry["open"] if one["id"] == "CVE-2026-121757"]
-        self.assertLessEqual({"fopen", "fopen64", "freopen", "freopen64", "setmntent"}, set(entry["not_referred_to"]))
-
     def test_the_first_way_of_relink_gives_the_released_executable(self):
         """Its commands as they stand, with this host's own libc.a as `yours`."""
         page = (ROOT / "docs/release/RELINK.md").read_text(encoding="utf-8").partition("## From the inputs of the link\n")[2].partition("\n## ")[0]
