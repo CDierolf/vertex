@@ -4,6 +4,8 @@
 
 **This is an early version.** The language is still very small: a program can calculate, but it cannot read input or print. Its only result is its exit status. A later version may change the language.
 
+`vertex` contains the GNU C Library, which is under the GNU Lesser General Public License, and other parts with terms of their own. You may change that library and link `vertex` with it again: [licences and sources](#licences-and-sources).
+
 A version that ends in `-rc.` and a number is a trial of how releases are made. Use the version without that ending as soon as there is one.
 
 ## Try it
@@ -145,5 +147,15 @@ You may change the C library and link `vertex` with it again. `RELINK.md` in the
 | The files whose names begin with `glibc_` | The library's source, version {{c_library.source_version}}. The one that ends in `.debian.tar.xz` has Ubuntu's patches |
 | `{{link_inputs.file}}` | Everything that the linker read |
 | `{{source.file}}` | Vertex's source at the commit above |
+
+What the linker read has four files of GCC in it as they are. So GCC's source and the texts are beside it:
+
+| File | What it is |
+| --- | --- |
+| `{{gcc_source.file}}` | GCC's source: all files of Ubuntu's source package {{gcc.source}} {{gcc.source_version}}, unchanged |
+| `NOTICE` | The notices, as in the archive |
+| The files whose names begin with `licenses-` | The licence texts of the C library and of GCC's files |
+
+All of these files are offered for as long as `vertex` itself is, in the same release.
 
 `SHA256SUMS` has the SHA-256 of every one of them.

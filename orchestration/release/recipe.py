@@ -20,8 +20,9 @@ class Failed(Exception):
 
 
 def run(root, *arguments, path=None):
-    """What the recipe says on standard output."""
-    environment = dict(os.environ) if path is None else {**os.environ, "PATH": path}
+    """What the recipe says on standard output. It asks Git too, and no
+    variable of the caller's leads it to another repository."""
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")} | ({"PATH": path} if path else {})
     return _limited(root, root, environment, str(root / "orchestration/release-build.sh"), *arguments)
 
 

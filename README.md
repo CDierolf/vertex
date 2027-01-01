@@ -155,3 +155,5 @@ Start with [PROJECT.md](PROJECT.md), [PILLARS.md](PILLARS.md), [AGENTS.md](AGENT
 ## License
 
 Vertex is released under the [MIT License](LICENSE).
+
+The executable `vertex` also contains the GNU C Library, which is under the GNU Lesser General Public License, and GCC's runtime files and Rust's standard library, with terms of their own: [NOTICE](docs/release/NOTICE). You may change the C library and link `vertex` with it again: [RELINK.md](docs/release/RELINK.md). A release has the sources for that beside the executable.

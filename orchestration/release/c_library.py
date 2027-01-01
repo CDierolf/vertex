@@ -1,5 +1,6 @@
 """Asks OSV whether a version of the C library has entries on its security
-that the owner has not accepted for a release.
+that block a release: an entry that is not on record, one without an
+assessment, one that the owner has not accepted, and one that has a fix.
 
     python3 -I orchestration/release/c_library.py [--rehearsal] [VERSION]
 
@@ -12,7 +13,12 @@ does not return for the version: an answer that lacks what is known is not
 taken for good news. When OSV is right, a reviewed change takes it off the
 record. An entry that OSV leaves out and that nobody has put on record is
 not noticed.
-What was accepted, and what was not, is in docs/release/c-library.json.
+docs/release/c-library.json has two things of each entry, and they stand
+apart. The assessment is this project's own, and technical. The acceptance of
+the risk is the owner's, by the entry's name; it may come together with the
+approval of a release, and never from silence or a general instruction. One
+without an assessment counts for nothing. What an assessment comes to for one
+executable is for its candidate to show: candidate.py.
 The answer is OSV's of this moment: it does not show that there is no defect.
 
 The daily look reads what is refused: the first line on standard error is
@@ -24,8 +30,9 @@ It knows three kinds by how they begin, after the entry's name, one word:
 
 Exit status:
   0  OSV has the entries on record, all accepted, and no other
-  1  refused: it has one that is not on record, or is not accepted, or has a
-     fix by now; or it lacks one that is; or the version is not on record
+  1  refused: it has one that is not on record, or is not assessed or not
+     accepted, or has a fix by now; or it lacks one that is on record; or the
+     version is not on record
   2  nothing can be said: no answer, or none that can be read. OSV says "no
      entry" of a package that it does not know, too. So it is asked about
      version 0 as well, and with no entry for that one its answer counts for
@@ -71,10 +78,13 @@ def check(version, rehearsal=False):
                 for name in sorted(set(there) - set(on_record))]
     problems += [f"{name}: {fixed[name]}" for name in on_record if name in fixed]
     problems += [f"{name}: on record, and OSV does not return it for glibc {version}" for name in on_record if name not in there]
-    waiting = [f"{name}: not accepted: {one['about']}" for name, one in on_record.items() if name in there and not one["accepted"]]
+    bare = {name for name, one in on_record.items() if materials.not_assessed(one)}
+    problems += [f"{name}: not accepted: {materials.not_assessed(one)}" for name, one in on_record.items() if name in bare]
+    waiting = [f"{name}: not accepted: {one['about']}. Assessment: {one['assessment']['result']}"
+               for name, one in on_record.items() if name in there and name not in bare and not one["accepted"]]
     if problems or (waiting and not rehearsal):
         raise Refused("\n".join(problems + ([] if rehearsal else waiting)))
-    return waiting + [f"{name}: accepted: {one['accepted']}" for name, one in on_record.items() if one["accepted"]], len(waiting)
+    return waiting + [f"{name}: accepted: {one['accepted']}. Assessment: {one['assessment']['result']}" for name, one in on_record.items() if one["accepted"]], len(waiting)
 
 
 def reported(url, version, package):

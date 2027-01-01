@@ -6,8 +6,9 @@ It publishes and signs nothing, and needs no network. SOURCES is what
 orchestration/release/sources.py fetched. OUT is a directory that is not
 there yet, outside the checkout. It comes to exist last, whole, and only when
 all of this holds:
-  - the checkout is a clean commit, before and after, git is not told to pass
-    over changes in some file of it, and each file has the commit's bytes;
+  - the checkout is a clean commit, before and after, git speaks of this
+    checkout and is not told to pass over changes in some file of it, and
+    each file has the commit's bytes;
   - no Cargo configuration and no toolchain file lies where Cargo or rustup
     would find it outside the commit;
   - nothing of an earlier build of the command or of its tests was there when
@@ -25,12 +26,14 @@ all of this holds:
     docs/release/c-library.json or gcc.json has for it in that version of the
     package. They were read from the archive's own packages, so one from
     somebody else's repository, under the archive's names, is refused here;
-  - c-library.json has the C library's version, and SOURCES holds that
-    version's source files and no other;
+  - c-library.json has the C library's version, gcc.json that of GCC's runtime
+    files, and SOURCES holds the source files of both and no other;
   - linked from the pack of the link's inputs alone, it is the same file; and
-    for each open entry on the C library's security, no member of libc.a is
-    in it, and nothing in it refers to a function, of which the record says
-    so. Whether the entries are accepted is not asked here: c_library.py;
+    for each open entry on the C library's security, there is an assessment on
+    record, no member of libc.a is in it, and nothing in it refers to a
+    function, of which the record says so. Only that makes an entry `not
+    affected`, for this executable, and the manifest names what was looked
+    for. Whether the entries are accepted is not asked here: c_library.py;
   - the file unpacked from the finished archive has no segment that can be
     both written and executed, and says that its stack is not executable;
   - the recipe's --check and --test and the conformance suite pass on the
@@ -42,10 +45,15 @@ What OUT holds:
                      licence texts, components.txt with the versions, and how
                      to verify and to relink it (VERIFY.md, RELINK.md)
   vertex-vVERSION-source.tar.gz        Vertex's source, all of the commit
-  vertex-vVERSION-link-inputs.tar.xz   all that the linker read. It names this
-                     machine's directories, and one of rustc's that has
-                     another name each time: it is not the same file twice
+  vertex-vVERSION-link-inputs.tar.xz   all that the linker read, and the
+                     archive's texts. It names this machine's directories, and
+                     one of rustc's that has another name each time: it is not
+                     the same file twice
   glibc_...          the C library's source files, as they were fetched
+  vertex-vVERSION-gcc-source.tar       the source files of GCC, as they were
+                     fetched: the link's inputs hold four of its files unlinked
+  NOTICE, licenses-...   beside those, the notices, and the licence texts of
+                     what comes from packages
   manifest.json      what it was made of, what it passed and when, and on what
                      machine, its processor included
   release-notes.md   the release's text, docs/release/release-notes.md, with
@@ -68,7 +76,6 @@ on standard output, Python ends with 120, and OUT is there, whole.
 import datetime
 import gzip
 import hashlib
-import io
 import json
 import os
 import pathlib
@@ -103,8 +110,8 @@ def make(out, sources):
     materials.may_be_made(out)
     commit = _commit()
     listing, texts = components.read()
-    entry, machine = materials.of_version(materials.installed().source_version), host.read()
-    given = materials.source_files(sources, entry)
+    entry, gcc, machine = materials.of_version(materials.installed().source_version), materials.gcc(), host.read()
+    materials.source_files(sources, materials.sources(entry, gcc[1]))
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as scratch:
         scratch = pathlib.Path(scratch).resolve()
         stage = scratch / "candidate"
@@ -117,13 +124,15 @@ def make(out, sources):
         built = recipe.build(ROOT)
         executable = _taken(built, commit, scratch / "vertex")
         _step("the link again, for its list of files and the pack of its inputs")
-        found, opened, library = _components(built, scratch, listing, pack, entry)
+        found, opened, library = _components(built, scratch, listing, pack, entry, gcc[0])
         _step("the link from that pack alone")
-        library |= {"source_files": _copied(given, entry, stage), "open_asked": entry["open_asked"],
+        library |= {"source_files": _copied(sources, entry, stage), "open_asked": entry["open_asked"],
                     "open": _from_pack(built, pack, opened, entry, scratch)}
-        beside = _beside(stage, pack, f"vertex-v{version}", commit)
+        papers = list(_papers(found, library, version, commit, texts))
+        beside = _gcc_beside(stage, sources, gcc, f"vertex-v{version}", commit) | _beside(stage, pack, f"vertex-v{version}", commit, papers)
+        _texts_beside(stage, found, papers)
         archive = stage / f"{name}.tar.gz"
-        _pack(archive, name, _contents(executable, found, library, version, commit, texts), _time_of(commit))
+        _pack(archive, name, [("vertex", executable.read_bytes(), 0o755), *papers], _time_of(commit))
         unpacked = _unpacked(archive, name, scratch / "unpacked")
         protected = protection.read(unpacked.read_bytes())
         now = f"{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d, %H:%M} UTC"
@@ -151,6 +160,7 @@ def _step(words):
 
 def _commit(refusal="the checkout is not a clean commit"):
     """The commit that is checked out, with nothing changed or added."""
+    materials.of_this_checkout()
     if changes := materials.git("status", "--porcelain", "--untracked-files=normal").decode():
         raise Refused(f"{refusal}:\n{changes.rstrip()}")
     # A small letter: assumed unchanged. S: left out of the working tree
@@ -177,7 +187,7 @@ def _taken(built, commit, copy):
     return copy
 
 
-def _components(built, scratch, listing, pack, entry):
+def _components(built, scratch, listing, pack, entry, gcc):
     """The components of the link, the files that the linker opened, and the
     C library's part of the manifest."""
     again, files, found = components.of_release(ROOT, scratch, listing, pack)
@@ -193,6 +203,9 @@ def _components(built, scratch, listing, pack, entry):
     library = _c_library(built, again, opened)
     if library["source_version"] != entry["version"]:
         raise Refused(f"libc.a is of glibc {library['source_version']} now, and was of {entry['version']}")
+    for package in components.packages_of(found):
+        if package.name == gcc.name and package != gcc:
+            raise Refused(f"libgcc.a is of {package.name} {package.version} now, and was of {gcc.version}")
     materials.as_on_record({path: package for one in found for path, package in one.taken.items() if package})
     return found, files, library
 
@@ -221,30 +234,48 @@ def _from_pack(built, pack, opened, entry, scratch):
     return materials.open_entries(entry, directory, linker, members)
 
 
-def _copied(given, entry, stage):
+def _copied(sources, entry, stage):
     """Copies the C library's source files, and reads the copies again."""
-    for path in given:
-        shutil.copyfile(path, stage / path.name)
-    materials.source_files_are(stage, entry)
-    return [_named(stage / path.name) for path in given]
+    names = [one["file"] for one in entry["files"]]
+    for name in names:
+        shutil.copyfile(sources / name, stage / name)
+    materials.source_files_are(stage, {"name": "glibc", **entry})
+    return [_named(stage / name) for name in names]
 
 
-def _beside(stage, pack, name, commit):
+def _gcc_beside(stage, sources, gcc, name, commit):
+    """GCC's source, for the manifest."""
+    (package, source), path = gcc, stage / f"{name}-gcc-source.tar"
+    materials.gcc_source(sources, source, path, _time_of(commit))
+    return {"gcc": {"package": package.name, "version": package.version, "source": package.source, "source_version": package.source_version,
+                    "source_files": source["files"]}, "gcc_source": _named(path)}
+
+
+def _beside(stage, pack, name, commit, papers):
     """Vertex's source and the link's inputs, for the manifest."""
     source, inputs = stage / f"{name}-source.tar.gz", stage / f"{pack.stem}.tar.xz"
     materials.vertex_source(commit, name, source, _time_of(commit))
-    materials.compressed(pack, inputs)
+    materials.link_inputs(pack, inputs, papers, _time_of(commit))
     return {"source": _named(source), "link_inputs": _named(inputs)}
+
+
+def _texts_beside(stage, found, papers):
+    """The notices, and the licence texts of what is unlinked from packages in
+    the link's inputs, as files of their own."""
+    wanted = {"NOTICE", *(text for one in found if one.package for text in one.texts)}
+    for name, data, _ in papers:
+        if name in wanted:
+            (stage / name.replace("/", "-")).write_bytes(data)
 
 
 def _named(path):
     return {"file": path.name, "sha256": sha256(path), "bytes": path.stat().st_size}
 
 
-def _contents(executable, found, library, version, commit, texts):
-    """The archive's files: the name, the bytes and the mode of each. Those
-    that no list has a digest of are the commit's, and not the directory's."""
-    yield "vertex", executable.read_bytes(), 0o755
+def _papers(found, library, version, commit, texts):
+    """The archive's files but for the executable: the name, the bytes and the
+    mode of each. Those that no list has a digest of are the commit's, and not
+    the directory's."""
     yield "LICENSE", materials.git("show", f"{commit}:LICENSE"), 0o644
     for name in ("NOTICE", "RELINK.md", "VERIFY.md"):
         yield name, materials.git("show", f"{commit}:docs/release/{name}"), 0o644
@@ -272,10 +303,7 @@ def _pack(path, name, contents, time):
     """A tar archive that depends on nothing but its contents and the time."""
     with open(path, "xb") as file, gzip.GzipFile(filename="", mode="wb", fileobj=file, mtime=time) as packed, \
             tarfile.open(fileobj=packed, mode="w", format=tarfile.USTAR_FORMAT) as archive:
-        for inside, data, mode in contents:
-            entry = tarfile.TarInfo(f"{name}/{inside}")
-            entry.size, entry.mode, entry.mtime = len(data), mode, time
-            archive.addfile(entry, io.BytesIO(data))
+        materials.put(archive, name, contents, time)
 
 
 def _unpacked(archive, name, directory):

@@ -83,18 +83,20 @@ class TheRealLink(unittest.TestCase):
         self.assertNotEqual(run(text.replace("../mine.a", "../none.a")).returncode, 0)
         self.assertFalse((here / self.pack.stem / "vertex").exists())
         done = run(text)
-        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
-        return here / self.pack.stem / "vertex"
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return here / self.pack.stem / "vertex", done.stdout + done.stderr
 
     def test_the_first_way_of_relink_needs_a_c_toolchain_alone(self):
         """Nothing of Rust: the linker is GNU ld, and no other directory is on PATH."""
-        made = self.first_way("From the inputs of the link", "/usr/bin:/bin")
-        self.assertIn(b"GNU C Library", made.read_bytes())
+        made, said = self.first_way("From the inputs of the link", "/usr/bin:/bin")
+        # The two functions that the page names, and no other warning
+        self.assertEqual(sorted(re.findall(r"warning: (.*)$", said, re.M)), [
+            f"Using '{name}' in statically linked applications requires at runtime the shared libraries from the glibc version used for linking" for name in ("getaddrinfo", "getpwuid_r")])
         recipe.run(ROOT, "--check", str(made))
 
     def test_with_the_releases_linker_it_gives_the_released_executable(self):
-        made = self.first_way("The same file, with the release's own linker", f"{self.linker.parent}:{os.environ['PATH']}")
-        self.assertEqual(components.sha256(made), self.said["sha-256"])
+        made, said = self.first_way("The same file, with the release's own linker", f"{self.linker.parent}:{os.environ['PATH']}")
+        self.assertEqual((components.sha256(made), said), (self.said["sha-256"], ""))
 
     def test_a_linked_object_that_calls_it_is_named(self):
         changed = self.top / "changed"

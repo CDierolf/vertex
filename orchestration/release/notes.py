@@ -9,7 +9,7 @@ import re
 
 from components import Refused
 
-GLIBC = "; glibc has fixed it, and Ubuntu has not taken the fix over"
+GLIBC = " glibc has fixed it, and Ubuntu has not taken the fix over."
 FIELD = re.compile(r"(?<!\{)\{\{([^{}]*)\}\}(?!\})")
 
 
@@ -37,7 +37,6 @@ def _entries(entries, asked):
         return "Nobody has asked which entries on its security have no fix from Ubuntu: this version is not for a release."
     if not entries:
         return f"On {asked} there was no entry on its security without a fix from Ubuntu."
-    lines = [f"- {one['id']}: {one['about']}{GLIBC if one['fixed_by_glibc'] else ''}; "
-             f"{'accepted: ' + one['accepted'] if one['accepted'] else 'not accepted'}" for one in entries]
-    return (f"These entries on its security had no fix from Ubuntu on {asked}. For each it says whether the project's owner accepted it "
-            "for this release:\n\n" + "\n".join(lines))
+    lines = [f"- {one['id']}: {one['about']}.{GLIBC if one['fixed_by_glibc'] else ''} Assessment: {one['assessment']}. Accepted: {one['accepted'] or 'no'}" for one in entries]
+    return (f"These entries on its security had no fix from Ubuntu on {asked}. Each line says two things that stand apart: this project's own assessment "
+            "of the entry for this executable, and whether the project's owner accepted it, by its name, for this release:\n\n" + "\n".join(lines))

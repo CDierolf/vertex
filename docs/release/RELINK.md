@@ -9,11 +9,12 @@ What you need are files of the same release, which is at <https://github.com/CDi
 | `glibc_*.dsc`, `glibc_*.orig.tar.xz`, `glibc_*.orig.tar.xz.asc`, `glibc_*.debian.tar.xz` | glibc's source as it was built into the executable. The last file has all of Ubuntu's patches and the rules of its build |
 | `vertex-v0.1.0-link-inputs.tar.xz` | All that the linker read: Vertex's own object files, Rust's library, GCC's runtime files, glibc's `libc.a`, and the words the linker was started with (`response.txt`) |
 | `vertex-v0.1.0-source.tar.gz` | Vertex's source, with the recipe of the build |
+| `vertex-v0.1.0-gcc-source.tar` | The source of GCC, whose runtime files are among the inputs of the link. Neither way below needs it |
 | `SHA256SUMS` | The SHA-256 of each of these files |
 
 `components.txt` beside this file names the version of glibc and of all the rest.
 
-There are two ways. Both need Linux on x86-64, and both run files from the release: check them first.
+There are two ways. The first needs a C toolchain and nothing else. The second builds Vertex again from its source, and needs Rust too. Both need Linux on x86-64, and both run files from the release: check them first.
 
 ## The files are the ones on the list
 
@@ -25,24 +26,49 @@ Every file that you downloaded must be named, with `OK`. That shows that the fil
 
 ## From the inputs of the link
 
-This way needs the changed library and LLD, the linker, and none of Vertex's source. It compiles nothing. The only LLD it was tried with comes with the Rust toolchain.
+This way needs the changed library and `ld`, the linker of every C toolchain on Linux (GNU binutils). It compiles nothing, and needs no Rust and none of Vertex's source.
 
 ```sh
-tar -xf vertex-v0.1.0-link-inputs.tar.xz
-cd vertex-v0.1.0-link-inputs
-cp /path/to/your/libc.a usr/lib/x86_64-linux-gnu/libc.a
-ld.lld @response.txt
+tar -xf vertex-v0.1.0-link-inputs.tar.xz &&
+cd vertex-v0.1.0-link-inputs &&
+cp /path/to/your/libc.a usr/lib/x86_64-linux-gnu/libc.a &&
+grep -v -e '^--chroot' -e '^-plugin' response.txt > gnu.txt &&
+ld --sysroot="$PWD" @gnu.txt &&
 ./vertex check your-program.vtx
 ```
 
-- `ld.lld` is LLD. The release was linked with the one that comes with Rust 1.100.1 (`version.txt` names it), and that is the one these commands were tried with. It is at `$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld`.
-- Without the `cp`, the result is the released executable, byte for byte. Each release candidate is checked for that.
+- `ld` warns that `getaddrinfo` and `getpwuid_r` need shared libraries when the program runs. They come from Rust's library, and `vertex` uses neither.
+- The `grep` leaves out the words in `response.txt` that only the release's own linker knows, or that name a plugin of the machine the release was built on. `--sysroot` says in the place of one of them that all paths are below this directory.
+- The result works as the released executable does, but is not the same file: another linker made it. The next section has the release's own.
+
+## The same file, with the release's own linker
+
+The release was linked with LLD, in the build that comes with Rust 1.100.1 (`version.txt` names it). It is at `$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld`. With that directory on `PATH`:
+
+```sh
+tar -xf vertex-v0.1.0-link-inputs.tar.xz &&
+cd vertex-v0.1.0-link-inputs &&
+cp /path/to/your/libc.a usr/lib/x86_64-linux-gnu/libc.a &&
+ld.lld @response.txt &&
+./vertex check your-program.vtx
+```
+
+Without the line with `cp`, the result is the released executable, byte for byte. Each release candidate is checked for that.
+
+With either linker:
+
 - If you change more of glibc than `libc.a`, or build another version of it, replace its other files in that directory too: `rcrt1.o`, `crti.o`, `crtn.o`, `libm.a` with the archives that it names, and `libpthread.a`, `libdl.a`, `librt.a` and `libutil.a`.
 - `libm.a` is a text that names two archives by their full paths. After a `make install` these can be in `/usr/lib64`, as `/usr/lib64/libm-2.43.a` and `/usr/lib64/libmvec.a`. Then put both into `usr/lib64` of that directory: the linker looks for every path below it, and stops when one is not there.
 
 ## From Vertex's source
 
-This way needs Rust 1.100.1, `gcc`, `binutils` and Git. Write two full paths into the first two lines:
+This way needs Rust 1.100.1, `gcc`, `binutils` and Git. `rustup toolchain install 1.100.1 --profile minimal` installs that Rust. Rust's own list of that version also names one archive with the compiler, Cargo and the library:
+
+| Archive | SHA-256 |
+| --- | --- |
+| <https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz> | `cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea` |
+
+Only the way with `rustup` was tried. Write two full paths into the first two lines:
 
 - `G` is the directory that holds your glibc, installed there with `make install DESTDIR=$G` after a configuration with `--prefix=/usr`.
 - `L` is the directory in it where its `libc.a` is. `make install` puts it into `usr/lib64` by itself. In Ubuntu's own packages it is in `usr/lib/x86_64-linux-gnu`.

@@ -1,7 +1,8 @@
 """What a release has beside the executable's archive, so that whoever has
 the executable can change the C library in it and link it again (LGPL 2.1,
 section 6): the C library's own source files, Vertex's source at the commit,
-and the inputs of the link.
+and the inputs of the link. Those hold GCC's runtime files as they are, so
+GCC's source is beside them too.
 
 docs/release/c-library.json is the record of the C library. For each version
 that may be linked it has the SHA-256 of each file that the linker may take
@@ -11,7 +12,7 @@ is not there is refused: somebody adds it first, in a change that is reviewed.
 The entry of the newest release's version stays, also when the distribution has
 moved on, until a newer release is out: the daily look asks about that version,
 by the record on main. docs/release/gcc.json has the same of the packages of
-GCC's runtime files, without sources and entries.
+GCC's runtime files, without entries.
 """
 
 import gzip
@@ -37,6 +38,7 @@ RECORD = components.MATERIALS / "c-library.json"
 RECORDS = (RECORD, components.MATERIALS / "gcc.json")
 # The start files of the C library refer to it, in every static link
 CONTROL = "__libc_start_main"
+NOT_AFFECTED = "not affected"
 
 
 def may_be_made(out):
@@ -78,32 +80,57 @@ def as_on_record(taken):
         raise Refused("\n".join(problems))
 
 
-def installed():
-    """The package of the C library that `cc` takes for a static link."""
-    done = subprocess.run(["cc", "-print-file-name=libc.a"], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+def _owned(name):
+    """The archive of that name that `cc` takes for a static link, and its package."""
+    done = subprocess.run(["cc", f"-print-file-name={name}"], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
     archive = pathlib.Path(done.stdout.strip())
     if done.returncode != 0 or not archive.is_absolute() or not archive.is_file():
-        raise Refused(f"cc finds no libc.a: {(done.stdout + done.stderr).strip()}")
-    package, known = packages.owner(str(archive.resolve())), record()
+        raise Refused(f"cc finds no {name}: {(done.stdout + done.stderr).strip()}")
+    return archive, packages.owner(str(archive.resolve()))
+
+
+def installed():
+    """The package of the C library that `cc` takes for a static link."""
+    (archive, package), known = _owned("libc.a"), record()
     if package is None or (package.name, package.source) != (known["package"], known["source"]):
         raise Refused(f"{archive} is not of the package {known['package']}: {package}")
     return package
 
 
-def source_files(directory, entry):
-    """The C library's source files in `directory`: those on record and no
-    other, and the description among them names the rest."""
+def gcc():
+    """The package of GCC's runtime files that `cc` takes, and the source
+    package it is built from, with its files, by the record."""
+    _, package = _owned("libgcc.a")
+    for one in json.loads(RECORDS[1].read_text(encoding="utf-8"))["versions"]:
+        if package and (one["package"]["name"], one["package"]["version"]) == (package.name, package.version):
+            source = one["source"]
+            if (source["name"], source["version"]) != (package.source, package.source_version):
+                raise Refused(f"gcc.json has the source {source['name']} {source['version']}, and {package.name} is built from {package.source} {package.source_version}")
+            return package, source
+    raise Refused(f"{RECORDS[1].relative_to(ROOT)} has no record of {f'{package.name} {package.version}' if package else 'a libgcc.a of no package'}")
+
+
+def sources(entry, gccs):
+    """The two source packages whose files a release has."""
+    return {"name": "glibc", "version": entry["version"], "files": entry["files"]}, gccs
+
+
+def source_files(directory, needed):
+    """Refuses a directory that does not hold the files of each of the needed
+    source packages, as on record, or that holds another."""
     if not directory.is_dir():
         raise Refused(f"{directory} is not a directory")
-    if other := sorted({path.name for path in directory.iterdir()} - {one["file"] for one in entry["files"]}):
-        raise Refused("\n".join(f"{name}: not a source file of {entry['version']}" for name in other))
-    source_files_are(directory, entry)
-    return [directory / one["file"] for one in entry["files"]]
+    if other := sorted({path.name for path in directory.iterdir()} - {one["file"] for source in needed for one in source["files"]}):
+        names = " or ".join(f"{source['name']} {source['version']}" for source in needed)
+        raise Refused("\n".join(f"{name}: not a source file of {names}" for name in other))
+    for source in needed:
+        source_files_are(directory, source)
 
 
-def source_files_are(directory, entry):
-    """Refuses unless each of the source files is in `directory`."""
-    digests, problems = {one["file"]: one["sha256"] for one in entry["files"]}, []
+def source_files_are(directory, source):
+    """Refuses unless each file of a source package is in `directory`, and the
+    description among them names the rest."""
+    digests, problems = {one["file"]: one["sha256"] for one in source["files"]}, []
     for name, digest in digests.items():
         if not (directory / name).is_file():
             problems.append(f"{name}: it is not there")
@@ -111,16 +138,16 @@ def source_files_are(directory, entry):
             problems.append(f"{name}: its SHA-256 is not the one on record")
     if problems:
         raise Refused("\n".join(problems))
-    _described(directory, digests, entry["version"])
+    _described(directory, digests, source["name"], source["version"])
 
 
-def _described(directory, digests, version):
+def _described(directory, digests, source, version):
     """The .dsc is what Ubuntu's uploader signed: it names the version, and
     each other file, so also every patch, by its SHA-256."""
     [name] = [name for name in digests if name.endswith(".dsc")]
     text = (directory / name).read_text(encoding="utf-8")
-    if re.findall(r"^(?:Source|Version): (.*)$", text, re.M) != ["glibc", version]:
-        raise Refused(f"{name}: is not of glibc {version}")
+    if re.findall(r"^(?:Source|Version): (.*)$", text, re.M) != [source, version]:
+        raise Refused(f"{name}: is not of {source} {version}")
     listed = re.search(r"^Checksums-Sha256:\n((?: .*\n)+)", text, re.M)
     said = {words[2]: words[0] for words in map(str.split, listed[1].splitlines())} if listed else {}
     rest = {file: digest for file, digest in digests.items() if file != name}
@@ -134,12 +161,23 @@ def git(*words):
     """What git says, as bytes. A program that core.fsmonitor names is not
     asked: git takes its word for which files have changed. A commit is not
     shown in the place of another (git replace). The modes in an archive are
-    git's usual ones, whatever tar.umask says."""
-    done = subprocess.run(["git", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "tar.umask=0002", *words], cwd=ROOT, stdin=subprocess.DEVNULL,
-                          capture_output=True, check=False)
+    git's usual ones, whatever tar.umask says. No list outside the checkout
+    hides an added file (core.excludesFile). Of the caller's variables git
+    gets two: GIT_DIR and others like it would name another repository."""
+    environment = {name: os.environ[name] for name in ("PATH", "HOME") if name in os.environ} | {"LC_ALL": "C"}
+    settings = [word for one in ("core.fsmonitor=false", "core.excludesFile=/dev/null", "tar.umask=0002") for word in ("-c", one)]
+    done = subprocess.run(["git", "--no-replace-objects", *settings, *words], cwd=ROOT, env=environment, stdin=subprocess.DEVNULL, capture_output=True, check=False)
     if done.returncode != 0:
         raise Refused(f"git {words[0]} gives status {done.returncode}: {done.stderr.decode(errors='backslashreplace').strip()}")
     return done.stdout
+
+
+def of_this_checkout():
+    """Refuses when git speaks of another checkout than the one that these
+    commands are in: core.worktree can name one, in two configurations."""
+    said = git("rev-parse", "--show-toplevel").removesuffix(b"\n")
+    if os.path.realpath(said) != os.path.realpath(os.fsencode(ROOT)):
+        raise Refused(f"git speaks of {os.fsdecode(said)!r}, and this checkout is {str(ROOT)!r}")
 
 
 def _blob(data):
@@ -210,7 +248,35 @@ def relinked(directory, linker):
     return sha256(directory / "vertex"), members
 
 
-def compressed(pack, path):
+def put(archive, name, contents, time):
+    """Writes files into the directory `name` of a tar archive: of each the
+    name there, the bytes and the mode. Nothing else tells who made it."""
+    for inside, data, mode in contents:
+        entry = tarfile.TarInfo(f"{name}/{inside}")
+        entry.size, entry.mode, entry.mtime = len(data), mode, time
+        archive.addfile(entry, io.BytesIO(data))
+
+
+def gcc_source(directory, source, path, time):
+    """Writes the files of GCC's source package to `path`, one tar archive:
+    GitHub gives a file whose name has a `~` another name. They are read from
+    there again."""
+    with tarfile.open(path, "x", format=tarfile.USTAR_FORMAT) as archive:
+        put(archive, path.stem, ((one["file"], (directory / one["file"]).read_bytes(), 0o644) for one in source["files"]), time)
+    with tarfile.open(path) as archive:
+        for one in source["files"]:
+            if hashlib.file_digest(archive.extractfile(f"{path.stem}/{one['file']}"), "sha256").hexdigest() != one["sha256"]:
+                raise Refused(f"{one['file']}: its SHA-256 is not the one on record")
+
+
+def link_inputs(pack, path, papers, time):
+    """Writes the pack of the link's inputs to `path`, compressed, with the
+    notices and the licence texts in its directory: whoever has that file
+    alone has them too."""
+    with tarfile.open(pack, "a") as archive:
+        if there := {f"{pack.stem}/{inside}" for inside, _, _ in papers} & set(archive.getnames()):
+            raise Refused("\n".join(f"{name}: it is in the link's inputs already" for name in sorted(there)))
+        put(archive, pack.stem, papers, time)
     with open(pack, "rb") as file, lzma.open(path, "xb") as packed:
         shutil.copyfileobj(file, packed)
 
@@ -237,6 +303,27 @@ def _unknown_names(one, members, functions):
         f"{one['id']}: not_in_libc_a has {name}, and neither of the two lists has it" for name in absent if name not in listed]
 
 
+def not_assessed(one):
+    """What is wrong with the assessment of an open entry, or None. That it is
+    `not affected` is for a candidate to show, of its own executable."""
+    assessment = one.get("assessment") or {}
+    if not assessment.get("result"):
+        return "there is no assessment of it on record"
+    if assessment["result"] == NOT_AFFECTED:
+        return f"the record calls it {NOT_AFFECTED}, and only a candidate can show that"
+    if assessment["a_candidate_shows"] and not (one["not_linked"] and one["not_referred_to"]):
+        return f"a candidate is to show that it is {assessment['a_candidate_shows']}, and the record does not name both members and functions"
+    return None
+
+
+def _assessed(one):
+    """An entry for the manifest, once what the record says holds: what it
+    comes to for this executable, and the names that were looked for."""
+    shown = {key: one.get(key, []) for key in ("not_linked", "not_referred_to", "not_in_libc_a")}
+    return {**{key: one[key] for key in ("id", "about", "fixed_by_glibc")},
+            "assessment": one["assessment"]["a_candidate_shows"] or one["assessment"]["result"], "shown": shown, "accepted": one["accepted"]}
+
+
 def open_entries(entry, directory, linker, members):
     """The entries on the C library's security that have no fix, once what the
     record says of each holds for this link: these members are not linked,
@@ -244,6 +331,8 @@ def open_entries(entry, directory, linker, members):
     them, or the record says that it has not. None: nobody has asked."""
     if entry["open"] is None:
         return None
+    if problems := [f"{one['id']}: {problem}" for one in entry["open"] if (problem := not_assessed(one))]:
+        raise Refused("\n".join(problems))
     # The members' names too: one of them may be a function's
     symbols = {name for one in entry["open"] for name in (*one["not_referred_to"], *one["not_linked"])}
     found, has = recipe.references(ROOT, linker, directory, sorted({CONTROL, *symbols}))
@@ -257,4 +346,4 @@ def open_entries(entry, directory, linker, members):
                  for one in entry["open"] for symbol in one["not_referred_to"] if found[symbol]]
     if problems:
         raise Refused("\n".join(problems))
-    return [{key: one[key] for key in ("id", "about", "fixed_by_glibc", "accepted")} for one in entry["open"]]
+    return [_assessed(one) for one in entry["open"]]

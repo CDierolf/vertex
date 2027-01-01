@@ -1,11 +1,13 @@
-"""Fetches the source files of the C library that a release build would link.
+"""Fetches the source files of what a release has unlinked from packages: of
+the C library and of GCC's runtime files, in the versions that are installed.
 
     python3 -I orchestration/release/sources.py OUT
 
 OUT is a directory that is not there yet, outside the checkout. The files are
-those that docs/release/c-library.json has for the installed version, and
-each is taken for its SHA-256 there and for nothing else: that digest is from
-the distribution's signed index, so the address it comes from needs no trust.
+those that docs/release/c-library.json and gcc.json have for them, and each is
+taken for its SHA-256 there and for nothing else: that digest is from the
+distribution's signed index, so the address it comes from needs no trust. They
+are more than 100 MB, and nearly all of it is GCC's.
 The address is Launchpad's, where the distribution keeps superseded versions
 too. Its archive, archive.ubuntu.com, deletes them, and refuses this client.
 Nothing in them is unpacked or run. OUT comes to exist last, and whole.
@@ -15,6 +17,7 @@ Exit status: 0; 1 refused, with the reason on standard error; 64 usage.
 
 import hashlib
 import http.client
+import json
 import os
 import pathlib
 import sys
@@ -35,24 +38,25 @@ SECONDS = 60
 
 
 def fetch(out):
-    """Makes `out` and returns the record's entry of what is in it."""
+    """Makes `out` and returns the source packages that are in it."""
     materials.may_be_made(out)
-    entry = materials.of_version(materials.installed().source_version)
-    addresses = materials.record()["addresses"]
+    needed = materials.sources(materials.of_version(materials.installed().source_version), materials.gcc()[1])
+    addresses = [json.loads(path.read_text(encoding="utf-8"))["addresses"] for path in materials.RECORDS]
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=f".{out.name}-") as scratch:
         stage = pathlib.Path(scratch) / "sources"
         stage.mkdir()
-        for one in entry["files"]:
-            (stage / one["file"]).write_bytes(_file(one, entry["version"], addresses))
-        materials.source_files(stage, entry)
+        for source, known in zip(needed, addresses, strict=True):
+            for one in source["files"]:
+                (stage / one["file"]).write_bytes(_file(one, source, known))
+        materials.source_files(stage, needed)
         os.rename(stage, out)  # fails when something is there by now
-    return entry
+    return needed
 
 
-def _file(one, version, addresses):
+def _file(one, source, addresses):
     problems = []
     for address in addresses:
-        url = address.format(file=urllib.parse.quote(one["file"]), version=urllib.parse.quote(version))
+        url = address.format(file=urllib.parse.quote(one["file"]), name=source["name"], version=urllib.parse.quote(source["version"]))
         try:
             with urllib.request.urlopen(url, timeout=SECONDS) as answer:
                 data = answer.read(one["bytes"] + 1)
@@ -72,11 +76,11 @@ def main():
         return 64
     out = pathlib.Path(sys.argv[1]).absolute()
     try:
-        entry = fetch(out)
+        needed = fetch(out)
     except (Refused, packages.Unknown, OSError) as reason:
         print(f"sources: refused: {reason}", file=sys.stderr)
         return 1
-    print(f"sources: glibc {entry['version']}, {len(entry['files'])} files in {out}")
+    print(f"sources: {' and '.join(f'{one['name']} {one['version']}' for one in needed)}, {sum(len(one['files']) for one in needed)} files in {out}")
     return 0
 
 

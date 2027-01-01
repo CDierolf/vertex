@@ -53,7 +53,7 @@ Leave no part of these commands out: without the tag, files from a run of a chan
 - `manifest.json` names the commit, the executable's SHA-256, the compiler and the linker, the C library with its exact version and the SHA-256 of its `libc.a`, the packages, the numbers of the conformance run, and the machine it was built and tested on.
 - `executable.protection` in the manifest says what was read in the executable itself before it ran: no segment of it can be both written and executed, and its stack is not executable.
 - `conformance.log` is what the conformance suite printed. Its first and its last line have the SHA-256 of the file it ran on. That must be the one that `SHA256SUMS` has for `vertex-v0.1.0-x86_64-linux/vertex`.
-- `c_library.open` in the manifest lists the entries on the C library's security that had no fix when its record was written, and whether the project's owner accepted each for the release.
+- `c_library.open` in the manifest lists the entries on the C library's security that had no fix when its record was written. `assessment` is what this project found of each for this executable, and `accepted` is whether the project's owner accepted it for the release: two things that stand apart. An assessment says `not affected` only when the link of this executable took none of the members of `libc.a` under `shown`, and nothing in it refers to the functions there. `docs/release/c-library.json` in Vertex's source says how to look again, with the inputs of the link.
 
 ## Building it again
 

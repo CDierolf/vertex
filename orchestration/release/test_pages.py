@@ -203,7 +203,7 @@ class Pages(unittest.TestCase):
     def test_the_rust_that_the_second_way_needs_is_fixed(self):
         [version] = {json.loads((PAGES / "components.json").read_text(encoding="utf-8"))["toolchain"]}
         page = (PAGES / "RELINK.md").read_text(encoding="utf-8")
-        self.assertRegex(page, rf"<https://static\.rust-lang\.org/dist/20\d\d-\d\d-\d\d/rust-{re.escape(version)}-x86_64-unknown-linux-gnu\.tar\.xz>[^|]*`[0-9a-f]{{64}}`")
+        self.assertRegex(page, rf"<https://static\.rust-lang\.org/dist/20\d\d-\d\d-\d\d/rust-{re.escape(version)}-x86_64-unknown-linux-gnu\.tar\.xz> \| `[0-9a-f]{{64}}` \|")
 
     # Review MT-4: whoever got the archive elsewhere could not find the C library's source from it.
     def test_the_archive_says_where_the_release_is(self):

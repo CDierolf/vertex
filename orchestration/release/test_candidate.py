@@ -267,7 +267,7 @@ class Refused(Candidate):
     def test_a_name_on_record_that_the_c_library_does_not_have(self):
         def names(linked, referred, absent):
             self.world.change_record(lambda record: record["versions"][0]["open"][0].update(
-                not_linked=linked, not_referred_to=referred, not_in_libc_a=absent))
+                not_linked=linked, not_referred_to=referred, not_in_libc_a=absent, assessment={"result": "some doubt", "a_candidate_shows": None}))
         for linked, referred, absent, words in (
                 (["regex.o"], ["regexecc"], [], "libc.a has no function regexecc, and the record does not say so"),
                 (["regexx.o"], ["regexec"], [], "libc.a has no member regexx.o, and the record does not say so"),
@@ -525,7 +525,7 @@ class Refused(Candidate):
 
     def test_git_does_not_answer(self):
         (self.world.checkout / ".git").rename(self.world.top / "elsewhere")
-        self.refused("git status gives status 128: fatal: ")
+        self.refused("git rev-parse gives status 128: fatal: ")
         self.assertFalse(self.world.capped_log.exists())
 
     def test_the_sources_change_while_it_is_made(self):
@@ -679,7 +679,7 @@ class Refused(Candidate):
 
     def test_a_file_that_the_source_archive_has_and_the_commit_has_not(self):
         """Nothing is known that makes git do this; the stand-in does."""
-        self.world.write(self.world.top / "bin/git", """#!/bin/sh
+        self.world.write(self.world.top / "bin/git", f"#!/bin/sh\nWORLD='{self.world.top}'" + """
 PATH=${PATH#*:}
 case " $* " in
 *" archive "*)

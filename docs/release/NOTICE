@@ -20,13 +20,32 @@ The GNU C Library (glibc)
   The library's complete source, with the distribution's changes, Vertex's
   source and the inputs of the link are files of the same release as this one:
   https://github.com/CDierolf/vertex/releases
+  One file of the library, plural.o, is a parser that GNU Bison made from the
+  library's own intl/plural.y. What Bison adds to it is Copyright (C) Free
+  Software Foundation, Inc., under the GNU General Public License, version 3 or
+  later (licenses/gcc/COPYING3 has its text), with this exception, in Bison's
+  own words:
+    As a special exception, you may create a larger work that contains
+    part or all of the Bison parser skeleton and distribute that work
+    under terms of your choice, so long as that work isn't itself a
+    parser generator using the skeleton or a modified version thereof
+    as a parser skeleton.  Alternatively, if you modify or redistribute
+    the parser skeleton itself, you may (at your option) remove this
+    special exception, which will cause the skeleton and the resulting
+    Bison output files to be licensed under the GNU General Public
+    License without this special exception.
+
+    This special exception was added by the Free Software Foundation in
+    version 2.2 of Bison.
 
 GCC's runtime files (libgcc, libgcc_eh, crtbeginS.o, crtendS.o)
   GNU General Public License, version 3 or later, with the GCC Runtime Library
   Exception, version 3.1: licenses/gcc/COPYING3, licenses/gcc/COPYING.RUNTIME.
   Its software floating point: GNU Lesser General Public License, version 2.1 or
   later, with a permission to link: licenses/gcc/COPYING.LIB. Copyright (C)
-  Free Software Foundation, Inc.
+  Free Software Foundation, Inc. The inputs of the link hold these files as they
+  are. GCC's complete source in that version, with the distribution's changes, is
+  a file of the same release too.
 
 Rust's standard library, 1.100.1
   MIT or Apache License 2.0: licenses/rust/COPYRIGHT, licenses/rust/LICENSE-MIT.
