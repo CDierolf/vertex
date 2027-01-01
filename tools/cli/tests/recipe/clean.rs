@@ -118,6 +118,25 @@ fn a_change_is_told_whatever_git_is_set_to_show() {
             "git config status.showUntrackedFiles no && echo >compiler/build.rs",
         ),
         (
+            "an added file, in a list that the user's settings name",
+            "echo build.rs >\"$HOME/list\" && git config --global core.excludesFile '~/list' &&
+             echo >compiler/build.rs",
+        ),
+        (
+            "an added file, in the list that Git reads without being told",
+            "mkdir -p \"$HOME/.config/git\" && echo build.rs >\"$HOME/.config/git/ignore\" &&
+             echo >compiler/build.rs",
+        ),
+        (
+            "a file that is no longer executable",
+            "chmod 755 compiler/lib.rs && commit && git config core.fileMode false &&
+             chmod 644 compiler/lib.rs",
+        ),
+        (
+            "a file that has become executable",
+            "git config core.fileMode false && chmod 755 compiler/lib.rs",
+        ),
+        (
             "an added file whose name differs by a capital",
             "git config --global core.ignoreCase true && echo >compiler/Lib.rs",
         ),
