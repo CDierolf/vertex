@@ -54,7 +54,8 @@ On the text of this branch:
 | The part of `lib.rs` from the entry point's comment to the end, before and after | the same SHA-256 |
 | `rustfmt --check --edition 2024` on the new text; in a copy of the workspace with it, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo doc` with `-D warnings` | pass |
 | `cargo test --workspace --locked --no-fail-fast` in that copy, with the pinned copy and the counts' lines brought up to date and the twelve tests of `feat/VTX-049-start-recovers` at `97470db` | 799 pass, 1 fails: the test of W4's old row B, which the implementing step removes |
-| In that copy, debug and release: `cargo test -p vertex-cli --locked --no-fail-fast --test start_calls --test start_recovers --test start_mutation_cases`, the files as at `4ab964f` | 12 of 12, 12 of 12 and 6 of 7 in both builds: the one is the same old test |
+| In that copy, debug and release: `cargo test -p vertex-cli --locked --no-fail-fast --test start_calls --test start_recovers --test start_mutation_cases`, the files as at `e858021` | 13 of 13, 12 of 12 and 6 of 7 in both builds: the one is the same old test |
+| The same in debug on five wrong starts made from this text: `fcntl` asked where `poll` reports none, or where `/dev/null` opens; asked before `/dev/null` is opened; `F_GETFL` in place of `F_GETFD` after a failed `poll`, or both | each fails a test of `start_calls.rs`. The second is noticed only by the test that requirement 1 names |
 | `quotes.py` (evidence folder, `VTX-049/`): 61 quotations looked for in the lines they cite, at `6e41ce0` | all found |
 | `nm -D --undefined-only` on ordinary builds of today's sources and of the new text | the same names, 83 in debug and 82 in release |
 | `/usr/bin/python3 -I orchestration/check_board.py` | "Validated 37 tasks; dependency graph is acyclic." |
@@ -95,7 +96,7 @@ None yet. Corrections made while the record was written:
 ## Next ready tasks and blockers
 - **This pull request**: the guardian's report, the reviewer agent's approval, ChatGPT's review of the exact head, and the owner's report first.
 - **The implementing step**, on `feat/VTX-049-start-recovers`, which merges these records in. In this order:
-  1. the tests are written: 24 in `start_recovers.rs` and `start_calls.rs`, with the harness that they share with the older file in `start_cases/`. What is left is to see them pass on the text there;
+  1. the tests are written: 25 in `start_recovers.rs` and `start_calls.rs`, with the harness that they share with the older file in `start_cases/`. What is left is to see them pass on the text there;
   2. after the acceptance: `lib.rs` by the diff, `pinned.rs`, the counts' lines in `rules_start_tests.rs` and `rules_entry_tests.rs`, and the old test of row B out;
   3. every measurement in ADR-0019's "What the implementing step must bring";
   4. the sentences of ADR-0019's table in ADR-0012, ADR-0016 and ADR-0017.
