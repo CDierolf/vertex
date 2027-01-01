@@ -115,11 +115,15 @@ class Fetched(unittest.TestCase):
     def test_the_second_address_when_the_first_has_it_not_or_wrongly(self):
         (self.first / ORIG).unlink()
         (self.first / f"glibc_{stand_ins.LIBC6}.dsc").write_bytes(b"another\n")
+        (self.first / "gcc-13_13.3.0.orig.tar.gz").unlink()
         done = self.fetch()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, self.files)
         self.assertRegex(done.stdout, rf"(?m)^sources: {re.escape(ORIG)} not from http://\S+: HTTPError: HTTP Error 404")
         self.assertRegex(done.stdout, r"(?m)^sources: \S+\.dsc not from http://\S+: another file$")
+        # Each address is asked for the package and the version that the file is of
+        for file, of in ((ORIG, f"glibc-{stand_ins.LIBC6}"), ("gcc-13_13.3.0.orig.tar.gz", f"gcc-13-{stand_ins.LIBGCC}")):
+            self.assertRegex(done.stdout, rf"(?m)^sources: {re.escape(file)} from http://\S+/{re.escape(file)}\?of={re.escape(of)}$")
 
     def test_other_bytes_from_every_address(self):
         for data in (b"another\n", b"the source\nand more", b"the sourcE\n", b""):

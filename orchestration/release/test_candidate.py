@@ -771,6 +771,19 @@ run._end(first, run._result("two errors, never counted as conformance", counts(1
             candidate.conformance(log.replace("{}", good) + "and one more\n")
 
 
+class TheTextsBeside(unittest.TestCase):
+    def test_they_are_those_of_what_comes_from_packages(self):
+        """Nothing else lies unlinked in the link's inputs under terms that ask for its source."""
+        import candidate
+        package = candidate.packages.Package("libgcc-13-dev", "13", "gcc-13", "13")
+        found = [candidate.components.Found("one", "1", "", (f"licenses/{name}/TEXT",), (), of, {}) for name, of in (("gcc", package), ("rust", None))]
+        papers = [(name, name.encode(), 0o644) for name in ("LICENSE", "NOTICE", "licenses/gcc/TEXT", "licenses/rust/TEXT")]
+        with tempfile.TemporaryDirectory() as scratch:
+            candidate._texts_beside(pathlib.Path(scratch), found, papers)
+            self.assertEqual({path.name: path.read_text(encoding="utf-8") for path in pathlib.Path(scratch).iterdir()},
+                             {"NOTICE": "NOTICE", "licenses-gcc-TEXT": "licenses/gcc/TEXT"})
+
+
 class TheRecipesWords(unittest.TestCase):
     def test_the_c_library(self):
         import recipe
