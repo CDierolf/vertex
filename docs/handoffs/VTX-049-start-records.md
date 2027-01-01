@@ -2,7 +2,7 @@
 
 Task ID: VTX-049, its first step: the records. RFC-0006, which amends ADR-0012's W4
 Primary: Claude (the session vertex-architecture)
-Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's reports on 4df9d60, 6ca7b71 and f3809b0, and the reviewer's on 6ca7b71, are answered here; both are to confirm the next head
+Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's reports on 4df9d60, 6ca7b71 and f3809b0, and the reviewer's on 6ca7b71 and f3809b0 (the last approved with suggestions, for that head only), are answered here; both are to confirm the next head
 Branch: `docs/VTX-049-start-records`
 Base SHA: `4362656` (`main`), merged in last; `8f05549` and `e9b0691` before. The branch began at `6e41ce0`, and the record cites lines there. Of the files that it cites, `main` has changed three since: the specification, outside section 6.3; VTX-011's handoff, outside the questions that the record names; and `orchestration/checks.sh`
 Head SHA: the branch's head, which the report to the coordinator names
@@ -50,7 +50,7 @@ The coordinator decided the open points of the design after a second Claude sess
 ## Exact test commands and observed results
 The programs that were measured are built from the pinned text, `6b203961…`, by the release recipe's flags: release `ec26ce28…`, debug `93c0a3e9…`. A build from an empty target folder, elsewhere, gave the same release file. Its debug file differs by the folder's name that it carries; the sections `.text`, `.rodata`, `.data.rel.ro`, `.eh_frame` and `.init_array` are the same, byte for byte.
 
-The runs were made from 2026-12-31, 22:04, to 2027-01-01, 16:46. **They were cut off twice**, on 2026-12-31 after 23:04 and on 2027-01-01 at 14:49, when all sessions on the machine ended; the cause, as the coordinator found, was a run of another task. What was complete stands. Started again on 2027-01-01:
+The runs were made from 2026-12-31, 22:04, to 2027-01-01, 16:46. **They were cut off twice**, on 2026-12-31 after 23:04 and on 2027-01-01 at 14:49, when all sessions on the machine ended; the cause, as the coordinator found, was a run of another task. What was complete stands. The job `absent` of today's program was also stopped on purpose, at 14:47 on 2027-01-01, because of the load, and was run again whole. Started again on 2027-01-01:
 - E66's debug matrix: `dev` with the new program, twice from its beginning, and `absent` with both programs; the other eight environments with the new program, which had not begun;
 - what comes after the matrix and had not begun: the sets beside it, `close`, one fault by count, E1, E25, the end cases and secure-execution mode;
 - the last set of the second search (`run5.py`) and the build from an empty folder, which had not begun.
@@ -109,7 +109,7 @@ On the text of this branch:
 | `/usr/bin/python3 -I orchestration/check_harness.py` | "Validated 5 agents, 9 skills, the settings and the command guard." |
 
 ## Skipped tests and why
-- `orchestration/checks.sh`: the coordinator runs it on the final head. The branch changes no code.
+- `orchestration/checks.sh`: the coordinator runs it on the final head. The reviewer reports that it passed whole on f3809b0. The branch changes no code.
 - The timing, E67 (as root, and with a preloaded library), W4's reproduction scripts, ADR-0017's starts on the new executable, and CI: they belong to the implementing step's head, and the board entry asks for them.
 - Another machine, kernel or C library: there is none here.
 
@@ -119,7 +119,7 @@ Where a reviewer's time is best spent:
 2. **"Why no lasting refusal changes a start that works"**, the argument that requirement 1 rests on, and **"What gets worse"**, the ways in which a start that works today still ends otherwise, with the table of every call after it. Whether that price is right is the question of this record.
    - 4 to 7 and 9: a fault that hits one of two equal calls and spares the other. A start that looks before the runtime does cannot know that the runtime will see something else. A second `poll` was weighed and not taken, for the reasons under 4.
    - 8: false answers. In one case the start closes an open output.
-   - 1: two faults at once, one of them by count; 484 rows, some with all three descriptors usable. The author holds the price right, because a seccomp filter cannot count.
+   - 1: a fault by count after a failed `poll`; 484 rows, some with all three descriptors usable. At a limit below three `poll` fails by itself, and the one fault is enough: 220 of 628 starts a build, by the reviewer's count. The author holds the price right, because a seccomp filter cannot count.
    - 2: a false answer that lasts, nearly always under a limit on open files. Nine was the highest limit that was run, and it still happens there: 16,349 starts of the release build, in a grid made for this, which says nothing of how often it happens. Here a success can become a crash. The record gives no promise under it.
    - "What stays" names the price of step 7 as it is: where `fcntl` is refused for one or two of the three, starts that end with 134 today go on doing so. Issue #69 stays open for them.
 3. **The safety argument for `close` of a number that may not be open**, and for what is kept by `mem::forget`.
@@ -185,6 +185,16 @@ The third reading, of f3809b0, by the specification guardian, a same-vendor agen
 | G2-8: "nine open files or fewer" read as a bound | "What gets worse", 2, rows 24 and 30, and the owner's list. Row 30 has all three false answers |
 | G2-9: small points | Rows 10, 38 and 51; `tools/cli/src/report.rs` in the board entry; the mutation check; the new conformance run and release candidate |
 
+The reviewer's review of f3809b0 (vertex-review, a same-vendor agent review): approved with suggestions, for that head. All five are taken:
+
+| Finding | Resolution |
+| --- | --- |
+| R049-6: at a limit below three, one refusal that comes once changes starts that work today | "What gets worse": "One failure that comes once and goes", and item 1 with the four starts and the reviewer's counts; "What the search does not show"; the first start is among the implementing step's tests |
+| R049-7: the argument for requirement 1 left out the starts that today's start fills | "Why no lasting refusal changes a start that works" has the three cases |
+| R049-8: the owner's sentence on when `fcntl` is called | Written again, with both cases of today and the third one of then, and compared with the code of both starts call by call |
+| R049-9: a refused `close` is enough for row E | Row E, case 6, and row 2 of "What the records then read"; "What stays" |
+| R049-10: small numbers | `format!`, the lines of the diff, the run of row E1's case, the 108 starts without a fault, `/dev/null` in place at the low limits, and the job that was stopped on purpose |
+
 ChatGPT's answer on the design, which it gave as conditions and not as an approval of a text:
 
 | Condition | Where |
@@ -204,7 +214,7 @@ Corrections made while the record was written:
 - The record, and a comment in the text, said that the start asks `fcntl` "as the runtime" does. The runtime asks of one number and fills it before it asks of the next. vertex-review's notes on the first twelve tests found it (T49-5). Looking at what follows from it led to "What gets worse", 2, which the record had not named.
 - From the same notes: that the start asks `fcntl` nothing in an ordinary start stands beside requirement 1 now (T49-1), and the record says that only one old test goes (T49-3).
 - The record was ADR-0018, then ADR-0019, before it became an RFC. RFC-0005 leaves 0018 unused; 0019 is free.
-- The first prototype put the line together by `format!`, which takes memory from the heap three times. It takes none now.
+- The first prototype put the line together by `format!`, which takes memory from the heap. It takes none now.
 
 ## Next ready tasks and blockers
 - **This pull request**: the guardian's report, the reviewer agent's approval, ChatGPT's review of the exact head, and the owner's report first.
