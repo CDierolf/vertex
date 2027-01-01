@@ -2,10 +2,10 @@
 
 Task ID: VTX-037
 Primary: Claude (a Claude agent, for the coordinator)
-Reviewer: a Claude reviewer agent (same vendor, so not an independent review) approved `cab7023`, with three findings taken since. This head has no verdict yet. It needs one on its exact SHA, and the formal review of GOVERNANCE.md
+Reviewer: a Claude reviewer agent (same vendor, so not an independent review) approved `cab7023` and `7537a8e`; what each found is taken. This head has no verdict yet. It needs one on its exact SHA, and the formal review of GOVERNANCE.md
 Branch: `feat/VTX-037-conformance-followups`
-Base SHA: `5d0b809404036f17f02027c7f182733c9cb7a455`, `main` with pull requests #133 and #134, merged in by `cc45e45`. The branch began on `f3293559ce84863bcf66ab5f81425e833e69c05d`, the head of pull request #125, whose squash is `85c8c00`
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but this file and the board's `head_sha` is `6910184`'s
+Base SHA: `e9b0691d087a6ea2b32103002b7c9275beb6159f`, `main` with pull request #136, merged in by `cd6f7d0`; #133 and #134 came with `cc45e45`. The branch began on `f3293559ce84863bcf66ab5f81425e833e69c05d`, the head of pull request #125, whose squash is `85c8c00`
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but this file and the board's `head_sha` is `ed4c00a`'s
 Status: ready for review, as pull request #135. On the board it is `in_progress`
 
 ## Scope and acceptance criteria
@@ -45,7 +45,7 @@ Commits, oldest first: `9b1e64f` the runner's gaps as tests; `31b6dcd` the runne
 
 **The runner:**
 - `runner/check.py`: an output that its owner may not read is a fault with its mode, and is not opened.
-- `runner/tree.py`: the directory itself is compared too, as `.`, and is opened again before it is removed. A directory that keeps its owner out, this one or one in it, is opened for the time of the reading and shut again. After each step the directory gets back the mode it had, so the next step finds it as the last one did.
+- `runner/tree.py`: the directory itself is compared too, as `.`, and is opened again before it is removed. A directory that keeps its owner out, this one or one in it, is opened for the time of the reading and shut again. After each step the directory gets back the mode it had, so the next step finds it as the last one did. A directory that is gone, or has something else in its place, ends the fixture with a fault (R135-4).
 - `run.py`: before its last three lines it prints one line with the names of all that failed and one with all that were skipped, if there are any. `needs` knows `/proc/sys/kernel/ostype`.
 - **RFC-0005, words only:** that `check` and `build` write nothing to standard error with status 0 is now section 6.2's rule (Q2), in the runner's message, its comment, two tests and `FIXTURES.md`, and no longer one of the runner's own. The entry in `FIXTURES.md` on an undecided position went, and so did two `open:` lines.
 - `FIXTURES.md` says all of this. `orchestration/checks.sh` is in the allowed paths and is not changed: it prints the last 40 lines, and the names are among them now.
@@ -62,9 +62,11 @@ All proposed.
 ## Exact test commands and observed results
 On Linux x86-64, each at the commit it names. Logs are in the evidence folder of this task, outside the repository.
 
-- `orchestration/checks.sh` at `6910184`: exit 0, 15 checks passed, none failed, and the tree is clean after it (`checks-6910184.log`). Among them:
-  - the tests of the conformance runner: 198 and 4, all OK. The 4 are `test_official.py`'s, which need the two executables;
+- `orchestration/checks.sh` at `ed4c00a`: exit 0, 16 checks passed, none failed, and the tree is clean after it (`checks-ed4c00a.log`). The sixteenth is the release package's, which came with `main`. Among them:
+  - the tests of the conformance runner: 199 and 4, all OK. The 4 are `test_official.py`'s, which need the two executables;
   - `conformance`: `result: PASSED; conformance fixtures PASSED, two errors PASSED; on the official executable, sha-256 4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, with 491 of 491 and 17 of 17 fixtures run and passed, none skipped. It is the executable of VTX-011's evidence, bit for bit.
+- **CI on `7537a8e`,** merged into `5d0b809`: runs 53066837847 and 53066836181, all six checks passed, by the coordinator's word. This author read the first one's kept log (`ci-7537a8e/job.log`): 198 and 4 tests, 491 of 491 and 17 of 17 fixtures, none skipped, on the runner's own official executable, `644ec33f08150778052729dd00963805a8929cc85caf74eef29c957e8ff841a8`.
+- **R135-4, tests first:** at `391d70e` `test_step_that_takes_its_directory_away` fails in all four cases, three of them for the traceback; at `ed4c00a` it passes.
 - **RFC-0005, tests first:** at `c49a5ef` the two tests whose words changed fail, and the others pass; at `999b728` all pass. The three fixtures were committed before any `vertex` ran them, and passed at once.
 - **Would the fixtures notice another reading of an empty argument list?** Three were put into a copy of the reviewer's reference (`planted/rfc0005.py`, `rfc0005.log`). Each fails at least one fixture, and the reference as it is fails none:
   - RFC-0005's option (c), `f()` itself too deep: the two new ones in `3.2-nesting/` and the two at the limit that were there;
@@ -73,7 +75,7 @@ On Linux x86-64, each at the commit it names. Logs are in the evidence folder of
 - **Tests first:** on `9b1e64f` with the runner of `f329355`, 192 tests ran, 7 failed, exit 1: two changes of the directory's mode were passed, four tests ended in a traceback (three with an output that its owner may not read, one with a directory shut to its owner), and the names were not repeated. The three tests for R125-16 passed at once, since the runner did all three things already. On `31b6dcd`: 192, OK.
 - **The reviewer's 128 wrong rules**, from a copy of the reviewer's own script and reference (`planted/mutants.py`; changed are a path, and a line that compares the unplanted reference with every program fixture, which found no difference): with the fixtures of `f329355` 82 are caught, which is the reviewer's number; at `940be7a` 125 (`mutants-f329355.log`, `mutants-final.log`), and at `cc45e45` 125 again (`mutants-cc45e45.log`). Like the reviewer's runs, these leave out the size-limit fixtures.
 - **Scripts around the official executable** (`planted/wrappers/`), run on the 487 fixtures of `41a5bf0`. Each fails exactly one fixture: the raw path from `build` fails `path-written-by-build`, status 0 for `-h` that cannot be written fails `short-help-that-cannot-be-written`, and a source taken for empty when its size is 0 fails `source-with-another-size-than-its-length`. The script that changes nothing passes all, with `NOT CONFORMANCE`, since it is not the official file.
-- **31 defects planted in the runner**, one at a time, in a copy (`runner_defects.py`): each fails a test. 30 of them did on the code of `999b728`: D01 to D08 in `runner_defects-999b728.log`, the others in `runner_defects-cc45e45-c.log` and `-d.log`; that merge changes nothing in `tests/conformance/`. Three survived once:
+- **36 defects planted in the runner**, one at a time, in a copy (`runner_defects.py`): each fails a test. D32 to D36 are in the lines for R135-4, and were run at `ed4c00a` with D10, whose line stands beside them (`runner_defects-ed4c00a.log`). Of the 31 before them, 30 did on the code of `999b728`: D01 to D08 in `runner_defects-999b728.log`, the others in `runner_defects-cc45e45-c.log` and `-d.log`; that merge changes nothing in `tests/conformance/`. Three survived once:
   - a file with any content for the `needs` of decision 4; `d4639d4` closes it;
   - two shut directories of which the outer one is shut first; `4041e11` closes it;
   - D10, a directory that is not opened again before it is removed. It had failed a test until the fix of R135-1 gave each directory its mode back. Only a fixture that shuts its own directory needs that line now; `6910184` is a test of one (`runner_defects-6910184.log`).
@@ -82,7 +84,7 @@ On Linux x86-64, each at the commit it names. Logs are in the evidence folder of
 - **R125-14 again:** with 121 expected of `5.1-evaluation/factorial`, in a copy, the run ends with status 1 and `failed: 5.1-evaluation/factorial` is the fourth line from the end (`r125-14-factorial.log`).
 
 ## Skipped tests and why
-None was skipped. CI has not run on this head, and no machine but this one has.
+None was skipped. CI has not run on this head yet.
 
 ## Correctness/security review notes
 **The three planted rules that are still not caught.** For each the first header line is the same as a right compiler's on every source with one error, by reading:
@@ -95,11 +97,12 @@ A fourth, *the last of two functions of one name is meant*, was on this list unt
 **Expected results.** All 52 were worked out by the author of the fixtures; the three for RFC-0005 from the table in that record. This author had read the parser's file for calls during VTX-011. A script compared each position with the token that the fixture's `why` names.
 
 ### Second computation
-GOVERNANCE.md ("Review and merge") asks for a second computation, written from the specification by an agent that has not read the implementation. **VTX-011 has one, of its 456 fixtures. The 52 of this task are not in it.** What there is for them, all of it by agents of the same vendor:
-- **For the 49 that `cab7023` had:** the reviewer agent of that head reports that it worked out 46 from the specification before it opened their `.expect` files, and found no difference. Of 7 of these it had seen the program's status. The 3 command lines it checked against the specification, having seen their results. Its report does not say what it had read of the compiler.
-- **For all that are programs, the three for RFC-0005 among them:** the reference `ref.py`, which the Claude reviewer agent of VTX-011 wrote. By that agent's report it came from the specification and the grammar, before a source of the compiler was opened. This author ran an unchanged copy of it, and it gives every expected result; the size-limit fixtures, none of them new, are left out. It is older than RFC-0005, and had that record's position for a call without arguments already.
+GOVERNANCE.md ("Review and merge") asks for a second computation, written from the specification by an agent that has not read the implementation. VTX-011 has one, of its 456 fixtures. For the 52 of this task there is the following, by the reviewer agent's verdict on `7537a8e`, whose words these are in substance:
+- **A second computation by another agent of the same vendor,** by a reference written before that agent had read the implementation, and run by that agent at `7537a8e`. The agent wrote it for the review of #125, from the specification and the grammar, before it had opened a source of the compiler. It is unchanged since (SHA-256 `3e8ad73eeeeac1eb…`) and older than RFC-0005.
+- **It covers the programs:** all 412 program fixtures of that head, the size-limit ones included. It gives every expected result, those of the three for RFC-0005 among them.
+- **The 3 command lines of this task are checked against the specification by reading only.**
 
-**So for the three new fixtures of this round there is no second computation by another agent yet**, only that run of its reference by their author.
+The agent also worked out the three for RFC-0005 by hand before it opened the files, with the same results. By its own word that is not the computation which GOVERNANCE.md asks for: it had read the parser's function for argument lists by then. No fixture has changed since `7537a8e`.
 
 **What the runner opens and runs** is what it did before. An output that is not a regular file is never opened.
 
@@ -130,7 +133,13 @@ GOVERNANCE.md ("Review and merge") asks for a second computation, written from t
 | R135-2: five defects in the new lines that no test noticed | A test for each: the directory's own mode after `check`, after a command line and after the program; the read bit of the group and not of the owner; the names of skipped fixtures with two errors. Planted again as D19, D21 to D24, each fails its test |
 | R135-3: a compiler that reads one byte past the reported size passes `source-with-another-size-than-its-length` for a wrong reason | Said in `FIXTURES.md`, "What a pass does not show" (`84031c5`) |
 
-In the same round: the `why` of `right-operand-in-a-left-operand-at-the-limit` began with "As above", with nothing above it. And 13 more defects were planted, D19 to D31, the five among them (`runner_defects-84031c5.log`). One was not noticed, two shut directories of which the outer one is shut first; `4041e11` closes it.
+**The same agent at `7537a8e`: approved,** with one finding. It confirmed that R135-1 to R135-3 are closed. The report is `vertex-evidence/coordinator/reviewer-135-7537a8e-session.md`.
+
+| Finding | Resolution |
+| --- | --- |
+| R135-4 (P4): a step that renames or removes the directory it runs in still ends the run in a traceback | A fault, and the later fixtures run. The runner knows its directory by device and inode, so the same holds when a step puts another directory or a link in its place; before, a link was followed. The fixture ends there, with that fault alone, and what is found under the name is neither read nor removed. Four cases in `ModeTest`, and a sentence in `FIXTURES.md` |
+
+In the round of `cab7023`: the `why` of `right-operand-in-a-left-operand-at-the-limit` began with "As above", with nothing above it. And 13 more defects were planted, D19 to D31, the five among them (`runner_defects-84031c5.log`). One was not noticed, two shut directories of which the outer one is shut first; `4041e11` closes it.
 
 **R133-1**, from the review of pull request #133: the status line of VTX-011's handoff did not name two of the lines which that pull request had changed, question 7 and the sentence before the evidence record's table. It names them now, and the lines that this task changed.
 

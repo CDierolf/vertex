@@ -783,9 +783,9 @@
       "proposed_reviewer": "Claude reviewer agent",
       "acceptance": "Reviews of pull request #125 (VTX-011) left findings that did not block its merge; this task takes R125-10 to R125-14 and R125-16 to R125-18, and its handoff gives a disposition for each. New fixtures come from the specification alone, with their expected results worked out by hand and committed before any vertex runs them; where the specification does not decide a result there is a question to the coordinator and no fixture. The wrong rules that the reviewer planted for R125-12 and R125-13 are planted again: each is caught, or the handoff says why no fixture with one error can show it. Each of the three defects of R125-16, planted in the runner, fails a test. An output that its owner may not read is a reported fault and not a traceback, and what a pass does not show is listed in FIXTURES.md (R125-17, R125-18, R125-10, R125-11). The names of the fixtures that did not pass stand where checks.sh shows them (R125-14). In VTX-011's handoff only decision 12 and 'Known limitations' 7 change; and, by the coordinator's word of 2026-12-31, the status line, which did not name two lines that pull request #133 had changed (R133-1), and 'Known limitations' 4, which says that this task changed what it describes. By the same word this task also takes what RFC-0005 (VTX-038) changes in tests/conformance/: the places that call its two questions open, and three fixtures at the nesting limit, from that record's table; no expected result of an older fixture changes. No source of the compiler changes: a new fixture that fails on the official executable is a finding about v0.1 and goes to the coordinator before anything else. Done when every fixture passes on the official executable, orchestration/checks.sh passes, and the pull request is merged on a Claude reviewer agent's approval of its exact head and a formal review as GOVERNANCE.md asks.",
       "status": "in_progress",
-      "base_sha": "5d0b809",
+      "base_sha": "e9b0691",
       "branch": "feat/VTX-037-conformance-followups",
-      "head_sha": "6910184",
+      "head_sha": "ed4c00a",
       "review": null,
       "blocker": null
     },
