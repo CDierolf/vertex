@@ -288,7 +288,7 @@ fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
         let done = done(profile, "");
         assert_environment(&done, "build", FLAGS);
         // Git's too: its variables would name another revision.
-        for question in ["show-toplevel", "rev-parse", "git-path", "names"] {
+        for question in ["show-toplevel", "rev-parse", "version", "git-path", "names"] {
             assert_environment(&done, question, "");
         }
         // And what is changed is asked in a repository that is neither the
