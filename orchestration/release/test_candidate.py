@@ -283,12 +283,16 @@ class Refused(Candidate):
                 self.refused(f"CVE-2026-145112: {words}")
         names(["regex.o", "sha256-crypt.o"], ["regexec", "crypt"], ["sha256-crypt.o", "crypt"])
         # An acceptance is handed on in its own words, and the assessment stays what it was
-        self.world.change_record(lambda record: record["versions"][0]["open"][0].update(accepted="by the owner, on a day"))
-        out = self.world.top / "accepted"
-        self.assertEqual(self.world.candidate(str(out), str(self.world.sources)).returncode, 0)
-        [entry] = json.loads((out / "manifest.json").read_text(encoding="utf-8"))["c_library"]["open"]
-        self.assertEqual((entry["assessment"], entry["accepted"]), ("some doubt", "by the owner, on a day"))
-        self.assertIn(" Assessment: some doubt. Accepted: by the owner, on a day\n", (out / "release-notes.md").read_text(encoding="utf-8"))
+        # Finding CW-14: and no longer, once the assessment is another than the one it was given for
+        for result, words, said in (("some doubt", "by the owner, on a day", "by the owner, on a day"), ("reachable", None, "no")):
+            self.world.change_record(lambda record: record["versions"][0]["open"][0].update(
+                assessment={"result": result, "a_candidate_shows": None},
+                accepted={"words": "by the owner, on a day", "given_for": {"about": "regcomp", "result": "some doubt"}}))
+            out = self.world.top / f"accepted-{said}"
+            self.assertEqual(self.world.candidate(str(out), str(self.world.sources)).returncode, 0)
+            [entry] = json.loads((out / "manifest.json").read_text(encoding="utf-8"))["c_library"]["open"]
+            self.assertEqual((entry["assessment"], entry["accepted"]), (result, words))
+            self.assertIn(f" Assessment: {result}. Accepted: {said}\n", (out / "release-notes.md").read_text(encoding="utf-8"))
 
     def test_an_executable_with_too_few_protections_never_runs(self):
         for fault, words in (("the executable has writable code", "segment 0 can be both written and executed"),

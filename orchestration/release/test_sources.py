@@ -268,7 +268,7 @@ class TheRecord(unittest.TestCase):
         shows = {"result": "not yet shown", "a_candidate_shows": "not affected"}
         self.assertEqual([one["assessment"] for one in entries], [shows, {"result": "no reachable path demonstrated; uncertainty remains", "a_candidate_shows": None}, shows])
         self.assertNotIn("not affected", json.dumps([{**one, "assessment": None} for one in entries]))
-        for word in ("--trace", "--trace-symbol", "`<internal>: reference to NAME`", "ar t", "never from silence"):
+        for word in ("--trace", "--trace-symbol", "`<internal>: reference to NAME`", "ar t", "never from silence", "`given_for`"):
             self.assertIn(word, self.record["assessment_and_acceptance"])
         for one in entries:
             for key in ("ubuntu", "about", "in_the_executable", "reached", "not_linked", "not_referred_to"):

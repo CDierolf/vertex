@@ -62,7 +62,9 @@ class Asked(unittest.TestCase):
         return done.stdout if status == 0 else done.stderr
 
     def accept(self, words="by the owner on 2027-01-02"):
-        self.world.change_record(lambda record: record["versions"][0]["open"][0].update(accepted=words))
+        """Puts an acceptance of each entry on record, given for the entry as it is."""
+        self.world.change_record(lambda record: [one.update(accepted=words and {"words": words, "given_for": {"about": one["about"], "result": one["assessment"]["result"]}})
+                                                 for one in record["versions"][0]["open"]])
 
     def test_no_entry_and_none_on_record(self):
         self.world.change_record(lambda record: record["versions"][0].update(open=[]))
@@ -76,7 +78,7 @@ class Asked(unittest.TestCase):
         both = [gone.format("CVE-2026-145112"), gone.format("CVE-2016-20013")]
         self.world.change_record(lambda record: record["versions"][0]["open"].append(crypt))
         for accepted in ("by the owner on 2027-01-02", None):
-            self.world.change_record(lambda record: [one.update(accepted=accepted) for one in record["versions"][0]["open"]])
+            self.accept(accepted)
             for case, answer, lines in (
                     ("an empty answer", {}, both),
                     ("an empty list", {"vulns": []}, both),
@@ -109,12 +111,43 @@ class Asked(unittest.TestCase):
         first blocks a release, whatever the second says."""
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
         for accepted in ("by the owner on 2027-01-02", None):
+            self.world.change_record(lambda record: record["versions"][0]["open"][0].update(assessment={"result": "not yet shown", "a_candidate_shows": None}))
             self.accept(accepted)
             for assessment in (None, {"result": "", "a_candidate_shows": None}):
                 self.world.change_record(lambda record: record["versions"][0]["open"][0].update(assessment=assessment))
                 for words in ([], ["--rehearsal"]):
                     with self.subTest(accepted=accepted, assessment=assessment, words=words):
                         self.assertEqual(self.ask(1, *words).splitlines()[:2], ["c-library: refused:", "CVE-2026-145112: not accepted: there is no assessment of it on record"])
+
+    # Finding CW-14: once accepted, an entry could be called reachable, and a release went on.
+    def test_an_acceptance_counts_for_the_assessment_that_the_owner_was_shown(self):
+        self.osv.answers[VERSION] = {"vulns": [REGEX]}
+        then, words = {"about": "regcomp", "result": "not yet shown"}, "by the owner on 2027-01-02"
+        given = {"words": words, "given_for": then}
+        other, unsaid = ("the acceptance was given for another assessment. Today: ", "the acceptance on record does not say what it was given for. Today: ")
+        for case, now, accepted, reason in (
+                ("both as they were", then, given, None),
+                ("another result", {**then, "result": "reachable"}, given, other),
+                ("another about", {**then, "about": "regcomp, and in the executable"}, given, other),
+                ("no such field", then, {"words": words}, unsaid),
+                ("words alone, as the record had them before", then, words, unsaid),
+                ("half of it", then, {"words": words, "given_for": {"about": "regcomp"}}, unsaid),
+                ("the other half", then, {"words": words, "given_for": {"result": "not yet shown"}}, unsaid),
+                ("no text", then, {"words": words, "given_for": "regcomp. Assessment: not yet shown"}, unsaid),
+                ("a list of texts", then, {"words": words, "given_for": {"about": ["regcomp"], "result": ["not yet shown"]}}, unsaid),
+                ("true", then, {"words": words, "given_for": True}, unsaid),
+                ("no words", then, {"given_for": then}, unsaid)):
+            self.world.change_record(lambda record: record["versions"][0]["open"][0].update(
+                about=now["about"], assessment={"result": now["result"], "a_candidate_shows": None}, accepted=accepted))
+            today = f"CVE-2026-145112: not accepted: {reason}{now['about']}. Assessment: {now['result']}"
+            with self.subTest(case):
+                if reason is None:
+                    for asked in ([], ["--rehearsal"]):
+                        self.assertEqual(self.ask(0, *asked).splitlines()[0], f"c-library: CVE-2026-145112: accepted: {words}. Assessment: not yet shown")
+                else:
+                    self.assertEqual(self.ask(1), f"c-library: refused:\n{today}\n")
+                    self.assertEqual(self.ask(0, "--rehearsal").splitlines(), [
+                        f"c-library: {today}", f"c-library: glibc {VERSION}: OSV has no entry but those on record. Not accepted: 1. A release stops here, and a rehearsal goes on"])
 
     def test_a_rehearsal_goes_on_with_an_entry_that_is_not_accepted(self):
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
