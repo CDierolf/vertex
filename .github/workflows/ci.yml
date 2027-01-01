@@ -103,6 +103,13 @@ jobs:
         run: python3 -I tests/conformance/test_official.py target/x86_64-unknown-linux-gnu/release/vertex target/debug/vertex
       - name: Conformance
         run: python3 -I tests/conformance/run.py target/x86_64-unknown-linux-gnu/release/vertex
+      # The guide (VTX-055), as orchestration/checks.sh checks it: the tests of
+      # the script on a stand-in, and then each example of the guide, on the
+      # file the recipe built. The number is that of the examples in the guide.
+      - name: Examples of the guide
+        run: |
+          python3 -I docs/guide/test_check_examples.py
+          python3 -I docs/guide/check_examples.py target/x86_64-unknown-linux-gnu/release/vertex docs/guide/language-v0.1.md 7
       # The release package (VTX-036), as orchestration/checks.sh tests it. It
       # publishes nothing. Its last test links the release build once more and
       # prints this runner's components, the versions of the packages they come
