@@ -2,10 +2,10 @@
 
 Task ID: VTX-036
 Primary: Claude (a session in the implementer's role)
-Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". The reviewer agent asked for changes at `0aa4c69`, and its findings are below. Neither has seen this head.
+Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". The reviewer agent asked for changes at `0aa4c69`, and its findings are below. The formal review has not been made yet.
 Branch: `feat/VTX-036-release-package`, pull request #136
-Base SHA: `6e41ce0758bf1cd7e9086f4485709e596637ecc3`, merged in by `c68ab07`
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. The code is that of `cf6aa89`.
+Base SHA: `5d0b809404036f17f02027c7f182733c9cb7a455`, merged in by the commit that adds this revision of the file
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. The code is that of `cf6aa89`; one sentence of `docs/release/NOTICE` has changed since ("Second computation").
 Status: first milestone. The component check and the command that makes a candidate are done and tested. Nothing was published, signed or uploaded, and no repository setting was changed. The task is not done: see "Next".
 
 ## Scope and acceptance criteria
@@ -76,6 +76,7 @@ All on the development host.
 | `orchestration/checks.sh` at `cf6aa89` | exit 0; 16 of 16 checks pass, and the tree is clean after it |
 | `orchestration/capped python3 -I -B -m unittest discover -s orchestration/release` at `cf6aa89` | 66 tests, OK, in 46.5 s, as a part of the line above; the real link: 40 files of 15 components, all on the list |
 | `python3 -I orchestration/release/candidate.py OUT` at `cf6aa89` | status 0; 440 of 440 conformance fixtures and 16 of 16 with two errors passed on `4011832975287717…` from the archive |
+| the 66 tests again, with `main` at `5d0b809` merged in and `NOTICE` corrected | OK, in 60.4 s |
 | the same at `1ed5cfb`, with `APT_CONFIG` naming an empty directory for apt's lists | status 1: "no repository that apt knows offers …", and no `OUT` |
 | the same, with this host's lists and an older one of the security pocket | status 1: "apt's list of … is of …, more than 2 days from now" |
 | the same, with `[profile.release] opt-level = 1` in `CARGO_HOME`'s `config.toml` | status 1: "it can steer the build, and is no part of the commit" |
@@ -87,6 +88,25 @@ All on the development host.
   - Four of the 43 remain, and none can change a result. The file that is tested is copied from the one built, and not unpacked: the archive is read again at the end, and must hold the same bytes. The second link may have another profile: it is the same recipe, whose profile was looked at. Two digests that the last look compares are compared before it as well.
   - The list and the logs are in `vertex-evidence/VTX-036/planted/r136/`.
 - **On CI's runner:** all checks passed on `0aa4c69`. Its numbers come with the next part. This head has not been there yet. A candidate has never been made there.
+
+### Second computation
+`GOVERNANCE.md` ("Review and merge") asks for one, by an agent that has not read the implementation. This file recorded none, and ChatGPT's review noticed it. It was made on `e47567e`, by a Claude prober agent that worked from the contract alone. It had seen the names of the files in `orchestration/release/`, and not what is in them or in this handoff. It ran `candidate.py` once as a black box and compared what came out with programs of its own.
+
+| Point | Result |
+| --- | --- |
+| The candidate's files, and `SHA256SUMS` | agree: the 4 files, and all 4 digests |
+| The archive: one directory, no links or unsafe paths, modes, owner, nothing of the host | agree: 23 files |
+| The executable against its own build by the release recipe | agree, byte for byte: `4011832975287717…`, 1,893,816 bytes |
+| Each field of the manifest, found by another way | agree |
+| The conformance numbers against the log and its own count of the fixtures | agree: 440, and 16 with two errors |
+| The components against a link map of its own, made by a link with the same bytes | **disagree**: the link takes nothing from `compiler_builtins`, `cfg-if` and `libc` |
+| The 19 licence texts in the archive against their sources | agree, byte for byte |
+
+- **The disagreement was right about `NOTICE`, and that is corrected.** It said that the executable holds code of every component named. The list is of the files that the linker opened (decision 1), as `components.txt` says, and it stays so: it may name one too many, and not one too few. The coordinator looked the three up in the link map.
+- **Not changed.** `NOTICE` names glibc's texts of both versions and says that the library's version decides, so the archive has one pair. The Crossbeam line is Rust's own notice for its library, and is given as that. `library/backtrace` has its copyright line in `NOTICE`, and the MIT text is there as Rust's. The path in `conformance.log` is under "Correctness/security review notes".
+- Its checks saw all 21 damaged copies of the candidate, and reported nothing new on one that was only packed again.
+- It did not check: another source path or machine; GCC's texts against the distribution's source package (they were compared with the project's own); the signature of glibc's source; anything of the law.
+- Scripts, expectations and output: `vertex-evidence/VTX-036/second-computation-e47567e/`.
 
 ## Skipped tests and why
 None are skipped. Not covered: a host without dpkg and apt, where the check fails and says so; a toolchain other than 1.100.1; what happens when the command is killed: `OUT` is not there then, and a hidden directory beside it may stay.

@@ -3,10 +3,11 @@ Copyright (c) 2026 Null Vertex LLC
 MIT License: LICENSE
 
 The executable `vertex` is linked statically: beside Vertex's own code it holds
-code of the components below, each under its own terms. The file components.txt
-in the release's archive names the version of each that this executable was
-linked with. The directory licenses/ has the texts, unchanged; where a
-component is offered under several licences, it has the MIT text.
+code of components named below, each under its own terms. Every component whose
+files the linker opened is named, also where it took nothing from them. The file
+components.txt in the release's archive names the version of each. The directory
+licenses/ has the texts, unchanged; where a component is offered under several
+licences, it has the MIT text.
 
 The GNU C Library (glibc)
   This executable uses the GNU C Library. The library and its use are covered
