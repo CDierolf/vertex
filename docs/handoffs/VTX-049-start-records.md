@@ -2,7 +2,7 @@
 
 Task ID: VTX-049, its first step: the records. RFC-0006, which amends ADR-0012's W4
 Primary: Claude (the session vertex-architecture)
-Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's reports on 4df9d60, 6ca7b71, f3809b0 and 7f2ff43, and the reviewer's on 6ca7b71, f3809b0 and 7f2ff43 (the last two approved with suggestions, each for that head only), are answered here; both are to confirm the next head
+Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT. A specification guardian's reports on 4df9d60, 6ca7b71, f3809b0, 7f2ff43 and 8ba04a9, and the reviewer's on 6ca7b71, f3809b0, 7f2ff43 and 8ba04a9 (the last three approved with suggestions, each for that head only), are answered here; both are to confirm the next head
 Branch: `docs/VTX-049-start-records`
 Base SHA: `4362656` (`main`), merged in last; `8f05549` and `e9b0691` before. The branch began at `6e41ce0`, and the record cites lines there. Of the files that it cites, `main` has changed three since: the specification, outside section 6.3; VTX-011's handoff, outside the questions that the record names; and `orchestration/checks.sh`
 Head SHA: the branch's head, which the report to the coordinator names
@@ -184,7 +184,6 @@ The third reading, of f3809b0, by the specification guardian, a same-vendor agen
 | G2-7: `build` was not in the searches | The command lines are named. `build` is under "Not established", and among the implementing step's runs |
 | G2-8: "nine open files or fewer" read as a bound | "What gets worse", 2, rows 24 and 30, and the owner's list. Row 30 has all three false answers |
 | G2-9: small points | Rows 10, 38 and 51; `tools/cli/src/report.rs` in the board entry; the mutation check; the new conformance run and release candidate |
-| G3-1 to G3-3, on 7f2ff43: requirement 2 without row B3′; "may be released without it"; "nothing is pushed" | Corrected by the coordinator. Requirement 2 names the row. The two questions say that no answer allows a release with what is left, and that point 7 belongs to the first. The handoff names the pull request |
 
 The reviewer's review of f3809b0 (vertex-review, a same-vendor agent review): approved with suggestions, for that head. All five are taken:
 
@@ -195,10 +194,19 @@ The reviewer's review of f3809b0 (vertex-review, a same-vendor agent review): ap
 | R049-8: the owner's sentence on when `fcntl` is called | Written again, with both cases of today and the third one of then, and compared with the code of both starts call by call |
 | R049-9: a refused `close` is enough for row E | Row E, case 6, and row 2 of "What the records then read"; "What stays" |
 | R049-10: small numbers | `format!`, the lines of the diff, the run of row E1's case, the 108 starts without a fault, `/dev/null` in place at the low limits, and the job that was stopped on purpose |
-| R049-11: item 6 at a limit below three changes ends where the call is killed | Corrected by the coordinator with the reviewer's runs, as is the sentence in item 1 that was by reading |
+
+The readings of 7f2ff43 and then of 8ba04a9, by both. Text only, corrected by the coordinator; `main` at `3daf7f0` (#146) is merged in with the second of them:
+
+| Finding | Resolution |
+| --- | --- |
+| G3-1 to G3-3, on 7f2ff43: requirement 2 without row B3′; "may be released without it"; "nothing is pushed" | Requirement 2 names the row. The two questions say that no answer allows a release with what is left, and that point 7 belongs to the first. The handoff names the pull request |
+| R049-11: item 6 at a limit below three changes ends where the call is killed | With the reviewer's runs, as is the sentence in item 1 that was by reading |
 | R049-12: the sentence for a user in row 25 lacked the descriptor that stays closed | In row 25 |
 | R049-13: row 30 and ADR-0016's pointer lacked `fcntl` refused once by its count | In both |
 | R049-14, R049-15: three sentences for the owner | Points 6 and 9. The 60 starts that look like issue #79 and are counted under #98 are named |
+| G4-1 and R049-17, found separately, on 8ba04a9: the owner was told that all crashes that stay would be asked about | Points 6 and 9, "What stays" and VTX-011's list have the two groups: 135 starts that the decision of 2026-12-11 covers, the 60 among them, and 75 that no question names yet |
+| R049-16: a false answer that comes once, at a limit below three | "One failure that comes once and goes", and "What the search does not show" |
+| R049-18: requirement 2 has a second exception | Row E under a refused `close` |
 
 ChatGPT's answer on the design, which it gave as conditions and not as an approval of a text:
 
