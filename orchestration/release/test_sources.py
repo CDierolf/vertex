@@ -270,8 +270,11 @@ class TheRecord(unittest.TestCase):
         self.assertEqual([one["assessment"] for one in entries], [shows, {"result": "no reachable path demonstrated; uncertainty remains", "a_candidate_shows": None}, shows])
         self.assertNotIn("not affected", json.dumps([{**one, "assessment": None} for one in entries]))
         for word in ("--trace", "--trace-symbol", "`<internal>: reference to NAME`", "ar t", "never from silence", "`given_for`", "`fixed_by_glibc` and whole `assessment`, `a_candidate_shows` with it", "the entry's own name", "counts for nothing",
-                     "When a field is not there", "`day`, such as 2027-01-02", "one line", "Whether the words say yes and whether the day has come is for the reviewer", "not tied to a release"):
+                     "When a field is not there", "`day`, such as 2027-01-02", "one line", "Whether the words say yes and whether the day has come is for the reviewer", "not tied to a release",
+                     "each one line without `<`", "When the evidence on what is reached gets weaker, the assessment is made again, also when its summary would stay the same"):
             self.assertIn(word, self.record["assessment_and_acceptance"])
+        # ChatGPT's review of #147: that it is uncertain stays said in plain words
+        self.assertIn("whether the converter can be reached stays uncertain", entries[1]["reached"])
         for one in entries:
             for key in ("ubuntu", "about", "in_the_executable", "reached", "not_linked", "not_referred_to"):
                 self.assertTrue(one[key], f"{one['id']}: {key}")
