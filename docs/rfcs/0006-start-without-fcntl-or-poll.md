@@ -699,7 +699,7 @@ W4's argument (ADR-0012, lines 929 to 945) stands but for this. Nothing here add
 ## Compatibility and migration
 - **For a user:** in the cases of the table, a command that works, or status 2 with a reason, in place of a crash; but in row B3′ the crash stays. In an ordinary start nothing changes, and no added code runs.
 - **The checksum of the official executable changes.** The conformance run and the release candidate are made again by their usual commands.
-- **Issue #96** can be closed by the coordinator once the change has merged and been verified. **Issue #79 stays open** for a refused `close` at a limit of 3 or 4, until the owner has answered for it. **Issue #69 stays open** for a policy that refuses `fcntl` for one or two of the three descriptors where `poll` fails ("What stays"). What else "What stays" lists goes to the issue that covers it. Of "What gets worse", 1, 4 to 7 and 9 go to issue #98, and 2 and 8 to issue #120, with what "What stays" says of a `dup` that answers falsely; none is waived.
+- **Issue #96** can be closed by the coordinator once the change has merged and been verified. **Issue #79 stays open** for a refused `close` at a limit of 3 or 4, until the owner has answered for it. **Issue #69 stays open** for a policy that refuses `fcntl` for one or two of the three descriptors where `poll` fails ("What stays"). What else "What stays" lists goes to the issue that covers it. Of "What gets worse", 1, 4 to 7 and 9 go to issue #98, 3 to issue #69 (corrected on 2027-01-02: item 3 had no issue here), and 2 and 8 to issue #120, with what "What stays" says of a `dup` that answers falsely; none is waived.
 - **x86-64 Linux only**, as the module is.
 
 ## Implementation dependencies

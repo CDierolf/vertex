@@ -15,7 +15,7 @@ The owner has answered both questions in RFC-0006 with "Yes", as the coordinator
 | --- | --- |
 | 1. The text | `tools/cli/xfsz/src/lib.rs`, SHA-256 `6b203961…` |
 | 2. The tests | "The tests", below, written by their second author |
-| 3. All of W4's evidence, and RFC-0006's own runs, again | "W4's evidence again", below |
+| 3. All of W4's evidence, and RFC-0006's own runs, again | "W4's evidence again", below, but for parts of the second search: "Skipped tests" |
 | 4. `VTX-034-enfile-rowe.sh` | the same |
 | 5. ADR-0017's starts in secure-execution mode | the same |
 | 6. `checks.sh` and CI | not run here; see "Skipped tests" |
@@ -79,7 +79,7 @@ Linux 7.0.0-56 on x86-64, rustc 1.100.1. Everything that the repository builds r
 | the new debug executable | `orchestration/release-build.sh debug`, the same clone | `5badfe45bdffeed5cfbfdd9dbcbccb4a505e0285ede60d2db83d496eab65dc58` |
 | today's, release and debug | the same script at `6e41ce0` | `40118329…` and `1147f41e…` |
 
-The new release executable is the same file, byte for byte (`cmp`), as the one that RFC-0006 was measured on. So the record's figures are about this executable already. RFC-0006 asks for them again all the same, and they were made again.
+The new release executable is the same file, byte for byte (`cmp`), as the one that RFC-0006 was measured on. So the record's figures are about this executable already. RFC-0006 asks for them again all the same, and they were made again, but for the parts of the second search that "Skipped tests" names.
 
 ### The workspace
 All before the tests were joined in. The code is that of `8aabab0`; `report.rs` has had one comment since.
@@ -112,7 +112,7 @@ Since `53b5956` the documents have changed and the tests have joined. `lib.rs` i
 | The first search, and the second with its first command lines | the first whole, 796,176 starts a build, and of the second the 594,000 with `check` and `--help` and with each way in which `fcntl` can answer | the record's figures, debug and release: see "The two searches", below |
 | The timing, release | 1,000 starts of each program, interleaved, from fork to the end of `waitpid`, in four rounds; twice | no difference that these runs can show: see "The timing", below |
 
-**The two searches.** Another Claude session, which wrote none of this change, made them on 2027-01-01. The new command it built itself, by `orchestration/release-build.sh` at `f7d6484`, and again at `b75c847` with the same two files: release `ec26ce28…` and debug `88111e0a6d8df46cb40151821e1448370a3b5ff6fa5c3edd06de7581a51aaec8`. Today's are the files above, `40118329…` and `1147f41e…`. What a start loads of that debug file is the same as of the `5badfe45…` above and of the record's `93c0a3e9…`, but for the 20 bytes of the build ID. Each start was made with both commands, 5,560,704 in all. Two tracers, compiled again from the record's sources, first passed a control that shows for each fault that it arrives.
+**The two searches.** vertex-implementor2, a Claude session that wrote no code of this change, made them on 2027-01-01. The new command it built itself, by `orchestration/release-build.sh` at `f7d6484`, and again at `b75c847` with the same two files: release `ec26ce28…` and debug `88111e0a6d8df46cb40151821e1448370a3b5ff6fa5c3edd06de7581a51aaec8`. Today's are the files above, `40118329…` and `1147f41e…`. What a start loads of that debug file is the same as of the `5badfe45…` above and of the record's `93c0a3e9…`, but for the 20 bytes of the build ID. Each start was made with both commands, 5,560,704 in all. Two tracers, compiled again from the record's sources, first passed a control that shows for each fault that it arrives.
 - **First search:** 440,259 starts work today in release and 388,222 in debug. 24,616 and 20,640 of them end otherwise. Every one needs two faults or more, or a false answer, and the smallest sets of faults are the record's, line for line.
 - **Second search, without `build`:** 214,639 and 209,474 work today. 6,136 and 5,901 end otherwise, all under a false answer. **Of the 40,521 a build without one, none does.**
 - **Against the record's stored rows,** status and both streams whole: no difference in 4,032,946 rows, but for 36 that read the process's own memory list, whose addresses change with every start.
@@ -266,7 +266,7 @@ vertex-review's third review, of `5b029c3`, the whole head, a same-vendor agent 
 | Finding | Resolution |
 | --- | --- |
 | C049-11: C049-10's condition was given too narrowly, and the case had no issue and no line in ADR-0012's list | Made again with the reviewer's filter, and wider than the finding: `close` refused for the one number is enough as well. RFC-0006 has the condition, ADR-0012 a line, 1053, and the issue is #152 |
-| C049-12: two of RFC-0006's own searches were not made again, and this file did not say so | "Skipped tests" named them, and they have been made again since: G9-1 |
+| C049-12: two of RFC-0006's own searches were not made again, and this file did not say so | "Skipped tests" named them. They have been made again since (G9-1), but for the parts of the second search that it still names |
 
 vertex-review's fourth review, of `2a70364`, the difference since `5b029c3` and the head, a same-vendor agent review too: **changes requested**, for C049-13 alone. It found nothing wrong in the code or in the new tests.
 
@@ -343,4 +343,4 @@ The guardian's fifth reading, of `702e472`. Nothing in it blocks. By reading onl
 ## Owner approval if applicable
 The owner has answered both questions of RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. Neither answer is on the crashes that stay or on what gets worse. Those are asked separately, by VTX-011's list.
 
-**The corrections after the acceptance.** The coordinator reports that it told the owner of them in its session on 2027-01-01 at 23:12: of what this step's runs and readings found beyond the record, with the correction to point 2 of what the owner was told at acceptance, and the 420 starts that the start itself ends with status 2. The owner has not answered so far. That report approves nothing, and no answer is not an answer. What was found after it is not in it: that is the addition of 2027-01-02 to "What gets worse", 3, by the two searches under G9-1. The coordinator tells the owner of it by itself.
+**The corrections after the acceptance.** The coordinator reports that it told the owner of them in its session on 2027-01-01 at 23:12: of what this step's runs and readings found beyond the record, with the correction to point 2 of what the owner was told at acceptance, and the 420 starts that the start itself ends with status 2. The owner has not answered so far. That report approves nothing, and no answer is not an answer. What was found after it is not in it: that is the addition of 2027-01-02 to "What gets worse", 3, by the two searches under G9-1. The coordinator reports that it told the owner of this case in its session as well: at 23:59 on 2027-01-01, as happening where a sandbox kills `fcntl` on one of the three channels, and at 00:03 on 2027-01-02 that it is one or two. Both times it said that none of these starts works today. It asked for no approval.
