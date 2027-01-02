@@ -1019,6 +1019,29 @@
       "blocker": null
     },
     {
+      "id": "VTX-063",
+      "title": "The checks run what is compiled from the files that are there (issue #153)",
+      "depends_on": [
+        "VTX-060"
+      ],
+      "allowed_paths": [
+        "orchestration/release-build.sh",
+        "orchestration/checks.sh",
+        "tools/cli/tests/",
+        "docs/handoffs/VTX-063-fresh-tests.md",
+        "docs/handoffs/VTX-060-clean-means-clean.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "R060-19, from the review of pull request #148 (issue #153). (1) What the Cargo checks of checks.sh and `release-build.sh --lint` and `--test` use of this workspace's packages is compiled from the files that are there, whatever their times say. The reviewer's reproduction is a test that fails before the change, for checks.sh, for --test and for both lints. (2) The handoff says what it costs in seconds, measured, and compares the ways. (3) Nothing outside target/ of this checkout is removed, and nothing through a symbolic link. (4) No check is weakened, moved or left out (ADR-0011, X3), and candidate.py needs no change, or the handoff says which. (5) The handoff says which executable the fixtures and the guide's examples use, and whether it is fresh. Done when its pull request has merged, before the first release.",
+      "status": "in_progress",
+      "base_sha": "31f3ab28dc399f59e3521e855d193ce60196a81d",
+      "branch": "fix/VTX-063-fresh-tests",
+      "head_sha": "9c54fba5b846e2c455450289fe5daace7e39d40a",
+      "review": null,
+      "blocker": null
+    },
+    {
       "id": "VTX-064",
       "title": "No list of the process's own memory is read as the source on a closed standard stream (issue #152)",
       "depends_on": [

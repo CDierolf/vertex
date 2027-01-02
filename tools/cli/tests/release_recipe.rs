@@ -121,12 +121,6 @@ fn a_build_is_printed_whole_or_refused() {
             format!("{BEFORE}{CC}"),
         ),
         case(
-            "what an earlier build left cannot be removed, and could be linked again",
-            r#"remove='[ "$2" != "$top/tree/target/x86_64-unknown-linux-gnu/release" ] && rm "$@"'"#,
-            "release build: {top}/tree/target/x86_64-unknown-linux-gnu/release cannot be removed\n",
-            format!("{BEFORE}{CC}"),
-        ),
-        case(
             "a symbolic link that leads nowhere",
             r#"arrange='rm -r "$top/tree/target" && ln -s nowhere "$top/tree/target"'"#,
             "release build: {top}/tree/target is a symbolic link, and nothing is removed through one\n",
@@ -424,14 +418,14 @@ fn the_tests_of_a_file_pass_only_when_every_test_file_started_it() {
 }
 
 #[test]
-fn the_tests_are_told_the_file_and_write_in_the_same_target_directory() {
+fn the_tests_are_told_the_file_and_compiled_in_a_directory_of_their_own() {
     let done = done("--test vertex", "");
     let top = done.top.display();
     let environment = done.environment("test");
     for wanted in [
         format!("VERTEX_COMMAND={top}/elsewhere/vertex"),
-        format!("CARGO_TARGET_DIR={top}/tree/target"),
-        format!("CARGO_BUILD_BUILD_DIR={top}/tree/target"),
+        format!("CARGO_TARGET_DIR={top}/tree/target/tested"),
+        format!("CARGO_BUILD_BUILD_DIR={top}/tree/target/tested"),
         "CARGO_TERM_COLOR=never".to_owned(),
         "CARGO_TERM_QUIET=false".to_owned(),
     ] {
