@@ -760,7 +760,235 @@
       ],
       "proposed_primary": "Claude",
       "proposed_reviewer": "Claude reviewer agent",
-      "acceptance": "The release of v0.1 as ADR-0015 records the answers of 2026-12-22 ('The answers'): the owner's answer to question 6, 'Published executable', and to question 5, 'Yes, handled as noted', with no note (issue #78, comment 7956884886); the rest of questions 6 and 5, and question 2, answered by ChatGPT under the owner's delegation, given in the coordinator's session (comment 7957142706; ChatGPT's answers, not the owner's words, not legal advice and not decisions of the project). This task plans by those answers; the owner adopts them, or not, by approving the release workflow's pull request and authorising the release (ADR-0015, 'Decision authority'). When that pull request is put to the owner, the three answers not yet adopted are put to the owner by name, so that adoption is said and not implied: question 2, the C library's rule; the rest of question 5, licence handling; and the rest of question 6, signing. It waits for VTX-035, whose release recipe builds the executable, and for VTX-011, whose conformance runs exercise that executable and whose evidence is the release gate's. Signing (question 6, ChatGPT's answer): a protected GitHub Actions release workflow builds the official Linux x86-64 executable from reviewed, tagged source, by VTX-035's release recipe, with a SHA-256 manifest, a Sigstore/Cosign keyless signature bundle and a provenance attestation; the published instructions say which repository, workflow identity and issuer to verify. No unsigned or untested artifact is published, and authorising a release stays the owner's. The executable that is signed and published is the one conformance exercised (VTX-011), the same bytes and not another build, shown by its SHA-256 in the manifest and in the conformance evidence. Where the release workflow's executable differs from the one VTX-011 exercised (another host's C library is enough), nothing is published until conformance has run on the executable to be published. Licence materials (question 5, ChatGPT's answer): before publishing, the release supplies the applicable licence texts and notices; glibc's exact corresponding sources and any patches; Vertex's complete source or linkable objects; and reproducible build and relink instructions sufficient to use a modified glibc, under LGPL 2.1 §6. The terms of each component are verified, and the sources are kept beside the releases. Vertex stays MIT, by the owner's decision of 2026-12-07 (GOVERNANCE.md; LICENSE). No legal clearance is claimed: if a real incompatibility remains, the owner's or a lawyer's review is obtained. The C library (question 2, ChatGPT's answer; ADR-0015's condition 5): each release names its C library's exact version, source and patch digest; upstream security fixes are watched, and patched executables are rebuilt, retested, signed and published promptly; an affected release is gated on the fix, or on the owner's explicit acceptance of the risk. The release gate of RFC-0004, accepted in pull request #128 (that pull request's review, R128-6): its Owner decision 1 makes 'a Tier-1 record a condition of any release that calls a target supported (a release gate)', and its Owner decision 2 has Linux x86-64 'called Tier 1 (provisional) until a second build host and the harness work's records exist'; the owner answered yes to both, as the coordinator reports the sessions of 2026-12-17 and 2026-12-18. So a release's text that calls Linux x86-64 supported needs its Tier-1 record and quotes it ('A claim of support quotes a record'), and says 'Tier 1 (provisional)' for as long as the second build host or those records are missing. By RFC-0004, 'Tiers of targets and their evidence', the first Tier-1 record is 'the run of VTX-011's conformance suite', and Tier 1 asks for 'An evidence record for each release', which holds what 'The evidence record' there lists, the run host's CPU model and the execution mode among it. This passage on the gate points to those texts and adds nothing to the owner's answers. So where conformance runs again on the release workflow's executable, as this entry asks above, the record a release quotes is that run's and not VTX-011's. Beyond RFC-0004, by a requirement of this task that the coordinator named to the owner in the report of 2026-12-25: the release's text says which of the tests of the memory-protection floor exist at the release and which do not yet. docs/architecture/targets.md, section 5, 'Format writer', says that Linux x86-64 meets its floor today, names three ways in which the floor is verified, and says 'For Linux x86-64 these tests come with VTX-012's step 4, before its allocator is enabled'; that step is RFC-0003's, which was Proposed when this was written. Review: GOVERNANCE.md names no rule of its own for a change to CI's workflow. CI on the exact revision is one of the conditions of a code merge it names ('Review and merge'), and pull request #106 changed the workflow in a pull request of its own with a reviewer agent's approval. A release workflow is more than that: it publishes a release, which is the owner's (CLAUDE.md, rule 8; .claude/skills/vertex-rfc/SKILL.md, the last row of its table), and it needs permissions that today's workflow, with contents: read, does not have, to sign, attest and publish. So the workflow comes in a pull request of its own, reviewed at its exact head by a reviewer agent and approved by the owner before it merges, and any repository setting it needs, such as a protected environment or a rule for tags, is the owner's to make. GOVERNANCE.md says that release signing remains to be chosen before a release; whether ChatGPT's answer under the owner's delegation is that choice, and any change to that file, are the owner's. Paths: .github/workflows/release.yml and docs/release/ (the instructions to verify a release, the licence materials kept in the repository, and the record of each release's C library) are guesses at names and places. The coordinator added five paths when VTX-011 was done, all but orchestration/checks.sh from a preparation of 2026-12-23 that is not in the repository: .github/workflows/c-library-watch.yml, the daily look for fixes of the C library; orchestration/release/, the check that the components linked into the executable are the ones the licence materials name, with its test, which .github/workflows/ci.yml and orchestration/checks.sh run; and README.md, for its section on the download. The daily look runs on a schedule and needs a permission that today's workflow does not have, to open an issue (issues: write) and nothing more; so it too comes reviewed at its exact head by a reviewer agent and approved by the owner before it merges. The workflow's details are this task's to settle (ADR-0015, 'What follows'). The task is done when the workflow, its instructions and the materials are merged; publishing v0.1 is the owner's authorisation, not this task's. This task is the coordinator's integration of the board on 2026-12-22.",
+      "acceptance": "The release of v0.1 as ADR-0015 records the answers of 2026-12-22 ('The answers'): the owner's answer to question 6, 'Published executable', and to question 5, 'Yes, handled as noted', with no note (issue #78, comment 7956884886); the rest of questions 6 and 5, and question 2, answered by ChatGPT under the owner's delegation, given in the coordinator's session (comment 7957142706; ChatGPT's answers, not the owner's words, not legal advice and not decisions of the project). This task plans by those answers; the owner adopts them, or not, by approving the release workflow's pull request and authorising the release (ADR-0015, 'Decision authority'). When that pull request is put to the owner, the three answers not yet adopted are put to the owner by name, so that adoption is said and not implied: question 2, the C library's rule; the rest of question 5, licence handling; and the rest of question 6, signing. It waits for VTX-035, whose release recipe builds the executable, and for VTX-011, whose conformance runs exercise that executable and whose evidence is the release gate's. Signing (question 6, ChatGPT's answer): a protected GitHub Actions release workflow builds the official Linux x86-64 executable from reviewed, tagged source, by VTX-035's release recipe, with a SHA-256 manifest, a Sigstore/Cosign keyless signature bundle and a provenance attestation; the published instructions say which repository, workflow identity and issuer to verify. No unsigned or untested artifact is published, and authorising a release stays the owner's. The executable that is signed and published is the one conformance exercised (VTX-011), the same bytes and not another build, shown by its SHA-256 in the manifest and in the conformance evidence. Where the release workflow's executable differs from the one VTX-011 exercised (another host's C library is enough), nothing is published until conformance has run on the executable to be published. Licence materials (question 5, ChatGPT's answer): before publishing, the release supplies the applicable licence texts and notices; glibc's exact corresponding sources and any patches; Vertex's complete source or linkable objects; and reproducible build and relink instructions sufficient to use a modified glibc, under LGPL 2.1 §6. The terms of each component are verified, and the sources are kept beside the releases. Vertex stays MIT, by the owner's decision of 2026-12-07 (GOVERNANCE.md; LICENSE). No legal clearance is claimed: if a real incompatibility remains, the owner's or a lawyer's review is obtained. The C library (question 2, ChatGPT's answer; ADR-0015's condition 5): each release names its C library's exact version, source and patch digest; upstream security fixes are watched, and patched executables are rebuilt, retested, signed and published promptly; an affected release is gated on the fix, or on the owner's explicit acceptance of the risk. The release gate of RFC-0004, accepted in pull request #128 (that pull request's review, R128-6): its Owner decision 1 makes 'a Tier-1 record a condition of any release that calls a target supported (a release gate)', and its Owner decision 2 has Linux x86-64 'called Tier 1 (provisional) until a second build host and the harness work's records exist'; the owner answered yes to both, as the coordinator reports the sessions of 2026-12-17 and 2026-12-18. So a release's text that calls Linux x86-64 supported needs its Tier-1 record and quotes it ('A claim of support quotes a record'), and says 'Tier 1 (provisional)' for as long as the second build host or those records are missing. By RFC-0004, 'Tiers of targets and their evidence', the first Tier-1 record is 'the run of VTX-011's conformance suite', and Tier 1 asks for 'An evidence record for each release', which holds what 'The evidence record' there lists, the run host's CPU model and the execution mode among it. This passage on the gate points to those texts and adds nothing to the owner's answers. So where conformance runs again on the release workflow's executable, as this entry asks above, the record a release quotes is that run's and not VTX-011's. Beyond RFC-0004, by a requirement of this task that the coordinator named to the owner in the report of 2026-12-25: the release's text says which of the tests of the memory-protection floor exist at the release and which do not yet. docs/architecture/targets.md, section 5, 'Format writer', says that Linux x86-64 meets its floor today, names three ways in which the floor is verified, and says 'For Linux x86-64 these tests come with VTX-012's step 4, before its allocator is enabled'; that step is RFC-0003's, which was Proposed when this was written. Review: GOVERNANCE.md names no rule of its own for a change to CI's workflow. CI on the exact revision is one of the conditions of a code merge it names ('Review and merge'), and pull request #106 changed the workflow in a pull request of its own with a reviewer agent's approval. A release workflow is more than that: it publishes a release, which is the owner's (CLAUDE.md, rule 8; .claude/skills/vertex-rfc/SKILL.md, the last row of its table), and it needs permissions that today's workflow, with contents: read, does not have, to sign, attest and publish. So the workflow comes in a pull request of its own, reviewed at its exact head by a reviewer agent and approved by the owner before it merges, and any repository setting it needs, such as a protected environment or a rule for tags, is the owner's to make. GOVERNANCE.md says that release signing remains to be chosen before a release; whether ChatGPT's answer under the owner's delegation is that choice, and any change to that file, are the owner's. Paths: .github/workflows/release.yml and docs/release/ (the instructions to verify a release, the licence materials kept in the repository, and the record of each release's C library) are guesses at names and places. The coordinator added five paths when VTX-011 was done, all but orchestration/checks.sh from a preparation of 2026-12-23 that is not in the repository: .github/workflows/c-library-watch.yml, the daily look for fixes of the C library; orchestration/release/, the check that the components linked into the executable are the ones the licence materials name, with its test, which .github/workflows/ci.yml and orchestration/checks.sh run; and README.md, for its section on the download. The daily look runs on a schedule and needs a permission that today's workflow does not have, to open an issue (issues: write) and nothing more; so it too comes reviewed at its exact head by a reviewer agent and approved by the owner before it merges. The workflow's details are this task's to settle (ADR-0015, 'What follows'). The task is done when the workflow, its instructions and the materials are merged; publishing v0.1 is the owner's authorisation, not this task's. This task is the coordinator's integration of the board on 2026-12-22. No release before VTX-055 (the guide's examples in CI) and VTX-060 (the recipe and the checks say when a build is not the revision alone) are done; each enters the board with its own pull request.",
+      "status": "in_progress",
+      "base_sha": "6e41ce0",
+      "branch": "feat/VTX-036-release-package",
+      "head_sha": "cf6aa89",
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-037",
+      "title": "Conformance follow-ups: the findings R125-10 to R125-14 and R125-16 to R125-18 of the reviews of VTX-011",
+      "depends_on": [
+        "VTX-011"
+      ],
+      "allowed_paths": [
+        "tests/conformance/",
+        "orchestration/checks.sh",
+        "docs/handoffs/VTX-011-conformance.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Reviews of pull request #125 (VTX-011) left findings that did not block its merge; this task takes R125-10 to R125-14 and R125-16 to R125-18, and its handoff gives a disposition for each. New fixtures come from the specification alone, with their expected results worked out by hand and committed before any vertex runs them; where the specification does not decide a result there is a question to the coordinator and no fixture. The wrong rules that the reviewer planted for R125-12 and R125-13 are planted again: each is caught, or the handoff says why no fixture with one error can show it. Each of the three defects of R125-16, planted in the runner, fails a test. An output that its owner may not read is a reported fault and not a traceback, and what a pass does not show is listed in FIXTURES.md (R125-17, R125-18, R125-10, R125-11). The names of the fixtures that did not pass stand where checks.sh shows them (R125-14). In VTX-011's handoff only decision 12 and 'Known limitations' 7 change; and, by the coordinator's word of 2026-12-31, the status line, which did not name two lines that pull request #133 had changed (R133-1), and 'Known limitations' 4, which says that this task changed what it describes. By the same word this task also takes what RFC-0005 (VTX-038) changes in tests/conformance/: the places that call its two questions open, and three fixtures at the nesting limit, from that record's table; no expected result of an older fixture changes. No source of the compiler changes: a new fixture that fails on the official executable is a finding about v0.1 and goes to the coordinator before anything else. Done when every fixture passes on the official executable, orchestration/checks.sh passes, and the pull request is merged on a Claude reviewer agent's approval of its exact head and a formal review as GOVERNANCE.md asks.",
+      "status": "done",
+      "base_sha": "e9b0691",
+      "branch": "feat/VTX-037-conformance-followups",
+      "head_sha": "10a187397fd1526b7536bdb98701769772fe5054",
+      "review": "A Claude reviewer agent, a same-vendor agent review and not an independent one; and ChatGPT (vertex-chatgpt-bot, cross-vendor). Pull request #135, merged as 76f0a2e2b5c7fa52ab42613d73ce065599265596 by vertex-claude-bot[bot], at head 10a187397fd1526b7536bdb98701769772fe5054. The reviewer agent approved cab7023 with R135-1 to R135-3 (comment 8265629328) and 7537a8e with R135-4 (comment 8269982871), all P4 and all corrected, and 10a1873 with R135-5 (P4, comment 8270802094): a regular file that a step puts in the directory's place is read to learn its identity; left for the next change of the runner. A second computation by another Claude agent, whose reference was written before it had read the implementation, agrees on all 412 program fixtures; the three new command lines were checked by reading only. ChatGPT approved 10a1873 (review 6580576750). CI passed on the merge into e9b0691, runs 53072340938 and 53072336362: 491 of 491 fixtures, and 17 of 17 with two errors.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-038",
+      "title": "RFC-0005: the empty argument list, and silence on success",
+      "depends_on": [],
+      "allowed_paths": [
+        "docs/specification/",
+        "docs/decisions/",
+        "docs/rfcs/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Two cases that VTX-011 found open in the accepted specification, issues #123 and #127, are decided in one record, RFC-0005, by GOVERNANCE.md's rule for the language's meaning and the first row of .claude/skills/vertex-rfc/SKILL.md: where the error is reported when something too deep follows a call without arguments at depth 128 (section 3.2, ADR-0008 N4), and whether check and build may write to standard error with status 0 (section 6.2, ADR-0010 C5). For each the record gives the question, the options against PILLARS.md's order, the evidence, the answer, the exact text before and after, and what changes for a user, for a second compiler and for the fixtures. The compiler is compared with the texts before they are put forward; if it does something else, that goes to the coordinator first, and no compiler code changes under this task. The pull request that marks the record accepted applies its texts to the specification; ADR-0008 N4 and ADR-0010 C5 each gain a note that points to the record, their accepted texts are not edited, and no line of the three files moves. The acceptance needs a specification guardian's report of exactly what changes for a user, both vendors' approval at the exact final head, and the owner told, who may overrule it. Issues #120 and #122 are not part of this task. tests/conformance/ is not in its paths: until the acceptance has merged no fixture relies on either answer, and the words of FIXTURES.md, the runner and its tests that the acceptance changes are listed in the handoff for a change of their own. The task is done when that pull request has merged, or when the record is refused, with the record saying why.",
+      "status": "done",
+      "base_sha": "5ad30dd441ea48c29c5a6ba00df998f90cb80065",
+      "branch": "docs/VTX-038-spec-questions",
+      "head_sha": "1960ec0ee2fb106775df6318d609e715a1ca38c5",
+      "review": "A Claude reviewer agent and a Claude specification guardian agent, same-vendor agent reviews and not independent ones; and ChatGPT (vertex-chatgpt-bot, cross-vendor). Pull request #134, merged as 5d0b809404036f17f02027c7f182733c9cb7a455 by vertex-claude-bot[bot], at head 1960ec0ee2fb106775df6318d609e715a1ca38c5. The guardian agent asked at f16974c for the form of an RFC (comment 8265453234), had nothing left to ask at 9bf19c4 (comment 8265558196), and kept that report for 1960ec0 (comment 8265717420). The reviewer agent approved 1960ec0 with R134-1 (P4, comment 8265709302): RFC-0005's section on compatibility leaves out one case for a second compiler; left for a later edit of the record. ChatGPT approved 1960ec0 (review 6580026620). The report to the owner, which the acceptance asks for, was given in the coordinator's session on 2026-12-31 at 21:07 UTC, before the merge (2027-01-01 at 00:21 UTC), as the coordinator reports it. It said that the two answers amend two accepted decisions, on the nesting limit and on the command's output, that users see no difference, that check and build printing nothing on standard error when they succeed is a lasting promise from v0.1 on, and that the owner can overrule either answer. The owner has overruled neither.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-049",
+      "title": "The start where fcntl is refused or poll fails: ADR-0012's W4 amended by RFC-0006, then the code (issues #69, #79 and #96)",
+      "depends_on": [
+        "VTX-011",
+        "VTX-026",
+        "VTX-034",
+        "VTX-035"
+      ],
+      "allowed_paths": [
+        "docs/rfcs/0006-start-without-fcntl-or-poll.md",
+        "docs/decisions/0011-file-size-limit.md",
+        "docs/decisions/0012-closed-standard-streams.md",
+        "docs/decisions/0015-secure-execution-start.md",
+        "docs/decisions/0016-open-files-and-standard-error.md",
+        "docs/decisions/0017-secure-execution-entry.md",
+        "tools/cli/xfsz/src/lib.rs",
+        "tools/cli/src/report.rs",
+        "tools/cli/tests/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "What ADR-0012's W4 leaves of issues #69 and #79 is fixed, but for what RFC-0006 names under 'What stays', and issue #96 with it: where /dev/null cannot be put on a closed standard descriptor and a policy refuses fcntl, or poll fails with EINVAL, ENOMEM or EAGAIN, as at a limit of fewer than three open files, the command goes on with W2's placeholder or ends with status 2 and its one line, written by one write, where the Rust runtime ends it by SIGABRT today (VTX-011's question 4, and its questions 2 (a), 2 (c), 2 (e) and the part of 2 (b) without a race, but for a policy that refuses fcntl for one or two of the three descriptors where poll fails: RFC-0006's row B3′). Whether v0.1 waits for this task is the owner's, and nothing of it merges before the owner has had the report on it; until the owner says so, VTX-036 does not depend on it. The implementing step does not merge before the owner has said whether v0.1 takes this change. If the owner's answer is that v0.1 does not take this change, the implementing step does not merge before v0.1 is released. Two pull requests. The first holds the records: RFC-0006, an RFC because a security boundary changes, which amends W4 and gives the whole pinned text of tools/cli/xfsz/src/lib.rs, a pointer in each of ADR-0011, ADR-0012, ADR-0016 and ADR-0017, and this entry. It is accepted by the first row of .claude/skills/vertex-rfc/SKILL.md, in the pull request that adds it and in force when that merges: a specification guardian's report of exactly what changes for a user, the approval of both vendors at the exact final head, and the owner told, who may overrule it. No line of lib.rs changes before that. The second holds the code, tests first, each new test seen to fail on the command of 6e41ce0 unless it holds what must not change; its tests may be written before the acceptance, on a branch that does not merge. It is done when: (1) lib.rs has the SHA-256 that RFC-0006 gives, the test's copy of it is the same, and the rules of the test of the sources are unchanged but for line numbers. (2) No start that works on the command of 6e41ce0 ends otherwise, in status, either stream or the files it leaves, in E66's matrix (debug and release), E1, E25, the limits, the end cases and the secure-execution starts, but in the rows that RFC-0006 names under 'What gets worse'. (3) The tests hold that the start asks fcntl nothing where poll reports no descriptor or /dev/null opens, and reach each row of RFC-0006's table that a test can reach, and its cases 1 to 4 and 7: EINTR; a failed poll with fcntl refused, for all three or for one, which opens and closes nothing; a failed poll with a descriptor open only as a path, which stays; limits of 0, 1 and 2; the line in one write. The test of W4's old row B goes. (4) What had not been run on the pinned text when RFC-0006 was written is run: the timing, E67 as root and with a preloaded library, W4's reproduction scripts with the changed ends given beside them, VTX-034-enfile-rowe.sh, ADR-0017's secure-execution starts on the new executable, build among the command lines of RFC-0006's second search and of its three ways, a mutation check with every survivor argued, orchestration/checks.sh and CI. (5) The sentences that RFC-0006 lists are brought up to date, ADR-0015 only by dated notes beside its lines 152, 219, 258 and 269, with what records the owner's answers untouched, and tools/cli/src/report.rs only in the one comment that it names. What stays goes to its issue, and the cases in which a start that works today ends otherwise, each under 'What gets worse', are told to the owner by name: 1, 4 to 7 and 9, an interference that hits one of two equal calls and spares the other, are put on issue #98, and 2 and 8, false answers, on issue #120; nothing is waived. Issue #69 stays open for a policy that refuses fcntl for one or two of the three descriptors where poll fails: the command is then ended by SIGABRT as today. That build can take its own temporary file for its output, today and after, is issue #141. Issue #79 stays open for a refused close at a limit of 3 or 4 alone (75 starts a build, RFC-0006's 'What stays'). Whatever the owner answers, the coordinator writes these starts and issue #141 into VTX-011's list before it is put to the owner. The conformance run and the release candidate are made again by their own tasks if v0.1 takes the change. If the owner overrules RFC-0006, or it is refused, the task ends with the record saying why.",
+      "status": "in_progress",
+      "base_sha": "6e41ce0758bf1cd7e9086f4485709e596637ecc3",
+      "branch": "docs/VTX-049-start-records",
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-050",
+      "title": "The release recipe links nothing that an earlier build left",
+      "depends_on": [
+        "VTX-035"
+      ],
+      "allowed_paths": [
+        "orchestration/release-build.sh",
+        "tools/cli/tests/release_recipe.rs"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #137: orchestration/release-build.sh told Cargo to forget vertex-cli alone, so a crate whose source was changed, built and put back with its old time was taken for fresh, and the executable held the changed code under the name of a revision that does not. The recipe links nothing that an earlier build left for its target and profile, whatever Cargo takes for fresh; a changed libc.a still reaches the executable, as review finding R121-1 on pull request #121 asked; and the recipe's environment (env -i, its own target directory) stays as it is. Nothing is removed through a symbolic link, and a removal that fails stops the recipe. Tests first, in tools/cli/tests/release_recipe.rs. Since its stand-ins build nothing, the issue's steps are also run by hand on the real recipe in a scratch clone, before and after the fix, with the SHA-256s in the handoff. The executable of a fresh checkout is the same bytes as before the change. The handoff says what the removal does not cover, and what it costs each run of the recipe. Not part of this task: orchestration/release/, where VTX-036 clears the same directory on its own side. The task is done when its pull request has merged; the coordinator closes issue #137.",
+      "status": "done",
+      "base_sha": "5d0b809404036f17f02027c7f182733c9cb7a455",
+      "branch": "fix/VTX-050-recipe-forgets-old-builds",
+      "head_sha": "48f9c8e5c798a33a5c114372dcf17ea50308c7e1",
+      "review": "A Claude reviewer agent, a same-vendor agent review and not an independent one; and ChatGPT (vertex-chatgpt-bot, cross-vendor). Pull request #138, merged as 02402ecb5ffd95e3bff0cb58721e3fe424ca6c3e by vertex-claude-bot[bot], at head 48f9c8e5c798a33a5c114372dcf17ea50308c7e1. The reviewer agent approved 850bc20 with R138-1 and R138-2 (comment 8270681859) and 48f9c8e with R138-3 and R138-4 (comment 8271134396), all P4. ChatGPT asked for changes at 850bc20 (review 6580566310): R138-GPT-1, P2, a line break at the end of the checkout's path led the recipe into the directory beside it; corrected at 48f9c8e, which it approved (review 6580707823). R138-1 to R138-4 are done in VTX-056, before anything is published. CI passed on the merge into 76f0a2e, runs 53075502021 and 53075498449. Issue #137 was closed by the coordinator.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-051",
+      "title": "A newcomer's first hour with Vertex, before v0.1",
+      "depends_on": [],
+      "allowed_paths": [
+        "README.md",
+        "docs/guide/",
+        "docs/handoffs/VTX-051-first-hour.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Somebody who has not read the specification or the compiler follows README.md at 5d0b809 in a scratch clone: builds the command, compiles the example, runs it, and writes ten small programs with the usual mistakes of somebody who knows Rust, Go or Python, with what was expected written down before the first compile. What got in the way is ranked, ten entries at most, each with what would have helped. The task has two changes. The first: README.md says at the top what there is today and what is planned, gives the steps in the order in which somebody types them, each run on the commit, gives the status with links to its evidence, marks each later aim as proposed, accepted or planned with its record, calls no review independent, and has no section on downloading a release, which VTX-036 brings; and the handoff has, for each message of the compiler that should be better, the program, the message today and a proposed wording that is true for every program that reaches the same place. The second: docs/guide/language-v0.1.md, a short guide to the language as it is in v0.1. Every program and every message shown there was compiled and run on its commit, and what does not exist yet is called that. No compiler code changes under this task, and new files in examples/ are not part of it. The task is done when both changes have merged.",
+      "status": "done",
+      "base_sha": "5d0b809404036f17f02027c7f182733c9cb7a455",
+      "branch": "docs/VTX-051-first-hour",
+      "head_sha": "26d8c17fc6a0c37a86873a94085ce26e0de4dcc5",
+      "review": "A Claude reviewer agent, a same-vendor agent review and not an independent one; and ChatGPT (vertex-chatgpt-bot, cross-vendor). Two pull requests, both merged by vertex-claude-bot[bot]. #139, the README, merged as 8a3096e27ae067233b1200b353cc4a1212aadf95 at head 1992c0b0a796af15ef25fe5d294fb834174cf41f: the reviewer agent asked for changes at 84ca35c and approved 1992c0b; ChatGPT approved it (review 6580789498); CI runs 53079668155 and 53079665554 on the merge into cc647c8. #142, the guide, merged as 3e12c7acf33724b321f9a58a143ed2dc605f7c5a at head 26d8c17fc6a0c37a86873a94085ce26e0de4dcc5: the reviewer agent approved 9de6e5d, 811ad66 and 26d8c17 with R051-1 to R051-21, P3 and P4 (comments 8271863267, 8272088823 and 8272113662); ChatGPT approved 26d8c17 (review 6580861867); CI run 53081630694 on the merge into 8a3096e. Open, and conditions of VTX-055 before CI runs the guide's script: R051-11, R051-12, R051-13 (the number of examples), R051-14 and R051-17; R051-19 and R051-20 correct the handoff there. The messages that the first change proposes are VTX-052, and the source line with a mark is VTX-057.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-055",
+      "title": "The guide's examples run in checks.sh and in CI",
+      "depends_on": [
+        "VTX-051"
+      ],
+      "allowed_paths": [
+        "docs/guide/",
+        "docs/handoffs/VTX-055-guide-in-ci.md",
+        "docs/handoffs/VTX-051-first-hour.md",
+        "orchestration/checks.sh",
+        ".github/workflows/ci.yml",
+        ".claude/skills/vertex-checks/SKILL.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "orchestration/checks.sh and .github/workflows/ci.yml run the tests of docs/guide/check_examples.py, and that script on docs/guide/language-v0.1.md with the official command, so that a message or a result that changes fails the check until the guide is changed too. The step in CI is a commit of its own. Before the step, each with its test first, what the reviews of pull request #142 (VTX-051) left: (R051-11) a program that was stopped or not built fails, whatever the page shows; (R051-12) control characters and text of the page reach the terminal and the log as escapes only, and no line of the page can begin a line of the output or be a command to GitHub's runner; (R051-13) the script is given the number of examples to expect, so that none can drop out; (R051-14) tests for the rule on names, which refuses a/../b, a.vtx after -o and -a.vtx, and for three changes that no test noticed: standard error is read, a program that a signal ended has the status a shell gives it, and `echo $?` sets the status back to 0; (R051-17) output is read up to a fixed size. Two sentences of the handoff of VTX-051 are corrected (R051-19, R051-20). Defects planted in the script are noticed by its tests, or are shown to make no difference.",
+      "status": "in_progress",
+      "base_sha": "26d8c17fc6a0c37a86873a94085ce26e0de4dcc5",
+      "branch": "test/VTX-055-guide-in-ci",
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-056",
+      "title": "The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller",
+      "depends_on": [
+        "VTX-035"
+      ],
+      "allowed_paths": [
+        "orchestration/mutate.py",
+        "orchestration/test_mutate.py",
+        "orchestration/release-build.sh",
+        "orchestration/checks.sh",
+        "orchestration/check_before_cargo.sh",
+        "orchestration/check_doctests.sh",
+        "orchestration/check_sources_test.sh",
+        "tools/cli/tests/release_recipe.rs",
+        "tools/cli/tests/recipe/",
+        ".github/workflows/ci.yml"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "What the reviews of pull request #138 (VTX-050) left for a change of its own, and what shares the cause of R138-GPT-1: a script that read the root of its checkout by $(pwd) lost a line break at the end of the name and worked in the directory beside it. Five parts, each with its tests first. (1) orchestration/mutate.py, which ends with `git checkout -- .`, reads the name of its worktree whole and refuses one it was not started in; shown in scratch repositories side by side, with an uncommitted change in the neighbour. (2) R138-1 and R138-3: the recipe's tests have a checkout as Cargo leaves it, dot files and sources included; the defects that the two findings name each fail a test; no rm that the recipe finds by PATH, whatever the defect, can remove anything outside a test's own directory; and release_recipe.rs is split into files under 800 lines. (3) checks.sh, check_before_cargo.sh, check_doctests.sh and check_sources_test.sh take their root whole and refuse one with a line break in it, and so does release-build.sh --test with the path of its file. (4) R138-4: check_before_cargo.sh and the revision that the recipe prints speak of the checkout they are in, whatever of Git's variables the caller's environment holds. (5) R138-2 and the three ways in which the recipe works in the tree that $0 leads to are in the handoff, and CDPATH leads no script elsewhere. checks.sh and CI run the new test of mutate.py, by one step beside the others and no other change of the workflow. The official executable stays the same bytes. Nothing beyond the five parts belongs to it. Done when its pull request has merged; VTX-050 is closed with it.",
+      "status": "done",
+      "base_sha": "48f9c8e5c798a33a5c114372dcf17ea50308c7e1",
+      "branch": "fix/VTX-056-own-checkout",
+      "head_sha": "63341a780f8e47df16ed7ac88a6fec2f352561f8",
+      "review": "Claude reviewer agents, same-vendor agent reviews and not independent ones; and ChatGPT (vertex-chatgpt-bot, cross-vendor). Pull request #143, merged as 8f0554906dcfa3f2fdffce78a59bbf1f6d145cf1 by vertex-claude-bot[bot], at head 63341a780f8e47df16ed7ac88a6fec2f352561f8. The reviewer agents asked for changes at 669991939695954f5f0b1d360bfccd47fd2083f1 (R056-1 to R056-5), and approved 86b54d06bcaa254cb983ad6664848059464e94cf (R056-6 to R056-8), 7931f0b7bd1cb7377d8ec28a45600cc3d05a8e7e (comment 8272649960) and the head (comment 8273154926, R056-9 to R056-11). ChatGPT asked for changes at 7931f0b (review 6580993281): R143-GPT-3, P2, the check before Cargo asked another checkout by core.worktree; R143-GPT-4, P2, checks.sh went on to Cargo after that check had failed. Both corrected in the head, which it approved (review 6581112393). Open, and not blocking: R056-9 (P3), the recipe and checks.sh name a revision as unchanged where Git is told not to show the change, and R056-10 (P4), four defects that the tests do not notice, are VTX-060, before the first release; R056-11 (P4) goes with VTX-055. CI run 53087870686 passed on the merge into 3e12c7a.",
+      "blocker": null
+    },
+    {
+      "id": "VTX-057",
+      "title": "The source line in a diagnostic, with a mark under the whole name",
+      "depends_on": [
+        "VTX-051"
+      ],
+      "allowed_paths": [
+        "compiler/diagnostics/",
+        "compiler/parser/",
+        "compiler/semantic/",
+        "compiler/lexer/",
+        "tools/cli/src/report.rs",
+        "tools/cli/src/lib.rs",
+        "tools/cli/src/pipeline.rs",
+        "tools/cli/tests/",
+        "docs/guide/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "A diagnostic shows the line of the source that it is about, with a mark under the whole name or token. ChatGPT recommends it and reports, on 2026-12-31, that the owner asked about it; it is proposal 9 of VTX-051's handoff (\"The source line, with a mark under the position\"), whose conditions hold here. The header line stays first and byte for byte as it is, and so do the positions, kinds, order and number of the diagnostics (section 6.2 leaves the lines after it free, so there is no RFC). Two lines follow it: the source line, and a mark under every character of the identifier or token that the diagnostic is about, or under its first character where the diagnostic has only a position, or just after the last character where the diagnostic is about the end of a line or of the file. Both lines begin with a visible margin that is not text of the source, so that no output line can begin with what a source line holds: neither with a header of its own nor with a command to a program that reads the output, such as ::error::. Text of the source is escaped by rule 2 of section 6.2, a tab included; white space at the start of the line is left out; the mark counts what is written and not the bytes of the source; at most 80 characters are shown around the place, with ... at an end that was cut and no cut inside an escape. No such lines where there is nothing to point at: source-too-large, invalid UTF-8, missing-main and an empty line. No colour. The handoff says what a character that a terminal draws two columns wide does to the mark. The source is read once, as today, since the path may be a pipe. Tests first, among them: the end of a line and of the file, a source line that looks like a header and one that begins with ::error::, a tab before and after the place, an escape at the cut, a line of 16 MiB, 100 diagnostics on one line with the time and memory they take, the last line without a line break. The conformance suite passes with its expected results unchanged. The guide's sessions show the new lines. A second place, the declaration of a variable that cannot be assigned to (\"declared here\"), is not part of this task: the checker does not keep where a name was declared, so it is a follow-up. It starts when VTX-052, which words the message itself, has merged, and after v0.1.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-058",
+      "title": "build has no regular file of its own on a standard descriptor when it looks at the output path (issue #141)",
+      "depends_on": [
+        "VTX-026"
+      ],
+      "allowed_paths": [
+        "tools/cli/src/output.rs",
+        "tools/cli/src/output/",
+        "tools/cli/tests/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #141: where a policy refuses both poll (EINVAL) and fcntl (EPERM) and descriptor 0, 1 or 2 is closed at the start, build's temporary file takes that number and is open on it when build looks at the output path. Section 6.3 (ADR-0012, W2) allows no regular file of the compiler's own there. Run by the coordinator on 2026-12-31 on the official executable (SHA-256 4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622): with each of the three closed and -o a link to it, status 0 and the link replaced; with only one of the two calls refused, status 2 and the link kept. Done when no regular file of the compiler's own is open on 0, 1 or 2 when build looks at the output path, with each of the three closed, shown by a trace on the official executable. A way to weigh first: close the temporary file, once it is written and flushed, before the look; it adds no system call that a policy could refuse. Tests first: each descriptor, an ordinary output path and a link to the descriptor, an old file at the output path kept when build fails, no temporary file left. What a user gets in the case of the issue is status 0 with the link replaced, before and after: with the descriptor closed the link leads to nothing, and section 6.1 (C9) replaces such a link. Another status there would change the specification, by the first row of .claude/skills/vertex-rfc/SKILL.md, and is not this task. After v0.1's tag, unless the owner says otherwise.",
+      "status": "backlog",
+      "base_sha": null,
+      "branch": null,
+      "head_sha": null,
+      "review": null,
+      "blocker": null
+    },
+    {
+      "id": "VTX-059",
+      "title": "The tests of the start leave no process behind when their script ends early (issue #131)",
+      "depends_on": [
+        "VTX-026"
+      ],
+      "allowed_paths": [
+        "tools/cli/tests/"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "Issue #131: in tools/cli/tests/start_mutation_cases.rs, HELD_START starts a background job that waits for a writer of held/go, and only HELD_RUN, later in the same script, writes there. When the script ends before that, the job stays, with its mount namespace. Done when no process that the test started is left after each of these, shown by a run of each: mount refused (status 4), SIGINT to the process group, the script killed as the test's time limit does, and the script killed after held/go was written, while the command's second open of held/f waits. The test's ordinary run, its expected statuses and what it compares stay as they are. Only processes the test started are ever signalled. The test alone changes, not the command. Not on the way to v0.1.",
       "status": "backlog",
       "base_sha": null,
       "branch": null,

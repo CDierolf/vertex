@@ -7,6 +7,9 @@ R125-GPT-1, ChatGPT's review of 2db5d02).
 that does not look there says PASSED.
 """
 
+import os
+import shutil
+
 import stand_in
 from runner_tree import ACCEPTED, HELP, PATH_CASE, REJECTED, REPLACES, TRAPS, USAGE_ERROR, RunnerTest
 
@@ -18,6 +21,7 @@ CHECKS = PATH_CASE.replace("one\\nxx@", "text\\n").replace(
     "compiler: 1\nerror: 2:3 invalid-token\npath: a.vtx\n", "compiler: 0\n")
 ODD_SOURCE = PATH_CASE.replace("argument: a.vtx", "argument: a\\x1b[2J\\x0ab\\xff.vtx").replace(
     "compiler: 1\nerror: 2:3 invalid-token\npath: a.vtx\n", "compiler: 2\n")
+NOT_READABLE = "its owner may not read it, its mode is {}, so the runner cannot look into it"
 
 
 class SecondBuildTest(RunnerTest):
@@ -46,6 +50,23 @@ class SecondBuildTest(RunnerTest):
         size = len(stand_in.elf())
         self.assert_only("second-build-writes-one-byte-more",
                          f"two builds of the same source differ: {size} and {size + 1} bytes, first at {size}")
+
+    def test_second_build_that_leaves_the_output_empty(self):
+        size = len(stand_in.elf())
+        self.assert_only("second-build-writes-an-empty-output",
+                         f"two builds of the same source differ: {size} and 0 bytes, first at 0")
+
+    def test_second_build_of_a_program_that_traps(self):
+        """The two further runs of the program do not stand in for it."""
+        self.add("a/trap.expect", TRAPS, b"TRAP\n")
+        said = self.assert_noticed("second-build-fails-after-writing", "a/trap")
+        self.assertEqual(said.strip(), "second build: exit status 1, expected 0; on standard error ''")
+
+    def test_second_output_that_its_owner_may_not_read(self):
+        self.assert_only("second-build-not-readable", f"second build: 'out': {NOT_READABLE.format('0100')}")
+
+    def test_second_build_that_changes_the_mode_of_its_directory(self):
+        self.assert_only("second-build-directory-with-mode-0755", "second build: '.': its mode was 0700, is 0755")
 
     def test_second_build_whose_output_may_not_be_executed(self):
         self.assert_only("second-build-not-executable", "second build: 'out': not executable, its mode is 0644")
@@ -85,6 +106,93 @@ class SecondBuildTest(RunnerTest):
 
     def test_first_output_that_is_a_fifo(self):
         self.assert_only("output-is-a-fifo", "build: 'out': the output path does not name a regular file")
+
+
+class ModeTest(RunnerTest):
+    """An output whose owner may not read it cannot be looked into, and in a
+    directory that keeps its owner out nothing can be read, taken away or
+    removed. Neither may end the run before the fixtures that come later have
+    run."""
+
+    def setUp(self):
+        super().setUp()
+        self.add("a/accepted.expect", ACCEPTED, b"text\n")
+        self.add("b/rejected.expect", REJECTED, b"one\nxx@\n")
+
+    def assert_goes_on(self, defect, *faults, **start):
+        said = self.assert_noticed(defect, "a/accepted", *faults, **start)
+        self.assertIn("pass  b/rejected\n", self.output)
+        self.assertNotIn("Traceback", self.output)
+        return [line.strip() for line in said.strip().split("\n")]
+
+    def test_output_that_its_owner_may_only_execute(self):
+        fault = f"build: 'out': {NOT_READABLE.format('0100')}"
+        self.assertEqual(self.assert_goes_on("not-readable"), [fault])
+
+    def test_output_without_any_mode(self):
+        self.assertEqual(self.assert_goes_on("without-any-mode"),
+                         ["build: 'out': not executable, its mode is 0000",
+                          f"build: 'out': {NOT_READABLE.format('0000')}"])
+
+    def test_output_that_its_group_may_read_and_its_owner_not(self):
+        self.assertEqual(self.assert_goes_on("readable-by-its-group"), [f"build: 'out': {NOT_READABLE.format('0140')}"])
+
+    def test_build_that_changes_the_mode_of_its_directory(self):
+        """Each step finds the directory as it was at first, so each says
+        what it did itself, and nothing else is wrong."""
+        for mode in ("0755", "0500", "0100", "0600", "0400", "0000"):
+            with self.subTest(mode):
+                self.assertEqual(self.assert_goes_on(f"directory-with-mode-{mode}"),
+                                 [f"{step}: '.': its mode was 0700, is {mode}" for step in ("build", "second build")])
+
+    def test_check_that_changes_the_mode_of_its_directory(self):
+        self.assertEqual(self.assert_goes_on("check-opens-the-directory-to-all"), ["check: '.': its mode was 0700, is 0755"])
+
+    def test_program_that_changes_the_mode_of_its_directory(self):
+        self.assertEqual(self.assert_goes_on("program-opens-the-directory-to-all"),
+                         ["program: '.': its mode was 0700, is 0755"])
+
+    def test_command_line_that_changes_the_mode_of_its_directory(self):
+        self.add("a/replaces.case", REPLACES)
+        self.assert_noticed("directory-with-mode-0500", "a/replaces", "vertex: '.': its mode was 0700, is 0500")
+        self.assertNotIn("Traceback", self.output)
+
+    def test_step_that_takes_its_directory_away(self):
+        """Review R135-4. The fixture ends there. What is found under the
+        directory's name is not the runner's: it is not read or removed."""
+        scratch = self.scratch / "tmp"
+        scratch.mkdir()
+        for defect, left in (("check-removes-its-directory", 0), ("renames-its-directory", 1),
+                             ("puts-another-directory-in-its-place", 2), ("puts-a-link-in-its-place", 2)):
+            with self.subTest(defect):
+                said = self.assert_goes_on(defect, env={**os.environ, "TMPDIR": str(scratch)})
+                self.assertEqual(said, ["'.': a step took the directory it ran in away, or put something else in its place"])
+                self.assertEqual(len([*scratch.iterdir()]), left)
+                shutil.rmtree(scratch)
+                scratch.mkdir()
+
+    def test_fixture_that_shuts_its_own_directory(self):
+        """That is the mode each step gives back, and the directory is removed
+        at the end all the same."""
+        for mode in ("0500", "0300"):
+            with self.subTest(mode):
+                self.add("a/check.case", CHECKS.replace("argument: check", f"make: mode . {mode}\nargument: check", 1))
+                self.assertEqual(self.run_with(), 0, self.output)
+                self.assertNotIn("Traceback", self.output)
+
+    def test_directory_in_the_directory_that_keeps_its_owner_out(self):
+        """What it holds is compared, and its mode stays."""
+        shut = REPLACES.replace(
+            "make: file target", "make: directory sub\nmake: file sub/kept text\\n\nmake: mode sub {}\nmake: file target")
+        for mode in ("0000", "0600"):
+            with self.subTest(mode):
+                self.add("a/replaces.case", shut.format(mode))
+                self.assertEqual(self.run_with(), 0, self.output)
+        self.add("a/replaces.case", shut.replace("make: mode sub {}\n", "make: directory sub/sub\nmake: mode sub/sub 0000\nmake: mode sub 0000\n"))
+        self.assertEqual(self.run_with(), 0, self.output)
+        self.add("a/replaces.case", shut.format("0700"))
+        self.assert_noticed("fills-and-shuts-a-subdirectory", "a/replaces", "vertex: 'sub/left-behind': new, a regular file",
+                            "vertex: 'sub': its mode was 0700, is 0600")
 
 
 class ProgramTest(RunnerTest):
@@ -200,13 +308,13 @@ class CountsTest(RunnerTest):
 
 class StandardErrorTest(RunnerTest):
     """What the compiler writes there. `check` and `build` with status 0:
-    nothing, by the runner's own rule (issue #127). `--help` and `-h`: what
-    they like (ADR-0010, "Follow-up"). And no line of any of them that is not
-    escaped (section 6.2, C5)."""
+    nothing (section 6.2, Q2). `--help` and `-h`: what they like (ADR-0010,
+    "Follow-up"). And no line of any of them that is not escaped (section 6.2,
+    C5)."""
 
     def test_warning_for_an_accepted_source(self):
         self.add("a/accepted.expect", ACCEPTED, b"text\n")
-        warning = "standard error has 'accepted.vtx:1:1: warning: an unused variable\\n', and the runner"
+        warning = "standard error has 'accepted.vtx:1:1: warning: an unused variable\\n', and section 6.2"
         said = self.assert_noticed("warns", "a/accepted", f"check: {warning}")
         self.assertIn(f"build: {warning}", said)
 
@@ -215,14 +323,12 @@ class StandardErrorTest(RunnerTest):
         self.assert_noticed("warns", "a/replaces", "vertex: standard error has 'ok.vtx:1:1: warning: ")
 
     def test_line_that_is_no_warning(self):
-        """The runner cannot tell it from one, and says that this is its own
-        rule: the specification does not decide it."""
+        """Section 6.2 excludes it too, whatever it says (Q2)."""
         self.add("a/accepted.expect", ACCEPTED, b"text\n")
         self.add("a/check.case", CHECKS)
         self.add("a/replaces.case", REPLACES)
-        line = ("standard error has 'vertex: no error found\\n', and the runner lets `check` and `build` write nothing there "
-                "with status 0, since it cannot tell a warning (S6) from another line; the specification does not decide "
-                "about another line (issue #127)")
+        line = ("standard error has 'vertex: no error found\\n', and section 6.2 lets `check` and `build` write nothing there "
+                "with status 0 (Q2)")
         for fixture, step in (("a/accepted", "check"), ("a/accepted", "build"), ("a/check", "vertex"), ("a/replaces", "vertex")):
             with self.subTest(fixture, step=step):
                 self.assert_noticed("speaks", fixture, f"{step}: {line}")

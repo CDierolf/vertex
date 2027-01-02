@@ -18,8 +18,7 @@ KINDS = (b"source-too-large", b"invalid-token", b"integer-out-of-range", b"synta
 # A line of this form is taken for the header of a diagnostic. With a word that
 # is no kind it is not: the form of the other lines is the compiler's own (C5).
 HEADER = re.compile(rb"^.+?:[0-9]+:[0-9]+: error\[(?:" + b"|".join(KINDS) + rb")\]: ", re.MULTILINE)
-NOTHING_THERE = ("the runner lets `check` and `build` write nothing there with status 0, since it cannot tell a warning (S6) "
-                 "from another line; the specification does not decide about another line (issue #127)")
+NOTHING_THERE = "section 6.2 lets `check` and `build` write nothing there with status 0 (Q2)"
 OUTPUT = b"out"
 PERMISSIONS = 0o777
 # How a program that traps is run again, and what the report calls it.
@@ -39,9 +38,10 @@ class Runner:
         """What is wrong, each with the step it was seen in; empty if the
         fixture passes."""
         with tree.Directory() as directory:
-            if isinstance(fixture, Program):
-                return self._program(fixture, directory)
-            return self._case(fixture, directory)
+            try:
+                return (self._program if isinstance(fixture, Program) else self._case)(fixture, directory)
+            except tree.Gone:
+                return ["'.': a step took the directory it ran in away, or put something else in its place"]
 
     def _vertex(self, directory, arguments, umask=0o022, stdout=None):
         return process.run([self.vertex, *arguments], directory.path, self.seconds, umask, stdout)
@@ -54,7 +54,7 @@ class Runner:
         before = directory.entries()
         arguments = [b"check", name]
         check = self._vertex(directory, arguments)
-        said = _named("check", _compiler(check, fixture, name, arguments) + tree.changes(before, directory.entries()))
+        said = _named("check", _compiler(check, fixture, name, arguments) + directory.changes(before))
         build, faults = self._build(fixture, directory, before)
         said += _named("build", faults)
         if fixture.error:
@@ -70,7 +70,7 @@ class Runner:
         build = self._vertex(directory, arguments)
         built = [OUTPUT] if fixture.ran else []
         return build, (_compiler(build, fixture, fixture.source_name, arguments)
-                       + tree.changes(before, directory.entries(), built))
+                       + directory.changes(before, built))
 
     def _built(self, fixture, directory, output, umask):
         """The executable: its entry in the directory, its form, and what it
@@ -87,7 +87,7 @@ class Runner:
     def _run_program(self, path, directory, expected, stderr=Stderr.READ):
         before = directory.entries()
         outcome = process.run([path], directory.path, self.seconds, stderr=stderr)
-        return _ran(outcome, expected) + tree.changes(before, directory.entries())
+        return _ran(outcome, expected) + directory.changes(before)
 
     def _run_trap_again(self, path, directory, expected):
         """ADR-0005, "Validation": each trapping fixture is also run with
@@ -133,7 +133,7 @@ class Runner:
             outcome = self._vertex(directory, case.arguments, case.umask)
         built = [case.executable] if case.executable is not None else []
         said = _named("vertex", _compiler(outcome, case, case.path, case.arguments, case.stdout == "usage")
-                      + tree.changes(before, directory.entries(), built))
+                      + directory.changes(before, built))
         if built:
             said += self._built(case, directory, case.executable, case.umask)
         return said
@@ -153,9 +153,8 @@ def _compiler(outcome, fixture, path, arguments, usage=False):
     if not usage and outcome.stdout:
         said.append(f"standard output has {shown(outcome.stdout)}, expected nothing")
     said += _diagnostic(outcome.stderr, fixture.error, path)
-    # The runner's own rule. S6 excludes warnings, and whether `check` and
-    # `build` may write another line the specification does not decide (issue
-    # #127). Of `--help` and `-h` nothing is asked: ADR-0010, "Follow-up".
+    # Section 6.2 (Q2). Of `--help` and `-h` nothing is asked: RFC-0005
+    # leaves them as ADR-0010, "Follow-up", has them.
     if fixture.status == 0 and not usage and outcome.stderr:
         said.append(f"standard error has {shown(outcome.stderr)}, and {NOTHING_THERE}")
     return said + _escapes(outcome.stderr, arguments, fixture.error)
@@ -203,15 +202,21 @@ def _executable(path, output, umask):
     said = []
     if not mode & stat.S_IXUSR:
         said.append(f"{name}: not executable, its mode is {mode & PERMISSIONS:04o}")
+    if not mode & stat.S_IRUSR:
+        said.append(f"{name}: its owner may not read it, its mode is {mode & PERMISSIONS:04o}, so the runner cannot look into it")
     if mode & umask:
         said.append(f"{name}: its mode is {mode & PERMISSIONS:04o} under the umask {umask:03o}")
     return said
 
 
 def _content(path):
-    """The bytes of a regular file, or None where there is none. Nothing else
-    is opened: a FIFO would keep the runner waiting, and a link leads away."""
-    if not os.path.lexists(path) or not stat.S_ISREG(os.lstat(path).st_mode):
+    """The bytes of a regular file that its owner may read, or None where
+    there is none. Nothing else is opened: a FIFO would keep the runner
+    waiting, and a link leads away."""
+    if not os.path.lexists(path):
+        return None
+    mode = os.lstat(path).st_mode
+    if not stat.S_ISREG(mode) or not mode & stat.S_IRUSR:
         return None
     with open(path, "rb") as file:
         return file.read()
