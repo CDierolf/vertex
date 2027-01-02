@@ -284,6 +284,20 @@ class WhereTheyStop(Downloads):
     def test_both_pages_look_in_the_list_in_the_same_way(self):
         self.assertEqual(listed("VERIFY.md"), listed("RELINK.md"))
 
+    def test_the_pages_say_what_is_seen_and_where_to_stop(self):
+        """Somebody runs the blocks one after another: no shell stops between two of them."""
+        for page, heading, *said in (
+                ("VERIFY.md", "Who signed the list", "It must print `Verified OK`. If it does not, go no further"),
+                ("VERIFY.md", LIST, "When all is well you see three lines, one for each of the three files, and each ends in `OK`. If you see anything else, go no further."),
+                ("VERIFY.md", "Where the executable was built", "The last line must print `0`. If it prints anything else, go no further."),
+                ("VERIFY.md", "Building it again", f"The first line that you see must be `{SOURCE}: OK`", "in a new shell, run the commands of \"The files are the ones on the list\" first"),
+                ("RELINK.md", LIST, "If one is not named, or its line ends in something else, go no further", "the first line that you see must be that file's, with `OK`", "In a new shell, run the commands above first"),
+                ("release-notes.md", "Try it", "If one of them fails, go no further", "The first line that you see must be `vertex: OK`")):
+            section = self.texts()[page].partition(f"\n## {heading}\n")[2].partition("\n## ")[0]
+            for words in said:
+                with self.subTest(page, heading=heading, words=words):
+                    self.assertIn(words, section)
+
     def sums(self, change=lambda lines: lines):
         """Writes the list, as `change` leaves its lines."""
         lines = (self.world.out / "SHA256SUMS").read_text(encoding="utf-8").splitlines(keepends=True)
