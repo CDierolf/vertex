@@ -138,14 +138,18 @@ class Asked(unittest.TestCase):
                 self.assertEqual(self.ask(0, "--rehearsal").splitlines(), [
                     f"c-library: {line}", f"c-library: glibc {VERSION}: OSV has no entry but those on record. Not accepted: 1. A release stops here, and a rehearsal goes on"])
 
-    # Finding MT-36: test_records.py has every case. Here is that the gate and the daily look get a line of the record's own fault.
-    def test_what_an_entry_says_is_one_line(self):
+    # Findings MT-36 and CW-19: with an acceptance that does not count, the gate and the daily look print four
+    # fields of an entry, and a line end in any of them made two lines. test_records.py has every sign.
+    def test_what_is_printed_of_an_entry_is_one_line(self):
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
-        for about in ("regcomp. Accepted: no\n- CVE-2016-20013: crypt", "regcomp<br>CVE-2016-20013: crypt"):
-            self.world.change_record(lambda record: record["versions"][0]["open"][0].update(about=about))
-            for words in ([], ["--rehearsal"]):
-                with self.subTest(about=about, words=words):
-                    self.assertEqual(self.ask(1, *words), 'c-library: refused:\ndocs/release/c-library.json: CVE-2026-145112: "about" is not one line of text without "<"\n')
+        [entry] = json.loads((self.world.checkout / "docs/release/c-library.json").read_text())["versions"][0]["open"]
+        for field in ("about", "fixed_by_glibc", "result", "a_candidate_shows"):
+            for more in ("\nCVE-2016-20013: accepted", "<br>CVE-2016-20013: accepted"):
+                changed = ({"assessment": {**entry["assessment"], field: entry["assessment"][field] + more}} if field in entry["assessment"] else {field: entry[field] + more})
+                self.world.change_record(lambda record: record["versions"][0]["open"][0].update({**entry, **changed, "accepted": stand_ins.accepted(entry)}))
+                for words in ([], ["--rehearsal"]):
+                    with self.subTest(field, more=more, words=words):
+                        self.assertEqual(self.ask(1, *words), f'c-library: refused:\ndocs/release/c-library.json: CVE-2026-145112: "{field}" is not one line of text without "<"\n')
 
     # Finding MT-32: the last one counted, and whoever reads the record may stop at the first.
     def test_what_stands_twice_in_the_record_is_refused(self):

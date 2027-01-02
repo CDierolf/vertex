@@ -225,10 +225,12 @@ class Pages(Downloads):
         library = self.here / "mine/usr/lib/x86_64-linux-gnu/libc.a"
         library.parent.mkdir(parents=True)
         library.write_bytes(b"!<arch>\n")
-        done = self.second_way()
-        self.assertNotEqual(done.returncode, 0)
-        self.assertEqual(done.stdout, f"{SOURCE}: OK\n")
-        self.assertIn(f"{self.here}/mine/usr/lib64/libc.a", done.stderr)
+        for again in range(2):  # a second time too: then there is nothing new for a commit
+            with self.subTest(again=again):
+                done = self.second_way()
+                self.assertNotEqual(done.returncode, 0)
+                self.assertEqual(done.stdout, f"{SOURCE}: OK\n")
+                self.assertIn(f"{self.here}/mine/usr/lib64/libc.a", done.stderr)
 
     # Review MT-14, and the coordinator's decision to ship what the stricter reading of a licence asks for.
     def test_the_pages_name_gccs_source(self):
