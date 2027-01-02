@@ -32,6 +32,7 @@
 mod common;
 mod start_cases;
 
+use common::given_command;
 use start_cases::faults::{
     SOFT, Where, builds, calls_of, case, every, from_the_start, logs, logs_of, require_injected,
     with_placeholders,
@@ -350,6 +351,44 @@ fn at_a_limit_of_one_or_two_open_files_the_command_ends_with_2_and_is_not_aborte
     ];
     let without = format!("{WITHOUT_DEV_NULL}{limits}");
     check_in(&scratch(), &without, "namespace\tready", &absent);
+}
+
+/// At a limit of 0 no descriptor can be opened at all, `/dev/null` in place or
+/// not. A dynamically linked command does not get so far: its loader finds no
+/// number for a library and ends it with 127. So the ends are those of the
+/// command that `VERTEX_COMMAND` names, the statically linked one, and a
+/// plain `cargo test` only shows that the limit is there.
+#[test]
+fn at_a_limit_of_no_open_files_the_official_command_ends_with_2_and_is_not_aborted() {
+    let at_none = |case| Case {
+        inner: r#"sh -c "ulimit -n 0; exec \"\$0\" \"\$@\"""#,
+        ..case
+    };
+    let in_place = "printf 'namespace\\tready\\n'\n";
+    if given_command().is_none() {
+        let loader = [at_none(case("uuc", "check bad.vtx", 127, Error::Nothing))];
+        check_in(&scratch(), in_place, "namespace\tready", &loader);
+        return;
+    }
+
+    let one_line = |fd| Error::Only(cannot_start(fd, TOO_MANY));
+    let filled = [
+        case("cuu", "check ok.vtx", 2, one_line(0)),
+        case("ucu", "check ok.vtx", 2, one_line(1)),
+        case("pcu", "check ok.vtx", 2, one_line(1)),
+        case("uuc", "check bad.vtx", 2, Error::Nothing),
+        case("ccc", "build ok.vtx -o out", 2, Error::Nothing),
+    ]
+    .map(at_none);
+    // Not new: nothing is closed, and the source has no number.
+    let left = ["uuu", "puu"].map(|state| {
+        let unread = Error::Only(NO_NUMBER_LEFT.to_owned());
+        at_none(case(state, "check ok.vtx", 2, unread))
+    });
+    let cases = [&filled[..], &left].concat();
+    check_in(&scratch(), in_place, "namespace\tready", &cases);
+    let without = format!("{WITHOUT_DEV_NULL}{in_place}");
+    check_in(&scratch(), &without, "namespace\tready", &cases);
 }
 
 /// Issue #96: the line went out in eight `write` calls, which another writer

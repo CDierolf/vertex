@@ -365,7 +365,8 @@ fn where_fcntl_calls_open_descriptors_closed_and_there_is_no_dev_null_the_start_
 
 /// Row G′: a filter that kills the placeholder's call ends the command by
 /// SIGSYS, 159, where the runtime's abort ended it before. The start cannot
-/// know that before it asks.
+/// know that before it asks. Where `poll` and `fcntl` both answer (from row
+/// F) it was so before VTX-049.
 #[test]
 fn a_filter_that_kills_the_placeholders_call_ends_the_command_by_its_signal() {
     let killed = |state| [case(state, "check ok.vtx", 159, Error::Nothing)];
@@ -376,6 +377,44 @@ fn a_filter_that_kills_the_placeholders_call_ends_the_command_by_its_signal() {
     }
     let faults = [every("poll", "EINVAL"), no_placeholder];
     logs_of(Where::Absent, &faults, &killed("cuu"));
+    for state in ["puu", "cuu"] {
+        logs_of(Where::Absent, &[no_placeholder], &killed(state));
+    }
+}
+
+/// Requires that the start made the calls that `expected` begins with and no
+/// other: the last one ended the command.
+fn require_last_call(log: &str, expected: &[&str]) {
+    let made = calls_until_poll(log, 1);
+    let holds = made.len() == expected.len()
+        && made
+            .iter()
+            .zip(expected)
+            .all(|((call, _), expected)| call.starts_with(expected));
+    assert!(holds, "made {made:#?}, expected {expected:#?} in\n{log}");
+}
+
+/// Row G′ out of row E1: with `fcntl` refused the start closes what `poll`
+/// reported, whether it is open or not, and a filter that kills `close` ends
+/// the command there. Before VTX-049 no `close` was made and the runtime
+/// aborted.
+#[test]
+fn where_fcntl_is_refused_a_filter_that_kills_close_ends_the_command_by_its_signal() {
+    let faults = [every("fcntl", "EPERM"), kills("close")];
+    let cases = ["puu", "cuu"].map(|state| case(state, "check ok.vtx", 159, Error::Nothing));
+    for log in logs_of(Where::Absent, &faults, &cases) {
+        require_last_call(&log, &["poll(", OPEN, IS_0_A_PATH, "close(0)"]);
+    }
+}
+
+/// Row E′, and not new: `poll` answers, `/dev/null` does not open, and the
+/// first question about what `poll` reported ends the command.
+#[test]
+fn where_dev_null_does_not_open_a_filter_that_kills_fcntl_ends_the_command_by_its_signal() {
+    let cases = ["cuu", "puu"].map(|state| case(state, "check ok.vtx", 159, Error::Nothing));
+    for log in logs_of(Where::Absent, &[kills("fcntl")], &cases) {
+        require_last_call(&log, &["poll(", OPEN, IS_0_A_PATH]);
+    }
 }
 
 /// Row B7, and not new: the runtime asks `fcntl` there too.
