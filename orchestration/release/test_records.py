@@ -75,7 +75,7 @@ class Records(unittest.TestCase):
 
     # Finding MT-37: only the first version on record had a test.
     def test_an_entry_that_stands_twice_is_refused_in_every_version(self):
-        for versions in ([version("1", entry(), entry())], [version("0"), version("1", entry(), entry("CVE-2016-20013"), entry())],
+        for versions in ([version("1", entry(), entry())], [version("1", entry(), entry()), version("2", entry())], [version("0"), version("1", entry(), entry("CVE-2016-20013"), entry())],
                          [version("2", entry()), {**version("3"), "open": None}, version("1", entry(), entry(accepted={}))]):
             self.write(LIBRARY, versions)
             self.refused(f"{LIBRARY}: CVE-2026-145112 stands twice for 1", materials.record)

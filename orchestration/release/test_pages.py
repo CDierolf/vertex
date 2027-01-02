@@ -217,9 +217,8 @@ class Pages(Downloads):
                 self.assertEqual([pathlib.Path(line).resolve() for line in libraries], [library] * 2)
                 # Review MT-16: without it the linker takes this system's own files for the paths in libm.a
                 self.assertEqual(sysroot, f"--sysroot={self.here / 'mine'}")
+                # The next one is a second time in the same directory, after the first
                 shutil.rmtree(self.here / "mine")
-                shutil.rmtree(self.here / "vertex-v0.1.0")
-                shutil.rmtree(self.here / "relink")
 
     # Second computation, SC-1: with the library elsewhere, cc took the host's own, and the result was the released executable.
     def test_the_second_way_of_relink_stops_without_a_library(self):
@@ -280,6 +279,17 @@ class WhereTheyStop(Downloads):
         for page, text in self.texts().items():
             with self.subTest(page):
                 self.assertEqual(re.findall(r"^.*`[^`\n]*(?:tar -x|dpkg-source -x)[^`\n]*`.*$", text, re.M), [])
+
+    def test_each_command_hangs_on_the_one_before_it(self):
+        """So nothing runs after one that failed, also where the tests here
+        have no way to make that one fail."""
+        for page, heading in [*((page, heading) for page, heading, _ in UNPACKS), ("release-notes.md", "Try it")]:
+            with self.subTest(page, heading=heading):
+                [block] = re.findall(r"^```sh\n(.*?)^```$", self.texts()[page].partition(f"\n## {heading}\n")[2].partition("\n## ")[0].partition("\n```text\n")[0], re.M | re.S)
+                block = re.sub(r"^END &&\n.*?^END\n", "", block.replace(listed("VERIFY.md"), "").replace("<<END &&\n", "<<END &&\nEND &&\n"), flags=re.M | re.S)
+                *chained, last = re.sub(r"\A(?:[A-Z]=\S+\n)+", "", block).splitlines()
+                self.assertEqual([line for line in chained if not line.endswith(" &&")], [])
+                self.assertNotRegex(" ".join([*chained, last]), r"[;|](?! sha256sum --check --strict &&)|(?<!&)&(?!&)|&&$")
 
     def test_both_pages_look_in_the_list_in_the_same_way(self):
         self.assertEqual(listed("VERIFY.md"), listed("RELINK.md"))
@@ -403,17 +413,21 @@ class WhereTheyStop(Downloads):
                     self.assertEqual((said, status == 0), ([f"{NAME}.tar.gz: OK", "manifest.json: OK", *last], case == "right"))
 
     def test_a_build_stops_where_a_command_before_it_fails(self):
-        """git makes the commit that the recipe asks for."""
-        nothing = self.here.parent / f"{self.here.name}-nothing"
-        self.world.write(nothing / "git", "#!/bin/sh\nexit 1\n", 0o755)
-        self.addCleanup(shutil.rmtree, nothing)
+        """git makes the commit that the recipe asks for. One of its three
+        steps fails, and each other one is done as always."""
+        failing = self.here.parent / f"{self.here.name}-failing"
+        self.addCleanup(shutil.rmtree, failing)
+        started = self.world.top / "left.log"
         for page, heading, file, shell, text in self.each(SOURCE):
-            with self.subTest(page, heading=heading, shell=shell):
-                self.fresh(file)
-                text = text.replace("/path/to/your/glibc", str(self.here / "mine"))
-                self.world.write(self.here / "mine/usr/lib64/libc.a", "!<arch>\n")
-                said, status = self.paste(text, shell, PATH=f"{nothing}:{self.world.environment['PATH']}")
-                self.assertEqual((said, status != 0), ([f"{file}: OK"], True))
+            for step in ("init", "add", "commit"):
+                with self.subTest(page, heading=heading, step=step, shell=shell):
+                    self.world.write(failing / "git", f'#!/bin/sh\ncase " $* " in *" {step} "*) exit 1 ;; esac\nexec {shutil.which("git")} "$@"\n', 0o755)
+                    self.fresh(file)
+                    self.world.write(self.here / "mine/usr/lib64/libc.a", "!<arch>\n")
+                    before = started.read_text(encoding="utf-8")
+                    said, status = self.paste(text.replace("/path/to/your/glibc", str(self.here / "mine")), shell, PATH=f"{failing}:{self.world.environment['PATH']}")
+                    self.assertEqual((said, status != 0), ([f"{file}: OK"], True))
+                    self.assertEqual(started.read_text(encoding="utf-8"), before)
 
     def test_the_source_of_the_c_library_is_unpacked_once_it_is_looked_at(self):
         for _, _, file, shell, text in self.each(DESCRIPTION):
