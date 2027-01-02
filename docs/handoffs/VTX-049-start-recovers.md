@@ -1,25 +1,25 @@
 # Engineering handoff
 
 Task ID: VTX-049, its second step: the code. `vertex-xfsz`'s start as RFC-0006 gives it (issues #69, #79 and #96)
-Primary: Claude (the session vertex-architecture) for the code, the records and the measurements; the session vertex-implementor3 for the new tests, which it wrote without seeing the text
+Primary: Claude (the session vertex-architecture) for the code, the records and the measurements; two other authors for the tests, see "The tests"
 Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT
-Branch: `feat/VTX-049-start-code`; the tests come from `feat/VTX-049-start-tests`, which the coordinator merges in
+Branch: `feat/VTX-049-start-code`; the tests come from `feat/VTX-049-start-tests`, joined with the code in `ee905b3`
 Base SHA: `9e071a0` (`main`, with RFC-0006 accepted); `6790537` merged in since
 Head SHA: the branch's head, which the report to the coordinator names
-Status: in work. The code, the sentences and a part of the measurements are done. The pull request is not open yet
+Status: in work. The code, the sentences and a part of the measurements are done. The tests are joined with them. The pull request, #150, is a draft
 
 ## Scope and acceptance criteria
-The owner has answered both questions in RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. The board entry of VTX-049 and "What the implementing step must bring" in RFC-0006 say what this step owes. This file covers all of it but the tests, the mutation check and `orchestration/checks.sh`, which follow when the two branches are one.
+The owner has answered both questions in RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. The board entry of VTX-049 and "What the implementing step must bring" in RFC-0006 say what this step owes. This file covers all of it but `orchestration/checks.sh` and CI on the joined head.
 
 | Asked | Where |
 | --- | --- |
 | 1. The text | `tools/cli/xfsz/src/lib.rs`, SHA-256 `6b203961…` |
-| 2. The tests | `feat/VTX-049-start-tests`, with a part of its own in this file when it is merged |
+| 2. The tests | "The tests", below, written by their second author |
 | 3. All of W4's evidence, and RFC-0006's own runs, again | "W4's evidence again", below |
 | 4. `VTX-034-enfile-rowe.sh` | the same |
 | 5. ADR-0017's starts in secure-execution mode | the same |
 | 6. `checks.sh` and CI | not run here; see "Skipped tests" |
-| 7. The mutation check | not run here; not by this author |
+| 7. The mutation check | "The tests", under "Defects"; not by the author of the code |
 | 8. The sentences | "Where each row went", below |
 | 9. A new conformance run and release candidate | their own tasks |
 
@@ -35,6 +35,7 @@ The owner has answered both questions in RFC-0006 with "Yes", as the coordinator
 - `53b5956`: the board's branch, and one row of the first step's handoff.
 - `a913d47`: what the first review found in the records (C049-2 to C049-7).
 - `6f23194`: a correction in RFC-0006, "What gets worse", 1, on a question from the author of the tests.
+- `ee905b3`: the tests and the code joined, by the coordinator: `tools/` is the tests' branch file for file, the documents are this one's.
 
 ### Where each row went
 The lines are those of this branch. What is added to an accepted record begins with "Since VTX-049's implementing step"; in ADR-0015, with "(Note of 2027-01-01, by RFC-0006:". No line of an accepted record moves but for the four new entries at the end of ADR-0012's "What remains", lines 1049 to 1052.
@@ -74,7 +75,7 @@ Linux 7.0.0-56 on x86-64, rustc 1.100.1. Everything that the repository builds r
 The new release executable is the same file, byte for byte (`cmp`), as the one that RFC-0006 was measured on. So the record's figures are about this executable already. They were made again all the same, as RFC-0006 asks.
 
 ### The workspace
-All on this branch, whose code is that of `8aabab0`; `report.rs` has had one comment since.
+All before the tests were joined in. The code is that of `8aabab0`; `report.rs` has had one comment since.
 
 | Command | Revision | Result |
 | --- | --- | --- |
@@ -83,7 +84,7 @@ All on this branch, whose code is that of `8aabab0`; `report.rs` has had one com
 | `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`; `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS="-D warnings"` | `53b5956` | pass |
 | `orchestration/check_board.py`, `orchestration/check_harness.py` | `53b5956` | pass |
 
-Only documents have changed since `53b5956`.
+Since `53b5956` the documents have changed and the tests have joined. `lib.rs` is the same file in `ee905b3`. The workspace's tests have not been run again on the joined head by this author.
 
 ### W4's evidence again
 "Today's rows" below are made again with today's command beside the new one.
@@ -115,8 +116,50 @@ Only documents have changed since `53b5956`.
 - **Rows B6 and G where the placeholder lands on another number**, traced in both builds: the start closes that one before it writes its line (C049-7).
 - **`fcntl` refused or killed at one call**, with nine command lines, 18,225 starts with each of the four programs. RFC-0006, "What gets worse", 1, has what came out and what the record had wrong. At limits of 0 to 2 it gives the reviewer's figures again: with the first four command lines 628 of 972 starts a build work today, and 220 of them differ.
 
+## The tests
+
+**Who wrote what, and when.**
+- The first 25 tests (`start_recovers.rs`, `start_calls.rs`) were written before the code was in the command: the ends in the first file from ADR-0012's W4, the calls in the second from the record's steps and table, as the files and their commits say. They are another author's.
+- A second author (VERTEX-IMPLEMENTER-03) wrote `start_one_fault.rs`, 11 tests, before reading the code: from RFC-0006's steps, table, cases, "What gets worse" and "What stays", without "The pinned text" and without the branch of the code. The expected ends were written down before the tests and before any run. None of them was changed when the tests met the code.
+- After reading the code the second author added what follows under "Defects" and "C049-1". Those tests are not a second view. Their ends were written from the record before they were run, too.
+
+**Before the code.** On the command as it was, 26 tests failed: 18 of the first 25, 7 of the 11, and one older test that had been rewritten for row B4. The same 26 failed in the debug and release builds and on the statically linked command. The others hold what must not change, and passed. All 26 passed with the code, as they were.
+
+**The older test.** `start_mutation_cases.rs` had a test of W4's row B: after a failed `poll` the start makes no call. RFC-0006's row B4 makes that false. The branch of the code removed it and the branch of the tests rewrote it. The removal stayed. What the rewritten one held is held by `where_poll_fails_and_dev_null_opens_it_is_opened_once_and_nothing_is_closed`, `after_a_failed_poll_the_start_asks_of_all_three_and_then_opens_for_the_closed_ones` and `after_a_failed_poll_with_nothing_closed_the_start_only_asks`. The last one logs every system call.
+
+**Defects.** 119 single defects were planted in the start: each condition, call, order, error number and flag, and the length and number of the writes. 117 ran through `orchestration/mutate.py`. Two make the start ask `poll` for ever and were run by hand, with a limit on the size of the log.
+- The first run, at 68823e9 in a debug build: 106 caught, 10 survived, 1 did not compile.
+- Six tests or cases were added for eight of the ten:
+  - a refused `dup`: another open in its place, the next `dup` made of that one, and nothing closed (two defects);
+  - a placeholder that lands on a lower number;
+  - the line with the C library's longest error text, 191 bytes, in one `write` (two defects);
+  - no `write` where descriptor 2 is closed;
+  - `EFAULT` from `poll`;
+  - a second reported descriptor beside one that answers with flags without `O_PATH`.
+- The second run, at 2dd5585 in a release build, with the one that had not compiled corrected: 115 caught, 2 survived. Both endless ones are caught, in a debug build.
+- **The two survivors make no difference that a test could show:**
+  - *Without `if count == 0 { return; }`.* `null_opens(0)` makes no call and gives `true`, and the start returns in the next statement. The calls and the end are the same.
+  - *Room for 191 bytes in place of 512.* The longest line has 191 bytes, counted over each of the C library's error texts. A longer one cannot be produced here.
+
+**C049-1.** The first review found three cases of the acceptance without a test, and one more was found beside them:
+
+| Case | Test | Before | Now |
+| --- | --- | --- | --- |
+| a limit of 0, the official command, one or more closed | `at_a_limit_of_no_open_files_the_official_command_ends_with_2_and_is_not_aborted` | 134 | 2, with the line where 2 is open |
+| the same, none closed | the same | 2, the source cannot be read | the same |
+| row E′ | `where_dev_null_does_not_open_a_filter_that_kills_fcntl_ends_the_command_by_its_signal` | 159 | 159 |
+| row G′ out of E1, `close` killed | `where_fcntl_is_refused_a_filter_that_kills_close_ends_the_command_by_its_signal` | 134 | 159 |
+| row G′ out of F, the placeholder's call killed (not in the review) | `a_filter_that_kills_the_placeholders_call_ends_the_command_by_its_signal` | 159 | 159 |
+
+The command that `cargo build` links cannot be started at a limit of 0: its loader ends it with 127. So a plain `cargo test` shows only that the limit is there. The ends are tested where `VERTEX_COMMAND` names the official command, as `orchestration/release-build.sh --test` does.
+
+**What the tests do not hold.**
+- A filter is stood in for by `strace`, which delivers the signal when the call returns and not before it. No seccomp filter is installed by a test.
+- The false answers of "What gets worse", 2, at low limits, and its items 4 to 9, have no tests of their own.
+- The defects were planted in the start, not in the entry point of secure-execution mode, which this task does not change.
+
 ## Skipped tests and why
-- `orchestration/checks.sh`, CI and the mutation check: they belong to the head on which this branch and the tests are one. The workspace's tests, the format, the lints and the documentation were run by themselves, as said above.
+- `orchestration/checks.sh` and CI: they belong to the joined head, and their results are not in this file yet. The workspace's tests, the format, the lints and the documentation were run by themselves, as said above.
 - The start on another machine, kernel or C library: there is none here.
 - Secure-execution mode in a real set-user-ID or set-group-ID start, or under a security module: as in ADR-0017, not run. The starts use a file capability in a user namespace.
 
@@ -139,7 +182,7 @@ vertex-review's first review, of `53b5956`, a same-vendor agent review by readin
 
 | Finding | Resolution |
 | --- | --- |
-| C049-1: three tests are missing | For the author of the tests |
+| C049-1: three tests are missing | Written by the tests' second author, with a fourth beside them: "The tests", under "C049-1" |
 | C049-2: the correction in RFC-0006's point 9 took more out of the owner's questions than the decision of 2026-12-11 covers | It names the one `close` that the decision is on, and says that the new ones are still asked about. The coordinator decided for the narrow reading |
 | C049-3: ADR-0012's list of what remains left out two cases | The one kill of the start's `openat` or `dup` at a limit below three, and the third `poll` refused after an interrupted one, are in it |
 | C049-4: the owner's two answers | In RFC-0006, "Owner decision", as the coordinator reports them. VTX-036's dependency on this task is in another pull request |
@@ -148,7 +191,7 @@ vertex-review's first review, of `53b5956`, a same-vendor agent review by readin
 | Places outside this task's paths: VTX-026's handoff, lines 213, 214 and 216; VTX-034's, line 415; `docs/architecture/targets.md`, S14 and S15 | The coordinator takes them |
 
 ## Next ready tasks and blockers
-- The coordinator merges `feat/VTX-049-start-tests` into this branch. Then: the whole workspace, `orchestration/checks.sh`, the mutation check with every survivor argued, the review, CI, and ChatGPT's review of the exact head.
+- The measurements that are still running, and the timing. Then, on the joined head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
 - After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with the 75 starts of issue #79 and issue #141 in it.
 
 ## Owner approval if applicable
