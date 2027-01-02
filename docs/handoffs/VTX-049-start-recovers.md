@@ -321,6 +321,13 @@ The guardian's fourth reading, of `ad7d5a9`. The decision is unchanged, and it a
 | G10-4: the limits in items 5 and 7 hold with nothing open above 2 | Both say so |
 | G10-5: RFC-0006 still said that `build` had not been run in the second search and in "The three ways" | It names the runs of this step |
 
+The guardian's fifth reading, of `702e472`. Nothing in it blocks. By reading only, like the others.
+
+| Finding | Resolution |
+| --- | --- |
+| G11-1: the list for ChatGPT marked one place alone as needing approval by name | It marks RFC-0006, lines 26, 576 to 587, 623, 625, 628, 630, 677, 688, 772 and 774 |
+| G11-2: item 8 did not say how many of the 420 starts get a worse status; point 2 of what the owner was told said slightly too much; and the last sentence of item 8 seemed to mean the new case | 303 of the 420, and the other 117 give 2 today as well. Both sentences are corrected |
+
 ## Next ready tasks and blockers
 - On the last head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
 - After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with four cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, issue #141, and the starts that read the process's own memory list as their source (C049-10, issue #152).
