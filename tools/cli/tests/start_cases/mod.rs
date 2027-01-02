@@ -90,6 +90,20 @@ pub const USAGE_REFUSED: &str = "vertex: cannot write the usage: Invalid argumen
 pub const SOURCE_REFUSED: &str =
     "vertex: /dev/stdin: cannot read the source: Permission denied (os error 13)";
 
+/// What `check /dev/stdin` reports when standard input is `/dev/null`.
+pub const EMPTY_SOURCE: &str = "/dev/stdin:1:1: error[missing-main]: no main function";
+
+/// A source that names a descriptor with the root directory on it.
+pub const IS_A_DIRECTORY: &str =
+    "vertex: /dev/stdin: cannot read the source: Is a directory (os error 21)";
+
+/// A source read with every number below the limit taken.
+pub const NO_NUMBER_LEFT: &str =
+    "vertex: ok.vtx: cannot read the source: Too many open files (os error 24)";
+
+/// What `check bad.vtx` reports, in its present wording.
+pub const REJECTED_SOURCE: &str = "bad.vtx:2:14: error[invalid-token]: unexpected character `@`";
+
 /// The start's one line for descriptor `fd` and the error `error`.
 pub fn cannot_start(fd: u8, error: &str) -> String {
     format!(

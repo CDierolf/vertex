@@ -53,9 +53,9 @@ mod common;
 mod start_cases;
 
 use start_cases::{
-    Case, EPOLL_REFUSED, Error, LANDED, NEEDS_STRACE, POLL, PROLOGUE, SOURCE_REFUSED, TOO_MANY,
-    USAGE_REFUSED, WITHOUT_DEV_NULL, after_execve, cannot_start, check, check_in, in_a_namespace,
-    scratch, shared_calls,
+    Case, EMPTY_SOURCE, EPOLL_REFUSED, Error, LANDED, NEEDS_STRACE, POLL, PROLOGUE, SOURCE_REFUSED,
+    TOO_MANY, USAGE_REFUSED, WITHOUT_DEV_NULL, after_execve, cannot_start, check, check_in,
+    in_a_namespace, scratch, shared_calls,
 };
 use std::fs;
 use std::io::Write;
@@ -137,9 +137,6 @@ printf 'held\t%s\t%s\t%s\n' "$flags" "$status" "$(head -n 1 held/e)"
 /// `strace` making the command's first `fcntl` answer `EBADF`, between the
 /// innermost shell and the command.
 const FCNTL_LIES: &str = "strace -qq -o st -e trace=fcntl -e inject=fcntl:error=EBADF:when=1";
-
-/// What `check /dev/stdin` reports when standard input is `/dev/null`.
-const EMPTY_SOURCE: &str = "/dev/stdin:1:1: error[missing-main]: no main function";
 
 #[test]
 fn where_dev_null_opens_and_dev_zero_does_not_the_runtime_puts_dev_null_on_each_closed_descriptor()

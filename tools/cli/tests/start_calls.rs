@@ -13,60 +13,22 @@ mod common;
 mod start_cases;
 
 use start_cases::faults::{
-    Fault, Where, answers, builds, calls_of, case, every, from_the_start, kills, logs_of, run,
+    Fault, IS_IT_CLOSED, OPEN, PLACEHOLDER, Where, answers, builds, calls_of, calls_until_poll,
+    case, every, kills, logs_of, require_calls, run,
 };
 use start_cases::{
-    Case, Error, NEEDS_STRACE, SOURCE_REFUSED, TOO_MANY, USAGE_REFUSED, WITHOUT_DEV_NULL,
-    cannot_start,
+    Case, EMPTY_SOURCE, Error, NEEDS_STRACE, SOURCE_REFUSED, TOO_MANY, USAGE_REFUSED,
+    WITHOUT_DEV_NULL, cannot_start,
 };
-
-/// What `check /dev/stdin` reports when standard input is `/dev/null`.
-const EMPTY_SOURCE: &str = "/dev/stdin:1:1: error[missing-main]: no main function";
 
 /// What the standard library of a debug build says before it aborts for a
 /// descriptor that it is to close and that `fcntl` calls closed.
 const CLOSED_ALREADY: &str =
     "fatal runtime error: IO Safety violation: owned file descriptor already closed, aborting";
 
-/// How `strace` shows the start's question about a descriptor after `poll`
-/// failed, and the one about a descriptor that `poll` reported.
-const IS_IT_CLOSED: [&str; 3] = ["fcntl(0, F_GETFD", "fcntl(1, F_GETFD", "fcntl(2, F_GETFD"];
+/// How `strace` shows the start's question about a descriptor that `poll`
+/// reported.
 const IS_0_A_PATH: &str = "fcntl(0, F_GETFL";
-
-/// How `strace` shows an open of `/dev/null` as the runtime makes it.
-const OPEN: &str = "openat(AT_FDCWD, \"/dev/null\", O_RDWR)";
-const PLACEHOLDER: &str = "epoll_create1(EPOLL_CLOEXEC)";
-
-/// The calls in `log` from the start's first `poll` to the next one after
-/// `polls` of them, which is the runtime's, or to the end: each without its
-/// result, and its result.
-fn calls_until_poll(log: &str, polls: usize) -> Vec<(&str, &str)> {
-    let mut seen = 0;
-    from_the_start(log)
-        .into_iter()
-        .take_while(|line| {
-            seen += usize::from(line.starts_with("poll("));
-            seen <= polls
-        })
-        .filter_map(|line| {
-            let (call, result) = line.rsplit_once(" = ")?;
-            let result = result.split(' ').next().unwrap_or(result);
-            Some((call.trim_end(), result))
-        })
-        .collect()
-}
-
-/// Requires that the start made the calls that `expected` begins with, each
-/// with its result, and no other.
-fn require_calls(log: &str, polls: usize, expected: &[(&str, &str)]) {
-    let made = calls_until_poll(log, polls);
-    let holds = made.len() == expected.len()
-        && made
-            .iter()
-            .zip(expected)
-            .all(|(made, expected)| made.0.starts_with(expected.0) && made.1 == expected.1);
-    assert!(holds, "made {made:#?}, expected {expected:#?} in\n{log}");
-}
 
 /// The log of the one `case` in `place` with `faults`.
 fn log_of(place: Where, faults: &[Fault], case: Case) -> String {

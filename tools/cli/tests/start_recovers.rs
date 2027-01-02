@@ -32,35 +32,20 @@ mod common;
 mod start_cases;
 
 use start_cases::faults::{
-    Where, builds, calls_of, case, every, from_the_start, logs, logs_of, require_injected,
+    SOFT, Where, builds, calls_of, case, every, from_the_start, logs, logs_of, require_injected,
+    with_placeholders,
 };
 use start_cases::{
-    Case, EPOLL_REFUSED, Error, LANDED, NEEDS_STRACE, SOURCE_REFUSED, TOO_MANY, USAGE_REFUSED,
-    WITHOUT_DEV_NULL, cannot_start, check_in, scratch, shared_calls,
+    Case, EMPTY_SOURCE, EPOLL_REFUSED, Error, IS_A_DIRECTORY, LANDED, NEEDS_STRACE, NO_NUMBER_LEFT,
+    REJECTED_SOURCE, SOURCE_REFUSED, TOO_MANY, USAGE_REFUSED, WITHOUT_DEV_NULL, cannot_start,
+    check_in, scratch, shared_calls,
 };
-
-/// The errors of `poll` after which the runtime asks `fcntl` instead.
-const SOFT: [&str; 3] = ["EINVAL", "ENOMEM", "EAGAIN"];
 
 /// The errors a sandbox refuses `fcntl` with.
 const REFUSALS: [&str; 2] = ["EPERM", "ENOSYS"];
 
-/// A source that names a descriptor with the root directory on it.
-const IS_A_DIRECTORY: &str =
-    "vertex: /dev/stdin: cannot read the source: Is a directory (os error 21)";
-
 /// The usage on a descriptor open only as a path, or closed.
 const NO_DESCRIPTOR: &str = "vertex: cannot write the usage: Bad file descriptor (os error 9)";
-
-/// A source read with every number below the limit taken.
-const NO_NUMBER_LEFT: &str =
-    "vertex: ok.vtx: cannot read the source: Too many open files (os error 24)";
-
-/// What `check /dev/stdin` reports when standard input is `/dev/null`.
-const EMPTY_SOURCE: &str = "/dev/stdin:1:1: error[missing-main]: no main function";
-
-/// What `check bad.vtx` reports, in its present wording.
-const REJECTED_SOURCE: &str = "bad.vtx:2:14: error[invalid-token]: unexpected character `@`";
 
 /// The calls of the start and of the runtime's look at the three, which ends
 /// where the runtime reads its own memory map or the command its source.
@@ -76,21 +61,6 @@ fn closes_one_of_the_three(call: &str) -> bool {
     ["close(0)", "close(1)", "close(2)"]
         .iter()
         .any(|close| call.starts_with(close))
-}
-
-/// The cases where each descriptor closed or open only as a path holds the
-/// placeholder.
-fn with_placeholders() -> Vec<Case> {
-    vec![
-        case("cuu", "check ok.vtx", 0, Error::Nothing),
-        case("cuu", "check /dev/stdin", 2, Error::First(SOURCE_REFUSED)),
-        case("ucu", "--help", 2, Error::First(USAGE_REFUSED)),
-        builds("ucu"),
-        case("uuc", "check ok.vtx", 0, Error::Nothing),
-        case("uuc", "check bad.vtx", 1, Error::Nothing),
-        case("ccc", "check ok.vtx", 0, Error::Nothing),
-        builds("ccc"),
-    ]
 }
 
 #[test]
