@@ -96,6 +96,9 @@ At `b2b9660`, the same way, 31 defects in what is new or changed: the look left 
 
 **`orchestration/checks.sh`** is run in full once, in a fresh worktree of the commit that holds this file. So its result cannot stand here: the coordinator is told it, for the pull request.
 
+## Second computation
+There is none (`GOVERNANCE.md`, "Review and merge"). What this change gives out is which directories are empty before Cargo compiles, and the status of a check. Nothing is computed there that could be computed in another way from the specification. What takes its place: the expected ends of the tests were written down before the change and failed without it, the defects were planted, and two reviewer agents tried the removal with probes of their own.
+
 ## Skipped tests and why
 - **CI** and **`candidate.py`**: not run by this session.
 - **`checks.sh` of this repository with a user's own `build.target`**: run by the reviewer before the change, and by me only in the small workspace of `recipe/fresh.rs`. No such run ends with status 0: no `target/debug/vertex` is built, and the test of what is conformance fails without one.
@@ -110,6 +113,9 @@ At `b2b9660`, the same way, 31 defects in what is new or changed: the look left 
 - **Python** keeps compiled files too, in `__pycache__`. It is not concerned by what the issue describes: it compares the time, in whole seconds, and the length for equality, and read a file that was put back anew (tried). A file replaced by one of the same length and the same time is taken for the older one (tried). That holds for the scripts that `checks.sh` starts with Python, and is not changed here.
 - **`checks.sh` empties `target/debug/` and every `target/*/debug/`** (R063-4). A file that somebody put there goes with the builds, and no line of the output says so; the header of the script does. `--test` is narrower: of `target/` it removes only earlier builds of the tests, below `target/tested/`, and it refuses a FILE that lies there. That `checks.sh` stays as it is was decided by the coordinator: these are directories that Cargo writes to, and a narrower removal could leave the very builds that issue #153 is about.
 - **A FILE in `target/tested/debug/` that is named through a mount** of `target/tested/` at another place is not seen to lie there. It is removed, and `--test` ends with status 1 (found by the reviewer).
+- **A FILE reached through a linked directory inside `target/tested/debug/`** is not refused before anything is removed. The link is removed, the file that it led to is not, and `--test` ends with status 1 (S158-2).
+- **What is mounted below `target/debug/` or `target/*/debug/`** is emptied like the rest, also where it belongs to another checkout, and `checks.sh` then ends with status 1, since the mount itself cannot be removed (S158-3). Nothing in this project makes such a mount.
+- **A `target/` or `target/tested/` that can be entered and not read** hides earlier builds from the removal: what its names would have matched stays, without a word (CT-1, found by the reviewer in `release-build.sh` and, for `target/`, by the second reviewer agent in `checks.sh`). Nothing in this project makes such a directory. A refusal is work for after v0.1.
 - **Two runs at the same time in one checkout** spoil each other: one removes what the other compiles, and both can end with status 1 (R063-3; the reviewer saw no wrong pass). The recipe's own build did so before. Each run needs a checkout of its own.
 - **`cargo test` by hand** goes by the times as before. Only the checks and the recipe are changed.
 
@@ -123,6 +129,9 @@ At `b2b9660`, the same way, 31 defects in what is new or changed: the look left 
 | R063-4 (P3): `checks.sh` removes what somebody keeps in `target/NAME/debug/`, without a word | it stays so, by the coordinator's decision; said under the limitations and in the header of `checks.sh` |
 | R063-5 (P4): a lock that the kernel holds does not outlive a killed run | the reason is corrected, under the decisions |
 | R063-6 (P3): since #147 a candidate empties `target/debug/`, where `--test` no longer compiles, and says that this covers the tests | said under the review notes; the code is VTX-036's to correct |
+| CT-1 (P4): in a directory that can be entered and not read, earlier builds stay without a word | said under the limitations; after v0.1 |
+| S158-1 (P3): this file did not say why there is no second computation. Found by a second Claude reviewer agent, which stood in while ChatGPT was not available | "Second computation" |
+| S158-2, S158-3 (P4), by the same: a FILE behind a linked directory; a mount below `target/debug/` | said under the limitations |
 
 ## Next ready tasks and blockers
 VTX-060 (#148), which it is based on, has merged and is `done` on the board since #155, so this task's entry says `in_progress` until its own pull request has merged. VTX-061 changes `orchestration/mutate.py` and no file of this task.
