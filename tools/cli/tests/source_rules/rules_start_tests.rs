@@ -66,15 +66,16 @@ fn entry(section: &str, name: &str) -> String {
 
 #[test]
 fn the_pinned_exception_holds_what_the_amended_x3_counts() {
-    // ADR-0012 W4, "The counts, as the test counts them", each eight lines
-    // lower since ADR-0017 U1, and the entry's `global_asm`.
+    // ADR-0012 W4, "The counts, as the test counts them", and the entry's
+    // `global_asm`, on the lines RFC-0006 gives ("How the test of the sources
+    // changes").
     assert_eq!(
         lines_in_the_pin("unsafe"),
-        [189, 209, 227, 242, 275, 302, 315, 331, 339]
+        [256, 276, 294, 310, 331, 398, 411, 439, 447]
     );
-    assert_eq!(lines_in_the_pin("unsafe_code"), [152]);
-    assert_eq!(lines_in_the_pin("link_section"), [209]);
-    assert_eq!(lines_in_the_pin("global_asm"), [363]);
+    assert_eq!(lines_in_the_pin("unsafe_code"), [211]);
+    assert_eq!(lines_in_the_pin("link_section"), [276]);
+    assert_eq!(lines_in_the_pin("global_asm"), [471]);
     assert_eq!(lines_in_the_pin("no_mangle"), [0_usize; 0]);
     assert_eq!(lines_in_the_pin("export_name"), [0_usize; 0]);
 }
@@ -254,7 +255,7 @@ fn a_second_link_section_in_the_exception_is_refused() {
     assert_eq!(
         counted(EXCEPTION, &second),
         [
-            format!("{EXCEPTION}:209: item 2: `link_section`, 2 time(s) here, 1 allowed"),
+            format!("{EXCEPTION}:276: item 2: `link_section`, 2 time(s) here, 1 allowed"),
             format!(
                 "{EXCEPTION}:{}: item 2: `link_section`, 2 time(s) here, 1 allowed",
                 after(PINNED)

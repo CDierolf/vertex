@@ -1,24 +1,30 @@
 //! The one crate of the workspace that may use `unsafe` (ADR-0011 X3, as
-//! amended by ADR-0012 and ADR-0017): the call that ignores SIGXFSZ, the
-//! start of the `vertex` command, which runs before the Rust runtime's, and
-//! the entry point of the statically linked command, which runs before the
-//! C library's start.
+//! amended by ADR-0012, ADR-0017 and RFC-0006): the call that ignores
+//! SIGXFSZ, the start of the `vertex` command, which runs before the Rust
+//! runtime's, and the entry point of the statically linked command, which
+//! runs before the C library's start.
 //!
 //! Before `main`, the Rust runtime asks `poll` which of descriptors 0, 1 and
 //! 2 are closed or opened with `O_PATH`. It opens `/dev/null` once for the
 //! first of those and duplicates it for the others, opening it again where a
 //! duplicate fails, and it ends the process with SIGABRT when an open fails
 //! (issues #69 and #79). The start runs first, from `.init_array`, makes the
-//! same `poll`, and does one of five things:
+//! same `poll`, and does one of six things:
 //!
-//! - when `poll` fails, or reports all three usable, it returns, having made
-//!   no other call;
+//! - when `poll` reports all three usable, it returns, having made no other
+//!   call, and so it does when `poll` fails, unless as in the next case;
+//! - when `poll` fails with an error after which the runtime asks `fcntl`
+//!   instead, it asks the same first, opens `/dev/null` for each that is
+//!   closed, as the runtime would, and leaves it open, and puts an epoll
+//!   descriptor where that open fails; but where `fcntl` answers for one
+//!   with an error other than `EBADF`, it returns without opening anything
+//!   (RFC-0006);
 //! - when the runtime's opens of `/dev/null` would succeed, it returns, and
 //!   the runtime does what it does without it;
-//! - when `fcntl` does not show each descriptor `poll` reported to be closed
-//!   or opened with `O_PATH`, it returns, and the runtime decides;
+//! - when `fcntl` shows one that `poll` reported to be open without
+//!   `O_PATH`, it returns, and the runtime decides;
 //! - otherwise it puts an epoll descriptor of its own, close-on-exec, on
-//!   each of the three that is closed or opened with `O_PATH`, lowest first;
+//!   each of the three that `poll` reported, lowest first;
 //! - when that cannot be done either, it ends the process with status 2,
 //!   after one line on standard error if standard error is usable.
 //!
@@ -50,10 +56,16 @@ mod start {
     /// runtime nor filled: neither 0 nor 1 (section 6.3, C12).
     const CANNOT_START: i32 = 2;
 
+    /// Room for the line of [`end`], which has fewer than 200 bytes with any
+    /// error text of the C library.
+    const LINE_BYTES: usize = 512;
+
     /// Called once by the C library, before the Rust runtime's start.
     pub extern "C" fn run() {
-        let Some(invalid) = linux::invalid_standard_descriptors() else {
-            return;
+        let invalid = match linux::invalid_standard_descriptors() {
+            Ok(invalid) => invalid,
+            Err(error) if linux::runtime_asks_fcntl(&error) => return fill_as_the_fallback(),
+            Err(_) => return,
         };
         let count = invalid.iter().filter(|invalid| **invalid).count();
         if count == 0 {
@@ -70,8 +82,44 @@ mod start {
         }
     }
 
-    /// What each of the three is, when `fcntl` shows each that `poll`
-    /// reported to be closed or opened with `O_PATH`; `None` otherwise.
+    /// Where `poll` fails as it does under a low limit on open files, the
+    /// runtime asks `fcntl(F_GETFD)` of 0, 1 and 2 in turn, opens `/dev/null`
+    /// for each that is closed before it asks of the next, and ends the
+    /// process where an open fails. This does it first, asks of all three
+    /// before it opens, and puts a placeholder where an open fails
+    /// (RFC-0006). Where one answer is an error other than `EBADF`, it opens
+    /// nothing and the runtime has all three: that one may be closed, and
+    /// what is meant for a higher number would land on it. Otherwise, if the
+    /// answers are true, each lands on its own number and the runtime finds
+    /// none closed. What is opened here stays open. One open only as a path
+    /// is left: no `poll` has called it unusable, and the runtime leaves it.
+    fn fill_as_the_fallback() {
+        let [Some(first), Some(second), Some(third)] = [0, 1, 2].map(linux::is_closed) else {
+            return;
+        };
+        let closed = [first, second, third];
+        let mut opened: Option<Made> = None;
+        for (fd, closed_here) in (0..).zip(closed) {
+            if !closed_here {
+                continue;
+            }
+            if let Some(duplicate) = opened.as_ref().and_then(|made| made.duplicate().ok()) {
+                duplicate.keep();
+            } else if let Ok(null) = Made::open_null() {
+                if let Some(before) = opened.replace(null) {
+                    before.keep();
+                }
+            } else if let Err(error) = put_placeholder(fd) {
+                end(fd, &error, !closed[2]);
+            }
+        }
+        if let Some(opened) = opened {
+            opened.keep();
+        }
+    }
+
+    /// What each of the three is; `None` when `fcntl` shows one that `poll`
+    /// reported to be open without `O_PATH`.
     fn classify(invalid: [bool; 3]) -> Option<[Seen; 3]> {
         let mut seen = [Seen::Usable, Seen::Usable, Seen::Usable];
         for (fd, (slot, invalid)) in (0..).zip(seen.iter_mut().zip(invalid)) {
@@ -119,14 +167,19 @@ mod start {
                 Seen::Closed => {}
                 Seen::Path(path) => path.close(),
             }
-            let placeholder = linux::placeholder().map_err(|error| (fd, error))?;
-            if placeholder.as_raw_fd() != fd {
-                let error = io::Error::other("the placeholder landed on another number");
-                return Err((fd, error));
-            }
-            // Kept open on its number until the process ends.
-            let _kept: c_int = placeholder.into_raw_fd();
+            put_placeholder(fd).map_err(|error| (fd, error))?;
         }
+        Ok(())
+    }
+
+    /// Puts a placeholder on `fd`, the lowest free number.
+    fn put_placeholder(fd: c_int) -> io::Result<()> {
+        let placeholder = linux::placeholder()?;
+        if placeholder.as_raw_fd() != fd {
+            return Err(io::Error::other("the placeholder landed on another number"));
+        }
+        // Kept open on its number until the process ends.
+        let _kept: c_int = placeholder.into_raw_fd();
         Ok(())
     }
 
@@ -136,11 +189,17 @@ mod start {
     fn end(fd: c_int, error: &io::Error, standard_error: bool) -> ! {
         linux::ignore_write_signals();
         if standard_error {
+            // Put together first, so that it is one write, and not on the
+            // heap, which may be what the system has none of.
+            let mut line = [0; LINE_BYTES];
+            let mut rest = &mut line[..];
             let _ = writeln!(
-                io::stderr(),
+                rest,
                 "vertex: cannot start: descriptor {fd} is closed or open only as a path, and \
                  neither /dev/null nor a placeholder can be put on it: {error}"
             );
+            let unused = rest.len();
+            let _ = io::stderr().write_all(&line[..LINE_BYTES - unused]);
         }
         std::process::exit(CANNOT_START)
     }
@@ -164,12 +223,20 @@ mod linux {
     /// `poll`'s report of a descriptor that is not open (or opened with
     /// `O_PATH`, which `poll` does not see).
     const POLLNVAL: c_short = 0x20;
+    /// `fcntl`'s command that reads the descriptor's flags.
+    const F_GETFD: c_int = 1;
     /// `fcntl`'s command that reads the status flags.
     const F_GETFL: c_int = 3;
     /// `open`'s flag for reading and writing.
     const O_RDWR: c_int = 2;
     /// The error of a descriptor that is not open.
     const EBADF: i32 = 9;
+    /// The error of `poll` after which the runtime asks `poll` again.
+    const EINTR: i32 = 4;
+    /// The errors of `poll` after which the runtime asks `fcntl`.
+    const EAGAIN: i32 = 11;
+    const ENOMEM: i32 = 12;
+    const EINVAL: i32 = 22;
     /// The status flag of a descriptor opened with `O_PATH`.
     const O_PATH: c_int = 0o1000_0000;
     /// `epoll_create1`'s flag for close-on-exec.
@@ -228,22 +295,55 @@ mod linux {
     }
 
     /// Which of descriptors 0, 1 and 2 `poll` reports invalid, asked as the
-    /// runtime asks next: the three, no events, timeout 0. `None` when
-    /// `poll` fails, whatever the error.
-    pub fn invalid_standard_descriptors() -> Option<[bool; 3]> {
+    /// runtime asks next: the three, no events, timeout 0, and again after
+    /// `EINTR`.
+    pub fn invalid_standard_descriptors() -> io::Result<[bool; 3]> {
         let mut entries = [0, 1, 2].map(|fd| PollEntry {
             fd,
             events: 0,
             revents: 0,
         });
-        // SAFETY: `entries` is an array of three entries laid out as the C
-        // library's, alive across the call; `poll` reads the three and
-        // writes only their `revents`, and touches no other memory.
-        let result = unsafe { poll(entries.as_mut_ptr(), 3, 0) };
-        if result == -1 {
-            return None;
+        loop {
+            // SAFETY: `entries` is an array of three entries laid out as the
+            // C library's, alive across the call; `poll` reads the three and
+            // writes only their `revents`, and touches no other memory.
+            let result = unsafe { poll(entries.as_mut_ptr(), 3, 0) };
+            if result != -1 {
+                return Ok(entries.map(|entry| entry.revents & POLLNVAL != 0));
+            }
+            let error = io::Error::last_os_error();
+            if error.raw_os_error() != Some(EINTR) {
+                return Err(error);
+            }
         }
-        Some(entries.map(|entry| entry.revents & POLLNVAL != 0))
+    }
+
+    /// Whether the runtime, after this error of `poll`, asks `fcntl`.
+    pub fn runtime_asks_fcntl(error: &io::Error) -> bool {
+        matches!(error.raw_os_error(), Some(EINVAL | ENOMEM | EAGAIN))
+    }
+
+    /// The answer of `fcntl` to `command`, `F_GETFD` or `F_GETFL`.
+    fn flags(fd: c_int, command: c_int) -> io::Result<c_int> {
+        // SAFETY: neither command takes a third argument; the call reads
+        // the flags of a descriptor number, any number, and touches no
+        // memory.
+        let flags = unsafe { fcntl(fd, command) };
+        if flags == -1 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(flags)
+        }
+    }
+
+    /// Whether `fd` is closed, asked as the runtime asks after `poll` failed.
+    /// `None` is an error that does not tell.
+    pub fn is_closed(fd: c_int) -> Option<bool> {
+        match flags(fd, F_GETFD) {
+            Ok(_) => Some(false),
+            Err(error) if error.raw_os_error() == Some(EBADF) => Some(true),
+            Err(_) => None,
+        }
     }
 
     /// What one of descriptors 0, 1 and 2 is when the start looks at it.
@@ -252,41 +352,37 @@ mod linux {
         Usable,
         /// Not open.
         Closed,
-        /// Open with `O_PATH`, so neither readable nor writable.
+        /// Open with `O_PATH`, so neither readable nor writable; or, where
+        /// `fcntl` is refused, either that or not open.
         Path(Path),
     }
 
-    /// One of descriptors 0, 1 and 2, found open with `O_PATH`.
+    /// One of descriptors 0, 1 and 2, which `poll` reported invalid and
+    /// `fcntl` did not show to be closed, or open without `O_PATH`.
     pub struct Path(c_int);
 
     impl Path {
-        /// Closes it.
+        /// Closes it, where it is open.
         pub fn close(self) {
             drop(Made(self.0));
         }
     }
 
     /// What `fd`, which `poll` reported invalid, is: closed when `fcntl`
-    /// gives `EBADF`, a path when its flags hold `O_PATH`, and `None` for
-    /// anything else, which the start leaves to the runtime.
+    /// gives `EBADF`, a path when its flags hold `O_PATH`, one of the two
+    /// when `fcntl` is refused with another error, and `None` for flags
+    /// without `O_PATH`, which the start leaves to the runtime.
     pub fn invalid_descriptor(fd: c_int) -> Option<Seen> {
-        // SAFETY: `F_GETFL` takes no third argument; the call reads the
-        // flags of a descriptor number, any number, and touches no memory.
-        let flags = unsafe { fcntl(fd, F_GETFL) };
-        if flags == -1 {
-            return match io::Error::last_os_error().raw_os_error() {
-                Some(EBADF) => Some(Seen::Closed),
-                _ => None,
-            };
-        }
-        if flags & O_PATH != 0 {
-            Some(Seen::Path(Path(fd)))
-        } else {
-            None
+        match flags(fd, F_GETFL) {
+            Err(error) if error.raw_os_error() == Some(EBADF) => Some(Seen::Closed),
+            Err(_) => Some(Seen::Path(Path(fd))),
+            Ok(flags) if flags & O_PATH != 0 => Some(Seen::Path(Path(fd))),
+            Ok(_) => None,
         }
     }
 
-    /// A descriptor the start made or found, closed when dropped.
+    /// A descriptor the start made or found, closed when dropped, unless
+    /// [`Made::keep`] leaves it open.
     pub struct Made(c_int);
 
     impl Made {
@@ -319,15 +415,27 @@ mod linux {
                 Ok(Made(fd))
             }
         }
+
+        /// Leaves it open on its number until the process ends.
+        pub fn keep(self) {
+            std::mem::forget(self);
+        }
     }
 
     impl Drop for Made {
         fn drop(&mut self) {
             // SAFETY: a `Made` holds a descriptor `open_null` or `duplicate`
-            // made, or one of 0, 1 and 2 found open with `O_PATH`, which no
-            // Rust object owns before the runtime starts: the standard
+            // made, or one of 0, 1 and 2 that `poll` reported invalid and
+            // `fcntl` did not show usable: open with `O_PATH`, or not open,
+            // where the call fails and changes nothing. No Rust object owns
+            // one of the three before the runtime starts: the standard
             // library's `Stdin`, `Stdout` and `Stderr` do not own theirs.
-            // Each `Made` is dropped once, so each is closed once.
+            // Each `Made` is dropped at most once, and the process has one
+            // thread, so no descriptor that another holds is closed. That
+            // assumes that nothing else opens or closes descriptors here: no
+            // signal handler, and no thread of a library loaded before. The
+            // call is not repeated after an error: after `EINTR`, Linux has
+            // freed the number.
             let _ = unsafe { close(self.0) };
         }
     }
