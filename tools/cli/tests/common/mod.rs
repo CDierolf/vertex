@@ -212,6 +212,26 @@ pub fn copy_while_none_starts(from: &Path, to: &Path) {
     fs::copy(from, to).unwrap_or_else(|error| panic!("{} copied: {error}", from.display()));
 }
 
+/// `unshare -r -m`, to which the caller adds what runs in the user and mount
+/// namespace, where a process that a signal ends starts no crash handler.
+///
+/// Where `/proc/sys/kernel/core_pattern` is a pipe, the kernel starts its
+/// program for each such process, whatever the limit for a core dump, but for
+/// one value: 1 byte (`fs/coredump.c`, since Linux 2.6.35; core(5) does not
+/// say so). The tests of the start end some 80 commands so, and on GitHub's
+/// runner the handlers took more time and memory than the machine had
+/// (VTX-049, pull request #150). A hard limit of 0 cannot be raised: the cases
+/// then run as they would without this.
+pub fn unshare() -> Command {
+    let mut command = Command::new("/bin/sh");
+    command.args([
+        "-c",
+        "prlimit --core=1:1 --pid $$ 2>/dev/null; exec unshare -r -m \"$@\"",
+        "sh",
+    ]);
+    command
+}
+
 /// Starts `command` with its standard output and error captured, through
 /// [`forking`], and waits for it.
 pub fn output_of(command: &mut Command) -> Output {

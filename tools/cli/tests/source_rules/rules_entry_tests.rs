@@ -45,7 +45,7 @@ fn a_second_global_asm_in_the_exception_is_refused_by_the_count() {
     assert_eq!(
         counted(EXCEPTION, &text),
         [
-            format!("{EXCEPTION}:363: item 2: `global_asm`, 2 time(s) here, 1 allowed"),
+            format!("{EXCEPTION}:471: item 2: `global_asm`, 2 time(s) here, 1 allowed"),
             format!(
                 "{EXCEPTION}:{}: item 2: `global_asm`, 2 time(s) here, 1 allowed",
                 after(PINNED)

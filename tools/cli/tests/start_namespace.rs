@@ -37,12 +37,12 @@ mod common;
 
 use common::{
     INVALID_TOKEN, LIMIT, RETURNS_7, Scratch, USAGE_BUILD, USAGE_CHECK, command_under_test,
-    forking, padded_valid, wait_at_most,
+    forking, padded_valid, unshare, wait_at_most,
 };
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 /// `O_PATH` on Linux x86-64, as the `libc` crate gives it.
@@ -260,8 +260,8 @@ fn in_a_namespace(scratch: &Scratch, script: &str) -> (String, String, Option<i3
     let out = File::create(scratch.join("namespace.out")).expect("a file for its output");
     let err = File::create(scratch.join("namespace.err")).expect("a file for its errors");
     let started = forking(|| {
-        Command::new("unshare")
-            .args(["-r", "-m", "/bin/sh", "-c", script, "sh"])
+        unshare()
+            .args(["/bin/sh", "-c", script, "sh"])
             .arg(command_under_test())
             .arg(scratch.join("cases"))
             .stdin(Stdio::from(root))

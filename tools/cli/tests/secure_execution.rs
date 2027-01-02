@@ -46,11 +46,11 @@ mod common;
 
 use common::{
     INVALID_TOKEN, RETURNS_7, Scratch, USAGE_BUILD, USAGE_CHECK, forking, given_command,
-    ordinary_command, wait_at_most,
+    ordinary_command, unshare, wait_at_most,
 };
 use std::fs::{self, File};
 use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 /// What the shell in the namespace runs first. `$1` is the directory of the
@@ -485,8 +485,8 @@ fn in_a_namespace(lines: &[(&str, String)]) -> String {
         path.to_str().expect("a path in UTF-8").to_owned()
     });
     let started = forking(|| {
-        Command::new("unshare")
-            .args(["-r", "-m", "/bin/sh", "-c", &script, "sh"])
+        unshare()
+            .args(["/bin/sh", "-c", &script, "sh"])
             .arg(scratch.join("cases"))
             .arg(ordinary_command())
             .arg(given)
