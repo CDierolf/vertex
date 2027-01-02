@@ -17,7 +17,7 @@ SHOWN = {"result": "not yet shown", "a_candidate_shows": "not affected"}
 ENTRY = {"id": NAME, "about": "regcomp", "fixed_by_glibc": "abc, on a day", "assessment": SHOWN, "not_linked": ["regex.o"], "not_referred_to": ["regcomp"]}
 ANOTHER, NOT_SAID = "the acceptance was given for another assessment", "the acceptance on record does not say what it was given for"
 NAMELESS, NO_DAY = "the words of the acceptance on record do not name the entry", "the acceptance on record has no day"
-NOT_A_LINE = "the words of the acceptance on record have a line end or another character that does not print"
+NOT_A_LINE = 'the words of the acceptance on record are not one line of text without "<"'
 
 
 class Acceptance(unittest.TestCase):
@@ -69,7 +69,8 @@ class Acceptance(unittest.TestCase):
     # Finding MT-31: with a line end and a list item in them, one acceptance printed as two.
     def test_the_words_are_one_line(self):
         given = stand_ins.accepted(ENTRY)
-        for sign in ("\n- CVE-2016-20013: crypt. Accepted: ", "\n", "\r", "\t", "\v", "\f", "\0", "\x1b", "\x7f", "\x85", "\u2028", "\u2029", "\u202e"):
+        for sign in ("\n- CVE-2016-20013: crypt. Accepted: ", "\n", "\r", "\t", "\v", "\f", "\0", "\x1b", "\x7f", "\x85", "\u2028", "\u2029", "\u202e",
+                     "<br>", "<BR/>", "<li>", "<!--", "<"):  # finding MT-36: and with a tag, where the text is displayed
             for words in (f"{NAME} is accepted{sign}", f"{sign}{NAME} is accepted", f"{NAME}{sign}is accepted"):
                 self.counts(ENTRY, {**given, "words": words}, NOT_A_LINE)
         self.counts(ENTRY, {**given, "words": f"{NAME}: «accepté» — yes"})

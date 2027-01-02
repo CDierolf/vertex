@@ -299,6 +299,8 @@ class Refused(Candidate):
         for _, said in self.world.twice():
             with self.subTest(said):
                 self.refused(f"candidate: refused: docs/release/c-library.json: {said}\n")
+        self.world.change_record(lambda record: record["versions"].append(record["versions"][0]), "gcc.json")
+        self.refused(f"candidate: refused: docs/release/gcc.json: libgcc-13-dev {stand_ins.LIBGCC} stands twice\n")
 
     def test_an_executable_with_too_few_protections_never_runs(self):
         for fault, words in (("the executable has writable code", "segment 0 can be both written and executed"),

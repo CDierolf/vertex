@@ -130,13 +130,22 @@ class Asked(unittest.TestCase):
                 ({"fixed_by_glibc": None}, given, "the acceptance was given for another assessment", ("not yet shown", "not affected", "no")),
                 ({}, given["words"], "the acceptance on record does not say what it was given for", ("not yet shown", "not affected", "abc, on a day")),
                 ({}, {**given, "words": "no"}, "the words of the acceptance on record do not name the entry", ("not yet shown", "not affected", "abc, on a day")),
-                ({}, {**given, "words": f"{given['words']}\n- CVE-2016-20013: accepted"}, "the words of the acceptance on record have a line end or another character that does not print", ("not yet shown", "not affected", "abc, on a day"))):
+                ({}, {**given, "words": f"{given['words']}\n- CVE-2016-20013: accepted"}, 'the words of the acceptance on record are not one line of text without "<"', ("not yet shown", "not affected", "abc, on a day"))):
             self.world.change_record(lambda record: record["versions"][0]["open"][0].update({**entry, **now, "accepted": accepted}))
             line = f"CVE-2026-145112: not accepted: {reason}. {today.format(*said)}"
             with self.subTest(line):
                 self.assertEqual(self.ask(1), f"c-library: refused:\n{line}\n")
                 self.assertEqual(self.ask(0, "--rehearsal").splitlines(), [
                     f"c-library: {line}", f"c-library: glibc {VERSION}: OSV has no entry but those on record. Not accepted: 1. A release stops here, and a rehearsal goes on"])
+
+    # Finding MT-36: test_records.py has every case. Here is that the gate and the daily look get a line of the record's own fault.
+    def test_what_an_entry_says_is_one_line(self):
+        self.osv.answers[VERSION] = {"vulns": [REGEX]}
+        for about in ("regcomp. Accepted: no\n- CVE-2016-20013: crypt", "regcomp<br>CVE-2016-20013: crypt"):
+            self.world.change_record(lambda record: record["versions"][0]["open"][0].update(about=about))
+            for words in ([], ["--rehearsal"]):
+                with self.subTest(about=about, words=words):
+                    self.assertEqual(self.ask(1, *words), 'c-library: refused:\ndocs/release/c-library.json: CVE-2026-145112: "about" is not one line of text without "<"\n')
 
     # Finding MT-32: the last one counted, and whoever reads the record may stop at the first.
     def test_what_stands_twice_in_the_record_is_refused(self):
@@ -250,7 +259,8 @@ class Asked(unittest.TestCase):
         self.assertIn("nothing can be said", self.ask(2))
 
     def test_another_version_than_the_installed_one(self):
-        self.world.change_record(lambda record: record["versions"].append({**record["versions"][0], "version": "2.39-0ubuntu8.15"}))
+        self.world.change_record(lambda record: record["versions"].append(
+            {**record["versions"][0], "version": "2.39-0ubuntu8.15", "package": {**record["versions"][0]["package"], "version": "2.39-0ubuntu8.15"}}))
         self.osv.answers["2.39-0ubuntu8.15"] = {"vulns": [OTHER]}
         self.assertIn("CVE-2026-146837", self.ask(1, "2.39-0ubuntu8.15"))
         self.osv.answers[VERSION] = {"vulns": [REGEX]}
