@@ -1037,7 +1037,7 @@
       "status": "blocked",
       "base_sha": "31f3ab28dc399f59e3521e855d193ce60196a81d",
       "branch": "fix/VTX-063-fresh-tests",
-      "head_sha": "c7cf0fc01e34e31209aced88c1be5d2e24a9c979",
+      "head_sha": "b2b966089a84f5415600f1d2de869b862259e9b4",
       "review": null,
       "blocker": "VTX-060 (pull request #148), on whose head this branch is based, has not merged. The work is done and can be reviewed. When VTX-060 is done, this is in_progress until its own pull request has merged."
     }
