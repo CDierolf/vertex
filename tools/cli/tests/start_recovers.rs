@@ -34,14 +34,15 @@ mod start_cases;
 
 use common::given_command;
 use start_cases::faults::{
-    SOFT, Where, builds, calls_of, case, every, from_the_start, logs, logs_of, require_injected,
-    with_placeholders,
+    LOGGED, SOFT, Where, builds, calls_of, case, every, from_the_start, logs, logs_of,
+    require_injected, with_placeholders,
 };
 use start_cases::{
     Case, EMPTY_SOURCE, EPOLL_REFUSED, Error, IS_A_DIRECTORY, LANDED, NEEDS_STRACE, NO_NUMBER_LEFT,
-    REJECTED_SOURCE, SOURCE_REFUSED, TOO_MANY, USAGE_REFUSED, WITHOUT_DEV_NULL, cannot_start,
-    check_in, scratch, shared_calls,
+    PROLOGUE, REJECTED_SOURCE, SOURCE_REFUSED, TOO_MANY, USAGE_REFUSED, WITHOUT_DEV_NULL,
+    cannot_start, check_in, in_a_namespace, scratch, shared_calls,
 };
+use std::fs;
 
 /// The errors a sandbox refuses `fcntl` with.
 const REFUSALS: [&str; 2] = ["EPERM", "ENOSYS"];
@@ -429,5 +430,66 @@ fn the_line_of_a_start_that_fails_goes_out_in_one_write() {
             writes.len(),
             line.len() + 1
         );
+    }
+}
+
+/// Without this limit each case that a signal ends starts the system's crash
+/// handler, if it has one ([`common::unshare`]).
+#[test]
+fn where_the_cases_run_a_core_dump_has_a_limit_of_one_byte() {
+    let limits = |text: &str| -> Vec<String> {
+        text.lines()
+            .find_map(|line| line.strip_prefix("Max core file size"))
+            .unwrap_or_else(|| panic!("no limit of the core file size in\n{text}"))
+            .split_whitespace()
+            .take(2)
+            .map(str::to_owned)
+            .collect()
+    };
+    let cases = ["", LOGGED].map(|outer| Case {
+        outer: outer.to_owned(),
+        pre: "cat /proc/self/limits > limits;",
+        made: "limits ",
+        ..case("uuu", "check ok.vtx", 0, Error::Nothing)
+    });
+    let scratch = scratch();
+    let environment = format!("{NEEDS_STRACE}printf 'namespace\\tready\\n'\n");
+    check_in(&scratch, &environment, "namespace\tready", &cases);
+
+    // A hard limit of 0 cannot be raised.
+    let own = fs::read_to_string("/proc/self/limits").expect("this process's limits");
+    let wanted = if limits(&own)[1] == "0" { "0" } else { "1" };
+    for case in ["case1", "case2"] {
+        let there = fs::read_to_string(scratch.join(format!("cases/{case}/limits")));
+        let there = limits(&there.expect("written by the case"));
+        assert_eq!(there, [wanted, wanted], "{case}");
+    }
+}
+
+/// `strace` would end itself by the signal that ended the command, with a
+/// limit for the core dump that it sets to 0: one more crash for the system's
+/// handler. The shell around it reports an end by a signal on its standard
+/// error, as it does without `strace`.
+#[test]
+fn strace_gives_the_signal_that_ended_the_command_as_its_status_and_is_not_ended_by_it() {
+    for (outer, reports) in [(LOGGED, 0), ("", 2)] {
+        let script: String = ["kill -ABRT $$;", "kill -SYS $$;"]
+            .map(|pre| {
+                Case {
+                    outer: outer.to_owned(),
+                    pre,
+                    ..case("uuu", "check ok.vtx", 0, Error::Nothing)
+                }
+                .script()
+            })
+            .concat();
+
+        let (out, err, status) =
+            in_a_namespace(&scratch(), &format!("{PROLOGUE}{NEEDS_STRACE}{script}"));
+
+        assert_eq!(status, Some(0), "standard error:\n{err}");
+        let ends: Vec<&str> = out.lines().filter_map(|l| l.split('\t').nth(3)).collect();
+        assert_eq!(ends, ["134", "159"], "{out}");
+        assert_eq!(err.lines().count(), reports, "`{outer}`:\n{err}");
     }
 }

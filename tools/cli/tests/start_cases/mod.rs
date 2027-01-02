@@ -8,12 +8,14 @@
 
 pub mod faults;
 
-use crate::common::{INVALID_TOKEN, RETURNS_7, Scratch, command_under_test, forking, wait_at_most};
+use crate::common::{
+    INVALID_TOKEN, RETURNS_7, Scratch, command_under_test, forking, unshare, wait_at_most,
+};
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 /// `O_PATH` on Linux x86-64, as the `libc` crate gives it.
@@ -27,6 +29,12 @@ pub const O_PATH: i32 = 0o1000_0000;
 /// innermost shell, `inner`, one put between it and the command, and `pre`,
 /// shell commands run after the descriptors are set; `run` runs one case in
 /// a directory of its own and prints one line.
+///
+/// `strace` runs as process 1 of a PID namespace. When a signal ends the
+/// command, `strace` sets its own limit for a core dump to 0 and raises that
+/// signal, which would start the crash handler that [`crate::common::unshare`]
+/// is there to avoid. Process 1 is not ended by a signal it raises, and then
+/// `strace` exits with 128 and the signal's number, the same status.
 pub const PROLOGUE: &str = r#"set -u
 vertex=$1
 cd "$2" || exit 3
@@ -50,7 +58,11 @@ run() {
         esac
         i=$((i + 1))
     done
-    (cd "$dir" && exec $outer sh -c "$set_up $pre exec 9<&- 5>&-; exec $inner \"\$0\" \"\$@\"" "$vertex" "$@")
+    case $outer in
+        strace\ *) alone='unshare --pid --fork' ;;
+        *) alone= ;;
+    esac
+    (cd "$dir" && exec $alone $outer sh -c "$set_up $pre exec 9<&- 5>&-; exec $inner \"\$0\" \"\$@\"" "$vertex" "$@")
     status=$?
     out=$(wc -c < "$dir/o" | tr -d ' ')
     bytes=$(wc -c < "$dir/e" | tr -d ' ')
@@ -257,8 +269,8 @@ pub fn in_a_namespace(scratch: &Scratch, script: &str) -> (String, String, Optio
     let out = File::create(scratch.join("namespace.out")).expect("a file for its output");
     let err = File::create(scratch.join("namespace.err")).expect("a file for its errors");
     let started = forking(|| {
-        Command::new("unshare")
-            .args(["-r", "-m", "/bin/sh", "-c", script, "sh"])
+        unshare()
+            .args(["/bin/sh", "-c", script, "sh"])
             .arg(command_under_test())
             .arg(scratch.join("cases"))
             .stdin(Stdio::from(root))
