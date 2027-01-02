@@ -53,3 +53,4 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-058 | build has no regular file of its own on a standard descriptor when it looks at the output path (issue #141) | VTX-026 | Claude / Claude reviewer agent | backlog |
 | VTX-059 | The tests of the start leave no process behind when their script ends early (issue #131) | VTX-026 | Claude / Claude reviewer agent | backlog |
 | VTX-060 | The recipe and the checks say when a build is not the revision alone | VTX-056 | Claude / Claude reviewer agent | in_progress |
+| VTX-063 | The checks run what is compiled from the files that are there (issue #153) | VTX-060 | Claude / Claude reviewer agent | in_progress |
