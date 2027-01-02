@@ -28,6 +28,7 @@ use std::process::Command;
 /// happens while it looks for changes, which it must be asked for by arguments
 /// that leave none out. `warns` names the question at which Git says a word
 /// beside its answer, by the name that its environment is noted under.
+/// `readlink` fails; a case that wants it gives a stand-in that name.
 /// `rm` refuses a path outside the case's directory, and one with a `..` in
 /// it, which could lead there: so an `rm` that the recipe finds by PATH
 /// removes only what is the case's own, whatever a defect makes of its paths.
@@ -48,7 +49,7 @@ tests='file internal; file release_recipe; file help; said; file usage; echo "te
 . "$top/case"
 while [ "$name $1" = "git -c" ]; do shift 2; done
 case $name in
-git | readelf | sha256sum | rm) ;;
+git | readelf | readlink | sha256sum | rm) ;;
 *) echo "$name $*" >>"$top/calls" ;;
 esac
 case "$name $1" in
@@ -134,6 +135,7 @@ case "$name $1" in
     echo '  Machine:                           Advanced Micro Devices X86-64'
     echo "  Entry point address:               $start"
     ;;
+"readlink "*) exit 1 ;;
 "sha256sum "*)
     echo asked >>"$top/digests"
     n=$(wc -l <"$top/digests")

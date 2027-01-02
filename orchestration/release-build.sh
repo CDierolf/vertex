@@ -27,7 +27,8 @@
 #       secure-execution mode among them, and fails unless every test that
 #       starts the command says that FILE is what it started, and FILE has
 #       the same SHA-256 afterwards. It compiles them each time, into
-#       target/tested/, which it removes first.
+#       target/tested/, which is its own: it removes it first, with all that
+#       is in it. So it refuses a FILE that lies there.
 #   orchestration/release-build.sh --lint
 #       Runs clippy on the static build, since the ordinary build leaves the
 #       entry out. It first removes what `debug` and earlier lints left.
@@ -376,12 +377,21 @@ started_by() {
 # By the path it was given, an absolute one, for the check, the digest and the
 # tests: one that a `cd` makes of it can be another file's, past a symbolic
 # link or a line break. The tests get a directory of their own: the file may
-# lie in any other that Cargo compiles into, and would be removed with it.
+# lie in any other that Cargo compiles into, and would be removed with it. In
+# that one it is refused before anything is removed, by where it is and, for a
+# link, by where the link is.
 test_file() {
     file=$1
     tested=$root/target/tested
-    remove_older "$tested"
     checked=$(check_file "$file") || exit 1
+    real=$(readlink -f "$file") && beside=$(readlink -f "${file%/*}/.") ||
+        fail "$file: readlink -f cannot tell where it lies"
+    for path in "$real" "$beside/"; do
+        case $path in "$tested"/*)
+            fail "$file lies in $tested, which is removed before the tests are compiled: copy it to another place" ;;
+        esac
+    done
+    remove_older "$tested"
     printf '%s\n' "$checked"
     before=$(sha256 "$file") || exit 1
     out=$(VERTEX_COMMAND=$file CARGO_TERM_COLOR=never CARGO_TERM_QUIET=false \

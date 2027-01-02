@@ -125,58 +125,36 @@ fn the_file_tested_is_the_one_checked_whatever_link_leads_to_it() {
 
 #[test]
 fn the_file_to_test_is_never_removed() {
-    // Each is there, and the tests would be compiled where it, or the link
-    // that it is named by, lies.
-    let refusal = "lies in {top}/tree/target/tested, which is removed before the tests are compiled: copy it to another place";
-    let below = [
-        ("tree/target/tested/debug/vertex", "unused", "elsewhere"),
+    // The first five lie, or the link that names them does, where the tests are
+    // compiled. Of the last, nothing tells where it lies.
+    let lies = "release build: {given} lies in {top}/tree/target/tested, which is removed before the tests are compiled: copy it to another place";
+    let none = "check: {given}: not a regular file";
+    let wrong = "check: {given}: its entry address is 0x1000, and vertex_entry is at 0x1234";
+    let untold = "release build: {given}: readlink -f cannot tell where it lies";
+    let tested = "tree/target/tested";
+    for (given, link, to, why) in [
+        (
+            "tree/target/tested/debug/vertex",
+            "unused",
+            "elsewhere",
+            lies,
+        ),
         (
             "elsewhere/../tree/target/tested/mine",
             "tree/target/tested/mine",
             "elsewhere/vertex",
+            lies,
         ),
-        ("link", "link", "tree/target/tested/debug/vertex"),
-        ("link/debug/vertex", "link", "tree/target/tested"),
-        ("link/target/tested/debug/vertex", "link", "tree"),
-    ]
-    .map(|(given, link, to)| {
-        (
-            given,
-            link,
-            to,
-            format!("stand-in: before cargo\nrelease build: {{top}}/{given} {refusal}\n"),
-        )
-    });
-    // These are no files to test. What is there is kept all the same.
-    let none = [
-        (
-            "tree/target/tested/none",
-            "unused",
-            "elsewhere",
-            "not a regular file",
-        ),
-        (
-            "elsewhere/missing",
-            "unused",
-            "elsewhere",
-            "not a regular file",
-        ),
-        (
-            "elsewhere/wrong",
-            "unused",
-            "elsewhere",
-            "its entry address is 0x1000, and vertex_entry is at 0x1234",
-        ),
-    ]
-    .map(|(given, link, to, why)| {
-        (
-            given,
-            link,
-            to,
-            format!("stand-in: before cargo\ncheck: {{top}}/{given}: {why}\n"),
-        )
-    });
-    for (given, link, to, err) in below.into_iter().chain(none) {
+        ("link", "link", "tree/target/tested/debug/vertex", lies),
+        ("link/debug/vertex", "link", tested, lies),
+        ("link/target/tested/debug/vertex", "link", "tree", lies),
+        ("tree/target/tested/none", "unused", "elsewhere", none),
+        ("elsewhere/missing", "unused", "elsewhere", none),
+        ("elsewhere/wrong", "unused", "elsewhere", wrong),
+        ("elsewhere/vertex", "bin/readlink", "bin/rm", untold),
+    ] {
+        let why = why.replace("{given}", &format!("{{top}}/{given}"));
+        let err = format!("stand-in: before cargo\n{why}\n");
         let done = done_by("tree", "", |top| {
             symlink(top.join(to), top.join(link)).expect("a link");
             let mut recipe = Command::new(top.join("tree/orchestration/release-build.sh"));

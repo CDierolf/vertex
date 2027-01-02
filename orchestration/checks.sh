@@ -8,7 +8,8 @@
 # It builds into target/ of this checkout and nowhere else: cargo reuses a
 # build made from another worktree when the files it looks at are older,
 # so a shared target directory can report another revision's results. For the
-# same reason it first removes target/debug/, which the checks compile into.
+# same reason it first removes target/debug/, which the checks compile into, and
+# target/*/debug/, where they do by a build.target of the user's.
 set -u
 # The root by its whole path: `$(dirname "$0")` or `$(pwd)` would lose a line
 # break at the end of a name and give what lies beside it. A root with a line
@@ -83,14 +84,17 @@ ask_revision
 # its old time for what it compiled last (issue #153). So nothing of an earlier
 # build is left to it. Removed before the revision was asked for, it could come
 # back: an editor may build here too, of files that no look has seen.
-for path in "$root/target" "$root/target/debug"; do
-    if [ -L "$path" ]; then
-        echo "stopped: $path is a symbolic link, and nothing is removed through one"
-        exit 1
-    fi
+set -- "$root/target/debug" "$root"/target/*/debug
+for directory in "$@"; do
+    for path in "$root/target" "${directory%/*}" "$directory"; do
+        if [ -L "$path" ]; then
+            echo "stopped: $path is a symbolic link, and nothing is removed through one"
+            exit 1
+        fi
+    done
 done
-if ! rm -rf "$root/target/debug"; then
-    echo "stopped: $root/target/debug cannot be removed"
+if ! rm -rf "$@"; then
+    echo "stopped: $root/target holds an earlier build that cannot be removed"
     exit 1
 fi
 check "format"        orchestration/capped cargo fmt --all --check
