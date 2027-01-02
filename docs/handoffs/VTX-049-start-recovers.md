@@ -15,7 +15,7 @@ The owner has answered both questions in RFC-0006 with "Yes", as the coordinator
 | --- | --- |
 | 1. The text | `tools/cli/xfsz/src/lib.rs`, SHA-256 `6b203961…` |
 | 2. The tests | "The tests", below, written by their second author |
-| 3. All of W4's evidence, and RFC-0006's own runs, again | "W4's evidence again", below |
+| 3. All of W4's evidence, and RFC-0006's own runs, again | "W4's evidence again", below, but for two searches: "Skipped tests" |
 | 4. `VTX-034-enfile-rowe.sh` | the same |
 | 5. ADR-0017's starts in secure-execution mode | the same |
 | 6. `checks.sh` and CI | not run here; see "Skipped tests" |
@@ -36,14 +36,16 @@ The owner has answered both questions in RFC-0006 with "Yes", as the coordinator
 - `a913d47`: what the first review found in the records (C049-2 to C049-7).
 - `6f23194`: a correction in RFC-0006, "What gets worse", 1, on a question from the author of the tests.
 - `8494bea`, merged in: the tests for C049-8 and C049-9.
+- `5b029c3`: `main` at `30ef70c` merged in, by the coordinator.
+- `1713271`: the tests' crashes start no crash handler ("The tests' crashes on GitHub's runner").
 - `ee905b3`: the tests and the code joined, by the coordinator: `tools/` is the tests' branch file for file, the documents are this one's.
 
 ### Where each row went
-The lines are those of this branch. What is added to an accepted record begins with "Since VTX-049's implementing step"; in ADR-0015, with "(Note of 2027-01-01, by RFC-0006:". No line of an accepted record moves but for the four new entries at the end of ADR-0012's "What remains", lines 1049 to 1052.
+The lines are those of this branch. What is added to an accepted record begins with "Since VTX-049's implementing step"; in ADR-0015, with "(Note of 2027-01-01, by RFC-0006:". No line of an accepted record moves but for the five new entries at the end of ADR-0012's "What remains", lines 1049 to 1053.
 
 | Record | Row of "What the records then read": line |
 | --- | --- |
-| ADR-0012 | 1: 302. 2: 331, 332, 333, 338. 3: 339. 4: 48, 960. 5: 496. 6: 498. 7 and 35: 472. 8: 474. 9: 476. 10: 478. 11: 492. 12: 508. 13: 512. 14: 538, 896, 899. 15: 892. 16: 915, 916, 1084. 17: 930, 931, 933, 934, 936, 937, 940 to 943. 18: 948. 19: 949. 20: 952. 21: 953, 1044. 22: 957. 23: 990. 24: 1027, 1029. 25 and 26: 1031. 27: 1041, 1042, 1048 to 1052. 28: 1054. 34: 270. 36: 531. 37: 950. 38: 951, 1043. 41: 1094. 43: 464. 44: 987, 1074. 49: 1101 |
+| ADR-0012 | 1: 302. 2: 331, 332, 333, 338. 3: 339. 4: 48, 960. 5: 496. 6: 498. 7 and 35: 472. 8: 474. 9: 476. 10: 478. 11: 492. 12: 508. 13: 512. 14: 538, 896, 899. 15: 892. 16: 915, 916, 1085. 17: 930, 931, 933, 934, 936, 937, 940 to 943. 18: 948. 19: 949. 20: 952. 21: 953, 1044. 22: 957. 23: 990. 24: 1027, 1029. 25 and 26: 1031. 27: 1041, 1042, 1048 to 1052. 28: 1055. 34: 270. 36: 531. 37: 950. 38: 951, 1043. 41: 1095. 43: 464. 44: 987, 1075. 49: 1102 |
 | ADR-0016 | 29: 96, 97, 598. 30: 590, 592. 31: 597. 39: 496. 42: 619. 50: 418 |
 | ADR-0017 | 32: 69, 103. 33: 80, 401. 40: 400, 402, 404 |
 | ADR-0015, notes only | 45: 219. 46: 258. 47: 269. 48: 152 |
@@ -53,11 +55,12 @@ The pointers that the first step had put into ADR-0011, 0012, 0016 and 0017 now 
 
 **Where the text goes beyond the table, or differs from it.** A reviewer should look at these first:
 1. Row 26 says who opens `/dev/null` after a failed `poll`. The limitation for a user (ADR-0012, 1029) now names both, the Rust runtime and the start.
-2. Row 49 says "#69 for row B3′ alone". Line 1042, a policy that kills a call, stays under #69 by row 27. So line 1101 says "#69 for RFC-0006's row B3′, beside the policies that kill a call".
+2. Row 49 says "#69 for row B3′ alone". Line 1042, a policy that kills a call, stays under #69 by row 27. So line 1102 says "#69 for RFC-0006's row B3′, beside the policies that kill a call".
 3. ADR-0012's Date line names the change. No row asks for it.
 4. In row 24, what is said of `fcntl` stands in a sentence of its own. The sentence before it reports the owner's answers of 2026-12-21, and those do not cover `fcntl`.
 5. Row 27 gives one sentence each to the cases of "What gets worse". They are three entries of "What remains", under the issue that each goes to: #98 for 1, and for 4 to 7 and 9; #120 for 2 and 8.
 6. Row 29 says of row B3′ at a full table that it "was not run". It has been run since, and ADR-0016, line 97, says so.
+7. ADR-0012's line 1053, the starts that read the process's own memory list, is asked for by no row. It was added after the third review (C049-11, issue #152).
 
 ## Decisions (accepted vs proposed)
 No new decision on the design, the text or the sentences: they are RFC-0006's.
@@ -75,7 +78,7 @@ Linux 7.0.0-56 on x86-64, rustc 1.100.1. Everything that the repository builds r
 | the new debug executable | `orchestration/release-build.sh debug`, the same clone | `5badfe45bdffeed5cfbfdd9dbcbccb4a505e0285ede60d2db83d496eab65dc58` |
 | today's, release and debug | the same script at `6e41ce0` | `40118329…` and `1147f41e…` |
 
-The new release executable is the same file, byte for byte (`cmp`), as the one that RFC-0006 was measured on. So the record's figures are about this executable already. They were made again all the same, as RFC-0006 asks.
+The new release executable is the same file, byte for byte (`cmp`), as the one that RFC-0006 was measured on. So the record's figures are about this executable already. RFC-0006 asks for them again all the same, and they were made again but for two searches, which "Skipped tests" names.
 
 ### The workspace
 All before the tests were joined in. The code is that of `8aabab0`; `report.rs` has had one comment since.
@@ -105,7 +108,7 @@ Since `53b5956` the documents have changed and the tests have joined. `lib.rs` i
 | ADR-0017's starts in secure-execution mode | `VTX-030-secure-end.sh`, 72 starts at limits of 1 to 3, debug and release; VTX-035's 25 faults and none, 11,648 starts, debug and release | the 72: today's rows whole, 0 differ, every end 2. The faults: today's rows whole, and VTX-035's stored rows whole, debug and release, 0 differ. Its checker calls 24 rows a build "not as expected" with both programs, the 24 waits that VTX-035's handoff explains |
 | The harness with a planted difference | `VTX-026-streams-negative.py` on the harness that compared these rows | 21 of 21 as expected, a changed byte of each stream among them. In copies of this run's own rows one byte of standard error, one of standard output and one status were changed: the three checkers that compared them reported each, 5 of 5 |
 | The second search and the three ways, with `build` | RFC-0006's sets q, r, x, y and z, with `build` as the command line, its output compared. Set y's starts with today's two programs and with the new release one ran in a folder on the disk, all others in a folder in memory (`/tmp`), since `build` syncs its output. 4,000 rows of set y, made both ways with today's release program, were the same | see "The search with `build`", below |
-| The timing, release | 1,000 starts of each program, interleaved, from fork to the end of `waitpid`, in four rounds. The coordinator had asked the other sessions to hold their runs for it, and reported that none was running. `/proc/loadavg` 5.45 9.56 11.06 at the start and 5.57 9.52 11.04 at the end | all 8,000 end with 0. Medians in microseconds, today's and the new one: `check ok.vtx` 613.5 and 614.7, then 627.9 and 626.1; `--help` 608.7 and 606.0; `check ok.vtx` with standard input closed 643.6 and 640.1. No difference that these runs can show: at most 0.6 per cent, in both directions, and less than the two rounds differ from each other |
+| The timing, release | 1,000 starts of each program, interleaved, from fork to the end of `waitpid`, in four rounds; twice | no difference that these runs can show: see "The timing", below |
 
 **The search with `build`.** The command lines are `build` to a plain path, `build` with `-o` a link to `/proc/self/fd/1`, and `build /dev/stdin`; in a part of x also `-o /dev/fd/1`. Status, both streams and the files left were compared. Every start that works today was run with the new command.
 
@@ -120,6 +123,21 @@ Since `53b5956` the documents have changed and the tests have joined. `lib.rs` i
 In r 62,376 more have only a wrong set from `poll`, and none of them ends otherwise. 76 starts of r gave another text by chance: `build /dev/stdin` read the process's own memory list, with both commands (C049-10). The script first took 19 of these for a difference, since it knew the list by its first address only. Each of the 19 was looked at, and the script corrected.
 
 With a false answer the ends are of the kinds in RFC-0006, "What gets worse", 2 and 8: x 479 and 416, q 4,827 and 4,733, r 7,328. Every changed start in x has a failed `poll` as well, by the fault or at a limit below three. **Six of x's are worth a name.** They need no limit on open files: standard input and output closed, `dup` reporting a copy that it did not make, `poll` failing. `build` with `-o` the link gives 0 today and replaces the link. Then it gives 2 and keeps it, as in the new row of "What gets worse", 1.
+
+**The timing.** Medians in microseconds, today's command and the new one. All 16,000 starts end with 0.
+
+| Round | First run, 20:14, not quiet | Second run, 20:43, quiet |
+| --- | --- | --- |
+| `check ok.vtx` | 613.5 and 614.7 | 584.5 and 582.2 |
+| `check ok.vtx` again | 627.9 and 626.1 | 553.7 and 550.3 |
+| `--help` | 608.7 and 606.0 | 533.2 and 531.2 |
+| `check ok.vtx`, standard input closed | 643.6 and 640.1 | 600.1 and 596.7 |
+| `/proc/loadavg` before | 5.45 9.56 11.06 | 8.06 7.88 8.89 |
+| `/proc/loadavg` after | 5.57 9.52 11.04 | 7.58 7.78 8.85 |
+
+- The programs differ by at most 0.6 per cent in either run. That is less than the two rounds of `check ok.vtx` differ from each other, so it says nothing of which is faster.
+- **The first run was not on a quiet machine, and this file said before that it was.** Another session's `orchestration/checks.sh` ran beside it. Nobody had looked. Both programs were started in turn and had the same neighbours.
+- For the second run a script looked. The rule was fixed before it: the first run that is quiet from start to end counts, and any other is thrown away and stays in the log. Quiet means that no other capped command of any session runs for five seconds before it, during it or at its end. **The first try was quiet, and none was thrown away.** No process used more than 10 per cent of a processor just before it, and one used 11 just after. The load averages still hold earlier work.
 
 **Where F1 and F4 differ.** Both are ends that the change is for.
 
@@ -179,20 +197,28 @@ The command that `cargo build` links cannot be started at a limit of 0: its load
 - The false answers of "What gets worse", 2, at low limits, and its items 4 to 9, have no tests of their own.
 - The defects were planted in the start, not in the entry point of secure-execution mode, which this task does not change.
 
+## The tests' crashes on GitHub's runner
+CI lost its runner twice on this pull request, in the step after the tests. vertex-implementor3 found the cause and made the change, `1713271`, in the tests alone. What follows is its report and the coordinator's, and was not checked by the author of the code.
+- **The cause.** On GitHub's runner a crash goes to `systemd-coredump`, which starts `apport`. The start's tests end 81 cases by SIGABRT or SIGSYS in each run, and CI runs them twice. `strace` repeats the signal on itself, so each case under it counted twice. The handlers did not get done in time. In a diagnostic run before the change (pull request #154, run 53236727603), 28 seconds after the last test, there were 373 processes and a load of 220 on four processors, and the handlers' numbers had reached 404.
+- **The change.** These cases run with a core limit of exactly one byte. It is the one value for which the kernel starts no handler behind a pipe (`fs/coredump.c`, since Linux 2.6.35; `core(5)` does not say so). `strace` lowers its own limit to 0 before it repeats the signal. So it runs as process 1 of a PID namespace, where that signal does not end it, and exits with the same status.
+- No expected status changed. Two tests hold the change, and both failed before it.
+- **What it does not cover.** Where the hard limit is already 0 it cannot be raised, and a handler still starts. Whether the change holds on GitHub's runner, CI on this pull request has to show.
+
 ## Skipped tests and why
-- `orchestration/checks.sh` and CI: they belong to the joined head, and were not run by this author. vertex-review reports that `checks.sh` passes in a fresh clone of `ee905b3`, with 491 of 491 conformance fixtures. The workspace's tests, the format, the lints and the documentation were run by themselves, as said above.
+- **Two of RFC-0006's own searches were not made again**, though "What the implementing step must bring", 3, asks for both on this head: the first search, 796,176 starts a build, and the second search with its first command lines, `check` and `--help`. The release executable is byte for byte the one that the record measured, so its results for release are about this file already. **That is not so of the debug executable**: the record's was `93c0a3e9…`, another file, built from the same `lib.rs`. For debug, these two searches stand on the record's file alone. The second search was made with `build`, in debug too but for its set r, which the record had not run.
+- `orchestration/checks.sh` and CI: they belong to the joined head, and were not run by this author. vertex-review reports that `checks.sh` passes in fresh clones of `ee905b3` and `5b029c3`, with 491 of 491 conformance fixtures. Neither head has `1713271`. The workspace's tests, the format, the lints and the documentation were run by themselves, as said above.
 - The start on another machine, kernel or C library: there is none here.
 - Secure-execution mode in a real set-user-ID or set-group-ID start, or under a security module: as in ADR-0017, not run. The starts use a file capability in a user namespace.
 
 ## Correctness/security review notes
 1. **`lib.rs` is the accepted text.** The SHA-256 shows it. What is left to review there is the argument in RFC-0006, not a transcription.
-2. **The sentences.** A missing exception is the likeliest fault: row B3′, where the abort stays, and the refused `close` at a limit of 3 or 4. The six points above are where the text is mine and not the table's.
+2. **The sentences.** A missing exception is the likeliest fault: row B3′, where the abort stays, and the refused `close` at a limit of 3 or 4. The seven points above are where the text is mine and not the table's.
 3. **ADR-0015** has four notes and no other change. `git diff 9e071a0 -- docs/decisions/0015-secure-execution-start.md` shows it.
 
 The author of the text also made these runs. Neither they nor a review by another Claude session is an independent review.
 
 ## Known limitations and outstanding questions
-- RFC-0006, "What gets worse", "What stays" and "Not established by this record". None of it is settled by this step. Issues #69, #79, #98, #120 and #141 stay open for what is named there.
+- RFC-0006, "What gets worse", "What stays" and "Not established by this record". None of it is settled by this step. Issues #69, #79, #98, #120, #141 and #152 stay open for what is named there.
 - `docs/handoffs/VTX-011-conformance.md` describes the older executable, `40118329…`, and its questions to the owner are about that one. RFC-0006 says how each changes. The file is VTX-011's, and is not touched here.
 - `docs/handoffs/evidence/VTX-034-enfile-rowe.sh`, `VTX-026-repro-F1.sh` and `VTX-026-repro-F4.sh` expect the older command's ends. They are evidence of that command and stay as they are. What they give on this one is above.
 
@@ -221,19 +247,34 @@ vertex-review's second review, of `ee905b3`, the code and the tests joined, agai
 
 **The reviewer's second computation.** It wrote a model of the start and of the runtime from the record's steps, and ran a grid of its own under real seccomp filters, which no test of the project installs: 63 policies and none, six limits, 27 states, five command lines, with `/dev/null` and without, 103,680 cases with each of the four executables. Of the starts that work today, 44,767 in release and 43,690 in debug, none ends otherwise. The model predicts every release case, and all but 196 of the debug ones, where the standard library's own check aborts under a false `EBADF`, today as well. These are the reviewer's figures, and this author has not run its programs. **The reviewer had read the code before it wrote the model.** So it is a second computation, and not one made without knowledge of the first. It is a Claude agent too.
 
-The specification guardian's reading of `3e7d838`, also a Claude agent. It found nothing wrong in the code and asks for no new RFC.
+vertex-review's third review, of `5b029c3`, the whole head, a same-vendor agent review too: **approved with nonblocking suggestions**. It counted the stored rows with readers of its own, and every figure that it compared agrees with this file. `orchestration/checks.sh` passed in its fresh clone of that head, all 19 checks.
+
+| Finding | Resolution |
+| --- | --- |
+| C049-11: C049-10's condition was given too narrowly, and the case had no issue and no line in ADR-0012's list | Made again with the reviewer's filter, and wider than the finding: `close` refused for the one number is enough as well. RFC-0006 has the condition, ADR-0012 a line, 1053, and the issue is #152 |
+| C049-12: two of RFC-0006's own searches were not made again, and this file did not say so | "Skipped tests" names them |
+
+The specification guardian's reading of `3e7d838`, also a Claude agent. It read the records. Of the code it checked only that `lib.rs` has the accepted SHA-256, and it reviewed neither the code nor the tests. It asks for no new RFC.
 
 | Finding | Resolution |
 | --- | --- |
 | G7-1, blocking: by its words, RFC-0006's correction on the decision of 2026-12-11 covered the 75 starts of row E too | Both places now have the decision's limit, starts that the command without the fix ran, and say whose reading it is. See "Decisions" |
-| G7-2: ADR-0012, line 1054, did not say what row 28 gives, and shut out issue #95 and the refused second `openat` | It has row 28's words |
+| G7-2: ADR-0012, line 1054 (1055 now), did not say what row 28 gives, and shut out issue #95 and the refused second `openat` | It has row 28's words |
 | G7-3: the 76 starts were not among the cases owed to VTX-011's list | They are, in RFC-0006 in two places and below |
 | G7-4: the record did not say that it was corrected after its acceptance | Its header does, and points 6 and 9 say that the owner was not told of the corrections at acceptance. The coordinator tells the owner before the merge |
 | G7-5: the board's entry still waited for the owner's word | It has both answers |
 
+The guardian's second reading, of `5b029c3`, finds G7-1 to G7-5 closed and nothing that blocks. It ran nothing and did not review the tests.
+
+| Finding | Resolution |
+| --- | --- |
+| G8-1: this file said that the guardian had found nothing wrong in the code | Corrected above: it checked the checksum of `lib.rs` alone |
+| G8-2: the starts that read the process's own memory list (C049-10) have no issue | Issue #152, which the coordinator opened. RFC-0006 names it in "What stays" and at the fourth case owed to VTX-011's list |
+| G8-3: the board's entry named two of the four cases owed to VTX-011's list | It names all four |
+
 ## Next ready tasks and blockers
 - On the last head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
-- After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with four cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, issue #141, and the starts that read the process's own memory list as their source (C049-10).
+- After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with four cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, issue #141, and the starts that read the process's own memory list as their source (C049-10, issue #152).
 
 ## Owner approval if applicable
 The owner has answered both questions of RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. Neither answer is on the crashes that stay or on what gets worse. Those are asked separately, by VTX-011's list.
