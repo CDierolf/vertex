@@ -33,7 +33,9 @@ UNPACKS = (("VERIFY.md", LIST, f"{NAME}.tar.gz"), ("VERIFY.md", "Building it aga
            ("RELINK.md", "From the inputs of the link", INPUTS), ("RELINK.md", "The same file, with the release's own linker", INPUTS),
            ("RELINK.md", "From Vertex's source", SOURCE), ("RELINK.md", "Building glibc from its source", "glibc_*.dsc"))
 DESCRIPTION = f"glibc_{stand_ins.LIBC6}.dsc"
-SHELLS = [shell for shell in ("sh", "bash", "zsh") if shutil.which(shell)]
+# As somebody has them open, without that person's own settings. zsh ends a script at a name that
+# matches no file, and goes on in an open shell
+SHELLS = {name: words for name, words in {"sh": ["sh", "-i"], "bash": ["bash", "--norc", "--noprofile", "-i"], "zsh": ["zsh", "-f", "-i"]}.items() if shutil.which(name)}
 ASKS_CC = ": >none.o && cc -print-file-name=libc.a && cc '-###' none.o 2>&1 | grep -o -e '--sysroot=[^ \"]*'\n"
 ASKED = f"""#!/bin/sh
 unpacked=packed
@@ -89,11 +91,13 @@ class Downloads(unittest.TestCase):
             (self.here / name).write_bytes((self.world.out / name).read_bytes())
 
     def paste(self, text, shell="sh", **variables):
-        """Gives a shell these commands as somebody pastes them in, line by
-        line. Returns what they print and the status of the last. The shell
-        has to be there after them, and to go on after a failure as before."""
-        done = subprocess.run([shell], input=f'{text}echo "status $?"\nfalse\necho still here\n', cwd=self.here, env={**self.world.environment, **variables},
-                              capture_output=True, text=True, timeout=60, check=False)
+        """Gives an open shell these commands as somebody pastes them in, line
+        by line. Returns what they print and the status of the last. The shell
+        has to be there after them, and to go on after a failure as before. It
+        has a session of its own, so it takes no terminal from these tests."""
+        environment = {key: value for key, value in {**self.world.environment, **variables}.items() if key != "HISTFILE"}
+        done = subprocess.run(SHELLS[shell], input=f'{text}echo "status $?"\nfalse\necho still here\n', cwd=self.here, env=environment,
+                              start_new_session=True, capture_output=True, text=True, timeout=60, check=False)
         *said, status, last = done.stdout.splitlines() or ["", ""]
         self.assertEqual(last, "still here", done.stdout + done.stderr)
         return said, int(status.removeprefix("status "))
@@ -365,7 +369,7 @@ class WhereTheyStop(Downloads):
                     self.put(file, data)
                     said, status = self.paste(text, shell)
                     self.assertNotEqual(status, 0)
-                    self.assertEqual([line for line in said if not line.endswith(": OK")], [])
+                    self.assertEqual([line for line in said if not re.search(r": (OK|FAILED open or read)$", line)], [])
                     self.assertNotIn(f"{NAME}/vertex: OK", said)
                     self.assertEqual([name for name in self.on_disk() if re.search(r"(^|/)(\.git|relink|gnu\.txt)$", name)], [])
 

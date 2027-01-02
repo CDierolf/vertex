@@ -116,7 +116,7 @@ class TheRealLink(unittest.TestCase):
 
     def test_with_the_releases_linker_it_gives_the_released_executable(self):
         made, said = self.first_way("The same file, with the release's own linker", f"{self.linker.parent}:{os.environ['PATH']}")
-        self.assertEqual((components.sha256(made), said), (self.said["sha-256"], ""))
+        self.assertEqual((components.sha256(made), said), (self.said["sha-256"], f"{self.pack.name}.xz: OK\n"))
 
     def test_a_linked_object_that_calls_it_is_named(self):
         changed = self.top / "changed"

@@ -4,7 +4,7 @@
 
 The names below are those of version 0.1.0. In another release its own version stands in their place, in the tag too.
 
-Download these files of the release into one directory: `vertex-v0.1.0-x86_64-linux.tar.gz`, `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `provenance.sigstore.json` and `manifest.json`. To build the executable again you also need `vertex-v0.1.0-source.tar.gz`. Then run the commands there, section by section, in the order of this page.
+Download these files of the release into one directory: `vertex-v0.1.0-x86_64-linux.tar.gz`, `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `provenance.sigstore.json` and `manifest.json`. To build the executable again you also need `vertex-v0.1.0-source.tar.gz`. Then run the commands there, section by section, in the order of this page. Each section counts on those before it: when one fails, go no further, and run nothing from the archive.
 
 ## Who signed the list
 
@@ -17,17 +17,26 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   SHA256SUMS
 ```
 
-It must print `Verified OK`. If it does not, do not unpack the archive.
+It must print `Verified OK`. If it does not, go no further: the next section unpacks the archive.
 
 ## The files are the ones on the list
 
+These commands look at the archive and at `manifest.json`, unpack the archive, and look at the executable that was in it:
+
 ```sh
-sha256sum --check --strict --ignore-missing SHA256SUMS
-tar -xzf vertex-v0.1.0-x86_64-linux.tar.gz
-sha256sum --check --strict --ignore-missing SHA256SUMS
+listed() {
+  awk -v name="$1" 'substr($0, 67) == name { line = $0; n++ } END { if (n == 1) print line }' SHA256SUMS |
+    sha256sum --check --strict
+}
+listed vertex-v0.1.0-x86_64-linux.tar.gz &&
+listed manifest.json &&
+tar -xzf vertex-v0.1.0-x86_64-linux.tar.gz &&
+listed vertex-v0.1.0-x86_64-linux/vertex
 ```
 
-The second check covers the executable too, `vertex-v0.1.0-x86_64-linux/vertex`. Every line must end in `OK`. `--ignore-missing` passes over the files that you did not download, so look that the ones you did are named. This shows that the files belong together; who made them, only the signature on the list shows.
+When all is well you see three lines, one for each of the three files, and each ends in `OK`. If you see anything else, go no further.
+
+`listed` takes the line that the list has for a file, and compares the file with it. It fails when the file is another one or is not there, and when the list has no line for it, or two. The commands stop at the first that fails: unless the first two lines are there, nothing was unpacked. This shows that the files belong together; who made them, only the signature on the list shows.
 
 ## Where the executable was built
 
@@ -44,7 +53,7 @@ test -n "$commit" && gh attestation verify vertex-v0.1.0-x86_64-linux/vertex \
 echo $?
 ```
 
-The last line must print `0`. Where its output is not a terminal, `gh` prints nothing else when all is well. Without `manifest.json` the last line prints `1`, and `gh` is not asked: it would not compare an empty commit at all.
+The last line must print `0`. If it prints anything else, go no further. Where its output is not a terminal, `gh` prints nothing else when all is well. Without `manifest.json` the last line prints `1`, and `gh` is not asked: it would not compare an empty commit at all.
 
 Leave no part of these commands out: without the tag, files from a run of a changed workflow on some branch would pass too, and without `--bundle`, `gh` asks GitHub for the statement and wants a login. Both commands show which workflow file, at which tag, made the files. They do not show who made the tag: who may make one is a rule that the project sets on GitHub.
 
@@ -57,16 +66,20 @@ Leave no part of these commands out: without the tag, files from a run of a chan
 
 ## Building it again
 
-Vertex's source, `vertex-v0.1.0-source.tar.gz`, has the recipe. It needs Rust 1.100.1, `gcc`, `binutils` and Git:
+Vertex's source, `vertex-v0.1.0-source.tar.gz`, has the recipe. It needs Rust 1.100.1, `gcc`, `binutils` and Git. `listed` is the one from above: in a new shell, run the commands of "The files are the ones on the list" first.
 
 ```sh
-tar -xzf vertex-v0.1.0-source.tar.gz
-cd vertex-v0.1.0
-git init -q && git add -A && git -c user.name=me -c user.email=me@localhost commit -q -m source
+listed vertex-v0.1.0-source.tar.gz &&
+tar -xzf vertex-v0.1.0-source.tar.gz &&
+cd vertex-v0.1.0 &&
+git init -q && git add -A &&
+git -c user.name=me -c user.email=me@localhost commit -q --allow-empty -m source &&
 RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh
 ```
 
-The recipe asks Git which files are the source's, and stops where there is no commit. So the third line makes one; its name does not reach the executable. The recipe prints the SHA-256 of what it built. With the same Rust and the same versions of the packages in the manifest, that should be the released executable's. It was the same in several directories of one machine. When this file was written, no two machines had been compared.
+The first line that you see must be `vertex-v0.1.0-source.tar.gz: OK`. Without it nothing was unpacked, and nothing of the source was run.
+
+The recipe asks Git which files are the source's, and stops where there is no commit. So the lines with `git` make one; its name does not reach the executable. The recipe prints the SHA-256 of what it built. With the same Rust and the same versions of the packages in the manifest, that should be the released executable's. It was the same in several directories of one machine. When this file was written, no two machines had been compared.
 
 ## What this does not show
 

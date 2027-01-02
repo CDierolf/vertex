@@ -14,21 +14,28 @@ What you need are files of the same release, which is at <https://github.com/CDi
 
 `components.txt` beside this file names the version of glibc and of all the rest.
 
-There are two ways. The first needs a C toolchain and nothing else. The second builds Vertex again from its source, and needs Rust too. Both need Linux on x86-64, and both run files from the release: check them first.
+There are two ways. The first needs a C toolchain and nothing else. The second builds Vertex again from its source, and needs Rust too. Both need Linux on x86-64, and both run files from the release: check them first. Run each block of commands in the directory that you downloaded the files into.
 
 ## The files are the ones on the list
 
 ```sh
+listed() {
+  awk -v name="$1" 'substr($0, 67) == name { line = $0; n++ } END { if (n == 1) print line }' SHA256SUMS |
+    sha256sum --check --strict
+}
 sha256sum --check --strict --ignore-missing SHA256SUMS
 ```
 
-Every file that you downloaded must be named, with `OK`. That shows that the files belong together. Who made them, only the signature on the list shows: `VERIFY.md` beside this file has the command.
+Every file that you downloaded must be named, with `OK`. A file that is not there is passed over without a word. If one is not named, or its line ends in something else, go no further. That shows that the files belong together. Who made them, only the signature on the list shows: `VERIFY.md` beside this file has the command.
+
+Each block below looks once more at the file that it unpacks, with `listed`, and the first line that you see must be that file's, with `OK`. When the file is another one or is not there, or the list has no line for it, or two, the block stops, and nothing is unpacked. In a new shell, run the commands above first: they say what `listed` is.
 
 ## From the inputs of the link
 
 This way needs the changed library and `ld`, the linker of every C toolchain on Linux (GNU binutils). It compiles nothing, and needs no Rust and none of Vertex's source.
 
 ```sh
+listed vertex-v0.1.0-link-inputs.tar.xz &&
 tar -xf vertex-v0.1.0-link-inputs.tar.xz &&
 cd vertex-v0.1.0-link-inputs &&
 cp /path/to/your/libc.a usr/lib/x86_64-linux-gnu/libc.a &&
@@ -46,6 +53,7 @@ ld --sysroot="$PWD" @gnu.txt &&
 The release was linked with LLD, in the build that comes with Rust 1.100.1 (`version.txt` names it; the section after this one has that Rust's archive and its SHA-256). It is at `$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld`. With that directory on `PATH`:
 
 ```sh
+listed vertex-v0.1.0-link-inputs.tar.xz &&
 tar -xf vertex-v0.1.0-link-inputs.tar.xz &&
 cd vertex-v0.1.0-link-inputs &&
 cp /path/to/your/libc.a usr/lib/x86_64-linux-gnu/libc.a &&
@@ -76,25 +84,34 @@ Only the way with `rustup` was tried. Write two full paths into the first two li
 ```sh
 G=/path/to/your/glibc
 L=$G/usr/lib64
-tar -xf vertex-v0.1.0-source.tar.gz
-cd vertex-v0.1.0
-git init -q && git add -A && git -c user.name=me -c user.email=me@localhost commit -q -m source
-mkdir ../relink
-cat > ../relink/cc <<END
+listed vertex-v0.1.0-source.tar.gz &&
+tar -xf vertex-v0.1.0-source.tar.gz &&
+cd vertex-v0.1.0 &&
+git init -q && git add -A &&
+git -c user.name=me -c user.email=me@localhost commit -q --allow-empty -m source &&
+mkdir -p ../relink &&
+cat > ../relink/cc <<END &&
 #!/bin/sh
 exec /usr/bin/cc -B$L/ -Wl,--sysroot=$G "\$@"
 END
-chmod +x ../relink/cc
-ls "$L/libc.a" && PATH=$PWD/../relink:$PATH RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh
+chmod +x ../relink/cc &&
+ls "$L/libc.a" &&
+PATH=$PWD/../relink:$PATH RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh
 ```
 
-- The last line builds nothing when your `libc.a` is not where `L` says. Without that look, the compiler would take your system's own library, and the build would succeed.
+- The line with `ls` stops it when your `libc.a` is not where `L` says, and nothing is built. Without that look, the compiler would take your system's own library, and the build would succeed.
 - The recipe prints the path of the new executable, and, on the line `C library:`, the `libc.a` it was linked with. That must be yours.
-- The recipe asks Git which files are the source's, and stops where there is no commit. So the line with `git` makes one; its name does not reach the executable.
+- The recipe asks Git which files are the source's, and stops where there is no commit. So the lines with `git` make one; its name does not reach the executable.
 
 ## Building glibc from its source
 
-`dpkg-source -x glibc_*.dsc` (from the package `dpkg-dev`) unpacks the source and applies the patches. How to build it is in its files `INSTALL` and `debian/rules`. On 31 December 2026 three Claude agents of this project followed this page as it was then. Each made glibc print something else, and the new `vertex` printed it:
+`dpkg-source`, from the package `dpkg-dev`, unpacks the source and applies the patches:
+
+```sh
+listed glibc_*.dsc && dpkg-source -x glibc_*.dsc
+```
+
+The file `glibc_*.dsc` has the SHA-256 of the others, and `dpkg-source` unpacks nothing when one of them is another file. How to build it is in its files `INSTALL` and `debian/rules`. On 31 December 2026 three Claude agents of this project followed this page as it was then. Each made glibc print something else, and the new `vertex` printed it:
 
 - a `libc.a` with one changed member, both ways;
 - a whole glibc 2.43 built from the source files of a release candidate, both ways, by two of them;

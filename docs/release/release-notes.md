@@ -10,13 +10,15 @@ A version that ends in `-rc.` and a number is a trial of how releases are made. 
 
 ## Try it
 
-First [check your download](#check-your-download). Then unpack it:
+First [check your download](#check-your-download). The commands there unpack it too. If one of them fails, go no further. When all is well:
 
 ```sh
-tar -xzf {{archive.file}}
-cd vertex-v{{version}}-x86_64-linux
+cd vertex-v{{version}}-x86_64-linux &&
+echo "{{executable.sha256}}  vertex" | sha256sum --check --strict &&
 ./vertex --help
 ```
+
+The first line that you see must be `vertex: OK`. Without it, `vertex` was not run.
 
 Save this as `factorial.vtx`:
 
@@ -34,7 +36,7 @@ fn main() -> i64 {
 ```
 
 ```sh
-./vertex build factorial.vtx -o factorial
+./vertex build factorial.vtx -o factorial &&
 ./factorial
 echo $?
 ```
