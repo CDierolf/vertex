@@ -16,6 +16,8 @@
 
 v0.2 is built in steps, each a board task whose specification text is accepted before its code: (1) plain structs; (2) enums, `Option`, `Result` and `?`; (3) stack probes; (4) heap and ownership inside the compiler; (5) `Array[T]`; then user generics and strings, each after its own RFC, strings building on step 5's arrays. The modules RFC may come at any time, since it needs nothing from the memory model. v0.2's resource-cleanup evidence is the debug allocator's record of frees; I/O and user resources come in v0.3.
 
+**Proposed, not accepted:** pattern matching on struct fields, values, function clauses and actor messages ([issue #156](https://github.com/CDierolf/vertex/issues/156)). (a) In v0.2, beside the flat `match` on enums that [RFC-0002](docs/rfcs/0002-types-aggregates-errors-generics.md) has accepted: named struct fields, integer and Boolean literals, a wildcard and restricted guards. (b) After v0.2, in a release not yet numbered: several clauses of one function with one signature, nested patterns, ranges and arrays. (c) In v0.3: typed actor messages, under VTX-013 and [issue #48](https://github.com/CDierolf/vertex/issues/48). This needs an RFC of its own that amends accepted rules by name: what an arm may name and that patterns are flat (RFC-0002, A2 and A9), and that no two functions have the same name ([ADR-0004](docs/decisions/0004-static-semantics.md), S1). Until then none of it is part of v0.2. The steps above keep [RFC-0003](docs/rfcs/0003-v0.2-roadmap.md)'s order, and nothing in v0.1 waits for it.
+
 Release numbers are targets, not guarantees. Cross-milestone design work is allowed, but don't implement dependent systems prematurely. Versioning and compatibility guarantees require their own accepted ADR.
 
 ## Initial sprint
