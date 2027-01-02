@@ -2,7 +2,10 @@
 //! is not started where it is not, or where the check before Cargo refuses.
 
 use super::scripts::{seen, with_the_real_checks};
-use super::{Done, copy_while_none_starts, done, done_by};
+use super::{
+    BEFORE, CC, Done, VERSIONS, before, built, calls_to_build, copy_while_none_starts, done,
+    done_by,
+};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -205,6 +208,137 @@ fn checks_goes_on_after_any_other_check_has_failed() {
             out.ends_with("\nrevision 0123456789abcdef0123456789abcdef01234567\n"),
             "{out}"
         );
+    }
+}
+
+/// What a stand-in does only before Cargo has built, or the first check after
+/// the one before Cargo has run; and what it does only from then on.
+const EARLIER: &str = r#"grep -qsE '^(cargo|capped) ' "$top/calls" || "#;
+const LATER: &str = r#"! grep -qsE '^(cargo|capped) ' "$top/calls" || "#;
+
+#[test]
+fn git_is_asked_before_the_sources_are_read_and_again_after() {
+    let changes = "git cannot tell what is changed here";
+    let another = "git does not name {top}/tree as its top level, so the revision it tells is not this checkout's";
+    let otherwise = OTHERWISE.map(|(what, stand_ins)| (what, stand_ins, another));
+    let failures = [
+        (
+            "a commit it cannot tell",
+            "git_status=128",
+            "git cannot tell the revision",
+        ),
+        ("changes it cannot tell", "changes_status=128", changes),
+        ("where its objects are", "no_path=objects", changes),
+        ("what is ignored", "no_path=info/exclude", changes),
+        ("what it tracks", "names_status=128", changes),
+        ("a list it cannot take", "index_status=128", changes),
+        ("a stop", "during='kill -TERM $PPID'", "stopped"),
+    ];
+    for (what, stand_ins, why) in otherwise.into_iter().chain(failures) {
+        let err = format!("release build: {why}\n");
+        let refused = format!("FAIL  revision\n      {err}");
+
+        // Before: nothing is removed, built or checked, to fail in the end.
+        let early = format!("{EARLIER}{{ {stand_ins}; }}");
+        let recipe = done("", &early);
+        let (status, out, said, calls) = seen(&recipe);
+        assert_eq!((status, out.as_str()), (Some(1), ""), "{what}: {said}");
+        assert!(said.ends_with(&err), "{what}: {said}");
+        assert_eq!(calls, format!("{BEFORE}{CC}"), "{what}");
+        assert_eq!(recipe.kept("tree"), before(), "{what}");
+
+        let checks = checks_with(&early);
+        let (status, out, _, calls) = seen(&checks);
+        let wanted = format!("pass  before cargo\n{refused}");
+        assert_eq!((status, out), (Some(1), wanted), "{what}");
+        assert_eq!(calls, BEFORE, "{what}");
+
+        // After: no revision is named for what was built and checked.
+        let late = format!("{LATER}{{ {stand_ins}; }}");
+        let recipe = done("", &late);
+        let (status, out, said, calls) = seen(&recipe);
+        assert_eq!((status, out.as_str()), (Some(1), ""), "{what}: {said}");
+        assert!(said.ends_with(&err), "{what}: {said}");
+        assert_eq!(calls, calls_to_build(), "{what}");
+
+        let (status, out, ..) = seen(&checks_with(&late));
+        assert_eq!(status, Some(1), "{what}: {out}");
+        assert!(out.contains("pass  test of the release package\n"), "{out}");
+        assert!(out.ends_with(&refused), "{what}: {out}");
+        assert!(!out.contains("\nrevision "), "{what}: {out}");
+    }
+}
+
+#[test]
+fn a_change_is_told_that_was_there_before_or_after() {
+    let with =
+        |count| format!(" with {count} uncommitted or untracked file(s): NOT the revision alone");
+    for (what, stand_ins, changed) in [
+        ("neither", String::new(), String::new()),
+        (
+            "before",
+            format!(r"{EARLIER}changes=' M a\n M b\n'"),
+            with(2),
+        ),
+        ("after", format!(r"{LATER}changes=' M a\n'"), with(1)),
+        (
+            "more before",
+            format!(r"changes=' M a\n'; {EARLIER}changes=' M a\n M b\n'"),
+            with(1),
+        ),
+    ] {
+        let recipe = done("", &stand_ins);
+        let (status, out, _, calls) = seen(&recipe);
+        let wanted = (Some(0), built("release", &changed));
+        assert_eq!((status, out), wanted, "{what}");
+        assert_eq!(calls, calls_to_build() + VERSIONS, "{what}");
+
+        let (status, out, ..) = seen(&checks_with(&stand_ins));
+        let wanted = format!("\nrevision {COMMIT}{changed}\n");
+        assert_eq!(status, Some(0), "{what}: {out}");
+        assert!(out.ends_with(&wanted), "{what}: {out}");
+    }
+}
+
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+#[test]
+fn no_commit_is_named_where_it_is_another_than_before() {
+    let another = "abcdef0123456789abcdef0123456789abcdef01";
+    for (changes, changed) in [
+        ("", ""),
+        (
+            r"; changes=' M a\n'",
+            " with 1 uncommitted or untracked file(s): NOT the revision alone",
+        ),
+    ] {
+        let stand_ins = format!("{LATER}commit={another}{changes}");
+        let err = format!(
+            "release build: the commit is not the one it was: 'revision: {COMMIT}{changed}' before, and now 'revision: {another}{changed}'\n"
+        );
+        let (status, out, said, _) = seen(&done("", &stand_ins));
+        assert_eq!((status, out.as_str()), (Some(1), ""), "{said}");
+        assert!(said.ends_with(&err), "{said}");
+
+        let (status, out, ..) = seen(&checks_with(&stand_ins));
+        assert_eq!(status, Some(1), "{out}");
+        assert!(
+            out.ends_with(&format!("FAIL  revision\n      {err}")),
+            "{out}"
+        );
+    }
+
+    // And where what it is given is no such line.
+    let begun = format!("revision: {}", &COMMIT[..39]);
+    for line in ["", "vertex", COMMIT, &begun, " with 1"] {
+        let done = done_by("tree", "", |top| {
+            let mut script = Command::new(top.join("tree/orchestration/release-build.sh"));
+            script.args(["--revision", line]);
+            script
+        });
+        let (status, out, err, _) = seen(&done);
+        assert_eq!((status, out.as_str()), (Some(1), ""), "{line:?}: {err}");
+        assert!(err.contains("the commit is not the one it was"), "{err}");
     }
 }
 

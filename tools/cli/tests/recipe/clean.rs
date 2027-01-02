@@ -3,7 +3,7 @@
 
 use super::scripts::seen;
 use super::{Done, copy_while_none_starts, done_by};
-use crate::common::{Scratch, permissions_are_enforced};
+use crate::common::{Scratch, permissions_are_enforced, say_skipped};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -98,6 +98,29 @@ fn a_build_and_the_checks_say_what_the_recipe_says_of_the_revision() {
         ] {
             let found = said_by(script, change, false);
             assert_eq!(found, [format!("{before}HEAD{said}")], "{script}");
+        }
+    }
+}
+
+#[test]
+fn a_change_that_is_put_back_while_the_sources_are_read_is_told() {
+    // Cargo in the one and a check in the other puts the file back.
+    for (script, before, puts_back) in [
+        (
+            "release-build.sh",
+            "revision: ",
+            r#"echo "build='echo good >compiler/lib.rs; put good'" >../case"#,
+        ),
+        (
+            "checks.sh",
+            "revision ",
+            r"printf '#!/bin/sh\necho good >compiler/lib.rs\n' >../bin/python3",
+        ),
+    ] {
+        for (change, count) in [(":", 0), ("echo evil >compiler/lib.rs", 1)] {
+            let found = said_by(script, &format!("{change} && {puts_back}"), false);
+            let wanted = format!("{before}HEAD{}", with(count));
+            assert_eq!(found, [wanted], "{script}, {change}");
         }
     }
 }
@@ -546,6 +569,26 @@ fn what_git_never_names_is_not_taken_for_nothing() {
     for (what, change, word) in cases {
         hold_refused(what, change, word);
     }
+}
+
+#[test]
+fn a_device_is_not_taken_for_nothing() {
+    // The one that no driver has, which a user may make on many file systems.
+    let scratch = Scratch::new();
+    let made = Command::new("mknod")
+        .arg(scratch.path().join("device"))
+        .args(["c", "0", "0"])
+        .output()
+        .is_ok_and(|output| output.status.success());
+    if !made {
+        say_skipped("no device can be made here by this user");
+        return;
+    }
+    hold_refused(
+        "a device",
+        "mknod compiler/device c 0 0",
+        "./compiler/device",
+    );
 }
 
 #[test]

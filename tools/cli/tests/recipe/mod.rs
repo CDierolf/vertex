@@ -41,7 +41,7 @@ unit() { echo "     Running unittests src/main.rs (target/debug/deps/vertex-0123
 put() { mkdir -p "${built%/*}" && echo "$1" >"$built"; }
 said() { echo "command under test: ${1:-$VERTEX_COMMAND}"; }
 refuses=0 arrange=: remove='rm "$@"' build='put good' build_status=0 lint_status=0 version_status=0 git_status=0
-toplevel=$(pwd -P) top_status=0 changes='' changes_status=0 during=: warns='' no_path='' names_status=0 index_status=0 library=$top/libc.a hash=sha256sum comment_status=0
+toplevel=$(pwd -P) top_status=0 commit=0123456789abcdef0123456789abcdef01234567 changes='' changes_status=0 during=: warns='' no_path='' names_status=0 index_status=0 library=$top/libc.a hash=sha256sum comment_status=0
 comment='  [     0]  GCC: one\n  [     9]  Linker: two\n'
 tests='file internal; file release_recipe; file help; said; file usage; echo "test a ... $(said)"'
 . "$top/case"
@@ -107,7 +107,7 @@ case "$name $1" in
         exit
         ;;
     esac
-    echo 0123456789abcdef0123456789abcdef01234567 && exit "$git_status"
+    echo "$commit" && exit "$git_status"
     ;;
 "git status")
     if [ "$*" != "status --porcelain --untracked-files=all --ignore-submodules=none" ]; then

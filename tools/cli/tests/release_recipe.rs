@@ -20,12 +20,6 @@ use recipe::*;
 use std::fs;
 use std::path::Path;
 
-/// What the recipe says where Git names another top level than its root.
-const NOT_THIS_CHECKOUT: &str = "release build: git does not name {top}/tree as its top level, so the revision it tells is not this checkout's\n";
-
-/// What it says where Git fails to tell what is changed.
-const NO_CHANGES_TOLD: &str = "release build: git cannot tell what is changed here\n";
-
 /// The name that Git has for a tree without files.
 const NO_FILES: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
@@ -199,69 +193,15 @@ fn a_build_is_printed_whole_or_refused() {
             calls_to_build(),
         ),
         case(
-            "a revision that git cannot tell",
-            "git_status=128",
-            "release build: git cannot tell the revision\n",
-            calls_to_build(),
-        ),
-        case(
-            "changes that git cannot tell",
-            "changes_status=128",
-            NO_CHANGES_TOLD,
-            calls_to_build(),
-        ),
-        case(
-            "a git that fails where it says where its objects are",
-            "no_path=objects",
-            NO_CHANGES_TOLD,
-            calls_to_build(),
-        ),
-        case(
-            "a git that fails where it says what the checkout ignores",
-            "no_path=info/exclude",
-            NO_CHANGES_TOLD,
-            calls_to_build(),
-        ),
-        case(
-            "a git that cannot list what it tracks",
-            "names_status=128",
-            NO_CHANGES_TOLD,
-            calls_to_build(),
-        ),
-        case(
-            "a git that cannot take that list",
-            "index_status=128",
-            NO_CHANGES_TOLD,
-            calls_to_build(),
-        ),
-        case(
             "no place for the repository in which git is asked",
             r#"arrange='rmdir "$top/tmp"'"#,
             "release build: no temporary directory can be made in {top}/tmp, to ask git there what is changed here\n",
-            calls_to_build(),
+            format!("{BEFORE}{CC}"),
         ),
         case(
-            "a stop while git looks for changes",
-            "during='kill -TERM $PPID'",
-            "release build: stopped\n",
-            calls_to_build(),
-        ),
-        case(
-            "a git that speaks of another checkout",
-            "toplevel=$top/elsewhere",
-            NOT_THIS_CHECKOUT,
-            calls_to_build(),
-        ),
-        case(
-            "a git that speaks of one whose name ends in a line break more",
-            "toplevel=\"$toplevel\n\"",
-            NOT_THIS_CHECKOUT,
-            calls_to_build(),
-        ),
-        case(
-            "a git that fails after it named this checkout",
-            "top_status=128",
-            NOT_THIS_CHECKOUT,
+            "no such place any more when Cargo has built",
+            r#"build='put good; rmdir "$top/tmp"'"#,
+            "release build: no temporary directory can be made in {top}/tmp, to ask git there what is changed here\n",
             calls_to_build(),
         ),
         case(
@@ -542,7 +482,7 @@ fn any_other_word_is_answered_with_the_usage() {
               usage: orchestration/release-build.sh --check FILE\n\
               usage: orchestration/release-build.sh --test FILE\n\
               usage: orchestration/release-build.sh --lint\n\
-              usage: orchestration/release-build.sh --revision\n",
+              usage: orchestration/release-build.sh --revision [LINE]\n",
         calls: String::new(),
     };
     hold(&[
@@ -551,7 +491,7 @@ fn any_other_word_is_answered_with_the_usage() {
         case("--check vertex vertex"),
         case("--test vertex vertex"),
         case("--lint vertex"),
-        case("--revision vertex"),
+        case("--revision vertex vertex"),
         case("release debug"),
         case("--bogus"),
         case("--help"),
