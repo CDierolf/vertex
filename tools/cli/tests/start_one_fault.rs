@@ -243,10 +243,12 @@ fn where_the_answer_for_the_only_closed_descriptor_is_refused_once_the_runtime_a
 /// Not new, and the start that decided row B3′. `poll` fails by itself at
 /// this limit, and `fcntl` is refused for descriptor 0 at the start's
 /// question and at the runtime's. What the runtime opens for the other
-/// closed descriptor lands on 0. With 0 and 1 closed the source then gets 1.
-/// A start that filled 1 itself would leave 1 to the runtime once more, and
-/// no number for the source: status 2. With 0 and 2 closed none is left
-/// either way.
+/// closed descriptor lands on 0, and that one stays closed. With 0 and 1
+/// closed the source then gets 1; with 0 and 2 closed no number is left for
+/// it. A start that opened for the other one itself would put that on 0, and
+/// the runtime would open for it once more: with 0 and 1 closed no number
+/// would be left for the source, status 2, and with 0 and 2 closed none for
+/// the runtime, status 134.
 #[test]
 fn at_a_limit_of_two_a_descriptor_refused_for_good_costs_the_command_no_number() {
     let cases = [
