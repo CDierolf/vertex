@@ -2,7 +2,8 @@
 # The checks every revision must pass, each run with limits.
 # Prints one line for each check and the revision they ran on.
 # Exits with 1 when any check fails. The others still run, unless it is the
-# first: nothing is built in a checkout that the check before Cargo refuses.
+# first: nothing is built in a checkout that the check before Cargo refuses,
+# or whose revision cannot be told.
 #
 # It builds into target/ of this checkout and nowhere else: cargo reuses a
 # build made from another worktree when the files it looks at are older,
@@ -32,16 +33,10 @@ export CARGO_BUILD_BUILD_DIR
 # The tests start the command that Cargo builds with them, unless this names
 # another: only the test of the release build gives it one, the file it says.
 unset VERTEX_COMMAND
-log=$(mktemp -d)
+log=$(mktemp -d) || exit 1
 trap 'rm -rf "$log"' EXIT
+trap 'exit 1' HUP INT TERM
 failed=0
-
-# Git with these of the caller's variables and no other. GIT_DIR,
-# GIT_INDEX_FILE and GIT_WORK_TREE would give the revision and the changes of
-# another repository.
-git() {
-    env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} git "$@"
-}
 
 check() {
     name=$1
@@ -65,12 +60,24 @@ counts() {
     fi
 }
 
+# The revision, and whether the files here are as it has them: what the recipe
+# says of every build. Where it cannot tell, no revision is named. It is asked
+# before the checks read the files and after the last, with the first answer.
+ask_revision() {
+    if ! revision=$(orchestration/release-build.sh --revision "$@" 2>"$log/out"); then
+        echo "FAIL  revision"
+        sed 's/^/      /' "$log/out"
+        exit 1
+    fi
+}
+
 check "before cargo"  orchestration/check_before_cargo.sh
 counts '^(tracked under target/|Cargo configurations|toolchain files): 0$'
 if [ "$passed" -eq 0 ]; then
     echo "stopped: nothing is built in a checkout that orchestration/check_before_cargo.sh refuses"
     exit 1
 fi
+ask_revision
 check "format"        orchestration/capped cargo fmt --all --check
 check "lint"          orchestration/capped cargo clippy --workspace --all-targets --locked -- -D warnings
 check "test"          orchestration/capped cargo test --workspace --locked
@@ -124,19 +131,7 @@ counts ' examples print '
 check "test of the release package" orchestration/capped python3 -I -B -m unittest discover -s orchestration/release
 counts '^(Ran |package: |linked: )'
 
-# The revision of this checkout, or none: git's configuration can name another
-# top level. Asked as orchestration/check_before_cargo.sh asks it.
-toplevel=$(git rev-parse --show-toplevel && printf .)
-if [ "$toplevel" != "$root
-." ] || ! head=$(git rev-parse HEAD) || ! changes=$(git status --porcelain); then
-    echo "FAIL  revision"
-    echo "      git does not name $root as its top level, or cannot tell its commit or its changes"
-    exit 1
-fi
-if [ -z "$changes" ]; then
-    printf 'revision %s\n' "$head"
-else
-    count=$(printf '%s\n' "$changes" | wc -l | tr -d ' ')
-    printf 'revision %s with %s uncommitted or untracked file(s): NOT the revision alone\n' "$head" "$count"
-fi
+ask_revision "$revision"
+sed 's/^/      /' "$log/out"
+printf 'revision %s\n' "${revision#revision: }"
 exit "$failed"
