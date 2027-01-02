@@ -353,7 +353,8 @@ class WhereTheyStop(Downloads):
                 ("a second line after it", lambda: self.sums(lambda lines: [*lines, other])),
                 ("a line of a file whose name only looks like it", lambda: self.sums(lambda lines: [line.replace(file, file.replace(".", "x")) for line in lines])),
                 ("a line for the name with one blank and a sign before it, and that file is the right one", lambda: self.elsewhere(file, self.packed(top), "  ", " x", "x")),
-                ("its line in the form for a binary file", lambda: self.sums(lambda lines: [line.replace(f"  {file}", f" *{file}") for line in lines])),
+                # sha256sum takes each of these three for the file itself, and the release never writes one
+                *((f"its line with {signs!r} before the name", lambda signs=signs: self.sums(lambda lines: [line.replace(f"  {file}", f"{signs}{file}") for line in lines])) for signs in (" *", " ", "\t ")),
                 ("a line of a file in a directory", lambda: self.sums(lambda lines: [line.replace(f"  {file}", f"  old/{file}") for line in lines])),
                 ("another one, and the right one in a directory that the list names", lambda: self.elsewhere(file, self.packed(top))),
                 ("no list", (self.here / "SHA256SUMS").unlink),
