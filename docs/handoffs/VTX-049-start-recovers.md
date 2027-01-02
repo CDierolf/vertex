@@ -311,6 +311,16 @@ The guardian's third reading, of `f7d6484`. It asks for no new record: correctio
 | G9-5: item 7 did not say that `build` keeps a link and gives 2 where it gave 0 | It does. vertex-verification-engineer ran items 4 to 9 with five `build` command lines, by a tracer that shares no code with the one used here. Items 5, 7, 8 and 9 each gained something by it. This author counted its rows again |
 | G9-6: item 5 and ADR-0012, line 1051, did not name the two ends after an interrupted `poll`, the refused second `openat` and the killed second `dup` | Both do, and say that the owner's answers of 2026-12-21 do not cover them |
 
+The guardian's fourth reading, of `ad7d5a9`. The decision is unchanged, and it asks for no new record. It did not review the tests or check the stored rows.
+
+| Finding | Resolution |
+| --- | --- |
+| G10-1: what the owner was told in point 2, that the status stays right where nothing is read or printed, does not hold in the starts that the start itself ends with 2 | Marked at point 2. The coordinator tells the owner |
+| G10-2: the false answer there is that `poll` leaves out a closed descriptor and names a higher one. The records named only an open one called closed | Named in RFC-0006, requirement 1, item 8 and the table of calls, and in ADR-0012, line 1052. vertex-verification-engineer had found item 8's sentence too wide, and made the 1,890 starts again to see where each ends: the start itself ends 420, as the corrected sentence says |
+| G10-3: two places in ADR-0012, lines 1029 and 1102, go beyond RFC-0006's list and were not named as such | They are in the list that ChatGPT reads |
+| G10-4: the limits in items 5 and 7 hold with nothing open above 2 | Both say so |
+| G10-5: RFC-0006 still said that `build` had not been run in the second search and in "The three ways" | It names the runs of this step |
+
 ## Next ready tasks and blockers
 - On the last head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
 - After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with four cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, issue #141, and the starts that read the process's own memory list as their source (C049-10, issue #152).
