@@ -27,6 +27,7 @@ export HOME="$1/home"
     commit() { git add . 2>.git/said && git -c user.name=nobody -c user.email=nobody commit -q -m "a checkout"; }
     # From here on a Git that does not know this variable, as none before 2.41 does.
     older() { printf '#!/bin/sh\nunset GIT_ATTR_SOURCE\nexec /usr/bin/git "$@"\n' >../bin/git && chmod 755 ../bin/git; }
+    socket() { python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$1"; }
     inner() { mkdir inner && (cd inner && git init -q . && echo >file && commit) && commit; }
     rm "$1/bin/git" && mkdir -p "$HOME/.config/git" && cd "$1/tree" && printf '/target/\n' >.gitignore || exit 99
     for name in orchestration/capped ../bin/python3; do
@@ -116,6 +117,24 @@ fn a_checkout_as_it_was_committed_is_the_revision_alone() {
         (
             "a directory that the checkout ignores, and that nobody may read",
             "mkdir target/closed && echo >target/closed/file && chmod 000 target/closed",
+        ),
+        (
+            "what Git never names, in a directory that the checkout ignores",
+            "mkdir -p target/a/.git && echo >target/a/.git/build.rs && echo >target/debug/.git &&
+             mkfifo target/pipe && socket target/socket",
+        ),
+        (
+            "the same beside a file of the revision there",
+            "git add -f target/debug/vertex && commit && mkfifo target/debug/pipe && echo >target/.git",
+        ),
+        (
+            "the same, each ignored by its name",
+            "printf '/compiler/.git\\n/pipe\\n' >.git/info/exclude && echo /socket >>.gitignore && commit &&
+             mkdir compiler/.git && echo >compiler/.git/build.rs && mkfifo pipe && socket socket",
+        ),
+        (
+            "directories without files, which add none",
+            "mkdir -p empty/below",
         ),
         (
             "attributes of the revision, and a file whose line ends they leave as they are",
@@ -477,4 +496,52 @@ fn a_repository_within_this_one_is_not_taken_for_unchanged() {
     for (what, change) in cases {
         hold_refused(what, change, within);
     }
+}
+
+#[test]
+fn what_git_never_names_is_not_taken_for_nothing() {
+    let cases = [
+        (
+            "a directory .git below the top",
+            "mkdir compiler/.git && echo >compiler/.git/build.rs",
+            "./compiler/.git",
+        ),
+        (
+            "a file .git below the top",
+            "echo >compiler/.git",
+            "./compiler/.git",
+        ),
+        (
+            "a pipe that Cargo would take for a test",
+            "mkdir -p tools/cli/tests && mkfifo tools/cli/tests/p.rs",
+            "./tools/cli/tests/p.rs",
+        ),
+        ("a socket", "socket compiler/socket", "./compiler/socket"),
+        (
+            "a name with a blank and a line break",
+            "mkfifo 'a pipe\nhere'",
+            r"./a\ pipe\nhere",
+        ),
+        (
+            "a pipe that the user's own list ignores, and not the checkout's",
+            "echo pipe >\"$HOME/.config/git/ignore\" && mkfifo pipe",
+            "./pipe",
+        ),
+        (
+            "a pipe behind a link, and the link's own place",
+            "mkdir target/behind && mkfifo target/behind/pipe compiler/pipe && ln -s ../target/behind compiler/link &&
+             echo /compiler/link >.git/info/exclude",
+            "./compiler/pipe",
+        ),
+    ];
+    for (what, change, word) in cases {
+        hold_refused(what, change, word);
+    }
+}
+
+#[test]
+fn a_look_for_what_git_never_names_that_fails_is_no_answer() {
+    // Without a word, so that the status alone can tell.
+    let change = "printf '#!/bin/sh\nexit 1\n' >../bin/find && chmod 755 ../bin/find";
+    hold_refused("find fails", change, "");
 }

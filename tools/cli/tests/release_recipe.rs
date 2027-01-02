@@ -295,7 +295,7 @@ fn a_build_and_the_lint_take_no_flag_and_no_setting_of_the_caller() {
             "LC_ALL=C".to_owned(),
             format!("PATH={top}/bin:/usr/bin:/bin"),
         ];
-        for question in ["update-index", "status"] {
+        for question in ["update-index", "status", "check-ignore"] {
             let mut given = done.environment(question);
             for line in &mut given {
                 if line.starts_with(&wanted[3]) {

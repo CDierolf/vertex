@@ -240,19 +240,19 @@ fn checks_names_no_revision_that_is_not_its_own() {
 #[test]
 fn a_word_of_git_beside_what_is_changed_is_no_answer() {
     // Git passes over what it cannot look at, says so, and ends with status 0.
-    let said = |warns: &str| {
-        format!("warning: at {warns}\nrelease build: git cannot tell what is changed here\n")
-    };
-    for warns in ["git-path", "names", "update-index", "status"] {
+    let reason = "release build: git cannot tell what is changed here\n";
+    for (warns, times) in [
+        ("git-path", 2),
+        ("names", 1),
+        ("update-index", 1),
+        ("status", 1),
+        // Of each directory at the top: compiler, orchestration and target.
+        ("check-ignore", 3),
+    ] {
         for changes in ["", r"changes=' M a\n'"] {
             let stand_ins = format!("warns={warns} {changes}");
-            // It is asked for two paths.
-            let twice = if warns == "git-path" {
-                "warning: at git-path\n"
-            } else {
-                ""
-            };
-            let wanted = format!("{twice}{}", said(warns));
+            let words = format!("warning: at {warns}\n").repeat(times);
+            let wanted = format!("{words}{reason}");
 
             let (status, out, err, _) = seen(&done("--revision", &stand_ins));
             let refused = (Some(1), String::new(), wanted.clone());
