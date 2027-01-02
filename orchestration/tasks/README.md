@@ -30,7 +30,7 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-029 | A test that runs a program with standard error closed can read the shell's 126 as the program's status | VTX-022 | Claude / Claude reviewer agent | done |
 | VTX-011 | End-to-end conformance and review | VTX-010, VTX-021, VTX-023, VTX-024, VTX-025, VTX-026, VTX-028, VTX-030, VTX-034, VTX-035 | Claude / Claude reviewer agent | done |
 | VTX-027 | Harness: executable gates, the smallest first step | VTX-011 | Claude / Claude reviewer agent | backlog |
-| VTX-012 | Memory/type system RFCs | None | Claude / Claude reviewer agent | in_progress |
+| VTX-012 | Memory/type system RFCs | None | Claude / Claude reviewer agent | done |
 | VTX-031 | Target independence: the boundaries between what is shared and what belongs to a CPU, a platform ABI, an executable format and an operating system | None | Claude / Claude reviewer agent | done |
 | VTX-013 | Runtime and concurrency design | VTX-011, VTX-012, VTX-027, VTX-031 | Claude / Claude reviewer agent | backlog |
 | VTX-014 | Web runtime design and implementation plan | VTX-013 | Claude / Claude reviewer agent | backlog |
@@ -47,9 +47,10 @@ The state `independent_review` keeps its name from the two-vendor arrangement. W
 | VTX-049 | The start where fcntl is refused or poll fails: ADR-0012's W4 amended by RFC-0006, then the code (issues #69, #79 and #96) | VTX-011, VTX-026, VTX-034, VTX-035 | Claude / Claude reviewer agent | in_progress |
 | VTX-050 | The release recipe links nothing that an earlier build left | VTX-035 | Claude / Claude reviewer agent | done |
 | VTX-051 | A newcomer's first hour with Vertex, before v0.1 | None | Claude / Claude reviewer agent | done |
-| VTX-055 | The guide's examples run in checks.sh and in CI | VTX-051 | Claude / Claude reviewer agent | in_progress |
+| VTX-055 | The guide's examples run in checks.sh and in CI | VTX-051 | Claude / Claude reviewer agent | done |
 | VTX-056 | The scripts work in their own checkout: a path read whole, and none of Git's variables from the caller | VTX-035 | Claude / Claude reviewer agent | done |
 | VTX-057 | The source line in a diagnostic, with a mark under the whole name | VTX-051 | Claude / Claude reviewer agent | backlog |
 | VTX-058 | build has no regular file of its own on a standard descriptor when it looks at the output path (issue #141) | VTX-026 | Claude / Claude reviewer agent | backlog |
 | VTX-059 | The tests of the start leave no process behind when their script ends early (issue #131) | VTX-026 | Claude / Claude reviewer agent | backlog |
-| VTX-060 | The recipe and the checks say when a build is not the revision alone | VTX-056 | Claude / Claude reviewer agent | in_progress |
+| VTX-060 | The recipe and the checks say when a build is not the revision alone | VTX-056 | Claude / Claude reviewer agent | done |
+| VTX-064 | No list of the process's own memory is read as the source on a closed standard stream (issue #152) | VTX-049 | Claude / Claude reviewer agent | backlog |
