@@ -27,8 +27,8 @@
 #       secure-execution mode among them, and fails unless every test that
 #       starts the command says that FILE is what it started, and FILE has
 #       the same SHA-256 afterwards. It compiles them each time, into
-#       target/tested/, which is its own: it removes it first, with all that
-#       is in it. So it refuses a FILE that lies there.
+#       target/tested/, where it first removes what earlier runs compiled. So
+#       it refuses a FILE that lies there.
 #   orchestration/release-build.sh --lint
 #       Runs clippy on the static build, since the ordinary build leaves the
 #       entry out. It first removes what `debug` and earlier lints left.
@@ -294,7 +294,7 @@ revision() {
     printf '%s\n' "$now"
 }
 
-# Removes the directory that Cargo is to compile into, so that the file found
+# Removes each directory that Cargo may compile into, so that the file found
 # there afterwards is one this run put there, of crates it compiled, linked
 # now, and so that what it lints and tests is what the files here hold (issue
 # #153). Cargo cannot be asked what is old:
@@ -308,10 +308,16 @@ revision() {
 # removes target/release/ and leaves the target's own (Cargo 1.100.1).
 # What a symbolic link leads to may be somebody else's, so it is not touched.
 remove_older() {
-    for path in "$root/target" "$root/target/$target" "$1"; do
-        [ ! -L "$path" ] || fail "$path is a symbolic link, and nothing is removed through one"
+    for directory; do
+        path=$directory
+        while [ "$path" != "$root" ]; do
+            [ ! -L "$path" ] || fail "$path is a symbolic link, and nothing is removed through one"
+            path=${path%/*}
+        done
     done
-    rm -rf "$1" || fail "$1 cannot be removed"
+    for directory; do
+        rm -rf "$directory" || fail "$directory cannot be removed"
+    done
 }
 
 build() {
@@ -379,7 +385,8 @@ started_by() {
 # link or a line break. The tests get a directory of their own: the file may
 # lie in any other that Cargo compiles into, and would be removed with it. In
 # that one it is refused before anything is removed, by where it is and, for a
-# link, by where the link is.
+# link, by where the link is. Cargo compiles into its debug/, or by a
+# build.target of the user's into the debug/ of that target's directory there.
 test_file() {
     file=$1
     tested=$root/target/tested
@@ -388,10 +395,10 @@ test_file() {
         fail "$file: readlink -f cannot tell where it lies"
     for path in "$real" "$beside/"; do
         case $path in "$tested"/*)
-            fail "$file lies in $tested, which is removed before the tests are compiled: copy it to another place" ;;
+            fail "$file lies in $tested, where the tests are compiled and older builds are removed: copy it to another place" ;;
         esac
     done
-    remove_older "$tested"
+    remove_older "$tested/debug" "$tested"/*/debug
     printf '%s\n' "$checked"
     before=$(sha256 "$file") || exit 1
     out=$(VERTEX_COMMAND=$file CARGO_TERM_COLOR=never CARGO_TERM_QUIET=false \
