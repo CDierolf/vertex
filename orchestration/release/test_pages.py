@@ -195,9 +195,9 @@ class Pages(Downloads):
         root = PAGES.parents[1]
         tasks = {one["id"]: one for one in json.loads((root / "orchestration/tasks/board.json").read_text(encoding="utf-8"))["tasks"]}
         names = re.findall(r"VTX-\d+", re.search(r"No release before .*? are done", tasks["VTX-036"]["acceptance"])[0])
-        self.assertEqual(names, ["VTX-055", "VTX-060", "VTX-049"])
+        self.assertEqual(names, ["VTX-055", "VTX-060", "VTX-063", "VTX-049"])
         if any(tasks.get(name, {}).get("status") != "done" for name in names):
-            [line] = re.findall(r"^- three tasks that the release waits for, until the task board has all of them as done: .*$", (root / "README.md").read_text(encoding="utf-8"), re.M)
+            [line] = re.findall(r"^- four tasks that the release waits for, until the task board has all of them as done: .*$", (root / "README.md").read_text(encoding="utf-8"), re.M)
             self.assertEqual(re.findall(r"VTX-\d+", line), names)
 
     # Review MT-2: the source archive is no Git repository, and the recipe stops there.
