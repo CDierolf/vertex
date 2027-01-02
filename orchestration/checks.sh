@@ -2,7 +2,8 @@
 # The checks every revision must pass, each run with limits.
 # Prints one line for each check and the revision they ran on.
 # Exits with 1 when any check fails. The others still run, unless it is the
-# first: nothing is built in a checkout that the check before Cargo refuses.
+# first: nothing is built in a checkout that the check before Cargo refuses,
+# or whose revision cannot be told.
 #
 # It builds into target/ of this checkout and nowhere else: cargo reuses a
 # build made from another worktree when the files it looks at are older,
@@ -59,12 +60,24 @@ counts() {
     fi
 }
 
+# The revision, and whether the files here are as it has them: what the recipe
+# says of every build. Where it cannot tell, no revision is named. It is asked
+# before the checks read the files and after the last, with the first answer.
+ask_revision() {
+    if ! revision=$(orchestration/release-build.sh --revision "$@" 2>"$log/out"); then
+        echo "FAIL  revision"
+        sed 's/^/      /' "$log/out"
+        exit 1
+    fi
+}
+
 check "before cargo"  orchestration/check_before_cargo.sh
 counts '^(tracked under target/|Cargo configurations|toolchain files): 0$'
 if [ "$passed" -eq 0 ]; then
     echo "stopped: nothing is built in a checkout that orchestration/check_before_cargo.sh refuses"
     exit 1
 fi
+ask_revision
 check "format"        orchestration/capped cargo fmt --all --check
 check "lint"          orchestration/capped cargo clippy --workspace --all-targets --locked -- -D warnings
 check "test"          orchestration/capped cargo test --workspace --locked
@@ -118,13 +131,7 @@ counts ' examples print '
 check "test of the release package" orchestration/capped python3 -I -B -m unittest discover -s orchestration/release
 counts '^(Ran |package: |linked: )'
 
-# The revision, and whether the files here are as it has them: what the recipe
-# says of every build. Where it cannot tell, no revision is named.
-if ! revision=$(orchestration/release-build.sh --revision 2>"$log/out"); then
-    echo "FAIL  revision"
-    sed 's/^/      /' "$log/out"
-    exit 1
-fi
+ask_revision "$revision"
 sed 's/^/      /' "$log/out"
 printf 'revision %s\n' "${revision#revision: }"
 exit "$failed"

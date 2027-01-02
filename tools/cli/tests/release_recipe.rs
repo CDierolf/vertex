@@ -122,7 +122,7 @@ fn a_build_is_printed_whole_or_refused() {
         ),
         case(
             "what an earlier build left cannot be removed, and could be linked again",
-            "remove='exit 1'",
+            r#"remove='[ "$2" != "$top/tree/target/x86_64-unknown-linux-gnu/release" ] && rm "$@"'"#,
             "release build: {top}/tree/target/x86_64-unknown-linux-gnu/release cannot be removed\n",
             format!("{BEFORE}{CC}"),
         ),

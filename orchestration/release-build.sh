@@ -30,9 +30,12 @@
 #   orchestration/release-build.sh --lint
 #       Runs clippy on the static build, since the ordinary build leaves the
 #       entry out.
-#   orchestration/release-build.sh --revision
+#   orchestration/release-build.sh --revision [LINE]
 #       Prints the line that names the revision, as a build does, and how many
-#       files here are not as that revision has them. It builds nothing.
+#       files here are not as that revision has them. It builds nothing. LINE
+#       is what it printed before the files here were used: where there were
+#       changes then and are none now, it is printed again, and where the
+#       commit is another now, that is a failure.
 #
 # Exit status: 0; 1 when a build, a check or a test fails; 64 for usage.
 #
@@ -269,18 +272,24 @@ in_asked() {
 # give another's, and so can git's configuration. So git must name this root as
 # its top level, which orchestration/check_before_cargo.sh has asked as well,
 # before anything was removed or built.
+#
+# What was made of the files here is the revision's only if they were as it has
+# them when they were read. So it is asked before that and after it, and $1 is
+# the line of the first time. A change made and put back in between is not seen.
 revision() {
     toplevel=$(with_flags "" git rev-parse --show-toplevel && printf .)
     [ "$toplevel" = "$root
 ." ] || fail "git does not name $root as its top level, so the revision it tells is not this checkout's"
     head=$(with_flags "" git rev-parse HEAD) || fail "git cannot tell the revision"
     changes=$(changes) || exit 1
-    if [ -z "$changes" ]; then
-        printf 'revision: %s\n' "$head"
-    else
-        printf 'revision: %s with %s uncommitted or untracked file(s): NOT the revision alone\n' \
-            "$head" "$(printf '%s\n' "$changes" | grep -c .)"
-    fi
+    now="revision: $head"
+    [ -z "$changes" ] ||
+        now="$now with $(printf '%s\n' "$changes" | grep -c .) uncommitted or untracked file(s): NOT the revision alone"
+    first=${1-$now}
+    [ "${first%% with *}" = "revision: $head" ] ||
+        fail "the commit is not the one it was: '$first' before, and now '$now'"
+    [ -n "$changes" ] || now=$first
+    printf '%s\n' "$now"
 }
 
 # Removes the directory of this target and profile, so that the file found
@@ -307,6 +316,7 @@ build() {
     built=$root/target/$target/$profile/vertex
     before_cargo
     library=$(c_library) || exit 1
+    revision=$(revision) || exit 1
     remove_older "$root/target/$target/$profile"
     set -- build --locked --target "$target" -p vertex-cli --bin vertex
     [ "$profile" = debug ] || set -- "$@" --release
@@ -316,7 +326,7 @@ build() {
     comment=$(readelf -p .comment -- "$built") || fail "readelf fails on $built"
     linker=$(printf '%s\n' "$comment" | sed -n 's/^ *\[ *[0-9a-f]*\]  *\(GCC\|Linker\)/\1/p' | paste -s -d ';' | sed 's/;/; /g')
     [ -n "$linker" ] || fail "$built does not name its linker"
-    revision=$(revision) || exit 1
+    revision=$(revision "$revision") || exit 1
     toolchain=$(with_flags "" cargo --version) && compiler=$(with_flags "" rustc --version) ||
         fail "cargo or rustc does not say its version"
     printf 'executable: %s\n' "$built"
@@ -409,9 +419,10 @@ case $#:${1:-release} in
     with_flags "$static" cargo clippy --target "$target" --workspace --all-targets --locked -- -D warnings ||
         fail "clippy refuses the static build"
     ;;
-1:--revision)
+1:--revision | 2:--revision)
     enter_root
-    revision
+    shift
+    revision "$@"
     ;;
 *) usage ;;
 esac
