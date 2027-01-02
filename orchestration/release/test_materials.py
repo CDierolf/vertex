@@ -82,7 +82,7 @@ class TheRealLink(unittest.TestCase):
         """RELINK.md's commands under a heading, as they stand, with this
         host's own libc.a as `yours`, and with one that is not there."""
         page = (ROOT / "docs/release/RELINK.md").read_text(encoding="utf-8")
-        [listed] = re.findall(r"^listed\(\) \{\n.*?^\}\n", page, re.M | re.S)
+        [listed] = re.findall(r"^listed\(\) [({]\n.*?^[)}]\n", page, re.M | re.S)
         [text] = re.findall(r"^```sh\n(.*?)^```$", page.partition(f"## {heading}\n")[2].partition("\n## ")[0], re.M | re.S)
         text = listed + text
         here = self.top / heading

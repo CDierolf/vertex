@@ -36,14 +36,23 @@ DESCRIPTION = f"glibc_{stand_ins.LIBC6}.dsc"
 # As somebody has them open, without that person's own settings. zsh ends a script at a name that
 # matches no file, and goes on in an open shell
 SHELLS = {name: words for name, words in {"sh": ["sh", "-i"], "bash": ["bash", "--norc", "--noprofile", "-i"], "zsh": ["zsh", "-f", "-i"]}.items() if shutil.which(name)}
-# What another sha256sum does (finding MT-40): GNU's has its words in the reader's language, and BusyBox's knows -c and no long option
-CHECKS = {"in French": """said=$(%s "$@"); status=$?
-[ "${LC_ALL:-}" = C ] || said=$(printf '%%s\\n' "$said" | sed 's/: OK$/: Réussi/')
-[ -z "$said" ] || printf '%%s\\n' "$said"
+# What another sha256sum does (findings MT-40 and MT-41). GNU's has its words in the reader's language. BusyBox's and toybox's know no
+# long option. By their sources, as the reviewer read them, -c ends with 0 on an empty list in BusyBox 1.20.2 to 1.25.1, and in
+# toybox 0.8.6 to 0.8.12 wherever it is given no file: it does not read its input then
+SHORT = 'case " $*" in *" --"*) echo "sha256sum: unrecognized option" >&2; exit 1 ;; esac\n'
+PROGRAMS = {"in French": """said=$(REAL "$@"); status=$?
+[ "${LC_ALL:-}" = C ] || said=$(printf '%s\\n' "$said" | sed 's/: OK$/: Réussi/')
+[ -z "$said" ] || printf '%s\\n' "$said"
 exit $status
-""", "of BusyBox": """case " $*" in *" --"*) echo "sha256sum: unrecognized option" >&2; exit 1 ;; esac
-exec %s "$@"
-"""}
+""", "of BusyBox": SHORT + 'exec REAL "$@"\n',
+            "of BusyBox 1.25": SHORT + """[ "$*" = -c ] || exec REAL "$@"
+said=$(cat)
+[ -z "$said" ] || printf '%s\\n' "$said" | REAL -c
+""", "of toybox": SHORT + '[ "$*" = -c ] || exec REAL "$@"\n'}
+# How the release's text looks at the executable, in each block that starts it
+LOOK = """if [ "$(sha256sum < vertex | cut -c1-64)" = %s ]
+then echo "vertex: OK"; else echo "vertex: FAILED"; false; fi &&
+"""
 ASKS_CC = ": >none.o && cc -print-file-name=libc.a && cc '-###' none.o 2>&1 | grep -o -e '--sysroot=[^ \"]*'\n"
 ASKED = f"""#!/bin/sh
 unpacked=packed
@@ -62,7 +71,7 @@ def commands(page, *headings):
 
 def listed(page):
     """The function that a page's first block after the signature defines."""
-    return re.match(r"listed\(\) \{\n.*?^\}\n", commands(page, LIST), re.M | re.S)[0]
+    return re.match(r"listed\(\) [({]\n.*?^[)}]\n", commands(page, LIST), re.M | re.S)[0]
 
 
 class Downloads(unittest.TestCase):
@@ -301,10 +310,11 @@ class WhereTheyStop(Downloads):
         for page, heading, block in blocks:
             with self.subTest(page, heading=heading, block=block):
                 # The last one prints the status, whatever it is
-                block = re.sub(r"^END &&\n.*?^END\n", "", block.replace(listed("VERIFY.md"), "").replace("<<END &&\n", "<<END &&\nEND &&\n"), flags=re.M | re.S)
+                block = block.replace(listed("VERIFY.md"), "").replace(LOOK % stand_ins.digest(stand_ins.EXECUTABLE), "look &&\n")
+                block = re.sub(r"^END &&\n.*?^END\n", "", block.replace("<<END &&\n", "<<END &&\nEND &&\n"), flags=re.M | re.S)
                 *chained, last = re.sub(r"\A(?:[A-Z]=\S+\n)+|^echo \$\?\n\Z", "", block, flags=re.M).splitlines()
                 self.assertEqual([line for line in chained if not line.endswith(" &&")], [])
-                self.assertNotRegex(" ".join([*chained, last]), r"[;|](?! LC_ALL=C sha256sum -c &&)|(?<!&)&(?!&)|&&$")
+                self.assertNotRegex(" ".join([*chained, last]), r"[;|]|(?<!&)&(?!&)|&&$")
 
     def test_both_pages_look_in_the_list_in_the_same_way(self):
         self.assertEqual(listed("VERIFY.md"), listed("RELINK.md"))
@@ -396,6 +406,8 @@ class WhereTheyStop(Downloads):
                         self.assertNotEqual(status, 0)
                         self.assertEqual(self.on_disk(), before)
                         self.assertEqual((self.asked(), [line for line in said if "sha-256" in line]), ([], []))
+                        if (self.here / wrong).exists():  # zsh has nothing to look at for `glibc_*.dsc` without it
+                            self.assertEqual(said[-1:], [f"{wrong}: FAILED"])
 
     def test_nothing_is_unpacked_by_who_has_not_looked_at_the_list(self):
         for page, heading, file, shell, text in self.each(SOURCE, INPUTS, DESCRIPTION):
@@ -420,7 +432,7 @@ class WhereTheyStop(Downloads):
                     self.put(file, data)
                     said, status = self.paste(text, shell)
                     self.assertNotEqual(status, 0)
-                    self.assertEqual([line for line in said if not re.search(r": (OK|FAILED open or read)$", line)], [])
+                    self.assertEqual([line for line in said if not re.search(r": (OK|FAILED)$", line)], [])
                     self.assertNotIn(f"{NAME}/vertex: OK", said)
                     self.assertEqual([name for name in self.on_disk() if re.search(r"(^|/)(\.git|relink|gnu\.txt)$", name)], [])
 
@@ -431,8 +443,8 @@ class WhereTheyStop(Downloads):
             for case, last, change in (
                     ("right", [f"{executable}: OK"], self.sums),
                     ("another one in the archive", [f"{executable}: FAILED"], lambda: self.put(f"{NAME}.tar.gz", self.packed(NAME, "vertex"))),
-                    ("no line", [], lambda: self.sums(lambda lines: [line for line in lines if line != self.of(executable, lines)])),
-                    ("its line twice", [], lambda: self.sums(lambda lines: [*lines, self.of(executable, lines)]))):
+                    ("no line", [f"{executable}: FAILED"], lambda: self.sums(lambda lines: [line for line in lines if line != self.of(executable, lines)])),
+                    ("its line twice", [f"{executable}: FAILED"], lambda: self.sums(lambda lines: [*lines, self.of(executable, lines)]))):
                 with self.subTest(case, shell=shell):
                     self.fresh(f"{NAME}.tar.gz", "manifest.json")
                     change()
@@ -472,23 +484,51 @@ class WhereTheyStop(Downloads):
         text, of_it = "".join(self.try_it()), stand_ins.digest(stand_ins.EXECUTABLE)
         for shell in SHELLS:
             for case, there, expected in (("right", ours, ["vertex: OK", "ours --help", "vertex: OK", "ours build factorial.vtx -o factorial", "120"]),
-                                          ("another", other, ["vertex: FAILED", "vertex: FAILED", "1"]), ("nothing unpacked", None, ["vertex: FAILED open or read", "1"])):
+                                          ("another", other, ["vertex: FAILED", "vertex: FAILED", "1"]), ("nothing unpacked", None, ["vertex: FAILED", "1"])):
                 with self.subTest(case, shell=shell):
                     self.fresh()
                     if there:
                         self.world.write(self.here / NAME / "vertex", there, 0o755)
                     self.assertEqual(self.paste(text.replace(of_it, stand_ins.digest(ours.encode())), shell), (expected, 0))
 
+    def with_program(self, script):
+        """A PATH with this in the place of sha256sum."""
+        bins = self.here.parent / f"{self.here.name}-bins"
+        self.world.write(bins / "sha256sum", "#!/bin/sh\n" + script.replace("REAL", shutil.which("sha256sum")), 0o755)
+        return f"{bins}:{self.world.environment['PATH']}"
+
+    # Finding MT-41
+    def test_no_sha256sum_lets_another_file_pass(self):
+        self.addCleanup(shutil.rmtree, self.here.parent / f"{self.here.name}-bins")
+        for which, script in PROGRAMS.items():
+            path = self.with_program(script)
+            for page, heading, file, shell, text in self.each(f"{NAME}.tar.gz", SOURCE, INPUTS, DESCRIPTION):
+                for number, (case, _) in enumerate(self.spoilt(file)):
+                    if shell == "sh" and case in ("another one, whole", "not there", "no line", "its line twice", "an empty list"):
+                        with self.subTest(page, heading=heading, file=file, case=case, sha256sum=which):
+                            self.fresh(file, "manifest.json")
+                            self.spoilt(file)[number][1]()
+                            before = self.on_disk()
+                            self.assertNotEqual(self.paste(text, PATH=path)[1], 0)
+                            self.assertEqual((self.on_disk(), self.asked()), (before, []))
+            with self.subTest("release-notes.md", sha256sum=which):
+                self.fresh()
+                self.world.write(self.here / NAME / "vertex", "#!/bin/sh\necho another ran\n", 0o755)
+                self.assertEqual(self.paste("".join(self.try_it()), PATH=path)[0], ["vertex: FAILED", "vertex: FAILED", "1"])
+
+    def test_the_verdict_is_the_pages_own(self):
+        """sha256sum works out a digest and is not asked whether it is right.
+        RELINK.md's look at the whole list is no block that others hang on."""
+        found = [(page, line.strip()) for page, text in self.texts().items() for block in re.findall(r"^```sh\n(.*?)^```$", text, re.M | re.S) for line in block.splitlines() if "sha256sum" in line]
+        self.assertEqual([(page, line) for page, line in found if "$(sha256sum < " not in line], [("RELINK.md", "LC_ALL=C sha256sum --check --strict --ignore-missing SHA256SUMS")])
+        self.assertEqual(len(found), 5)
+
     # Finding MT-40
     def test_the_words_are_the_same_in_every_language_and_with_every_sha256sum(self):
-        found = [(page, line) for page, text in self.texts().items() for block in re.findall(r"^```sh\n(.*?)^```$", text, re.M | re.S) for line in block.splitlines() if "sha256sum" in line]
-        with self.subTest("each line that has it"):
-            self.assertEqual([one for one in found if "LC_ALL=C sha256sum -" not in one[1]], [])
-        bins, real = self.here.parent / f"{self.here.name}-bins", shutil.which("sha256sum")
-        self.addCleanup(shutil.rmtree, bins)
+        self.addCleanup(shutil.rmtree, self.here.parent / f"{self.here.name}-bins")
         names = [f"{NAME}.tar.gz", "manifest.json", SOURCE, INPUTS, *self.world.files]
-        for which, script in CHECKS.items():
-            self.world.write(bins / "sha256sum", "#!/bin/sh\n" + script % real, 0o755)
+        for which, script in PROGRAMS.items():
+            path = self.with_program(script)
             for page, text, seen in (("VERIFY.md", commands("VERIFY.md", LIST), [f"{NAME}.tar.gz: OK", "manifest.json: OK", f"{NAME}/vertex: OK"]),
                                      *((page, listed(page) + f"listed {name}\n", [f"{name}: OK"]) for page in ("VERIFY.md", "RELINK.md") for name in names),
                                      ("release-notes.md", self.try_it()[0].replace("./vertex --help", "true"), ["vertex: OK"])):
@@ -496,10 +536,9 @@ class WhereTheyStop(Downloads):
                     self.fresh(*names)
                     self.world.write(self.here / NAME / "vertex", "")
                     (self.here / NAME / "vertex").write_bytes(stand_ins.EXECUTABLE)
-                    self.assertEqual(self.paste(text, PATH=f"{bins}:{self.world.environment['PATH']}", LC_ALL="", LANG="fr_FR.UTF-8"), (seen, 0))
-        self.world.write(bins / "sha256sum", "#!/bin/sh\n" + CHECKS["in French"] % real, 0o755)
+                    self.assertEqual(self.paste(text, PATH=path, LC_ALL="", LANG="fr_FR.UTF-8"), (seen, 0))
         self.fresh(*names)
-        said, status = self.paste(commands("RELINK.md", LIST), PATH=f"{bins}:{self.world.environment['PATH']}", LANG="fr_FR.UTF-8")
+        said, status = self.paste(commands("RELINK.md", LIST), PATH=self.with_program(PROGRAMS["in French"]), LANG="fr_FR.UTF-8")
         self.assertEqual((sorted(said), status), (sorted(f"{name}: OK" for name in names), 0))
 
 
