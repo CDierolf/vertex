@@ -92,7 +92,7 @@ Since `53b5956` the documents have changed and the tests have joined. `lib.rs` i
 | Asked | What was run | Result |
 | --- | --- | --- |
 | E66's matrix, release | `dev` and `absent`, 18,360 starts with each program | 14,140 work today, and none of them differs in status, either stream or the files left |
-| E66's matrix, debug | ten environments, 104,760 starts with each program | `dev`, `absent` and `fifo`: 35,640 starts, 28,320 work today, 0 differ. The other seven environments: still running when this was written |
+| E66's matrix, debug | ten environments, 104,760 starts with each program | `dev`, `absent`, `fifo`, `prog` and `regular`: 56,160 starts, 46,680 work today, 0 differ. The other five environments: still running when this was written |
 | The sets beside the matrix, `close`, one fault by count, two at once, `epoll_create1` killed; E1, E25, the end cases, secure-execution mode | RFC-0006's own sets ("Validation") | still running when this was written |
 | E67, as root in a user namespace | `build -o` a path that names standard output, 36 starts; the ordinary and the official build, debug and release | today's rows whole, 0 differ |
 | E67, with a preloaded library | 80 starts, the same four builds | today's rows whole, 0 differ. The official executable is linked statically and loads no library, so only the ordinary build's rows say anything of one |
@@ -101,7 +101,7 @@ Since `53b5956` the documents have changed and the tests have joined. `lib.rs` i
 | `VTX-034-enfile-rowe.sh` | today's and the new command | today's 2, 134, 134, as stored. The new one 2, 2, 2 |
 | ADR-0017's starts in secure-execution mode | `VTX-030-secure-end.sh`, 72 starts at limits of 1 to 3, debug and release; VTX-035's 25 faults and none, 11,648 starts, debug and release | the 72: today's rows whole, 0 differ, every end 2. The faults: still running when this was written |
 | The harness with a planted difference | `VTX-026-streams-negative.py` on the harness that compared these rows | 21 of 21 as expected, a changed byte of each stream among them. A planted byte in copies of this run's own rows: still running when this was written |
-| The second search and the three ways, with `build` | RFC-0006's sets q, r, x, y and z, with `build` as the command line, its output compared | still running when this was written |
+| The second search and the three ways, with `build` | RFC-0006's sets q, r, x, y and z, with `build` as the command line, its output compared. Set y's starts with today's two programs and with the new release one ran in a folder on the disk, all others in a folder in memory (`/tmp`), since `build` syncs its output. 4,000 rows of set y, made both ways with today's release program, were the same | still running when this was written |
 | The timing | 1,000 starts of each, interleaved | not run yet: it needs a quiet machine |
 
 **Where F1 and F4 differ.** Both are ends that the change is for.
