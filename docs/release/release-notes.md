@@ -14,11 +14,11 @@ First [check your download](#check-your-download). The commands there unpack it 
 
 ```sh
 cd vertex-v{{version}}-x86_64-linux &&
-echo "{{executable.sha256}}  vertex" | sha256sum --check --strict &&
+echo "{{executable.sha256}}  vertex" | LC_ALL=C sha256sum -c &&
 ./vertex --help
 ```
 
-The first line that you see must be `vertex: OK`. Without it, `vertex` was not run.
+The first line that you see must be `vertex: OK`. If it is not, go no further: `vertex` was not run.
 
 Save this as `factorial.vtx`:
 
@@ -36,12 +36,13 @@ fn main() -> i64 {
 ```
 
 ```sh
+echo "{{executable.sha256}}  vertex" | LC_ALL=C sha256sum -c &&
 ./vertex build factorial.vtx -o factorial &&
 ./factorial
 echo $?
 ```
 
-The last line prints `120`.
+The first line is `vertex: OK` once more, and the last one is `120`. If the first is another one, go no further: nothing was run.
 
 `vertex check factorial.vtx` only looks for errors and writes no file. `vertex` itself ends with one of these statuses:
 

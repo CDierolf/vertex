@@ -316,7 +316,7 @@ class WhereTheyStop(Downloads):
                 ("VERIFY.md", LIST, "When all is well you see three lines, one for each of the three files, and each ends in `OK`. If you see anything else, go no further."),
                 ("VERIFY.md", "Where the executable was built", "The last line must print `0`. If it prints anything else, go no further."),
                 ("VERIFY.md", "Building it again", f"The first line that you see must be `{SOURCE}: OK`", "in a new shell, run the commands of \"The files are the ones on the list\" first"),
-                ("RELINK.md", LIST, "If one is not named, or its line ends in something else, go no further", "the first line that you see must be that file's, with `OK`", "In a new shell, run the commands above first"),
+                ("RELINK.md", LIST, "If one is not named, or its line ends in something else, go no further", "the first line that you see must be that file's, with `OK`", "In a new shell, run the commands above first", "The `sha256sum` of BusyBox does not know `--ignore-missing`, and fails"),
                 ("release-notes.md", "Try it", "If one of them fails, go no further", "The first line that you see must be `vertex: OK`. If it is not, go no further", "The first line is `vertex: OK` once more, and the last one is `120`. If the first is another one, go no further")):
             section = self.texts()[page].partition(f"\n## {heading}\n")[2].partition("\n## ")[0]
             for words in said:

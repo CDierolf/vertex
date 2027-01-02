@@ -25,8 +25,8 @@ These commands look at the archive and at `manifest.json`, unpack the archive, a
 
 ```sh
 listed() {
-  awk -v name="$1" 'substr($0, 67) == name { line = $0; n++ } END { if (n == 1) print line }' SHA256SUMS |
-    sha256sum --check --strict
+  awk -v name="$1" 'substr($0, 65) == "  " name { line = $0; n++ } END { if (n == 1) print line }' SHA256SUMS |
+    LC_ALL=C sha256sum -c
 }
 listed vertex-v0.1.0-x86_64-linux.tar.gz &&
 listed manifest.json &&
@@ -36,7 +36,7 @@ listed vertex-v0.1.0-x86_64-linux/vertex
 
 When all is well you see three lines, one for each of the three files, and each ends in `OK`. If you see anything else, go no further.
 
-`listed` takes the line that the list has for a file, and compares the file with it. It fails when the file is another one or is not there, and when the list has no line for it, or two. The commands stop at the first that fails: unless the first two lines are there, nothing was unpacked. This shows that the files belong together; who made them, only the signature on the list shows.
+`listed` takes the line that the list has for a file, and compares the file with it. It fails when the file is another one or is not there, and when the list has no line for it, or two. With `LC_ALL=C`, `sha256sum` says `OK` in every language. The commands stop at the first that fails: unless the first two lines are there, nothing was unpacked. This shows that the files belong together; who made them, only the signature on the list shows.
 
 ## Where the executable was built
 

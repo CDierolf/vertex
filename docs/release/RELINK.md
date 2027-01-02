@@ -20,13 +20,13 @@ There are two ways. The first needs a C toolchain and nothing else. The second b
 
 ```sh
 listed() {
-  awk -v name="$1" 'substr($0, 67) == name { line = $0; n++ } END { if (n == 1) print line }' SHA256SUMS |
-    sha256sum --check --strict
+  awk -v name="$1" 'substr($0, 65) == "  " name { line = $0; n++ } END { if (n == 1) print line }' SHA256SUMS |
+    LC_ALL=C sha256sum -c
 }
-sha256sum --check --strict --ignore-missing SHA256SUMS
+LC_ALL=C sha256sum --check --strict --ignore-missing SHA256SUMS
 ```
 
-Every file that you downloaded must be named, with `OK`. That shows that the files belong together. A file that is not there is passed over without a word. If one is not named, or its line ends in something else, go no further. Who made the files, only the signature on the list shows: `VERIFY.md` beside this file has the command.
+Every file that you downloaded must be named, with `OK`. That shows that the files belong together. A file that is not there is passed over without a word. If one is not named, or its line ends in something else, go no further. Who made the files, only the signature on the list shows: `VERIFY.md` beside this file has the command. The `sha256sum` of BusyBox does not know `--ignore-missing`, and fails. There the blocks below, which do without it, are the check.
 
 Each block below looks once more at the file that it unpacks, with `listed`, and the first line that you see must be that file's, with `OK`. When the file is another one or is not there, or the list has no line for it, or two, the block stops, and nothing is unpacked. In a new shell, run the commands above first: they say what `listed` is.
 
