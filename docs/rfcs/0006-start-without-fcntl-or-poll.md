@@ -563,7 +563,7 @@ Named here because requirement 1 has exceptions, and because the owner is told.
 - **At a limit below three** `poll` fails by itself. There one fault that comes once is enough: a refusal or a kill of `fcntl` (item 1), or a kill of the start's `openat` of `/dev/null` or of its `dup` (item 6). A false answer that comes once is enough as well, and this record promises nothing under one. By the reviewer's runs, `EBADF` at the fourth, fifth or sixth `fcntl` takes all 152 starts a build that work today there from 2 to 134, those with all three descriptors usable among them. A closed descriptor that is called open at one of the first three gives the same kinds of ends as a refusal there.
 
 Items 4 to 7 and 9 need such a failure and a second fault beside it. For item 6 a limit below three is that second fault too. Where the `openat` is refused, no end changes there: in a start that works today every number below the limit is in use once the closed ones are filled, so the command can open nothing, whatever fills them. Where the call is killed, ends do change. By the reviewer's runs, 152 starts a build work today in 27 states, at limits of 0 to 2 and with the four command lines; 56 of them are killed with the `openat`, and 8 with the `dup`. With `/dev/null` refused to the start none of the 152 differs, and with the placeholder refused as well 28 give another message and the same status 2. 8 needs a false answer.
-1. **A tool that acts on `fcntl` by its count, after a failed `poll`.** The start now asks `fcntl` three times before the runtime asks its three. A tool that fails or kills the Nth call then hits another one than today. It takes a `poll` that fails as well, which it does by itself at a limit below three: there the tool alone is enough. A seccomp filter cannot count (W4); a tracer can. This is issue #98's kind, and it is not carried by any answer the owner has given. Measured with `strace`, in 4,192 rows that work today: 484 differ, 242 in each build.
+1. **A tool that acts on `fcntl` by its count, after a failed `poll`.** The start now asks `fcntl` three times before the runtime asks its three. A tool that fails or kills the Nth call then hits another one than today. It takes a `poll` that fails as well, which it does by itself at a limit below three: there the tool alone is enough. A seccomp filter cannot count (W4); a tracer can. This is issue #98's kind, and it is not carried by any answer the owner has given. Measured with `strace`, in 4,192 rows that work today: 484 differ, 242 in each build. That set has two command lines, `check` of a right program and `--help`. Other command lines are in the second table.
 
    | After `poll` failing with `EINVAL` | Rows a build | Today | Then |
    | --- | --- | --- | --- |
@@ -571,7 +571,20 @@ Items 4 to 7 and 9 need such a failure and a second fault beside it. For item 6 
    | `fcntl` killed at the fourth, fifth or sixth call | 210 | 0 or 2 | 137 |
    | `fcntl` refused at one call, `/dev/null` in place | 8 | 2 | 0 (`--help`) |
 
-   The last row is the command's own call of `fcntl`, which `--help` makes when it prints: its place in the count moves as well. It also goes the other way: refused at the seventh call, or at the fourth where `poll` fails once only, `--help` gives 2 where it gave 0 (the search, 18 starts each). Among the 210 are starts with all three descriptors usable, which departs from section 6.3's table of statuses, and starts with standard error alone unusable, which departs from C13. Among the 24, the third call refused in `uuc` gives 134 where `uuu` gives 0, a departure from C13.
+   **With `/dev/null` in place, other command lines change too** (corrected on 2027-01-01, after a question from the author of the tests). This record named only `--help` here, and gave a wrong cause: that the command's own call of `fcntl` moves in the count. That call was not touched in the set above, whose tracer followed the first thread alone. The cause is this. Today the refusal meets the runtime's question, and the runtime leaves that closed descriptor closed, or another one that `/dev/null` then does not reach. Then it meets the start's question, the start opens nothing, and the runtime, answered truly, puts `/dev/null` there. So a command line that uses this descriptor finds `/dev/null` where it found nothing. The search had shown it for `check /dev/stdin`, and this record left it out. Run again on the built executables, with nine command lines, every thread's calls counted, `poll` failing with `EINVAL` and no limit on open files; the numbers are the same in both builds:
+
+   | `fcntl` refused at one call, `/dev/null` in place | Starts a build | Today | Then |
+   | --- | --- | --- | --- |
+   | the first or second; standard output is left closed today: `--help` | 8 | 2 | 0 |
+   | the same: `check /dev/fd/1` | 8 | 2, "No such file or directory" | 1, `missing-main` |
+   | the same: `build` with `-o` a link to `/proc/self/fd/1` | 8 | **0**, with the program in place of the link | **2**, "it is a device, not a regular file", and the link is kept |
+   | the first; standard input is left closed today: `check /dev/stdin`, and `build` of it | 4 and 4 | 2, "No such file or directory" | 1, `missing-main` |
+   | the fourth, which is `--help`'s own call today and the runtime's then | 18 | 2 | 0 |
+   | the seventh, which is no call today and `--help`'s own then | 18 | 0 | 2 |
+
+   The third row is the only one of the first four in which a start that gives 0 today gives 2. Today's 0 there is the departure that issue #141 is about: with standard output closed, `build` takes its own temporary file for it. `check` of a right and of a wrong program, and `build` with a plain output path, do not change. Nor does any of the nine where the third call is refused.
+
+   It also goes the other way for `--help` where `poll` fails once only: refused at the fourth call, it gives 2 where it gave 0 (the search, 18 starts). Among the 210 are starts with all three descriptors usable, which departs from section 6.3's table of statuses, and starts with standard error alone unusable, which departs from C13. Among the 24, the third call refused in `uuc` gives 134 where `uuu` gives 0, a departure from C13.
 
    **At a limit below three, with `/dev/null` in place and nothing else wrong**, `fcntl` refused at its first, second or third call changes other ends. vertex-review found and counted them; the author's sets did not join a fault by count with such a limit.
 
@@ -635,7 +648,7 @@ Items 4 to 7 and 9 need such a failure and a second fault beside it. For item 6 
 | | | calls an open path closed | 2, or 134 in a debug build | the same | |
 | `close` of a reported number, step 5 | where `fcntl` is refused, and after `EINTR` | refused or killed | never made there | 2, or killed | 3, 6 |
 | `epoll_create1`, step 5 | the same | refused or killed | never made there | 2, or killed | 3, 6 |
-| `fcntl(F_GETFD)`, step 7 | always | refused | never made; the runtime's answers | the start opens nothing and the runtime fills; runs, or 134 without `/dev/null`, as today; a refusal by its count at a limit below three: item 1 | 1 |
+| `fcntl(F_GETFD)`, step 7 | always | refused | never made; the runtime's answers | the start opens nothing and the runtime fills; runs, or 134 without `/dev/null`, as today; a refusal by its count: item 1 (corrected on 2027-01-01: this said "at a limit below three" only) | 1 |
 | | | killed | runs | killed | 1, 4 |
 | | | calls an open one closed | runs | runs with more `/dev/null` open; 2 where `/dev/null` is refused too, and the ends of item 2 at a low limit | 2, 8 |
 | | | calls a closed one open | runs | what is meant for a higher one lands on it, and the runtime opens once more; runs, but for a low limit | 2 |
