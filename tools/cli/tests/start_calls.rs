@@ -4,7 +4,7 @@
 //! filter that kills (VTX-049; issues #69, #79 and #96). What the command
 //! ends in otherwise is in `start_recovers.rs`.
 //!
-//! The expected calls and ends are those of ADR-0019's steps and table, put
+//! The expected calls and ends are those of RFC-0006's steps and table, put
 //! down before the change was in the command. The rows B1 to G′ named below are
 //! rows of that table. Some tests hold for the command as it was, and they
 //! say so.

@@ -3,8 +3,10 @@
 //! mutation checks of VTX-026 on 2026-12-18 and in its review, and each with
 //! an outcome that section 6.3 or ADR-0012 decides:
 //!
-//! - where `poll` fails, the start makes no call but its `poll` and returns,
-//!   leaving each descriptor to the runtime (W4, row B and its calls);
+//! - where `poll` fails as at a limit on open files below three, the start
+//!   opens `/dev/null` for each closed descriptor by the runtime's calls and
+//!   leaves it open, so that the runtime opens nothing (RFC-0006, rows B3
+//!   and B4, which take the place of W4's row B);
 //! - where `/dev/null` opens, the start's calls are the runtime's that come
 //!   after them, with the same arguments: one `poll` of the three, no
 //!   events, timeout 0, then one open of `/dev/null` for reading and
@@ -348,8 +350,7 @@ const POLLS_REFUSED: &str =
     "strace -qq -o st -e trace=execve,poll,openat,dup -e inject=poll:error=EINVAL";
 
 #[test]
-fn where_poll_fails_the_start_makes_no_call_but_its_poll_and_leaves_each_descriptor_to_the_runtime()
-{
+fn where_poll_fails_the_start_opens_dev_null_for_each_closed_descriptor_and_the_runtime_nothing() {
     let refused = |state| Case {
         outer: POLLS_REFUSED.to_owned(),
         injected: Some(POLL),
@@ -367,17 +368,18 @@ fn where_poll_fails_the_start_makes_no_call_but_its_poll_and_leaves_each_descrip
             .expect("strace wrote its log");
         let calls = shared_calls(&log);
         let closed = case.state.bytes().filter(|state| *state == b'c').count();
-        // The start's `poll`, the runtime's, then the runtime's fallback: an
-        // open of `/dev/null` for the first closed descriptor and a `dup` of
-        // it for each further one.
+        // The start's `poll`, an open of `/dev/null` for the first closed
+        // descriptor and a `dup` of it for each further one, and the
+        // runtime's `poll`, after which it finds none closed.
         assert!(
             calls.len() == 2 + closed
-                && calls[..2].iter().all(|call| call.starts_with("poll("))
-                && calls[2..]
+                && calls[0].starts_with("poll(")
+                && calls[1..=closed]
                     .iter()
                     .zip(["openat(", "dup("])
-                    .all(|(call, name)| call.starts_with(name)),
-            "{} `{}`: the start made a call but its poll: {calls:#?}",
+                    .all(|(call, name)| call.starts_with(name))
+                && calls[1 + closed].starts_with("poll("),
+            "{} `{}`: not the start's opens between the two polls: {calls:#?}",
             case.state,
             case.arguments
         );

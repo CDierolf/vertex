@@ -1,6 +1,7 @@
 //! Calls of the command that fail as a test says, by `strace`, in the cases of
-//! the start: `start_recovers.rs` has what the command ends in, and
-//! `start_calls.rs` which calls the start makes.
+//! the start: `start_recovers.rs` has what the command ends in,
+//! `start_calls.rs` which calls the start makes, and `start_one_fault.rs` the
+//! faults that meet one call and spare the next.
 
 use super::{
     Case, Error, NEEDS_STRACE, SOURCE_REFUSED, USAGE_REFUSED, WITHOUT_DEV_NULL, after_execve,
@@ -13,6 +14,9 @@ use std::fs;
 /// the last of which the command's calls begin.
 pub const LOGGED: &str =
     "strace -qq -o st -e trace=execve,poll,fcntl,openat,dup,close,epoll_create1,write";
+
+/// The same, with every call the command makes.
+pub const EVERY_CALL: &str = "strace -qq -o st";
 
 /// The errors of `poll` after which the runtime asks `fcntl` instead.
 pub const SOFT: [&str; 3] = ["EINVAL", "ENOMEM", "EAGAIN"];
@@ -54,7 +58,8 @@ pub struct Fault {
     /// What becomes of it.
     pub effect: Effect,
     /// Which of the command's calls of that name: `2` for the second alone,
-    /// `1+` for all, `1..3` for the first three.
+    /// `1+` for all, `1..3` for the first three, `1+3` for the first and
+    /// every third after it.
     pub when: &'static str,
 }
 
@@ -135,13 +140,24 @@ pub fn logs_of(place: Where, faults: &[Fault], cases: &[Case]) -> Vec<String> {
 
 /// The fields that each of `cases` printed, and its log, run in `place` with
 /// `faults`.
+pub fn run(place: Where, faults: &[Fault], cases: &[Case]) -> (Vec<Vec<String>>, Vec<String>) {
+    run_logging(LOGGED, place, faults, cases)
+}
+
+/// [`run`] with the calls that `logged`, [`LOGGED`] or [`EVERY_CALL`], writes
+/// to the log.
 ///
 /// The innermost shell makes calls of the same names while it sets the
 /// descriptors, and the loader while it opens its libraries, and neither may
 /// see the faults. So every case is run once with no fault, to count those
 /// calls in its log, and then with each fault beginning after them, at the
 /// start's first call. The first run's results are not looked at.
-pub fn run(place: Where, faults: &[Fault], cases: &[Case]) -> (Vec<Vec<String>>, Vec<String>) {
+pub fn run_logging(
+    logged: &str,
+    place: Where,
+    faults: &[Fault],
+    cases: &[Case],
+) -> (Vec<Vec<String>>, Vec<String>) {
     let environment = match place {
         Where::InPlace => format!("{NEEDS_STRACE}printf 'namespace\\tready\\n'\n"),
         Where::Absent => {
@@ -151,7 +167,7 @@ pub fn run(place: Where, faults: &[Fault], cases: &[Case]) -> (Vec<Vec<String>>,
     let logged: Vec<Case> = cases
         .iter()
         .map(|case| Case {
-            outer: LOGGED.to_owned(),
+            outer: logged.to_owned(),
             ..case.clone()
         })
         .collect();
@@ -195,8 +211,9 @@ fn injection(fault: &Fault, log: &str) -> String {
         .filter(|line| line.starts_with(&name))
         .count();
     let shifted = |number: &str| before + number.parse::<usize>().expect("a number in `when`");
-    let when = match (fault.when.strip_suffix('+'), fault.when.split_once("..")) {
-        (Some(first), _) => format!("{}+", shifted(first)),
+    // After the `+` stands nothing or a step, which is no call's number.
+    let when = match (fault.when.split_once('+'), fault.when.split_once("..")) {
+        (Some((first, step)), _) => format!("{}+{step}", shifted(first)),
         (None, Some((first, last))) => format!("{}..{}", shifted(first), shifted(last)),
         (None, None) => shifted(fault.when).to_string(),
     };

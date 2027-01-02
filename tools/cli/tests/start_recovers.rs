@@ -14,8 +14,9 @@
 //!   says which of the two it is;
 //! - where `poll` fails with one of the three errors, the runtime asks
 //!   `fcntl(F_GETFD)`, and only `EBADF` counts as closed: a descriptor open
-//!   only as a path stays what it is, and so does each one where `fcntl` is
-//!   refused. The start may fill no other than the runtime would;
+//!   only as a path stays what it is, and the start leaves all three as soon
+//!   as `fcntl` is refused for one of them (RFC-0006, row B3′). It may fill no
+//!   other than the runtime would;
 //! - where no placeholder can be put either, the command ends with status 2
 //!   and one line, written by one `write`.
 //!
