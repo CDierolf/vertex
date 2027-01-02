@@ -17,7 +17,7 @@ use start_cases::faults::{
     case, every, kills, logs_of, require_calls, run,
 };
 use start_cases::{
-    Case, EMPTY_SOURCE, Error, NEEDS_STRACE, SOURCE_REFUSED, TOO_MANY, USAGE_REFUSED,
+    Case, EMPTY_SOURCE, Error, LANDED, NEEDS_STRACE, SOURCE_REFUSED, TOO_MANY, USAGE_REFUSED,
     WITHOUT_DEV_NULL, cannot_start,
 };
 
@@ -123,6 +123,15 @@ fn after_a_failed_poll_the_start_asks_of_all_three_and_then_opens_for_the_closed
         ("write(2, ", length.as_str()),
     ];
     require_calls(&log, 1, &[&asked[..], &ended].concat());
+
+    // With descriptor 2 closed the same, and no write.
+    let log = log_of(
+        Where::Absent,
+        &[failed, every("epoll_create1", "EMFILE")],
+        case("uuc", "check ok.vtx", 2, Error::Nothing),
+    );
+    let asked = [("poll(", "-1"), (first, "0"), (second, "0"), (third, "-1")];
+    require_calls(&log, 1, &[&asked[..], &ended[..2]].concat());
 }
 
 /// Row E1: what `fcntl` does not tell apart is closed, where that gives an
@@ -244,6 +253,53 @@ fn after_a_failed_poll_one_descriptor_may_get_dev_null_and_another_the_placehold
     }
 }
 
+/// Row B4 where a `dup` fails: another open in its place, of which the next
+/// `dup` is made, and what was opened before stays open.
+#[test]
+fn after_a_failed_poll_a_refused_dup_gives_another_open_and_closes_nothing() {
+    let [first, second, third] = IS_IT_CLOSED;
+    let asked = [
+        ("poll(", "-1"),
+        (first, "-1"),
+        (second, "-1"),
+        (third, "-1"),
+    ];
+    let until_the_second = [(OPEN, "0"), ("dup(0)", "-1"), (OPEN, "1")];
+    let ends: [(&str, &[(&str, &str)]); 2] = [
+        ("1+", &[("dup(1)", "-1"), (OPEN, "2")]),
+        ("1", &[("dup(1)", "2")]),
+    ];
+    for (when, third_filled) in ends {
+        let log = log_of(
+            Where::InPlace,
+            &[every("poll", "EINVAL"), every("dup", "EMFILE").at(when)],
+            case("ccc", "check ok.vtx", 0, Error::Nothing),
+        );
+        let expected = [&asked[..], &until_the_second, third_filled].concat();
+        require_calls(&log, 1, &expected);
+    }
+}
+
+/// Row B6 where the placeholder lands on another number, lower or higher than
+/// the one that is wanted. It takes one false answer of `fcntl`: that the
+/// closed 0 is open, or that the open 0 is closed. The answer for descriptor 2
+/// is true, so the line is written.
+#[test]
+fn after_a_failed_poll_a_placeholder_on_another_number_ends_the_command_with_its_line() {
+    let ends = [
+        (answers("fcntl", 0), "ccu", 1),
+        (every("fcntl", "EBADF"), "uuu", 0),
+    ];
+    for (false_answer, state, fd) in ends {
+        let line = cannot_start(fd, LANDED);
+        logs_of(
+            Where::Absent,
+            &[every("poll", "EINVAL"), false_answer.at("1")],
+            &[case(state, "check ok.vtx", 2, Error::Only(line))],
+        );
+    }
+}
+
 /// Row E, and not new. A descriptor that `poll` reported and that answers
 /// with its flags is not closed and gets nothing. It takes a false answer;
 /// the status is the runtime's abort, and no requirement.
@@ -258,6 +314,23 @@ fn a_descriptor_that_answers_with_its_flags_is_left_to_the_runtime() {
         &log,
         1,
         &[("poll(", "1"), (OPEN, "-1"), (IS_0_A_PATH, "0x2")],
+    );
+
+    // Nor does another one that was reported, and is closed.
+    let log = log_of(
+        Where::Absent,
+        &[answers("fcntl", 2).at("2")],
+        case("ccu", "check ok.vtx", 134, Error::Nothing),
+    );
+    require_calls(
+        &log,
+        1,
+        &[
+            ("poll(", "2"),
+            (OPEN, "-1"),
+            (IS_0_A_PATH, "-1"),
+            ("fcntl(1, F_GETFL", "0x2"),
+        ],
     );
 }
 
@@ -345,6 +418,28 @@ fn the_line_is_written_again_only_from_where_a_write_stopped() {
 
     let failed = results(every("write", "EIO"), end(Error::Nothing));
     assert_eq!(failed, ["-1"]);
+}
+
+/// The line has room for the longest error text that the C library has, and
+/// still goes out in one `write`.
+#[test]
+fn the_line_with_the_longest_error_text_goes_out_whole_in_one_write() {
+    let longest = "Invalid or incomplete multibyte or wide character (os error 84)";
+    let line = cannot_start(0, longest);
+    let length = (line.len() + 1).to_string();
+    let log = log_of(
+        Where::Absent,
+        &[every("poll", "EINVAL"), every("epoll_create1", "EILSEQ")],
+        case("cuu", "check ok.vtx", 2, Error::Only(line)),
+    );
+    let writes: Vec<(&str, &str)> = calls_until_poll(&log, 1)
+        .into_iter()
+        .filter(|(call, _)| call.starts_with("write("))
+        .collect();
+    assert!(
+        matches!(writes[..], [(_, result)] if result == length),
+        "{writes:#?}"
+    );
 }
 
 /// Step 6 after a failed `poll` and after a refused `fcntl`: a line that

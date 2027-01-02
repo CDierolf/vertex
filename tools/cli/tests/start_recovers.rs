@@ -294,14 +294,15 @@ fn where_poll_fails_and_dev_null_opens_it_is_opened_once_and_nothing_is_closed()
 
 /// Not new: the runtime aborts on any other error of `poll` whatever the
 /// start does (issue #95), so the start does nothing but ask. The status is
-/// the defect of #95 and no requirement.
+/// the defect of #95 and no requirement. `EFAULT` is one that `poll` itself
+/// can give.
 #[test]
 fn where_poll_fails_with_another_error_the_start_makes_no_other_call() {
     let cases = [
         case("uuu", "check ok.vtx", 134, Error::Nothing),
         case("cuu", "check ok.vtx", 134, Error::Nothing),
     ];
-    for error in REFUSALS {
+    for error in REFUSALS.into_iter().chain(["EFAULT"]) {
         for log in logs_of(Where::Absent, &[every("poll", error)], &cases) {
             assert_eq!(shared_calls(&log).len(), 2, "{log}");
             assert_nothing_was_put(&log);
