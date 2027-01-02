@@ -330,6 +330,21 @@ fn a_change_is_told_whatever_attributes_lie_in_the_checkout() {
 }
 
 #[test]
+fn a_change_that_attributes_hide_is_told_in_a_file_of_any_kind() {
+    // By a Git that does not know GIT_ATTR_SOURCE, which would hold this alone.
+    let hidden = |file| {
+        format!(
+            "echo .gitattributes >.git/info/exclude && echo good >{file} && commit &&
+             printf 'good\\r\\n' >{file} && echo '* text=auto' >.gitattributes &&
+             git add . 2>.git/said && older"
+        )
+    };
+    for file in ["compiler/Cargo.toml", "orchestration/check.sh", "LICENSE"] {
+        hold(&[(file, &hidden(file))], true, 1);
+    }
+}
+
+#[test]
 fn a_change_is_told_in_a_file_that_git_is_told_not_to_look_at() {
     let changes = [
         (
