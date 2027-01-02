@@ -218,9 +218,15 @@ c_library() {
 #
 # An empty answer is one only where git has looked everywhere. A directory that
 # it may not read it passes over, with a warning and status 0. So one word on
-# standard error, whatever it is, and git cannot tell. Without a word it asks a
-# repository within this one, which goes by settings and marks of its own, so
-# that is said here for it.
+# standard error, whatever it is, and git cannot tell. Two things it passes over
+# without a word, so they are said here for it:
+# - a repository within this one that the revision names. git asks that one,
+#   which goes by settings and marks of its own;
+# - what no revision can hold: whatever is named .git below the top, a pipe, a
+#   socket, a device. Cargo takes a pipe for a test. `find` looks at names and
+#   types alone, and asks git of each directory first whether the checkout
+#   ignores it, so it enters none that is ignored. A directory without files is
+#   let pass: it adds none.
 changes() {
     asked=$(mktemp -d 2>/dev/null) ||
         fail "no temporary directory can be made in ${TMPDIR:-/tmp}, to ask git there what is changed here"
@@ -233,21 +239,30 @@ changes() {
             with_flags "" git ls-files -s -z >"$asked/names" &&
             mkdir "$asked/refs" "$asked/info" && printf '%s\n' "$head" >"$asked/HEAD" &&
             echo '* !text !crlf !eol !ident !filter !working-tree-encoding' >"$asked/info/attributes" &&
-            in_asked update-index -z --index-info <"$asked/names" &&
-            in_asked -c core.excludesFile="$ignored" \
+            in_asked git update-index -z --index-info <"$asked/names" &&
+            in_asked git -c core.excludesFile="$ignored" \
                 status --porcelain --untracked-files=all --ignore-submodules=none &&
             if grep -qz '^160000 ' "$asked/names"; then
                 echo "a repository within this one says itself what is changed in it" >&2
+            fi &&
+            unnamed=$(in_asked find . -mindepth 1 -path ./.git -prune -o \
+                \( -name .git -o ! -type f \) \
+                -exec git -c core.excludesFile="$ignored" check-ignore -q {} \; -prune -o \
+                \( -name .git -o ! -type f ! -type d ! -type l \) -print -prune) &&
+            if [ -n "$unnamed" ]; then
+                echo "git never names a .git below the top, a pipe, a socket or a device:" >&2
+                printf '%s\n' "$unnamed" | cat -v >&2
             fi
     } 2>"$asked/said" && [ ! -s "$asked/said" ] && return
     cat "$asked/said" >&2
     fail "git cannot tell what is changed here"
 }
 
+# Runs a command that asks there, or one that starts git to ask there.
 in_asked() {
     env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
         GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 \
-        GIT_DIR="$asked" GIT_WORK_TREE="$root" GIT_OBJECT_DIRECTORY="$objects" git "$@"
+        GIT_DIR="$asked" GIT_WORK_TREE="$root" GIT_OBJECT_DIRECTORY="$objects" "$@"
 }
 
 # Of this checkout: GIT_DIR and the like, in the caller's environment, would

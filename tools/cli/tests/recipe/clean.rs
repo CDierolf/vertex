@@ -133,6 +133,11 @@ fn a_checkout_as_it_was_committed_is_the_revision_alone() {
              mkdir compiler/.git && echo >compiler/.git/build.rs && mkfifo pipe && socket socket",
         ),
         (
+            "links of the revision to a pipe, and to a directory with one",
+            "mkdir target/behind && mkfifo target/behind/pipe && ln -s ../target/behind compiler/link &&
+             ln -s ../target/behind/pipe compiler/pipe && commit",
+        ),
+        (
             "directories without files, which add none",
             "mkdir -p empty/below",
         ),
@@ -518,20 +523,24 @@ fn what_git_never_names_is_not_taken_for_nothing() {
         ),
         ("a socket", "socket compiler/socket", "./compiler/socket"),
         (
-            "a name with a blank and a line break",
-            "mkfifo 'a pipe\nhere'",
-            r"./a\ pipe\nhere",
+            "the reason itself",
+            "mkfifo pipe",
+            "git never names a .git below the top, a pipe, a socket or a device:\n",
+        ),
+        (
+            "a name that could pass for a line of ours",
+            "mkfifo 'a pipe\nrevision of another'",
+            "./a pipe\n",
+        ),
+        (
+            "a name with a blank, and a sign that no terminal is to obey",
+            "mkfifo \"$(printf 'a pipe\\033[2J')\"",
+            "./a pipe^[[2J",
         ),
         (
             "a pipe that the user's own list ignores, and not the checkout's",
             "echo pipe >\"$HOME/.config/git/ignore\" && mkfifo pipe",
             "./pipe",
-        ),
-        (
-            "a pipe behind a link, and the link's own place",
-            "mkdir target/behind && mkfifo target/behind/pipe compiler/pipe && ln -s ../target/behind compiler/link &&
-             echo /compiler/link >.git/info/exclude",
-            "./compiler/pipe",
         ),
     ];
     for (what, change, word) in cases {
