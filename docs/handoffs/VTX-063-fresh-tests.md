@@ -102,7 +102,7 @@ At `b2b9660`, the same way, 31 defects in what is new or changed: the look left 
 
 ## Correctness/security review notes
 - **ADR-0011's X3**: no check is left out, weakened or moved. `CARGO_TARGET_DIR` and `CARGO_BUILD_BUILD_DIR` of `checks.sh` and of CI are as they were. `--test` sets both for itself, as before, now one directory deeper. That is below `target/`, where `check_before_cargo.sh` refuses whatever Git tracks.
-- **`candidate.py` needs no change**, by reading: it starts `--test` through the recipe, and takes the line it prints, which is the same.
+- **`candidate.py` runs as before**, by reading: it starts `--test` through the recipe, and takes the line it prints, which is the same. Since #147 came in, one thing in `orchestration/release/` is out of date by this change (R063-6). Before it starts the recipe, `recipe.py` empties `target/debug/`, as the place where the tests are compiled, and `candidate.py` says so; they are compiled in `target/tested/` now. No older test is run, because `--test` removes earlier builds there itself. What is lost is the second safeguard for the tests. These files are not in this task's paths: VTX-036 corrects them, in a pull request of its own, before the release candidate of v0.1 is made.
 - **What is removed**: by the recipe, directories named `debug` or `release` that Cargo compiles into. By `checks.sh`, `target/debug/` and every `target/*/debug/`, also one in which Cargo never compiled. All are below `target/` of this checkout, and none is removed through a symbolic link.
 
 ## Known limitations and outstanding questions
@@ -122,6 +122,7 @@ At `b2b9660`, the same way, 31 defects in what is new or changed: the look left 
 | R063-3 (P4): two runs at once in one checkout spoil each other | said under the limitations |
 | R063-4 (P3): `checks.sh` removes what somebody keeps in `target/NAME/debug/`, without a word | it stays so, by the coordinator's decision; said under the limitations and in the header of `checks.sh` |
 | R063-5 (P4): a lock that the kernel holds does not outlive a killed run | the reason is corrected, under the decisions |
+| R063-6 (P3): since #147 a candidate empties `target/debug/`, where `--test` no longer compiles, and says that this covers the tests | said under the review notes; the code is VTX-036's to correct |
 
 ## Next ready tasks and blockers
 VTX-060 (#148), which it is based on, has merged and is `done` on the board since #155, so this task's entry says `in_progress` until its own pull request has merged. VTX-061 changes `orchestration/mutate.py` and no file of this task.
