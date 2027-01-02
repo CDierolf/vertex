@@ -86,15 +86,15 @@ pub fn usage(problem: &str) {
 
 /// The usage, on standard output, for `--help` and `-h`.
 ///
-/// It is written through a duplicate of descriptor 1 held as a [`File`],
-/// not through [`io::stdout`], whose writes report `EBADF` as success. With
-/// standard output open only for reading, that would give status 0 for a
-/// usage that was not written, where C2 of ADR-0010 requires status 2. Its
-/// "0 or 2" is only for a standard output closed when the command starts,
-/// and there the runtime has put `/dev/null`, or the start a placeholder
-/// that refuses writes, in its place. Nothing else writes to standard
-/// output, so nothing waits in the buffer of `Stdout` to come before or
-/// after the usage.
+/// It is written through a duplicate of descriptor 1 held as a [`File`], not
+/// through [`io::stdout`], whose writes report `EBADF` as success. With standard
+/// output open only for reading, that would give status 0 for a usage that was
+/// not written, where C2 of ADR-0010 requires status 2. Its "0 or 2" is only for
+/// a standard output closed when the command starts. There the runtime or the
+/// start has put `/dev/null`, or the start a placeholder that refuses writes, in
+/// its place; it stays closed where `poll` failed and `fcntl` was refused for it
+/// (RFC-0006). Nothing else writes to standard output, so nothing waits in the
+/// buffer of `Stdout` to come before or after the usage.
 ///
 /// # Errors
 ///
