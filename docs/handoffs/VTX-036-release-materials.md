@@ -2,10 +2,10 @@
 
 Task ID: VTX-036
 Primary: Claude (a session in the implementer's role)
-Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7`, `f62742e`, `12b1967`, `928603e`, `db8183a` and `8900c30`, each with suggestions. ChatGPT asked for changes at `8900c30` (pull request #147): R147-GPT-1 below.
+Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7`, `f62742e`, `12b1967`, `928603e`, `db8183a`, `8900c30` and `1af5213`, each with suggestions. ChatGPT asked for changes at `8900c30` (pull request #147): R147-GPT-1 below.
 Branch: `feat/VTX-036-release-materials`
 Base SHA: `679053746cca86ec805de6898cc6213540895e55`, `main` with pull request #130, merged in by `8900c30`. Before it came `9e071a0` (#149) by `a7ba651`, `3daf7f0` (#146) by `134e015`, `4362656` (#145) by `928603e`, `8f05549` (#143) by `12b1967`, `02402ec` (#138) by `8e7251b`, `76f0a2e` (#135) by `4eceae2`, and `e9b0691`, with the first part (#136), by `7a0c882`. The branch was made from that part's branch, at `e47567e` since `dc2e35e`; what #136 changed after it is `NOTICE` and the first handoff alone.
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but this file and two fields of the board's entry is that of `f00e04f`, which has one sentence of `RELINK.md` in another place than `de67756`.
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but this file and two fields of the board's entry is that of `115c70c`.
 Status: second part. A candidate now holds everything that a release is to publish, but for the signatures. Nothing was published, signed or uploaded. The task is not done: see "Next".
 
 The first part has a handoff of its own, `VTX-036-release-package.md`. What stands there is not said again here.
@@ -51,7 +51,7 @@ All commands are `python3 -I orchestration/release/NAME`.
 | `candidate.py OUT SOURCES` | as before, and with the materials |
 | `materials.py`, `host.py`, `notes.py`, `protection.py` | the materials and what is asked of the link; the machine, for the record; the release's text; the executable's own segments |
 | `docs/release/RELINK.md`, `VERIFY.md`, `release-notes.md`; parts of `NOTICE`; a paragraph in `README.md`, "License" | for the reader of a release. `release-notes.md` was written by another Claude session, on `feat/VTX-036-release-notes` |
-| `test_*.py`, `stand_ins.py` | 262 tests, those of the first part and of the release gate (#140) among them |
+| `test_*.py`, `stand_ins.py` | 263 tests, those of the first part and of the release gate (#140) among them |
 
 A candidate, here of version 0.1.0, is a directory with these files, all but the last one listed in it:
 
@@ -101,10 +101,11 @@ All three relinked files pass the recipe's `--check`, and compile a program that
 ChatGPT's finding R147-GPT-1, which the coordinator reproduced: the second block of `VERIFY.md` ran `tar` whatever the check before it had said, and `--ignore-missing` passes over a file that is not there. The same held wherever a block had a command on a line of its own.
 
 - **The rule:** nothing is unpacked, built from or run before the file has exactly one line in the list and its digest is right. The executable is looked at in the same way right after the unpacking. Each command hangs on the one before it by `&&`, so the status of the block is that of the first failure, in the reader's own shell, which stays open and as it was.
-- **How:** a shell function of four lines, `listed FILE`, the same in both pages. `awk` takes the line whose name is the file's, and prints it only if there is one; `sha256sum --check --strict` looks at that. With none or two it gets nothing, and fails with a message of its own.
+- **How:** a shell function of four lines, `listed FILE`, the same in both pages. `awk` takes the line whose name is the file's, and prints it only if there is one; `sha256sum -c` looks at that. With none or two it gets nothing, and fails with a message of its own. A line counts only in the form that `candidate.py` writes: 64 digits, two blanks, the name (MT-39). `LC_ALL=C` makes `sha256sum` say `OK` in every language, and `-c` is the one form of the option that BusyBox's knows too (MT-40).
 - **Where:** `VERIFY.md`, the list and "Building it again"; `RELINK.md`, both blocks of the first way, the second way, and glibc's source, which had no block and now has one. `dpkg-source` compares the other files with the `.dsc` by itself, and unpacks nothing when one differs (tried on a small package made for it). The release's text does not unpack any more: it sends to `VERIFY.md`, which does, and looks at the executable by its digest before it runs it.
+- **Each block of the release's text that starts `vertex` has that look itself** (MT-38). A sentence alone would hold for those who read it. The reviewer agent pasted the whole page with another executable in the archive, and the second block ran it. Now the look fails there too, and nothing runs. It costs the reader one line more, and a second `vertex: OK`. To make one block of the two was the other way; then the program to save would have had to be written by the shell, and the page is easier to follow with a file that one saves. The sentence is there as well.
 - **Between two sections no shell stops anybody.** So each section says what is seen when all is well, and "go no further" when it is not. That goes for the signature too: whoever goes on after `cosign` has failed is checking files against a list that nobody vouches for.
-- The list check of `RELINK.md` keeps `--ignore-missing`, because the reader has only some of the files. It unpacks nothing, and the page says that a missing file is passed over without a word.
+- The list check of `RELINK.md` keeps `--ignore-missing`, because the reader has only some of the files. It unpacks nothing, and the page says that a missing file is passed over without a word. It fails with BusyBox's `sha256sum`, which does not know that option; the page says so, and that the blocks after it do without it.
 
 What the new tests say of the pages as they were at `8900c30` (`planted/gpt1/old-page-final-rows.txt`; there `listed` is taken as empty, so that the old blocks run as they stood). Each case was run in an open `sh`, `bash` and `zsh`:
 
@@ -117,6 +118,16 @@ What the new tests say of the pages as they were at `8900c30` (`planted/gpt1/old
 | the blocks without `listed` | fails: none of them had looked at its file |
 | the release's text with another `vertex` in the directory | fails at its first line: the block had no look at the executable, and no digest. So the old block was not run with another one |
 | the right case | passes on the old pages too, but for the lines that are printed |
+
+The tests of MT-38 to MT-40 on the pages as they were at `1af5213` (`planted/gpt1/mt38/on-1af5213.txt`):
+
+| Test | On those pages |
+| --- | --- |
+| all blocks of "Try it" in a row, with another executable | it ran: `vertex: FAILED`, then the other program's own line, then `120` |
+| a line of the list with one blank and another sign before the name, where the file of that name is right and the real one is not | fails for each of the seven files that a block looks at, in all three shells: the look said `OK`, of the other name, and the block went on |
+| the file's own line with ` *` before the name | fails, as above. The file itself was right |
+| the same with one blank, or with a tab and a blank | passes: the old comparison did not match the first, and the development host's `sha256sum` refuses the second |
+| a `sha256sum` that answers in French; one that knows no long option | fails on all three pages: `Réussi` in place of `OK`, and nothing at all |
 
 ## CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112
 These are the entries on 2.39-0ubuntu8.14 that had no fix from Ubuntu on 2026-12-31. `c-library.json` has each with what Ubuntu says, what is known of it in the executable, and what must not be linked or called.
@@ -186,6 +197,9 @@ All on the development host.
 
 | Command | Observed |
 | --- | --- |
+| `candidate.py OUT SOURCES` at `115c70c` | status 0; the executable is `40118329…`, and every line of `SHA256SUMS` is `OK` |
+| the blocks of the three pages on that candidate, as in the line on `de67756` below (`planted/gpt1/mt38/real.txt`) | the same, with a second `vertex: OK` in the release's text |
+| `VERIFY.md`'s list and the whole of "Try it" on that candidate (`planted/gpt1/mt38/words.py`): with GNU's `sha256sum` in French and in Spanish; in BusyBox's shell at a terminal, with nothing but BusyBox on `PATH`; and, in `sh`, `bash` and `zsh`, pasted in a row with another executable in an archive that is on the list | five times `OK` and then 120, in both languages and with BusyBox. Of the other executable: `FAILED` three times, 1 as the last line, and it never ran |
 | `orchestration/checks.sh` at `de67756` | exit 0; 19 of 19 checks pass, in a fresh clone, in 352 s, and the tree is clean after it. 491 of 491 conformance fixtures, and 17 of 17 with two errors |
 | the release package's tests at `de67756` | 262 tests, OK, 270 s, as a part of the line above |
 | `candidate.py OUT SOURCES` at `de67756` | status 0; the executable is `40118329…`, and every line of `SHA256SUMS` is `OK` |
@@ -212,6 +226,9 @@ All on the development host.
 
 - **Tests first**, but for `c_library.py`: its first version was written before its tests. The planted defects are what checks them.
 - **Planted defects on CW-14 and MT-25 to MT-29**, at `5ab3d52` and, for the texts, at `9d5fdbf`: 49, and 49 were noticed, in four lists that each began with an unchanged copy, which passed (`planted/final/mt25.py`). One passed at first: the record could leave out that `a_candidate_shows` belongs to what is copied. `9d5fdbf` holds it. The list takes the place of the 23 on CW-14 alone (`planted/final/cw14.py`, all noticed at `511fc81`), whose lines this change wrote again.
+- **Planted defects on MT-38 to MT-40**, at `f6c81f5`, and for `listed` at `115c70c`: 78, and all were noticed, in three lists that each began with an unchanged copy, which passed (`planted/gpt1/mt38.py`). 47 of them are the rows on the blocks of `VERIFY.md` and `RELINK.md` from the list below, on the text of today.
+  - One of them is noticed with GNU's `sha256sum` alone, which the release's build host has, and not with the development host's: a tab and a blank before the name. GNU's takes that line for the file's, and the other refuses it by itself.
+  - One more passed at first, a comparison that splits the line at any blank. Two cases were added for it.
 - **Planted defects on R147-GPT-1, MT-35 to MT-37 and CW-19**, at `cff2d4c`, `c752284` and `de67756`, each at the last commit that changed what it is about: 119, and 116 were noticed, in six lists that each began with an unchanged copy, which passed (`planted/gpt1/gpt1.py`). Every `&&` at the end of a line was taken away by itself, in every block, and every check.
   - The three others change no result. A name is split from its digest at a blank, and none of the names here has one. `--strict` is left out, and there is one line to look at. `--ignore-missing` is put in, and with one file that is missing `sha256sum` fails all the same.
   - In the first runs 19 more passed. Most were an `&&` in the middle of a block, where a later command failed by itself; a test now holds that each command hangs on the one before it. The others: a doubled entry in a version that is not the last; a second run in the same directory; and a line of the list for `old/NAME`, which a looser comparison would take for the file's own.
@@ -279,7 +296,7 @@ None are skipped. Not covered: a host without `systemd-detect-virt`, where a can
 - `README.md` does not name the download yet: there is none. Its notice on the C library stands under "License" until then. Whoever adds the section on the download puts the notice there too.
 
 ## Review findings and resolution
-The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to MT-13, at `f62742e`, with MT-14 to MT-18, at `12b1967`, with MT-19 to MT-24, at `928603e`, with MT-25 to MT-29, at `db8183a`, with MT-30 to MT-34, and at `8900c30`, with MT-35 to MT-37. This head is not reviewed. The findings came from reviews of the first part at `e47567e` (R136), of the daily look (CW), and of this part at `702be13` without `c_library.py` and at `0e3fcb7` (MT), same-vendor agent reviews all, and from the second computation (SC). The reports are `reviewer-036package-e47567e-session.md`, `reviewer-036watch-e8cd8d1-session.md`, `reviewer-036watch-4b2a9f3-session.md`, `reviewer-036materials-702be13-session.md`, `reviewer-036materials-0e3fcb7-session.md`, `reviewer-036part2-f62742e-session.md`, `reviewer-036part2-12b1967.md`, `reviewer-036part2-928603e.md` and `reviewer-036part2-db8183a.md` in `vertex-evidence/coordinator/`, and the one named under "Second computation". Each finding that changed a program had its tests before the change. The two after SC-5 and R136-6 are the coordinator's, who read the code and the texts at `df25710`. The last one is this session's own.
+The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to MT-13, at `f62742e`, with MT-14 to MT-18, at `12b1967`, with MT-19 to MT-24, at `928603e`, with MT-25 to MT-29, at `db8183a`, with MT-30 to MT-34, at `8900c30`, with MT-35 to MT-37, and at `1af5213`, with MT-38 to MT-40. This head is not reviewed. The findings came from reviews of the first part at `e47567e` (R136), of the daily look (CW), and of this part at `702be13` without `c_library.py` and at `0e3fcb7` (MT), same-vendor agent reviews all, and from the second computation (SC). The reports are `reviewer-036package-e47567e-session.md`, `reviewer-036watch-e8cd8d1-session.md`, `reviewer-036watch-4b2a9f3-session.md`, `reviewer-036materials-702be13-session.md`, `reviewer-036materials-0e3fcb7-session.md`, `reviewer-036part2-f62742e-session.md`, `reviewer-036part2-12b1967.md`, `reviewer-036part2-928603e.md` and `reviewer-036part2-db8183a.md` in `vertex-evidence/coordinator/`, and the one named under "Second computation". Each finding that changed a program had its tests before the change. The two after SC-5 and R136-6 are the coordinator's, who read the code and the texts at `df25710`. The last one is this session's own.
 
 | Finding | Resolution |
 | --- | --- |
@@ -331,6 +348,9 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to M
 | CW-19, from the review of the daily look: with an acceptance that does not count, four texts of an entry are printed, and not two | The rule has all four. A test takes each of them through the gate and a rehearsal, with such an acceptance in place |
 | MT-37: four defects that no test noticed | Each has a test, in `test_records.py`: an entry that stands twice in a later version, and a doubled key for each function that reads a record, `gcc.json` among them |
 | R147-GPT-1, ChatGPT's, P2: `VERIFY.md` unpacked the archive after its check had failed, and passed over a file that was missing | Fixed for every block that unpacks, builds from or runs a file of the release: see "Where the pages' commands stop" |
+| MT-38: in the release's text, "Try it" did not say where to stop, and the second block ran `./vertex` without a look | Fixed: both blocks look first, and the page says it. The reason is under "Where the pages' commands stop". A test pastes all the blocks in a row |
+| MT-39: `listed` took a line with one blank and another sign before the name | It takes the form of `candidate.py` alone. Tests for that line, and for three more that GNU's `sha256sum` takes for the file's own |
+| MT-40: in French or Spanish `sha256sum` does not say `OK`, and BusyBox's does not know `--check` | `LC_ALL=C` in each place, and `-c`. The one place that needs a long option says what to do with BusyBox. The tests have a stand-in for each of the two |
 | ChatGPT, in the same review: the uncertainty on CP949 stays explicit, and weaker evidence on what is reached means another assessment | Both are in `c-library.json`, and a test holds them |
 | The coordinator: the release waits for VTX-049 too | On 2027-01-01 the owner said that v0.1 takes RFC-0006's change and waits for it (pull request #149, comments 8294479732 and 8294834242, as the coordinator reports them; this session did not read them). It is the third task in the board's acceptance of VTX-036 and in `README.md`, and the test that holds both has all three names |
 | R143-GPT-3, ChatGPT's finding on pull request #143, which the coordinator had applied here too: with `core.worktree` set, in a worktree's own configuration or in the shared one, Git answers about another checkout, and no variable is set | Fixed: decision 16. Two tests with a real linked worktree inside another checkout, one for each configuration, and one with a checkout whose name ends in a line break |
