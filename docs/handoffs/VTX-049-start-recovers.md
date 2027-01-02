@@ -123,7 +123,7 @@ Since `53b5956` the documents have changed and the tests have joined. `lib.rs` i
 
 In r 41,070 more have a fixed set from `poll` and no other false answer, and none of them ends otherwise. In 4,470 of these the set was the truth, since all eight sets were run in every state. 19,602 have such a set and a false `fcntl` beside it, and none of them ends otherwise either.
 
-*Corrected on 2027-01-01 (C049-13).* This file said 62,376, and 291,138 in the table. In the 114,048 starts of r with a fixed set from `poll`, the false answer had never reached the command: this author had compiled the tracer without `-fno-strict-aliasing`, and GCC dropped the store of the answer. vertex-verification-engineer, a Claude session, found it, and made these 114,048 starts again with today's release command and the new one. Its rows take the place of the old ones. They are release alone, like all of r. Its tracer, the same source compiled with that option, first passes a control which shows for each kind of fault that it arrives. The tracer used here passes the same control in all but the false `poll`, so the other rows stand. All these figures are counts in a grid made for the purpose, and do not say how often anything happens.
+*Corrected on 2027-01-01 (C049-13).* This file said 62,376, and 291,138 in the table. In the 114,048 starts of r with a fixed set from `poll`, the false answer had reached the command only in part, the number that `poll` returns and not the flags that say which descriptor is meant: this author had compiled the tracer without `-fno-strict-aliasing`, and GCC dropped the store of the flags. vertex-verification-engineer, a Claude session, found it, and made these 114,048 starts again with today's release command and the new one. Its rows take the place of the old ones. They are release alone, like all of r. Its tracer, the same source compiled with that option, first passes a control which shows for each kind of fault that it arrives. The tracer used here passes the same control in all but the false `poll`, so the other rows stand. All these figures are counts in a grid made for the purpose, and do not say how often anything happens.
 
 76 starts of r gave another text by chance: `build /dev/stdin` read the process's own memory list, with both commands (C049-10). The script first took 19 of these for a difference, since it knew the list by its first address only. Each of the 19 was looked at, and the script corrected.
 
@@ -265,9 +265,22 @@ vertex-review's fourth review, of `2a70364`, the difference since `5b029c3` and 
 | Finding | Resolution |
 | --- | --- |
 | C049-13, blocking: no start in which `poll` answers falsely for good had been run, and both records counted such starts. Found by vertex-verification-engineer | The starts are made again, and the figures corrected, in RFC-0006, "The second search", and here, "The search with `build`". None that works today ends otherwise. The review has 75,969 starts of its own under such an answer that work today, by another tracer, with the same result |
-| C049-14: "What gets worse", 8, names a limit of three, and it happens at four and five too | In item 8 and in the safety argument. Run again here, `poll` false for the start alone and `fcntl` refused, with `/dev/null` in place: 20,412 starts a build, debug and release, at limits of 3 to 7 and none. Every start that differs has fewer free numbers than `poll` reports descriptors, and none differs at 6, at 7 or without a limit |
-| C049-15: no test holds the core limit in `start_namespace.rs` and `secure_execution.rs` | A test, in `e7ae03e`, by vertex-implementor3: no test file names `unshare` as a program to start, and the helper that sets the limit is called in exactly three files. Its author saw it fail with a plain `unshare` put back in each of the three. It does not see a new file that starts `unshare` only inside a line of a shell |
+| C049-14: "What gets worse", 8, names a limit of three, and it happens at four and five too | In item 8 and in the safety argument. Run again here, `poll` false for the start alone and `fcntl` refused, with `/dev/null` in place: 20,412 starts a build, debug and release, at limits of 3 to 7 and none. Every start that differs has fewer free numbers than `poll` reports descriptors, and none differs at 6, at 7 or without a limit. All of these had nothing open above 2: G9-3 below |
+| C049-15: no test holds the core limit in `start_namespace.rs` and `secure_execution.rs` | A test, in `e7ae03e`, by vertex-implementor3: no test file names `unshare` as a program to start, and the helper that sets the limit is called in exactly three files. Its author saw it fail with a plain `unshare` put back in each of the three. It does not see `unshare` inside a line of a shell, neither in a new file nor in one that also calls the helper (C049-17) |
 | C049-16: 81 cases end by a signal with the debug command, and 79 with the release one | Corrected in "The tests' crashes on GitHub's runner" |
+
+vertex-review's fifth review, of `f7d6484`, a same-vendor agent review too. Two small findings, as the coordinator passes them on:
+
+| Finding | Resolution |
+| --- | --- |
+| C049-17: the new test does not notice `unshare` inside a line of a shell in a file that also calls the helper, and this file named that gap for a new file only | The row of C049-15 names both. The test is as it was |
+| C049-18: both records said that the false answer "had never reached the command". The false number did reach it, and the flags did not | Corrected in RFC-0006, "The second search", and here, "The search with `build`" |
+
+ChatGPT's early review of `f7d6484`, made by reading, with a run of the allocation alone. It covers neither the last head nor the last evidence.
+
+| Finding | Resolution |
+| --- | --- |
+| R150-GPT-1, P3: "From six on" in item 8, and the limits in the safety argument, hold only where the numbers above 2 are free | The same as G9-3 below, and corrected with it |
 
 The specification guardian's reading of `3e7d838`, also a Claude agent. It read the records. Of the code it checked only that `lib.rs` has the accepted SHA-256, and it reviewed neither the code nor the tests. It asks for no new RFC.
 
@@ -286,6 +299,17 @@ The guardian's second reading, of `5b029c3`, finds G7-1 to G7-5 closed and nothi
 | G8-1: this file said that the guardian had found nothing wrong in the code | Corrected above: it checked the checksum of `lib.rs` alone |
 | G8-2: the starts that read the process's own memory list (C049-10) have no issue | Issue #152, which the coordinator opened. RFC-0006 names it in "What stays" and at the fourth case owed to VTX-011's list |
 | G8-3: the board's entry named two of the four cases owed to VTX-011's list | It names all four |
+
+The guardian's third reading, of `f7d6484`. It asks for no new record: corrections with their day are right. It ran nothing.
+
+| Finding | Resolution |
+| --- | --- |
+| G9-1: two of RFC-0006's searches were not made again on this head | **Open.** Another Claude session makes both again with the debug and the release command of this head. The outcome goes here and into "Skipped tests" |
+| G9-2: two corrected lines of RFC-0006 lacked the mark that its header promises | They have it |
+| G9-3: the limits in item 8 hold only where nothing above descriptor 2 is open at the start | Run, as ChatGPT asked too: with `/dev/null` in place, `fcntl` refused and `poll` false for the start alone, 504 starts for each, release build. With all three called closed, starts differ at limits of 3 to 5 with nothing more open, 3 to 6 with 3 open, and 3 to 7 with 3 and 4 open. The expectation was written down first, and no start is against it. Item 8 and the safety argument name the free numbers below the limit |
+| G9-4: four sentences were too narrow after the corrections: RFC-0006, items 2 and 8; ADR-0012, lines 937 and 1052 | Corrected |
+| G9-5: item 7 did not say that `build` keeps a link and gives 2 where it gave 0 | It does. vertex-verification-engineer ran items 4 to 9 with five `build` command lines, by a tracer that shares no code with the one used here. Items 5, 7, 8 and 9 each gained something by it. This author counted its rows again |
+| G9-6: item 5 and ADR-0012, line 1051, did not name the two ends after an interrupted `poll`, the refused second `openat` and the killed second `dup` | Both do, and say that the owner's answers of 2026-12-21 do not cover them |
 
 ## Next ready tasks and blockers
 - On the last head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
