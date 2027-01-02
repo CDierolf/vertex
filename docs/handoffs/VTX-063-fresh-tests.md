@@ -11,7 +11,10 @@ Commits:
 - `c7cf0fc`: the two scripts;
 - `caff02d`, `ea31b51`: this file, the board entry, and a line in VTX-060's handoff. Approved at `ea31b51` with R063-1 to R063-3;
 - `5f801da`, `6ee30f4`, `d40836a`, `b2b9660`: the tests and the scripts for R063-1 and R063-2;
-- then this file and the board entry again.
+- `5cf5381`: this file and the board entry again. Approved with R063-4 and R063-5;
+- `c6a60b0`, `d25d5bc`: `main` merged in by the coordinator, with #148 and #147;
+- `9c54fba`: a test of the order of the looks and the removal, and a line in the header of `checks.sh`;
+- then this file.
 Status: ready for review.
 
 ## Scope and acceptance criteria
@@ -36,7 +39,7 @@ Cargo goes by the times of the files. One that is put back with its old time it 
 - **`release-build.sh --test`** compiles the tests into a directory of their own, `target/tested/`. There it first removes `debug/` and `*/debug/`, and nothing else.
 - **A file to test that lies in `target/tested/`** is refused before anything is removed, by its real path. So is a link that lies there, wherever it leads. The file is looked at first: where there is none, or one that is not entered at `vertex_entry`, nothing is removed either.
 - `--lint` and `--test` use `remove_older`, as the build does, with its refusal of links. `checks.sh` is a script of its own and has the same guard written out.
-- **Tests**: `recipe/fresh.rs` is new (163 lines). `recipe/identity.rs` has 509 lines, `recipe/checkout.rs` 142, `recipe/scripts.rs` 323, `recipe/mod.rs` 422, `release_recipe.rs` 494. The two scripts together have 42 lines more than at the base.
+- **Tests**: `recipe/fresh.rs` is new (163 lines). `recipe/identity.rs` has 509 lines, `recipe/checkout.rs` 155, `recipe/scripts.rs` 323, `recipe/mod.rs` 422, `release_recipe.rs` 494. The two scripts together have 43 lines more than without this change.
 
 ### Which executable is used where
 | Check | Executable | Fresh |
@@ -54,7 +57,7 @@ Mine, for the review to accept or not; the coordinator was told them before the 
 - **No switch that tells `--test` to trust the build of `checks.sh`.** It would save 11 seconds and be a new way to test an older build.
 - **After the first look at the revision, and not before it.** An editor may build in the same directory. Removed before the look, a build of files that no look has seen could lie there again.
 - **A user's own target is compiled anew too (R063-1)**, and not only named here. It costs nothing where there is none: `checks.sh` removes the two directories that the glob finds in an ordinary checkout later in any case, in the static lint and in `--test`.
-- **No lock (R063-3).** One that outlives a run that was killed would stop all later ones, and to see that takes more than a line or two.
+- **No lock (R063-3, R063-5).** Without one, two runs at once fail; the reviewer saw none that passed wrongly. A lock that is a file or a directory would outlive a killed run and stop the next. One that the kernel holds (`flock`) would not. But it is one more program that the scripts need, and all it gives is a clearer message: each run needs a checkout of its own in any case.
 
 ## What it costs
 Measured with two jobs, in seconds:
@@ -89,7 +92,7 @@ Run through `orchestration/capped` with two jobs and two test threads.
 
 **Planted defects**, `orchestration/mutate.py --tests "-p vertex-cli --test release_recipe"` at `c7cf0fc`, in a process space of their own: 25 defects: the removal left out, put later, too narrow, too wide or of another directory; its failure or a link passed over; and the tests compiled elsewhere. All 25 were caught. They ran in two parts, 4 and 21, since the first run was stopped to leave the machine quiet for another session's timing.
 
-At `b2b9660`, the same way, 31 defects in what is new or changed: the look left out, put after the removal, or by one of the two paths alone; the removal too narrow or too wide; each look for a link, and each failure passed over. All 31 were caught.
+At `b2b9660`, the same way, 31 defects in what is new or changed: the look left out, put after the removal, or by one of the two paths alone; the removal too narrow or too wide; each look for a link, and each failure passed over. All 31 were caught. The reviewer planted one more that no test caught: an earlier build removed before the next directory is looked at for a link. `a_link_is_refused_before_any_earlier_build_is_removed` catches it, at `9c54fba`, where 51 of 51 pass.
 
 **`orchestration/checks.sh`** is run in full once, in a fresh worktree of the commit that holds this file. So its result cannot stand here: the coordinator is told it, for the pull request.
 
@@ -100,11 +103,13 @@ At `b2b9660`, the same way, 31 defects in what is new or changed: the look left 
 ## Correctness/security review notes
 - **ADR-0011's X3**: no check is left out, weakened or moved. `CARGO_TARGET_DIR` and `CARGO_BUILD_BUILD_DIR` of `checks.sh` and of CI are as they were. `--test` sets both for itself, as before, now one directory deeper. That is below `target/`, where `check_before_cargo.sh` refuses whatever Git tracks.
 - **`candidate.py` needs no change**, by reading: it starts `--test` through the recipe, and takes the line it prints, which is the same.
-- **What is removed**: directories named `debug` or `release` that Cargo compiles into, all below `target/` of this checkout, and none through a symbolic link.
+- **What is removed**: by the recipe, directories named `debug` or `release` that Cargo compiles into. By `checks.sh`, `target/debug/` and every `target/*/debug/`, also one in which Cargo never compiled. All are below `target/` of this checkout, and none is removed through a symbolic link.
 
 ## Known limitations and outstanding questions
 - **A file changed and put back during a run** is VTX-060's limitation, and stays: between the two looks at the revision nobody sees it.
 - **Python** keeps compiled files too, in `__pycache__`. It is not concerned by what the issue describes: it compares the time, in whole seconds, and the length for equality, and read a file that was put back anew (tried). A file replaced by one of the same length and the same time is taken for the older one (tried). That holds for the scripts that `checks.sh` starts with Python, and is not changed here.
+- **`checks.sh` empties `target/debug/` and every `target/*/debug/`** (R063-4). A file that somebody put there goes with the builds, and no line of the output says so; the header of the script does. `--test` is narrower: of `target/` it removes only earlier builds of the tests, below `target/tested/`, and it refuses a FILE that lies there. That `checks.sh` stays as it is was decided by the coordinator: these are directories that Cargo writes to, and a narrower removal could leave the very builds that issue #153 is about.
+- **A FILE in `target/tested/debug/` that is named through a mount** of `target/tested/` at another place is not seen to lie there. It is removed, and `--test` ends with status 1 (found by the reviewer).
 - **Two runs at the same time in one checkout** spoil each other: one removes what the other compiles, and both can end with status 1 (R063-3; the reviewer saw no wrong pass). The recipe's own build did so before. Each run needs a checkout of its own.
 - **`cargo test` by hand** goes by the times as before. Only the checks and the recipe are changed.
 
@@ -115,9 +120,11 @@ At `b2b9660`, the same way, 31 defects in what is new or changed: the look left 
 | R063-1 (P3): with a `build.target` of the user's, three checks still pass on an older build | `6ee30f4`; the second half of `a_file_put_back_with_its_old_time_is_compiled_again` |
 | R063-2 (P4): `--test FILE` deletes FILE where it lies below `target/tested/`, and what else is kept there | `6ee30f4`, `b2b9660`; `the_file_to_test_is_never_removed`, `what_is_no_build_of_the_tests_is_kept_where_they_are_compiled` |
 | R063-3 (P4): two runs at once in one checkout spoil each other | said under the limitations |
+| R063-4 (P3): `checks.sh` removes what somebody keeps in `target/NAME/debug/`, without a word | it stays so, by the coordinator's decision; said under the limitations and in the header of `checks.sh` |
+| R063-5 (P4): a lock that the kernel holds does not outlive a killed run | the reason is corrected, under the decisions |
 
 ## Next ready tasks and blockers
-It waits for VTX-060 (#148), which it is based on. So the board says `blocked`: `orchestration/check_board.py` takes no task as `in_progress` before those it depends on are done. When #148 has merged, the entry changes to `in_progress`. VTX-061 changes `orchestration/mutate.py` and no file of this task.
+VTX-060 (#148), which it is based on, has merged, and its entry on the board is not yet `done`. So this one says `blocked`: `orchestration/check_board.py` takes no task as `in_progress` before those it depends on are done. The coordinator changes both. VTX-061 changes `orchestration/mutate.py` and no file of this task.
 
 ## Owner approval if applicable
 None needed: no change of the language, of an accepted decision or of governance.
