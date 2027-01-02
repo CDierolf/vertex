@@ -517,6 +517,12 @@ class WhereTheyStop(Downloads):
                 self.world.write(self.here / NAME / "vertex", "#!/bin/sh\necho another ran\n", 0o755)
                 self.assertEqual(self.paste("".join(self.try_it()), PATH=path)[0], ["vertex: FAILED", "vertex: FAILED", "1"])
 
+    def test_a_look_leaves_nothing_in_the_readers_shell(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.fresh(SOURCE)
+                self.assertEqual(self.paste(f'want=mine\n{listed("VERIFY.md")}listed {SOURCE}\necho "$want$have"\n', shell), ([f"{SOURCE}: OK", "mine"], 0))
+
     def test_the_verdict_is_the_pages_own(self):
         """sha256sum works out a digest and is not asked whether it is right.
         RELINK.md's look at the whole list is no block that others hang on."""
