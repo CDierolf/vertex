@@ -6,7 +6,7 @@ Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT
 Branch: `feat/VTX-049-start-code`; the tests come from `feat/VTX-049-start-tests`, joined with the code in `ee905b3`
 Base SHA: `9e071a0` (`main`, with RFC-0006 accepted); `6790537` merged in since
 Head SHA: the branch's head, which the report to the coordinator names
-Status: ready for the last readings. The code, the tests, the sentences and the measurements are done. The pull request, #150, is a draft
+Status: ready for the last readings. The code, the tests, the sentences and the measurements are done. The pull request is #150
 
 ## Scope and acceptance criteria
 The owner has answered both questions in RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. The board entry of VTX-049 and "What the implementing step must bring" in RFC-0006 say what this step owes. This file covers all of it but `orchestration/checks.sh` and CI on the joined head.
@@ -118,11 +118,15 @@ Since `53b5956` the documents have changed and the tests have joined. `lib.rs` i
 | z, `fcntl` refused for one or two of the three | 21,384 | 14,139 and 14,139 | all | 0 |
 | x, `dup` that lies; one answer of `fcntl` | 31,482 | 25,714 and 25,240 | 3,396 and 3,234 | 0 |
 | q, `fcntl` for each of the three apart | 445,500 | 164,919 and 163,008 | 31,824 and 31,824 | 0 |
-| r, one `close`, `dup` or `epoll_create1` refused or killed, or `poll` reporting a wrong set; release alone, as in RFC-0006 | 392,040 | 291,138 | 181,269 | 0, but for the next paragraph |
+| r, one `close`, `dup` or `epoll_create1` refused or killed, or `poll` reporting a fixed set; release alone, as in RFC-0006 | 392,040 | 266,562 | 181,269 | 0, but for the next paragraph |
 
-In r 62,376 more have only a wrong set from `poll`, and none of them ends otherwise. 76 starts of r gave another text by chance: `build /dev/stdin` read the process's own memory list, with both commands (C049-10). The script first took 19 of these for a difference, since it knew the list by its first address only. Each of the 19 was looked at, and the script corrected.
+In r 41,070 more have a fixed set from `poll` and no other false answer, and none of them ends otherwise. In 4,470 of these the set was the truth, since all eight sets were run in every state. 19,602 have such a set and a false `fcntl` beside it, and none of them ends otherwise either.
 
-With a false answer the ends are of the kinds in RFC-0006, "What gets worse", 2 and 8: x 479 and 416, q 4,827 and 4,733, r 7,328. Every changed start in x has a failed `poll` as well, by the fault or at a limit below three. **Six of x's are worth a name.** They need no limit on open files: standard input and output closed, `dup` reporting a copy that it did not make, `poll` failing. `build` with `-o` the link gives 0 today and replaces the link. Then it gives 2 and keeps it, as in the new row of "What gets worse", 1.
+*Corrected on 2027-01-01 (C049-13).* This file said 62,376, and 291,138 in the table. In the 114,048 starts of r with a fixed set from `poll`, the false answer had never reached the command: this author had compiled the tracer without `-fno-strict-aliasing`, and GCC dropped the store of the answer. vertex-verification-engineer, a Claude session, found it, and made these 114,048 starts again with today's release command and the new one. Its rows take the place of the old ones. They are release alone, like all of r. Its tracer, the same source compiled with that option, first passes a control which shows for each kind of fault that it arrives. The tracer used here passes the same control in all but the false `poll`, so the other rows stand. All these figures are counts in a grid made for the purpose, and do not say how often anything happens.
+
+76 starts of r gave another text by chance: `build /dev/stdin` read the process's own memory list, with both commands (C049-10). The script first took 19 of these for a difference, since it knew the list by its first address only. Each of the 19 was looked at, and the script corrected.
+
+With a false answer the ends are of the kinds in RFC-0006, "What gets worse", 2 and 8: x 479 and 416, q 4,827 and 4,733, r 7,328. None of the 7,328 has a false `poll`. Each has three faults: `fcntl` falsely giving `EBADF`, `poll` failing, and one `close`, `dup` or `epoll_create1` refused or killed. This author and vertex-review each counted that in the stored rows. Every changed start in x has a failed `poll` as well, by the fault or at a limit below three. **Six of x's are worth a name.** They need no limit on open files: standard input and output closed, `dup` reporting a copy that it did not make, `poll` failing. `build` with `-o` the link gives 0 today and replaces the link. Then it gives 2 and keeps it, as in the new row of "What gets worse", 1.
 
 **The timing.** Medians in microseconds, today's command and the new one. All 16,000 starts end with 0.
 
@@ -199,7 +203,7 @@ The command that `cargo build` links cannot be started at a limit of 0: its load
 
 ## The tests' crashes on GitHub's runner
 CI lost its runner twice on this pull request, in the step after the tests. vertex-implementor3 found the cause and made the change, `1713271`, in the tests alone. What follows is its report and the coordinator's, and was not checked by the author of the code.
-- **The cause.** On GitHub's runner a crash goes to `systemd-coredump`, which starts `apport`. The start's tests end 81 cases by SIGABRT or SIGSYS in each run, and CI runs them twice. `strace` repeats the signal on itself, so each case under it counted twice. The handlers did not get done in time. In a diagnostic run before the change (pull request #154, run 53236727603), right after the last test, less than a second after its step had ended, there were 373 processes and a load of 220 on four processors, and the handlers' numbers had reached 404. Some handlers had been running for 255 seconds.
+- **The cause.** On GitHub's runner a crash goes to `systemd-coredump`, which starts `apport`. The start's tests end 81 cases by SIGABRT or SIGSYS with the debug command and 79 with the release one, by vertex-review's count, and CI runs both. `strace` repeats the signal on itself, so each case under it counted twice. The handlers did not get done in time. In a diagnostic run before the change (pull request #154, run 53236727603), right after the last test, less than a second after its step had ended, there were 373 processes and a load of 220 on four processors, and the handlers' numbers had reached 404. Some handlers had been running for 255 seconds.
 - **The change.** These cases run with a core limit of exactly one byte. It is the one value for which the kernel starts no handler behind a pipe (`fs/coredump.c`, since Linux 2.6.35; `core(5)` does not say so). `strace` lowers its own limit to 0 before it repeats the signal. So it runs as process 1 of a PID namespace, where that signal does not end it, and exits with the same status.
 - No expected status changed. Two tests hold the change, and both failed before it.
 - **On GitHub's runner** CI passed at `1713271`, every job: run 53238072898, merged into `main` at `30ef70c`, with 491 of 491 conformance fixtures and 17 of 17 with two errors, on CI's own executable. The two steps that start the command's tests, "Test" and "Test of the release build", took 40 and 15 seconds, and 115 and 151 in the diagnostic run before the change. Runners differ in speed, so the times are a sign only. It is one run, after two that lost their runner.
@@ -207,7 +211,7 @@ CI lost its runner twice on this pull request, in the step after the tests. vert
 
 ## Skipped tests and why
 - **Two of RFC-0006's own searches were not made again**, though "What the implementing step must bring", 3, asks for both on this head: the first search, 796,176 starts a build, and the second search with its first command lines, `check` and `--help`. The release executable is byte for byte the one that the record measured, so its results for release are about this file already. **That is not so of the debug executable**: the record's was `93c0a3e9…`, another file, built from the same `lib.rs`. For debug, these two searches stand on the record's file alone. The second search was made with `build`, in debug too but for its set r, which the record had not run.
-- `orchestration/checks.sh` and CI: they belong to the joined head, and were not run by this author. vertex-review reports that `checks.sh` passes in fresh clones of `ee905b3` and `5b029c3`, with 491 of 491 conformance fixtures. Neither head has `1713271`. CI has passed there: "The tests' crashes on GitHub's runner". The workspace's tests, the format, the lints and the documentation were run by themselves, as said above.
+- `orchestration/checks.sh` and CI: they belong to the joined head, and were not run by this author. vertex-review reports that `checks.sh` passes in fresh clones of `ee905b3`, `5b029c3` and `2a70364`, with 491 of 491 conformance fixtures. Only the last has `1713271`. CI has passed there: "The tests' crashes on GitHub's runner". The workspace's tests, the format, the lints and the documentation were run by themselves, as said above.
 - The start on another machine, kernel or C library: there is none here.
 - Secure-execution mode in a real set-user-ID or set-group-ID start, or under a security module: as in ADR-0017, not run. The starts use a file capability in a user namespace.
 
@@ -254,6 +258,15 @@ vertex-review's third review, of `5b029c3`, the whole head, a same-vendor agent 
 | --- | --- |
 | C049-11: C049-10's condition was given too narrowly, and the case had no issue and no line in ADR-0012's list | Made again with the reviewer's filter, and wider than the finding: `close` refused for the one number is enough as well. RFC-0006 has the condition, ADR-0012 a line, 1053, and the issue is #152 |
 | C049-12: two of RFC-0006's own searches were not made again, and this file did not say so | "Skipped tests" names them |
+
+vertex-review's fourth review, of `2a70364`, the difference since `5b029c3` and the head, a same-vendor agent review too: **changes requested**, for C049-13 alone. It found nothing wrong in the code or in the new tests.
+
+| Finding | Resolution |
+| --- | --- |
+| C049-13, blocking: no start in which `poll` answers falsely for good had been run, and both records counted such starts. Found by vertex-verification-engineer | The starts are made again, and the figures corrected, in RFC-0006, "The second search", and here, "The search with `build`". None that works today ends otherwise. The review has 106,776 such starts of its own that work today, by another tracer, with the same result |
+| C049-14: "What gets worse", 8, names a limit of three, and it happens at four and five too | In item 8 and in the safety argument. Run again here, `poll` false for the start alone and `fcntl` refused, with `/dev/null` in place: 20,412 starts a build, debug and release, at limits of 3 to 7 and none. Every start that differs has fewer free numbers than `poll` reports descriptors, and none differs at 6, at 7 or without a limit |
+| C049-15: no test holds the core limit in `start_namespace.rs` and `secure_execution.rs` | Open. The tests are not this author's, and the coordinator decides who adds it |
+| C049-16: 81 cases end by a signal with the debug command, and 79 with the release one | Corrected in "The tests' crashes on GitHub's runner" |
 
 The specification guardian's reading of `3e7d838`, also a Claude agent. It read the records. Of the code it checked only that `lib.rs` has the accepted SHA-256, and it reviewed neither the code nor the tests. It asks for no new RFC.
 
