@@ -55,8 +55,9 @@ def may_be_made(out):
 
 
 def read(path):
-    """One of the RECORDS. What stands twice in it is refused: the last one
-    would count, and whoever reads the file may stop at the first (MT-32)."""
+    """One of the RECORDS. What stands twice in it is refused: one of the two
+    would count, and whoever reads the file may stop at the other (MT-32 and
+    MT-35). So is what could make two lines of one where it is printed."""
     name = path.relative_to(ROOT)
 
     def once(pairs):
@@ -66,10 +67,32 @@ def read(path):
         return one
 
     known = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=once)
-    for version in known["versions"]:
-        for entry in _twice([one["id"] for one in version.get("open") or ()]):
-            raise Refused(f"{name}: {entry} stands twice for {version['version']}")
+    versions, packaged = known["versions"], [one["package"] for one in known["versions"]]
+    problems = [f"{again} stands twice" for again in _twice([one["version"] for one in versions if "version" in one])
+                or _twice([f"{one['name']} {one['version']}" for one in packaged])]
+    for version in versions:
+        entries = version.get("open") or ()
+        problems += _not_lines(version) or [f"{entry} stands twice for {version['version']}" for entry in _twice([one["id"] for one in entries])]
+    if problems:
+        raise Refused("\n".join(f"{name}: {problem}" for problem in problems))
     return known
+
+
+def _not_lines(version):
+    """What the release's text, the gate or the daily look prints of a
+    version's open entries, and is not one line: with a line end in it, a line
+    of one entry looked like one of another (finding MT-36)."""
+    said = [(version["version"], "open_asked", version.get("open_asked"))] if "version" in version else []
+    for one in version.get("open") or ():
+        name = one["id"] if _is_line(one["id"]) else json.dumps(one["id"])
+        said += [(name, key, value) for part in (one, one.get("assessment") or {}) for key, value in part.items()
+                 if key in ("id", "about", "fixed_by_glibc", "result", "a_candidate_shows")]
+    return [f'{name}: "{key}" is not one line of text without "<"' for name, key, value in said if value is not None and not _is_line(value)]
+
+
+def _is_line(text):
+    """Without `<` too: a tag such as <br> ends a line where Markdown is displayed."""
+    return isinstance(text, str) and text.isprintable() and "<" not in text
 
 
 def _twice(names):
@@ -358,8 +381,8 @@ def acceptance(one):
     words, day = given.get("words"), given.get("day")
     if not isinstance(words, str) or not re.search(rf"(?<![\w-]){re.escape(one['id'])}(?![\w-])", words):
         return None, "the words of the acceptance on record do not name the entry"
-    if not words.isprintable():
-        return None, "the words of the acceptance on record have a line end or another character that does not print"
+    if not _is_line(words):
+        return None, 'the words of the acceptance on record are not one line of text without "<"'
     if not _is_day(day):
         return None, "the acceptance on record has no day"
     if given["given_for"] != {key: one[key] for key in GIVEN_FOR}:

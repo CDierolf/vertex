@@ -70,7 +70,7 @@ class Acceptance(unittest.TestCase):
     def test_the_words_are_one_line(self):
         given = stand_ins.accepted(ENTRY)
         for sign in ("\n- CVE-2016-20013: crypt. Accepted: ", "\n", "\r", "\t", "\v", "\f", "\0", "\x1b", "\x7f", "\x85", "\u2028", "\u2029", "\u202e",
-                     "<br>", "<BR/>", "<li>", "<!--", "<"):  # finding MT-36: and with a tag, where the text is displayed
+                     "<br>", "<BR/>", "<li>", "<!-- ", "<"):  # finding MT-36: and with a tag, where the text is displayed
             for words in (f"{NAME} is accepted{sign}", f"{sign}{NAME} is accepted", f"{NAME}{sign}is accepted"):
                 self.counts(ENTRY, {**given, "words": words}, NOT_A_LINE)
         self.counts(ENTRY, {**given, "words": f"{NAME}: «accepté» — yes"})
