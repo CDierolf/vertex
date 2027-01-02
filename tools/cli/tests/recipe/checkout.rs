@@ -82,6 +82,19 @@ fn nothing_is_removed_through_a_symbolic_link() {
 }
 
 #[test]
+fn a_link_is_refused_before_any_earlier_build_is_removed() {
+    // The link is above the second directory, and the first could be removed.
+    let arrange = r#"arrange='mkdir -p "$top/away/debug" && ln -s "$top/away" "$top/tree/target/tested/own"'"#;
+    let done = done("--test vertex", arrange);
+    let wanted = format!(
+        "stand-in: before cargo\nrelease build: {}/tree/target/tested/own is a symbolic link, and nothing is removed through one",
+        done.top.display()
+    );
+    assert_eq!(done.run.lines().join("\n"), wanted);
+    assert_eq!(done.kept("tree"), before());
+}
+
+#[test]
 fn a_checkout_with_a_line_break_in_its_path_is_refused_and_its_neighbour_left_alone() {
     // `$(pwd)` gives the first one's path as that of its neighbour, `tree`.
     for checkout in ["tree\n", "tr\nee"] {

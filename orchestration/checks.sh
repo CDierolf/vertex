@@ -9,7 +9,8 @@
 # build made from another worktree when the files it looks at are older,
 # so a shared target directory can report another revision's results. For the
 # same reason it first removes target/debug/, which the checks compile into, and
-# target/*/debug/, where they do by a build.target of the user's.
+# target/*/debug/, where they do by a build.target of the user's. All that lies
+# in these goes, whoever put it there.
 set -u
 # The root by its whole path: `$(dirname "$0")` or `$(pwd)` would lose a line
 # break at the end of a name and give what lies beside it. A root with a line
