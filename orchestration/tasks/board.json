@@ -1014,7 +1014,7 @@
       "status": "in_progress",
       "base_sha": "63341a780f8e47df16ed7ac88a6fec2f352561f8",
       "branch": "fix/VTX-060-clean-means-clean",
-      "head_sha": "f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5",
+      "head_sha": "846c6b3cef9516ac8e1664cc073b539c94d24e08",
       "review": null,
       "blocker": null
     }
