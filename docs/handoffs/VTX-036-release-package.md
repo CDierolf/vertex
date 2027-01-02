@@ -22,7 +22,7 @@ This is a part of the task: the parts that publish and sign nothing. The board o
 ## Specification and ADR references
 - ADR-0015, condition 2 (one recipe) and condition 5 (the C library named and watched), and "The answers" of 2026-12-22.
 - RFC-0004, "Tiers of targets and their evidence". Nothing here calls Linux x86-64 supported. A release's text says "Tier 1 (provisional)" and quotes its record; that text comes with the next part.
-- LGPL 2.1, section 6. **No legal clearance is claimed.** What needs the owner or a lawyer is marked **[OWNER/LAWYER]** below.
+- LGPL 2.1, section 6. **No legal clearance is claimed.** What this file had marked for the owner or a lawyer has been decided since: "Known limitations and outstanding questions".
 
 ## Implementation and files changed
 | File | What |
@@ -40,7 +40,7 @@ A candidate is a directory with `vertex-v0.1.0-x86_64-linux.tar.gz`, `manifest.j
 ## Inventory by build host
 | | The development host | CI's runner, `ubuntu-24.04`, as it is | The runner, once its packages are updated |
 | --- | --- | --- | --- |
-| Seen in | a candidate made at `c08f057`, and this branch's tests | CI's logs of 2026-12-23; the coordinator reports the same C library for the last run | Ubuntu's signed index and the two packages, on 2026-12-31. Nothing was linked with them |
+| Seen in | a candidate made at `c08f057`, and this branch's tests | CI's log of `e47567e`, 2026-12-31 (run 53048036331): 40 files of 15 components, all on the list. `0aa4c69` gave the same (run 53043115845) | Ubuntu's signed index and the two packages, on 2026-12-31. Nothing was linked with them |
 | C library's package | `libc6-dev` 2.43-2ubuntu2.9 | `libc6-dev` 2.39-0ubuntu8.12 | `libc6-dev` 2.39-0ubuntu8.14 |
 | SHA-256 of `libc.a` | `e40497ee886d5e52b0cc95c460563dd69ee869abe6148917847bda79320de271` | `7f94d4d055e5a9f95328bcf9dc38ae42ee77bec6bb8284980f738860afef3b8f` | `3f9afadbae3a820a7d2d91295daffdaff8d6c812eb681debd0b7f51ed7db2ca9` |
 | Files from it | `rcrt1.o`, `crti.o`, `crtn.o`, `libc.a`; opened, and nothing taken: `libm.a`, `libm-2.43.a`, `libmvec.a`, `libpthread.a`, `libdl.a`, `librt.a`, `libutil.a` | the same, by the preparation of 2026-12-23, with `libm-2.39.a` | not seen |
@@ -48,10 +48,10 @@ A candidate is a directory with `vertex-v0.1.0-x86_64-linux.tar.gz`, `manifest.j
 | The executable | `4011832975287717d0622b8466565e200a72170069cce1f1c83e897e6490c622`, 1,893,816 bytes | `644ec33f08150778052729dd00963805a8929cc85caf74eef29c957e8ff841a8`, 1,836,152 bytes | not known. The first run after an update prints it |
 
 - **The runner's C library is behind.** Ubuntu's fixed version for 24.04 is 2.39-0ubuntu8.14, published on 2026-12-23 (USN-9923-1), in `noble-updates` and `noble-security`. It fixes CVE-2026-146837, CVE-2026-146838 and CVE-2026-148716, the three that 2.43-2ubuntu2.9 fixes. The preparation's 8.13 is out of date too. Checked on 2026-12-31 against the notice, and against the archive's index, whose signature was verified.
-- **A candidate on the runner as it is: this file said at `0aa4c69` that it would be refused, and that was wrong.** It was an inference that nobody had tried. Without lists, or with old ones, apt names the installed version as the one it would install, and the code of `0aa4c69` passed that. It is refused now in each case: without lists, with lists older than two days, and with fresh ones, which offer 2.39-0ubuntu8.14. What lists the runner's image has was not seen; the tests print what apt says there.
+- **A candidate on the runner as it is: this file said at `0aa4c69` that it would be refused, and that was wrong.** It was an inference that nobody had tried. Without lists, or with old ones, apt names the installed version as the one it would install, and the code of `0aa4c69` passed that. It is refused now in each case: without lists, with lists older than the limit of decision 7, and with fresh ones, which offer 2.39-0ubuntu8.14. The runner's image has old lists: on `e47567e` the tests printed that its list of `noble-updates` is of 2026-11-29. So `0aa4c69` would have passed 8.12 there, by that list.
 - The release job has to run `apt-get update --error-on=any` and install the current packages first. Without that option the command gives status 0 when a mirror cannot be reached.
 - **The digest alone does not name the C library.** 2.43-2ubuntu2.8 and 2.43-2ubuntu2.9 give the same executable. So the version is read from the package, and the archive that the linker opened must name that version in its own banner.
-- Three entries for 2.39-0ubuntu8.14 have no fix (OSV, asked on 2026-12-31): CVE-2016-20013, CVE-2026-121757, CVE-2026-145112. A release with them waits for the owner's acceptance.
+- Three entries for 2.39-0ubuntu8.14 have no fix (OSV, asked on 2026-12-31): CVE-2016-20013, CVE-2026-121757, CVE-2026-145112. A release with them waits for the owner's acceptance of each, by its name. What this project's own assessment of each is, is another thing: the second part's handoff has it.
 
 ## Decisions (accepted vs proposed)
 All are proposed; none changes an accepted decision.
@@ -61,11 +61,12 @@ All are proposed; none changes an accepted decision.
 4. **The Rust archives are pinned by SHA-256.** Another toolchain needs another list, with its licences read again.
 5. **glibc's `LICENSES` and `COPYING.LIB` are chosen by version.** 2.39's and 2.43's differ, `COPYING.LIB` only in an address and a sample signature. A C library of another version stops the candidate until its text is added.
 6. **A component on the list that gave the link no file stops it too**, so that the list stays exact.
-7. **The packages must be the ones a repository offers now**, unchanged as dpkg installed them. "Now" is by the date that Ubuntu's archive signed into the lists of `noble-updates` and `noble-security`: each must be there, and at most two days from the host's clock.
+7. **The packages must be the ones a repository offers now**, unchanged as dpkg installed them. "Now" is by the date that Ubuntu's archive signed into the lists of `noble-updates` and `noble-security`: each must be there, and at most four days from the host's clock. At this pull request's head it was two; the second part made it four (R136-7).
    - The list of `noble` itself is not asked: its date is that of the release, for good.
-   - A pocket in which nothing is published keeps an old date though it was fetched just now. How long that lasts was looked at in Ubuntu's snapshots, once a day for 33 days with two Christmases (19 December 2025 to 6 January 2026, 18 to 31 December 2026): neither pocket's date was ever more than 22 hours old. So two days leave room. When a pocket is quiet for longer, the candidate is refused although nothing is wrong, and there is none until something is published. There is no switch to pass over that.
+   - A pocket in which nothing is published keeps an old date though it was fetched just now. By Ubuntu's snapshots `noble-updates` stood still for 74 hours from 30 April 2026, 19:25 UTC, and `noble-security` for 69 from 1 May, 0:59. In 56 weekends, which the reviewer agent looked at twice each, that was the only time over 48 hours. This file said "never more than 22 hours", from 33 days around two Christmases; that was too small a sample, and it misled. When a pocket is quiet for longer than the limit, the candidate is refused although nothing is wrong, and there is none until something is published. The message names that cause. There is no switch to pass over it.
    - A mirror that is behind, or that keeps giving an old list, is seen by the same date.
-8. **Nothing outside the commit may steer the build.** The recipe already lets no variable through that could (its own tests hold that). A Cargo configuration in `CARGO_HOME`, or one or a toolchain file in a directory above the checkout, stops the candidate. It is refused and not worked around, because Cargo has no switch to leave the directories above out.
+8. **No Cargo configuration and no toolchain file outside the commit may steer the build.** The recipe already lets no variable through that could (its own tests hold that). A Cargo configuration in `CARGO_HOME`, or one or a toolchain file in a directory above the checkout, stops the candidate. It is refused and not worked around, because Cargo has no switch to leave the directories above out.
+   - This decision began "Nothing outside the commit may steer the build". **That was too strong.** What an earlier build had left in `target/` could do it: Cargo goes by the files' times, and the recipe had it forget `vertex-cli` alone (issue #137; closed in the recipe by pull request #138). At this part's head a candidate could so hold code that its commit does not have. The second part closes it for a candidate: MT-10 in `VTX-036-release-materials.md`, which also says why none of the digests in either file is touched by it.
 9. **For crates offered under several licences, the MIT text goes with the archive.** Rust's own `COPYRIGHT-library.html` (1.5 MB) does not: it leaves out four crates that are linked here. `NOTICE` has what it says of the library's in-tree files.
 
 ## Exact test commands and observed results
@@ -85,9 +86,9 @@ All on the development host.
 - **Tests first.** The tests of the component check and of the candidate were run before the code and failed for want of it. The real link then failed one test: rustc removes its own objects after the link. The case was added before the rule was changed.
 - **Planted defects:** 143, one at a time, in a copy, with the tests that need neither the real build nor the host's packages: the 43 of review R136, the 72 of this change's first head, and 28 in what the review's findings changed. An unchanged copy passes.
   - At `1ed5cfb`, 133 were noticed. Ten were not. Six of those showed gaps in the tests, five of them in the new check of apt's lists, where three older cases had come to be refused for another reason than theirs. Each has a case in `cf6aa89` and is noticed there.
-  - Four of the 43 remain, and none can change a result. The file that is tested is copied from the one built, and not unpacked: the archive is read again at the end, and must hold the same bytes. The second link may have another profile: it is the same recipe, whose profile was looked at. Two digests that the last look compares are compared before it as well.
+  - Four of the 43 remain, and none can change a result. The file that is tested is copied from the one built, and not unpacked: the archive is read again at the end, and must hold the same bytes. The second link may have another profile: it is the same recipe, whose profile was looked at. The digest in the log is compared a second time through the manifest, which has it from that log. The archive's own digest is compared with the manifest's in the last look and nowhere before it: that row makes no difference only because nobody else writes in that directory meanwhile.
   - The list and the logs are in `vertex-evidence/VTX-036/planted/r136/`.
-- **On CI's runner:** all checks passed on `0aa4c69`. Its numbers come with the next part. This head has not been there yet. A candidate has never been made there.
+- **On CI's runner:** all checks passed on `0aa4c69` (run 53043115845, 51 tests of the release package) and on `e47567e` (run 53048036331, 66 tests). A candidate has never been made there.
 
 ### Second computation
 `GOVERNANCE.md` ("Review and merge") asks for one, by an agent that has not read the implementation. This file recorded none, and ChatGPT's review noticed it. It was made on `e47567e`, by a Claude prober agent that worked from the contract alone. It had seen the names of the files in `orchestration/release/`, and not what is in them or in this handoff. It ran `candidate.py` once as a black box and compared what came out with programs of its own.
@@ -119,10 +120,14 @@ None are skipped. Not covered: a host without dpkg and apt, where the check fail
 - `conformance.log` has the build host's paths. That is harmless on a runner; a candidate made on a person's machine is not for publishing.
 
 ## Known limitations and outstanding questions
-- **[OWNER/LAWYER]** Whether the notice in the archive is prominent enough for LGPL 2.1, section 6. Whether Rust 1.100.1 is among what that section excepts. Whether the Runtime Library Exception covers this link. What holds after a release is withdrawn. All four are from the preparation of 2026-12-23.
-- **[OWNER/LAWYER]** `plural.o` of glibc is made by Bison from `intl/plural.y`, which is LGPL. The parser that Bison adds has terms of its own, which were not read.
+- **Five questions on licences stood here, marked for the owner or a lawyer.** The coordinator decided them, each in the stricter reading. As it reports, the owner told it on 2026-12-31 to bring no questions on GCC and on licensing, and to settle them. `VTX-036-release-materials.md`, "Licences: what is shipped, and why", has the reasons, the sentences of the licences, and how the owner adopts them or not. In short:
+  - *Is the notice prominent enough for LGPL 2.1, section 6:* it stands near the top of the release's text, in the archive's `NOTICE` and in `README.md`.
+  - *Is Rust 1.100.1 among what that section excepts:* not relied on. The link's inputs can be linked again with a C toolchain alone.
+  - *Does the Runtime Library Exception cover this link:* relied on for the executable as a whole. GCC's complete source is in the release in any case.
+  - *What holds after a release is withdrawn:* the files are offered for as long as the executable is, in the same release. If it is withdrawn, all of it goes, the executable first.
+  - *The terms of the parser that Bison adds to `plural.o`:* read. Bison's exception allows terms of one's own for a work that is no parser generator. `NOTICE` has it in full.
 - The licence headers of the `libgcc.a` members were read in GCC 13.3.0's source, for the members that either host takes. In 15.2.0 only the three licence texts were compared; they are the same.
-- The archive has no VERIFY.md and no RELINK.md, and a candidate has neither glibc's sources nor the link's inputs. **So a candidate as it is now does not yet meet LGPL 2.1, section 6, and is not for publishing.**
+- At this part's head the archive has no VERIFY.md and no RELINK.md, and a candidate has neither glibc's sources nor the link's inputs. **So a candidate of this part alone lacks what LGPL 2.1, section 6, asks for, and is not for publishing.** The second part adds them.
 - `README.md` does not name the download yet.
 
 ## Review findings and resolution
@@ -130,19 +135,19 @@ Review R136, a same-vendor agent review of `0aa4c69`: changes requested. All six
 
 | Finding | Resolution |
 | --- | --- |
-| R136-1 (blocks): without apt's lists, or with old ones, an old C library passed, and this file said that it would not | Fixed: decision 7. Refused when no repository offers the version, and when either pocket's list is missing or more than two days old by the archive's signed date. This file's sentence is corrected under "Inventory by build host" |
+| R136-1 (blocks): without apt's lists, or with old ones, an old C library passed, and this file said that it would not | Fixed: decision 7. Refused when no repository offers the version, and when either pocket's list is missing or too old by the archive's signed date. This file's sentence is corrected under "Inventory by build host" |
 | R136-2: a Cargo configuration outside the checkout changed the executable | Fixed for the class: decision 8. The configuration in `CARGO_HOME`, and configurations and toolchain files in every directory above the checkout. The variables were held already; that was tried again |
 | R136-3: the texts packed were read again after the check | Fixed. The bytes that were checked are packed. `LICENSE` and `NOTICE` come from the commit. A file that git is told not to look at stops the candidate |
 | R136-4: glibc's `COPYING.LIB` was 2.39's for every version | Fixed: decision 5. Both files are from the source archives, by the digests in Ubuntu's index |
 | R136-5: two sentences on `OUT` | Corrected in `candidate.py`, and above |
 | R136-6: defects that the tests did not notice | The five that matter have tests. Of the 43, 39 are noticed now, and four cannot change a result: "Planted defects" |
 
-The same reviewer approved `e47567e` (R136-7 to R136-10, for the second part) and `afb3085` (R136-11 to R136-13, all on "Second computation", which said more than the evidence). Those three are corrected in this revision of the file: the two components and `libc` are told apart, the manifest's two fields are named, and the prober's report lies beside its scripts.
+The same reviewer approved `e47567e` (R136-7 to R136-10: they are taken in the second part, on `feat/VTX-036-release-materials`, and `VTX-036-release-materials.md` has what became of each; the report is `vertex-evidence/coordinator/reviewer-036package-e47567e-session.md`) and `afb3085` (R136-11 to R136-13, all on "Second computation", which said more than the evidence). Those three are corrected in this revision of the file: the two components and `libc` are told apart, the manifest's two fields are named, and the prober's report lies beside its scripts.
 
 ## Next ready tasks and blockers
 - Next on this task: `docs/release/VERIFY.md`, `RELINK.md` and `c-library.json`; `orchestration/release/c_library.py`, which asks OSV about the installed C library; the release's text; glibc's sources, Vertex's source and the link's inputs as files of the candidate.
 - The release workflow and its gate are in work in another session, on branches of their own.
-- The owner's: the three answers that ADR-0015 leaves to be adopted, the settings of the repository, the open CVE entries, and the release itself.
+- The owner's: the rule for the C library and signing, two of the answers that ADR-0015 leaves to be adopted, put to the owner by name in one packet with the release workflow and each answered by itself; licence handling, the third, which the owner adopts, or not, by approving that workflow's pull request and authorising the release; the settings of the repository; CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112, each by its name; and the release itself.
 
 ## Owner approval if applicable
 None is asked for by this part.
