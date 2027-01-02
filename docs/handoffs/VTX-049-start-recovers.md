@@ -59,7 +59,9 @@ The pointers that the first step had put into ADR-0011, 0012, 0016 and 0017 now 
 6. Row 29 says of row B3′ at a full table that it "was not run". It has been run since, and ADR-0016, line 97, says so.
 
 ## Decisions (accepted vs proposed)
-None new. The design, the text and the sentences are RFC-0006's.
+No new decision on the design, the text or the sentences: they are RFC-0006's.
+
+**One reading, which is not the owner's words.** The coordinator read on 2027-01-01 what the owner's decision of 2026-12-11 covers (issue #98): the `close` of what the start itself opened in step 3, refused at a limit on open files or killed, and only in starts that the command without W4's fix ran. RFC-0006 has it under "Owner decision" and in point 9, marked as the project's reading. The 75 starts of row E with a refused `close`, and the `close` calls that this change adds, are outside it, and the owner is still asked about them.
 
 ## Exact test commands and observed results
 Linux 7.0.0-56 on x86-64, rustc 1.100.1. Everything that the repository builds ran through `orchestration/capped`, and in a process space of its own. What was expected was written down before each run. The rows, the scripts and the expectations are in the evidence folder, `VTX-049/built/`, which is not in the repository.
@@ -183,16 +185,26 @@ vertex-review's first review, of `53b5956`, a same-vendor agent review by readin
 | Finding | Resolution |
 | --- | --- |
 | C049-1: three tests are missing | Written by the tests' second author, with a fourth beside them: "The tests", under "C049-1" |
-| C049-2: the correction in RFC-0006's point 9 took more out of the owner's questions than the decision of 2026-12-11 covers | It names the one `close` that the decision is on, and says that the new ones are still asked about. The coordinator decided for the narrow reading |
+| C049-2: the correction in RFC-0006's point 9 took more out of the owner's questions than the decision of 2026-12-11 covers | It names the one `close` that the decision is on, and says that the new ones are still asked about. The coordinator decided for the narrow reading. G7-1, below, added its limit |
 | C049-3: ADR-0012's list of what remains left out two cases | The one kill of the start's `openat` or `dup` at a limit below three, and the third `poll` refused after an interrupted one, are in it |
 | C049-4: the owner's two answers | In RFC-0006, "Owner decision", as the coordinator reports them. VTX-036's dependency on this task is in another pull request |
 | C049-5, C049-6: two sentences of ADR-0012 | Row E's exception is in line 302. Line 7 says which parts of W2 are amended |
 | C049-7: rows B6 and G lacked a `close` | Traced in both builds, and in both rows |
 | Places outside this task's paths: VTX-026's handoff, lines 213, 214 and 216; VTX-034's, line 415; `docs/architecture/targets.md`, S14 and S15 | The coordinator takes them |
 
+The specification guardian's reading of `3e7d838`, also a Claude agent. It found nothing wrong in the code and asks for no new RFC.
+
+| Finding | Resolution |
+| --- | --- |
+| G7-1, blocking: by its words, RFC-0006's correction on the decision of 2026-12-11 covered the 75 starts of row E too | Both places now have the decision's limit, starts that the command without the fix ran, and say whose reading it is. See "Decisions" |
+| G7-2: ADR-0012, line 1054, did not say what row 28 gives, and shut out issue #95 and the refused second `openat` | It has row 28's words |
+| G7-3: the 76 starts were not among the cases owed to VTX-011's list | They are, in RFC-0006 in two places and below |
+| G7-4: the record did not say that it was corrected after its acceptance | Its header does, and points 6 and 9 say that the owner was not told of the corrections at acceptance. The coordinator tells the owner before the merge |
+| G7-5: the board's entry still waited for the owner's word | It has both answers |
+
 ## Next ready tasks and blockers
 - The measurements that are still running, and the timing. Then, on the joined head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
-- After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with the 75 starts of issue #79 and issue #141 in it.
+- After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with three cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, and issue #141.
 
 ## Owner approval if applicable
 The owner has answered both questions of RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. Neither answer is on the crashes that stay or on what gets worse. Those are asked separately, by VTX-011's list.
