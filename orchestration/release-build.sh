@@ -30,6 +30,12 @@
 #   orchestration/release-build.sh --lint
 #       Runs clippy on the static build, since the ordinary build leaves the
 #       entry out.
+#   orchestration/release-build.sh --revision [LINE]
+#       Prints the line that names the revision, as a build does, and how many
+#       files here are not as that revision has them. It builds nothing. LINE
+#       is what it printed before the files here were used: where there were
+#       changes then and are none now, it is printed again, and where the
+#       commit is another now, that is a failure.
 #
 # Exit status: 0; 1 when a build, a check or a test fails; 64 for usage.
 #
@@ -196,29 +202,94 @@ c_library() {
     printf 'C library: %s; %s, sha-256 %s\n' "$banner" "$archive" "$sum"
 }
 
+# The files here that are not as the commit $head has them, one to a line.
+#
+# git is asked in a repository made for this question. That one holds the
+# commit, and the names that this checkout tracks without the times and marks
+# it keeps of them, so git reads every file. And it has no settings, attributes
+# or replaced commits: those of the user, of the machine and of this checkout
+# can each hide a change. Of them all it takes over one list, .git/info/exclude,
+# beside the .gitignore files: what the checkout itself ignores is not told of.
+#
+# The .gitattributes files in the checkout would still count, whoever put them
+# there. Two things leave them out, so that git compares byte for byte:
+# - that repository's info/attributes, which goes before them, undoes each
+#   attribute by which git converts a file, in every version of git;
+# - GIT_ATTR_SOURCE names the tree without files, which git knows, to be read in
+#   their place. So none that a later git adds can hide a change either. A git
+#   before 2.41 passes over it.
+#
+# An empty answer is one only where git has looked everywhere. A directory that
+# it may not read it passes over, with a warning and status 0. So one word on
+# standard error, whatever it is, and git cannot tell. Two things it passes over
+# without a word, so they are said here for it:
+# - a repository within this one that the revision names. git asks that one,
+#   which goes by settings and marks of its own;
+# - what no revision can hold: whatever is named .git below the top, a pipe, a
+#   socket, a device. Cargo takes a pipe for a test. `find` looks at names and
+#   types alone, and asks git of each directory first whether the checkout
+#   ignores it, so it enters none that is ignored. A directory without files is
+#   let pass: it adds none.
+changes() {
+    asked=$(mktemp -d 2>/dev/null) ||
+        fail "no temporary directory can be made in ${TMPDIR:-/tmp}, to ask git there what is changed here"
+    exec 3>&2
+    trap 'rm -rf "$asked"' EXIT
+    trap 'fail stopped 2>&3' HUP INT TERM
+    {
+        objects=$(with_flags "" git rev-parse --git-path objects) &&
+            ignored=$(with_flags "" git rev-parse --git-path info/exclude) &&
+            with_flags "" git ls-files -s -z >"$asked/names" &&
+            mkdir "$asked/refs" "$asked/info" && printf '%s\n' "$head" >"$asked/HEAD" &&
+            echo '* !text !crlf !eol !ident !filter !working-tree-encoding' >"$asked/info/attributes" &&
+            in_asked git update-index -z --index-info <"$asked/names" &&
+            in_asked git -c core.excludesFile="$ignored" \
+                status --porcelain --untracked-files=all --ignore-submodules=none &&
+            if grep -qz '^160000 ' "$asked/names"; then
+                echo "a repository within this one says itself what is changed in it" >&2
+            fi &&
+            unnamed=$(in_asked find . -mindepth 1 -path ./.git -prune -o \
+                \( -name .git -o ! -type f \) \
+                -exec git -c core.excludesFile="$ignored" check-ignore -q {} \; -prune -o \
+                \( -name .git -o ! -type f ! -type d ! -type l \) -print -prune) &&
+            if [ -n "$unnamed" ]; then
+                echo "git never names a .git below the top, a pipe, a socket or a device:" >&2
+                printf '%s\n' "$unnamed" | cat -v >&2
+            fi
+    } 2>"$asked/said" && [ ! -s "$asked/said" ] && return
+    cat "$asked/said" >&2
+    fail "git cannot tell what is changed here"
+}
+
+# Runs a command that asks there, or one that starts git to ask there.
+in_asked() {
+    env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
+        GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 \
+        GIT_DIR="$asked" GIT_WORK_TREE="$root" GIT_OBJECT_DIRECTORY="$objects" "$@"
+}
+
 # Of this checkout: GIT_DIR and the like, in the caller's environment, would
 # give another's, and so can git's configuration. So git must name this root as
 # its top level, which orchestration/check_before_cargo.sh has asked as well,
 # before anything was removed or built.
+#
+# What was made of the files here is the revision's only if they were as it has
+# them when they were read. So it is asked before that and after it, and $1 is
+# the line of the first time. A change made and put back in between is not seen.
 revision() {
     toplevel=$(with_flags "" git rev-parse --show-toplevel && printf .)
     [ "$toplevel" = "$root
 ." ] || fail "git does not name $root as its top level, so the revision it tells is not this checkout's"
-    head=$(with_flags "" git rev-parse HEAD) && changes=$(with_flags "" git status --porcelain) ||
-        fail "git cannot tell the revision"
-    if [ -z "$changes" ]; then
-        printf 'revision: %s\n' "$head"
-    else
-        count=0
-        set -f
-        IFS='
-'
-        for _ in $changes; do count=$((count + 1)); done
-        unset IFS
-        set +f
-        printf 'revision: %s with %s uncommitted or untracked file(s): NOT the revision alone\n' \
-            "$head" "$count"
-    fi
+    head=$(with_flags "" git rev-parse HEAD) || fail "git cannot tell the revision"
+    changes=$(changes) || exit 1
+    now="revision: $head"
+    [ -z "$changes" ] ||
+        now="$now with $(printf '%s\n' "$changes" | grep -c .) uncommitted or untracked file(s): NOT the revision alone"
+    first=${1-$now}
+    [ "${first%% with *}" = "revision: $head" ] ||
+        fail "the commit is not the one it was: '$first' before, and now '$now'"
+    [ -n "$changes" ] || now=$first
+    printf '%s\n' "$now"
 }
 
 # Removes the directory of this target and profile, so that the file found
@@ -245,6 +316,7 @@ build() {
     built=$root/target/$target/$profile/vertex
     before_cargo
     library=$(c_library) || exit 1
+    revision=$(revision) || exit 1
     remove_older "$root/target/$target/$profile"
     set -- build --locked --target "$target" -p vertex-cli --bin vertex
     [ "$profile" = debug ] || set -- "$@" --release
@@ -254,7 +326,7 @@ build() {
     comment=$(readelf -p .comment -- "$built") || fail "readelf fails on $built"
     linker=$(printf '%s\n' "$comment" | sed -n 's/^ *\[ *[0-9a-f]*\]  *\(GCC\|Linker\)/\1/p' | paste -s -d ';' | sed 's/;/; /g')
     [ -n "$linker" ] || fail "$built does not name its linker"
-    revision=$(revision) || exit 1
+    revision=$(revision "$revision") || exit 1
     toolchain=$(with_flags "" cargo --version) && compiler=$(with_flags "" rustc --version) ||
         fail "cargo or rustc does not say its version"
     printf 'executable: %s\n' "$built"
@@ -346,6 +418,11 @@ case $#:${1:-release} in
     before_cargo
     with_flags "$static" cargo clippy --target "$target" --workspace --all-targets --locked -- -D warnings ||
         fail "clippy refuses the static build"
+    ;;
+1:--revision | 2:--revision)
+    enter_root
+    shift
+    revision "$@"
     ;;
 *) usage ;;
 esac

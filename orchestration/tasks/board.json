@@ -995,6 +995,28 @@
       "head_sha": null,
       "review": null,
       "blocker": null
+    },
+    {
+      "id": "VTX-060",
+      "title": "The recipe and the checks say when a build is not the revision alone",
+      "depends_on": [
+        "VTX-056"
+      ],
+      "allowed_paths": [
+        "orchestration/release-build.sh",
+        "orchestration/checks.sh",
+        "tools/cli/tests/",
+        "docs/handoffs/VTX-060-clean-means-clean.md"
+      ],
+      "proposed_primary": "Claude",
+      "proposed_reviewer": "Claude reviewer agent",
+      "acceptance": "R056-9 and R056-10, from the review of pull request #143 (VTX-056). (1) release-build.sh and the end of checks.sh name a revision without more only where the checkout holds that revision alone. They say otherwise of every changed, added or missing file, whatever Git's settings, attributes, marks (--skip-worktree, --assume-unchanged) or replaced commits make of it. What the checkout's own rules ignore is the one exception. What no revision can hold, and Git therefore never names, is refused outside it: anything named .git below the top, a pipe, a socket or a device. A directory without files adds no file, and is let pass. The handoff names each way of hiding a change that was tried. The handoff gives the reason for saying it or for refusing, a sparse checkout considered. candidate.py still takes the recipe's line for a clean revision and refuses every other. (2) The four defects of R056-10 each fail a test: a later pass that forgets an earlier failure, a check taken out of checks.sh, and -uno for `git status`. Tests first, with the real Git for (1). The official executable stays the same bytes. Done when its pull request has merged, before the first release.",
+      "status": "in_progress",
+      "base_sha": "63341a780f8e47df16ed7ac88a6fec2f352561f8",
+      "branch": "fix/VTX-060-clean-means-clean",
+      "head_sha": "b8536345daf575038806b73035a34a9381fa486a",
+      "review": null,
+      "blocker": null
     }
   ]
 }
