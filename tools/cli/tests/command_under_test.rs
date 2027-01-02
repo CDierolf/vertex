@@ -8,6 +8,9 @@
 //! it whatever the environment says, and nobody would see it. So one helper
 //! names it, and every test asks that helper. That helper has a name too,
 //! which only the tests that need the ordinary command use.
+//!
+//! One more rule on the same sources is here: where the tests get their
+//! namespaces from.
 
 mod common;
 
@@ -83,6 +86,29 @@ fn only_the_tests_that_need_the_ordinary_command_ask_for_it() {
             "command_under_test.rs",
             "common/mod.rs",
             "secure_execution.rs"
+        ]
+    );
+}
+
+/// `common::unshare` limits a core dump to one byte, and that the limit
+/// arrives is tested in `start_recovers.rs`. A file that started `unshare`
+/// itself would pass without it, and where the system has a crash handler
+/// each command that a signal ends would start one, unseen (VTX-049,
+/// C049-15). A new file that needs a namespace joins the list.
+#[test]
+fn every_namespace_of_the_tests_comes_from_the_helper_that_limits_a_core_dump() {
+    let program = ["un", "share"].concat();
+
+    for named in [format!("\"{program}\""), format!("/{program}\"")] {
+        assert_eq!(sources_that_hold(&named), [], "{named} is started by name");
+    }
+    assert_eq!(
+        sources_that_hold(&format!("{program}()")),
+        [
+            ("common/mod.rs".to_owned(), 1),
+            ("secure_execution.rs".to_owned(), 1),
+            ("start_cases/mod.rs".to_owned(), 1),
+            ("start_namespace.rs".to_owned(), 1),
         ]
     );
 }
