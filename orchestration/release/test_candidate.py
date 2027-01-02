@@ -145,7 +145,7 @@ class Made(Candidate):
         """The real text, docs/release/release-notes.md, with every field filled."""
         text = (self.out / "release-notes.md").read_text(encoding="utf-8")
         self.assertNotRegex(text, r"\{\{|\}\}")
-        for part in ("# Vertex v0.1.0\n", f"tar -xzf {NAME}.tar.gz\n", f"{digest(EXECUTABLE)}\n", "| 440 run, 440 passed, 0 failed, 0 skipped |",
+        for part in ("# Vertex v0.1.0\n", f"cd {NAME} &&\n", f"{digest(EXECUTABLE)}\n", "| 440 run, 440 passed, 0 failed, 0 skipped |",
                      "| native, bare |", "| The executable `vertex` itself is read for the same two properties | Yes |", "libc6-dev 2.39-0ubuntu8.14", "had no fix from Ubuntu on 2026-12-31.", "\n- CVE-2026-145112: regcomp. glibc has fixed it, and Ubuntu has not taken the fix over. Assessment: not affected. Accepted: no\n",
                      f"| `{GCC}` |", f"source package gcc-13 {stand_ins.LIBGCC}", "| `NOTICE`",
                      f"`{INPUTS}`", f"`{SOURCE}`", self.world.git("rev-parse", "HEAD")):

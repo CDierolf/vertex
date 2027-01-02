@@ -3,8 +3,11 @@ their commands as they stand there, on a candidate of stand-ins, with the
 files that the release's text says to download. cosign and gh are stand-ins
 too, so nothing here asks the network, or shows that a signature holds.
 RELINK.md's first way is in test_materials.py, on the real link of this host.
+What the blocks do with a file that is not the one on the list is here for
+each of them, in the shells that people paste them into.
 """
 
+import io
 import json
 import pathlib
 import re
@@ -24,6 +27,13 @@ PAGES = HERE.parents[1] / "docs/release"
 NAME = "vertex-v0.1.0-x86_64-linux"
 SOURCE, INPUTS, GCC = "vertex-v0.1.0-source.tar.gz", "vertex-v0.1.0-link-inputs.tar.xz", "vertex-v0.1.0-gcc-source.tar"
 RECIPE = "RUSTUP_TOOLCHAIN=1.100.1 orchestration/release-build.sh\n"
+# Every block of the pages that unpacks a file of the release: the page, its heading, and the file
+LIST = "The files are the ones on the list"
+UNPACKS = (("VERIFY.md", LIST, f"{NAME}.tar.gz"), ("VERIFY.md", "Building it again", SOURCE),
+           ("RELINK.md", "From the inputs of the link", INPUTS), ("RELINK.md", "The same file, with the release's own linker", INPUTS),
+           ("RELINK.md", "From Vertex's source", SOURCE), ("RELINK.md", "Building glibc from its source", "glibc_*.dsc"))
+DESCRIPTION = f"glibc_{stand_ins.LIBC6}.dsc"
+SHELLS = [shell for shell in ("sh", "bash", "zsh") if shutil.which(shell)]
 ASKS_CC = ": >none.o && cc -print-file-name=libc.a && cc '-###' none.o 2>&1 | grep -o -e '--sysroot=[^ \"]*'\n"
 ASKED = f"""#!/bin/sh
 unpacked=packed
@@ -40,13 +50,18 @@ def commands(page, *headings):
     return "".join(block for heading in headings for block in re.findall(r"^```sh\n(.*?)^```$", under[heading], re.M | re.S))
 
 
-class Pages(unittest.TestCase):
+def listed(page):
+    """The function that a page's first block after the signature defines."""
+    return re.match(r"listed\(\) \{\n.*?^\}\n", commands(page, LIST), re.M | re.S)[0]
+
+
+class Downloads(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         scratch = tempfile.TemporaryDirectory()
         cls.addClassCleanup(scratch.cleanup)
         cls.world = stand_ins.World(scratch.name)
-        for name in ("cosign", "gh"):
+        for name in ("cosign", "gh", "dpkg-source"):
             cls.world.write(cls.world.top / "bin" / name, ASKED, 0o755)
         done = cls.world.candidate()
         if done.returncode != 0:
@@ -73,6 +88,21 @@ class Pages(unittest.TestCase):
         for name in names:
             (self.here / name).write_bytes((self.world.out / name).read_bytes())
 
+    def paste(self, text, shell="sh", **variables):
+        """Gives a shell these commands as somebody pastes them in, line by
+        line. Returns what they print and the status of the last. The shell
+        has to be there after them, and to go on after a failure as before."""
+        done = subprocess.run([shell], input=f'{text}echo "status $?"\nfalse\necho still here\n', cwd=self.here, env={**self.world.environment, **variables},
+                              capture_output=True, text=True, timeout=60, check=False)
+        *said, status, last = done.stdout.splitlines() or ["", ""]
+        self.assertEqual(last, "still here", done.stdout + done.stderr)
+        return said, int(status.removeprefix("status "))
+
+    def on_disk(self):
+        return {str(path.relative_to(self.here)): path.read_bytes() if path.is_file() else None for path in self.here.rglob("*")}
+
+
+class Pages(Downloads):
     def named(self, text):
         """The files that a text says to download, but for the archive."""
         return set(re.findall(r"`((?:SHA256SUMS|provenance|manifest)[\w.]*)`", text))
@@ -111,9 +141,7 @@ class Pages(unittest.TestCase):
         self.download(f"{NAME}.tar.gz", "SHA256SUMS", "SHA256SUMS.sigstore.json", "provenance.sigstore.json", "manifest.json")
         done = self.run_here(self.verify())
         self.assertEqual((done.returncode, done.stderr), (0, ""))
-        self.assertEqual(done.stdout.splitlines(), [
-            "manifest.json: OK", f"{NAME}.tar.gz: OK",
-            "manifest.json: OK", f"{NAME}.tar.gz: OK", f"{NAME}/vertex: OK", "0"])
+        self.assertEqual(done.stdout.splitlines(), [f"{NAME}.tar.gz: OK", "manifest.json: OK", f"{NAME}/vertex: OK", "0"])
         # Review MT-7: nothing is unpacked before the signature is looked at. MT-13: every word, so that
         # nobody else's repository, workflow or tag passes, and no machine but GitHub's own
         self.assertEqual([" ".join(words) for words in self.asked()], [
@@ -125,14 +153,14 @@ class Pages(unittest.TestCase):
             f"--source-digest {self.commit} --deny-self-hosted-runners"])
 
     def test_without_the_commit_the_last_command_is_not_run_and_the_last_line_is_not_0(self):
+        self.download("provenance.sigstore.json")
         for case, manifest in (("no file", None), ("no commit in it", "{\n}\n")):
             with self.subTest(case):
-                self.download(f"{NAME}.tar.gz", "SHA256SUMS", "SHA256SUMS.sigstore.json", "provenance.sigstore.json")
                 if manifest:
                     (self.here / "manifest.json").write_text(manifest, encoding="utf-8")
-                done = self.run_here(self.verify())
+                done = self.run_here(commands("VERIFY.md", "Where the executable was built"))
                 self.assertEqual(done.stdout.splitlines()[-1], "1")
-                self.assertEqual({line[0] for line in self.asked()}, {"cosign"})
+                self.assertEqual(self.asked(), [])
 
     def test_verify_says_what_an_acceptance_counts_for(self):
         """Findings MT-28 to MT-30: it was said to be for the release, which
@@ -153,16 +181,19 @@ class Pages(unittest.TestCase):
 
     # Review MT-2: the source archive is no Git repository, and the recipe stops there.
     def test_building_it_again(self):
-        self.download("vertex-v0.1.0-source.tar.gz")
-        done = self.run_here(commands("VERIFY.md", "Building it again"))
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn(f"sha-256: {stand_ins.digest(stand_ins.EXECUTABLE)}", done.stdout.splitlines())
+        self.download(SOURCE, "SHA256SUMS")
+        for again in range(2):  # a second time too, in the same directory
+            with self.subTest(again=again):
+                done = self.run_here(listed("VERIFY.md") + commands("VERIFY.md", "Building it again"))
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(done.stdout.splitlines()[0], f"{SOURCE}: OK")
+                self.assertIn(f"sha-256: {stand_ins.digest(stand_ins.EXECUTABLE)}", done.stdout.splitlines())
 
     def second_way(self, **changes):
         """Its commands up to the build, in whose place cc is asked which
         libc.a it takes."""
-        self.download(SOURCE)
-        text = commands("RELINK.md", "From Vertex's source")
+        self.download(SOURCE, "SHA256SUMS")
+        text = listed("RELINK.md") + commands("RELINK.md", "From Vertex's source")
         for a, b in {RECIPE: ASKS_CC, "/path/to/your/glibc": str(self.here / "mine"), **changes}.items():
             self.assertEqual(text.count(a), 1, a)
             text = text.replace(a, b)
@@ -177,7 +208,8 @@ class Pages(unittest.TestCase):
                 library.write_bytes(b"!<arch>\n")
                 done = self.second_way(**changes)
                 self.assertEqual((done.returncode, done.stderr), (0, ""))
-                *libraries, sysroot = done.stdout.splitlines()
+                checked, *libraries, sysroot = done.stdout.splitlines()
+                self.assertEqual(checked, f"{SOURCE}: OK")
                 self.assertEqual([pathlib.Path(line).resolve() for line in libraries], [library] * 2)
                 # Review MT-16: without it the linker takes this system's own files for the paths in libm.a
                 self.assertEqual(sysroot, f"--sysroot={self.here / 'mine'}")
@@ -192,7 +224,7 @@ class Pages(unittest.TestCase):
         library.write_bytes(b"!<arch>\n")
         done = self.second_way()
         self.assertNotEqual(done.returncode, 0)
-        self.assertEqual(done.stdout, "")
+        self.assertEqual(done.stdout, f"{SOURCE}: OK\n")
         self.assertIn(f"{self.here}/mine/usr/lib64/libc.a", done.stderr)
 
     # Review MT-14, and the coordinator's decision to ship what the stricter reading of a licence asks for.
@@ -227,6 +259,165 @@ class Pages(unittest.TestCase):
         for name in ("NOTICE", "RELINK.md"):
             with self.subTest(name):
                 self.assertIn("https://github.com/CDierolf/vertex/releases", (PAGES / name).read_text(encoding="utf-8"))
+
+
+class WhereTheyStop(Downloads):
+    """Review R147-GPT-1: VERIFY.md unpacked an archive whose check had failed,
+    and a file that was not there was passed over without a word."""
+
+    def texts(self):
+        return {**{page: (PAGES / page).read_text(encoding="utf-8") for page in ("VERIFY.md", "RELINK.md")},
+                "release-notes.md": (self.world.out / "release-notes.md").read_text(encoding="utf-8")}
+
+    def test_these_are_all_the_blocks_that_unpack_something(self):
+        found = [(page, part.partition("\n")[0], file) for page, text in self.texts().items() for part in re.split(r"^## ", text, flags=re.M)[1:]
+                 for block in re.findall(r"^```sh\n(.*?)^```$", part, re.M | re.S) for file in re.findall(r"\b(?:tar -x\w*|dpkg-source -x) (\S+)", block)]
+        self.assertEqual(found, list(UNPACKS))
+        for page, text in self.texts().items():
+            with self.subTest(page):
+                self.assertEqual(re.findall(r"^.*`[^`\n]*(?:tar -x|dpkg-source -x)[^`\n]*`.*$", text, re.M), [])
+
+    def test_both_pages_look_in_the_list_in_the_same_way(self):
+        self.assertEqual(listed("VERIFY.md"), listed("RELINK.md"))
+
+    def sums(self, change=lambda lines: lines):
+        """Writes the list, as `change` leaves its lines."""
+        lines = (self.world.out / "SHA256SUMS").read_text(encoding="utf-8").splitlines(keepends=True)
+        (self.here / "SHA256SUMS").write_text("".join(change(lines)), encoding="utf-8")
+
+    def of(self, name, lines):
+        [line] = [line for line in lines if line[66:] == f"{name}\n"]
+        return line
+
+    def packed(self, top, name="another"):
+        """A whole tar archive, and no right one."""
+        data = io.BytesIO()
+        with tarfile.open(fileobj=data, mode="w:gz") as archive:
+            entry = tarfile.TarInfo(f"{top}/{name}")
+            entry.size = len(b"another\n")
+            archive.addfile(entry, io.BytesIO(b"another\n"))
+        return data.getvalue()
+
+    def spoilt(self, file):
+        """What can be wrong with a file or its line: a name, and what does it."""
+        path, top = self.here / file, {SOURCE: "vertex-v0.1.0", INPUTS: "vertex-v0.1.0-link-inputs"}.get(file, NAME)
+        other = f"{'0' * 64}  {file}\n"
+        return (("another one, whole", lambda: path.write_bytes(self.packed(top))),
+                ("not there", path.unlink),
+                ("no line", lambda: self.sums(lambda lines: [line for line in lines if line != self.of(file, lines)])),
+                ("its line twice", lambda: self.sums(lambda lines: [*lines, self.of(file, lines)])),
+                ("a second line before it", lambda: self.sums(lambda lines: [other, *lines])),
+                ("a second line after it", lambda: self.sums(lambda lines: [*lines, other])),
+                ("a line of a file whose name only looks like it", lambda: self.sums(lambda lines: [line.replace(file, file.replace(".", "x")) for line in lines])),
+                ("a line of a file in a directory", lambda: self.sums(lambda lines: [line.replace(f"  {file}", f"  old/{file}") for line in lines])),
+                ("no list", (self.here / "SHA256SUMS").unlink),
+                ("an empty list", lambda: self.sums(lambda lines: [])))
+
+    def each(self, *files):
+        """Every block that unpacks one of the files, in every shell."""
+        for page, heading, file in UNPACKS:
+            file = DESCRIPTION if "*" in file else file
+            for shell in SHELLS:
+                if file in files:
+                    yield page, heading, file, shell, listed(page) + commands(page, heading)
+
+    def fresh(self, *names):
+        for path in self.here.iterdir():
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        (self.world.top / "asked.log").unlink(missing_ok=True)
+        self.sums()
+        self.download(*names)
+
+    def test_nothing_is_unpacked_or_run_when_a_file_is_not_the_one_on_the_list(self):
+        for page, heading, file, shell, text in self.each(f"{NAME}.tar.gz", SOURCE, INPUTS, DESCRIPTION):
+            needed = [file, "manifest.json"] if file == f"{NAME}.tar.gz" else [file]
+            for wrong in needed:
+                for number, (case, _) in enumerate(self.spoilt(wrong)):
+                    with self.subTest(page, heading=heading, file=wrong, case=case, shell=shell):
+                        self.fresh(*needed)
+                        self.spoilt(wrong)[number][1]()
+                        before = self.on_disk()
+                        said, status = self.paste(text, shell)
+                        self.assertNotEqual(status, 0)
+                        self.assertEqual(self.on_disk(), before)
+                        self.assertEqual((self.asked(), [line for line in said if "sha-256" in line]), ([], []))
+
+    def test_nothing_is_unpacked_by_who_has_not_looked_at_the_list(self):
+        for page, heading, file, shell, text in self.each(SOURCE, INPUTS, DESCRIPTION):
+            with self.subTest(page, heading=heading, shell=shell):
+                self.fresh(file)
+                before = self.on_disk()
+                self.assertNotEqual(self.paste(text.removeprefix(listed(page)), shell)[1], 0)
+                self.assertEqual((self.on_disk(), self.asked()), (before, []))
+
+    def put(self, file, data, *more):
+        """Puts this file in the place of one on the list, and its digest into the list."""
+        (self.here / file).write_bytes(data)
+        self.sums(lambda lines: [f"{stand_ins.digest(data)}  {file}\n" if line == self.of(file, lines) else line for line in lines if line not in more])
+
+    def test_what_comes_after_an_unpacking_that_fails_is_not_run(self):
+        """On the list, and no archive; then an archive that is cut short, and one with another directory in it."""
+        for page, heading, file, shell, text in self.each(f"{NAME}.tar.gz", SOURCE, INPUTS):
+            whole = (self.world.out / file).read_bytes()
+            for case, data in (("no archive", b"no archive\n"), ("cut short", whole[:len(whole) // 2]), ("another directory", self.packed("elsewhere"))):
+                with self.subTest(page, heading=heading, case=case, shell=shell):
+                    self.fresh(file, "manifest.json")
+                    self.put(file, data)
+                    said, status = self.paste(text, shell)
+                    self.assertNotEqual(status, 0)
+                    self.assertEqual([line for line in said if not line.endswith(": OK")], [])
+                    self.assertNotIn(f"{NAME}/vertex: OK", said)
+                    self.assertEqual([name for name in self.on_disk() if re.search(r"(^|/)(\.git|relink|gnu\.txt)$", name)], [])
+
+    def test_the_executable_is_looked_at_as_soon_as_it_is_there(self):
+        [(*_, text)] = [one for one in self.each(f"{NAME}.tar.gz") if one[3] == "sh"]
+        executable = f"{NAME}/vertex"
+        for shell in SHELLS:
+            for case, last, change in (
+                    ("right", [f"{executable}: OK"], self.sums),
+                    ("another one in the archive", [f"{executable}: FAILED"], lambda: self.put(f"{NAME}.tar.gz", self.packed(NAME, "vertex"))),
+                    ("no line", [], lambda: self.sums(lambda lines: [line for line in lines if line != self.of(executable, lines)])),
+                    ("its line twice", [], lambda: self.sums(lambda lines: [*lines, self.of(executable, lines)]))):
+                with self.subTest(case, shell=shell):
+                    self.fresh(f"{NAME}.tar.gz", "manifest.json")
+                    change()
+                    said, status = self.paste(text, shell)
+                    self.assertEqual((said, status == 0), ([f"{NAME}.tar.gz: OK", "manifest.json: OK", *last], case == "right"))
+
+    def test_a_build_stops_where_a_command_before_it_fails(self):
+        """git makes the commit that the recipe asks for."""
+        nothing = self.here.parent / f"{self.here.name}-nothing"
+        self.world.write(nothing / "git", "#!/bin/sh\nexit 1\n", 0o755)
+        self.addCleanup(shutil.rmtree, nothing)
+        for page, heading, file, shell, text in self.each(SOURCE):
+            with self.subTest(page, heading=heading, shell=shell):
+                self.fresh(file)
+                text = text.replace("/path/to/your/glibc", str(self.here / "mine"))
+                self.world.write(self.here / "mine/usr/lib64/libc.a", "!<arch>\n")
+                said, status = self.paste(text, shell, PATH=f"{nothing}:{self.world.environment['PATH']}")
+                self.assertEqual((said, status != 0), ([f"{file}: OK"], True))
+
+    def test_the_source_of_the_c_library_is_unpacked_once_it_is_looked_at(self):
+        for _, _, file, shell, text in self.each(DESCRIPTION):
+            with self.subTest(shell=shell):
+                self.fresh(*self.world.files)
+                self.assertEqual((self.paste(text, shell), self.asked()), (([f"{file}: OK"], 0), [["dpkg-source", "packed", "-x", file]]))
+
+    def test_the_releases_text_runs_no_other_executable_than_its_own(self):
+        """Its first block, with a program that can run here in the place of
+        the stand-in, and the text made for that one."""
+        block = re.findall(r"^```sh\n(.*?)^```$", self.texts()["release-notes.md"].partition("\n## Try it\n")[2], re.M | re.S)[0]
+        self.assertEqual(block.count(stand_ins.digest(stand_ins.EXECUTABLE)), 1)
+        ours, other = '#!/bin/sh\necho "ours $*"\n', '#!/bin/sh\necho "another $*"\n'
+        text = block.replace(stand_ins.digest(stand_ins.EXECUTABLE), stand_ins.digest(ours.encode()))
+        for shell in SHELLS:
+            for case, program, expected in (("right", ours, (["vertex: OK", "ours --help"], 0)), ("another", other, (["vertex: FAILED"], 1)), ("nothing unpacked", None, ([], 1))):
+                with self.subTest(case, shell=shell):
+                    self.fresh()
+                    if program:
+                        self.world.write(self.here / NAME / "vertex", program, 0o755)
+                    said, status = self.paste(text, shell)
+                    self.assertEqual((said, min(status, 1)), expected)
 
 
 if __name__ == "__main__":

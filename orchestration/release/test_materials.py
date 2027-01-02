@@ -81,12 +81,15 @@ class TheRealLink(unittest.TestCase):
     def first_way(self, heading, path):
         """RELINK.md's commands under a heading, as they stand, with this
         host's own libc.a as `yours`, and with one that is not there."""
-        page = (ROOT / "docs/release/RELINK.md").read_text(encoding="utf-8").partition(f"## {heading}\n")[2].partition("\n## ")[0]
-        [text] = re.findall(r"^```sh\n(.*?)^```$", page, re.M | re.S)
+        page = (ROOT / "docs/release/RELINK.md").read_text(encoding="utf-8")
+        [listed] = re.findall(r"^listed\(\) \{\n.*?^\}\n", page, re.M | re.S)
+        [text] = re.findall(r"^```sh\n(.*?)^```$", page.partition(f"## {heading}\n")[2].partition("\n## ")[0], re.M | re.S)
+        text = listed + text
         here = self.top / heading
         here.mkdir()
         shutil.copy(self.pack, here / f"{self.pack.name}.xz")  # tar looks at what is in it
         self.from_another_machine(here / f"{self.pack.name}.xz")
+        (here / "SHA256SUMS").write_text(f"{components.sha256(here / f'{self.pack.name}.xz')}  {self.pack.name}.xz\n", encoding="utf-8")
         [library] = self.directory.rglob("libc.a")
         shutil.copy(library, here / "mine.a")
         for a, b in (("/path/to/your/libc.a", "../mine.a"), ("your-program.vtx", str(ROOT / "examples/factorial.vtx"))):
