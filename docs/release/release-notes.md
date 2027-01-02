@@ -14,7 +14,8 @@ First [check your download](#check-your-download). The commands there unpack it 
 
 ```sh
 cd vertex-v{{version}}-x86_64-linux &&
-echo "{{executable.sha256}}  vertex" | LC_ALL=C sha256sum -c &&
+if [ "$(sha256sum < vertex | cut -c1-64)" = {{executable.sha256}} ]
+then echo "vertex: OK"; else echo "vertex: FAILED"; false; fi &&
 ./vertex --help
 ```
 
@@ -36,7 +37,8 @@ fn main() -> i64 {
 ```
 
 ```sh
-echo "{{executable.sha256}}  vertex" | LC_ALL=C sha256sum -c &&
+if [ "$(sha256sum < vertex | cut -c1-64)" = {{executable.sha256}} ]
+then echo "vertex: OK"; else echo "vertex: FAILED"; false; fi &&
 ./vertex build factorial.vtx -o factorial &&
 ./factorial
 echo $?

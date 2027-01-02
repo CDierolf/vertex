@@ -24,10 +24,11 @@ It must print `Verified OK`. If it does not, go no further: the next section unp
 These commands look at the archive and at `manifest.json`, unpack the archive, and look at the executable that was in it:
 
 ```sh
-listed() {
-  awk -v name="$1" 'substr($0, 65) == "  " name { line = $0; n++ } END { if (n == 1) print line }' SHA256SUMS |
-    LC_ALL=C sha256sum -c
-}
+listed() (
+  want=$(awk -v name="$1" 'substr($0, 65) == "  " name { print substr($0, 1, 64) }' SHA256SUMS)
+  have=$(sha256sum < "$1" | cut -c1-64)
+  if [ -n "$want" ] && [ "$have" = "$want" ]; then echo "$1: OK"; else echo "$1: FAILED"; false; fi
+)
 listed vertex-v0.1.0-x86_64-linux.tar.gz &&
 listed manifest.json &&
 tar -xzf vertex-v0.1.0-x86_64-linux.tar.gz &&
@@ -36,7 +37,7 @@ listed vertex-v0.1.0-x86_64-linux/vertex
 
 When all is well you see three lines, one for each of the three files, and each ends in `OK`. If you see anything else, go no further.
 
-`listed` takes the line that the list has for a file, and compares the file with it. It fails when the file is another one or is not there, and when the list has no line for it, or two. With `LC_ALL=C`, `sha256sum` says `OK` in every language. The commands stop at the first that fails: unless the first two lines are there, nothing was unpacked. This shows that the files belong together; who made them, only the signature on the list shows.
+`listed` works out the SHA-256 of a file and compares it with the one that the list has for that name. It says `OK` only when they are the same. It says `FAILED` when the file is another one or is not there, and when the list has no line for it, or two. The commands stop at the first that fails: unless the first two lines are there, nothing was unpacked. This shows that the files belong together; who made them, only the signature on the list shows.
 
 ## Where the executable was built
 

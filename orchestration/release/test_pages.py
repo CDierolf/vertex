@@ -407,7 +407,8 @@ class WhereTheyStop(Downloads):
                         self.assertEqual(self.on_disk(), before)
                         self.assertEqual((self.asked(), [line for line in said if "sha-256" in line]), ([], []))
                         if (self.here / wrong).exists():  # zsh has nothing to look at for `glibc_*.dsc` without it
-                            self.assertEqual(said[-1:], [f"{wrong}: FAILED"])
+                            first = needed[0] if case in ("no list", "an empty list") else wrong
+                            self.assertEqual(said[-1:], [f"{first}: FAILED"])
 
     def test_nothing_is_unpacked_by_who_has_not_looked_at_the_list(self):
         for page, heading, file, shell, text in self.each(SOURCE, INPUTS, DESCRIPTION):

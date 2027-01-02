@@ -19,10 +19,11 @@ There are two ways. The first needs a C toolchain and nothing else. The second b
 ## The files are the ones on the list
 
 ```sh
-listed() {
-  awk -v name="$1" 'substr($0, 65) == "  " name { line = $0; n++ } END { if (n == 1) print line }' SHA256SUMS |
-    LC_ALL=C sha256sum -c
-}
+listed() (
+  want=$(awk -v name="$1" 'substr($0, 65) == "  " name { print substr($0, 1, 64) }' SHA256SUMS)
+  have=$(sha256sum < "$1" | cut -c1-64)
+  if [ -n "$want" ] && [ "$have" = "$want" ]; then echo "$1: OK"; else echo "$1: FAILED"; false; fi
+)
 LC_ALL=C sha256sum --check --strict --ignore-missing SHA256SUMS
 ```
 
