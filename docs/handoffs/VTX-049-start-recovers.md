@@ -192,6 +192,16 @@ vertex-review's first review, of `53b5956`, a same-vendor agent review by readin
 | C049-7: rows B6 and G lacked a `close` | Traced in both builds, and in both rows |
 | Places outside this task's paths: VTX-026's handoff, lines 213, 214 and 216; VTX-034's, line 415; `docs/architecture/targets.md`, S14 and S15 | The coordinator takes them |
 
+vertex-review's second review, of `ee905b3`, the code and the tests joined, again a same-vendor agent review: **approved with nonblocking suggestions**. It found no defect in the start, and holds C049-1 to C049-7 to be closed. It does not cover the results of the measurements or the board's entry.
+
+| Finding | Resolution |
+| --- | --- |
+| C049-8: no test holds which descriptor the line names where two are closed | A test, by the tests' second author |
+| C049-9: `EINTR` is tested up to three times, and the record promises no bound | The same |
+| C049-10, not new: with `fcntl` and `close` both refused, `check /dev/stdin` can read the list of the process's own memory as its source | RFC-0006, "What stays", the last item, and among the cases owed to VTX-011's list. Measured again here: 18 of 972 starts, the same with all four programs, and not only at a limit of 2 |
+
+**The reviewer's second computation.** It wrote a model of the start and of the runtime from the record's steps, and ran a grid of its own under real seccomp filters, which no test of the project installs: 63 policies and none, six limits, 27 states, five command lines, with `/dev/null` and without, 103,680 cases with each of the four executables. Of the starts that work today, 44,767 in release and 43,690 in debug, none ends otherwise. The model predicts every release case, and all but 196 of the debug ones, where the standard library's own check aborts under a false `EBADF`, today as well. These are the reviewer's figures, and this author has not run its programs. **The reviewer had read the code before it wrote the model.** So it is a second computation, and not one made without knowledge of the first. It is a Claude agent too.
+
 The specification guardian's reading of `3e7d838`, also a Claude agent. It found nothing wrong in the code and asks for no new RFC.
 
 | Finding | Resolution |
@@ -204,7 +214,7 @@ The specification guardian's reading of `3e7d838`, also a Claude agent. It found
 
 ## Next ready tasks and blockers
 - The measurements that are still running, and the timing. Then, on the joined head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
-- After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with three cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, and issue #141.
+- After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with four cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, issue #141, and the starts that read the process's own memory list as their source (C049-10).
 
 ## Owner approval if applicable
 The owner has answered both questions of RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. Neither answer is on the crashes that stay or on what gets worse. Those are asked separately, by VTX-011's list.
