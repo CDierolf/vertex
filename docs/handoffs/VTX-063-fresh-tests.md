@@ -4,7 +4,7 @@ Task ID: VTX-063
 Primary: Claude (Claude Code; the infrastructure session)
 Reviewer: a Claude reviewer agent, a same-vendor agent review
 Branch: `fix/VTX-063-fresh-tests`
-Base SHA: `31f3ab28dc399f59e3521e855d193ce60196a81d`, the head of pull request #148 (VTX-060), which has not merged yet
+Base SHA: `31f3ab28dc399f59e3521e855d193ce60196a81d`, the head of pull request #148 (VTX-060), merged since as `21b4cef`
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
 Commits:
 - `5684948`: the tests, failing;
@@ -12,7 +12,7 @@ Commits:
 - `caff02d`, `ea31b51`: this file, the board entry, and a line in VTX-060's handoff. Approved at `ea31b51` with R063-1 to R063-3;
 - `5f801da`, `6ee30f4`, `d40836a`, `b2b9660`: the tests and the scripts for R063-1 and R063-2;
 - `5cf5381`: this file and the board entry again. Approved with R063-4 and R063-5;
-- `c6a60b0`, `d25d5bc`: `main` merged in by the coordinator, with #148 and #147;
+- `c6a60b0`, `d25d5bc`: `main` merged in by the coordinator, with #148 and #147, and with #155 after this file;
 - `9c54fba`: a test of the order of the looks and the removal, and a line in the header of `checks.sh`;
 - then this file.
 Status: ready for review.
@@ -124,7 +124,7 @@ At `b2b9660`, the same way, 31 defects in what is new or changed: the look left 
 | R063-5 (P4): a lock that the kernel holds does not outlive a killed run | the reason is corrected, under the decisions |
 
 ## Next ready tasks and blockers
-VTX-060 (#148), which it is based on, has merged, and its entry on the board is not yet `done`. So this one says `blocked`: `orchestration/check_board.py` takes no task as `in_progress` before those it depends on are done. The coordinator changes both. VTX-061 changes `orchestration/mutate.py` and no file of this task.
+VTX-060 (#148), which it is based on, has merged and is `done` on the board since #155, so this task's entry says `in_progress` until its own pull request has merged. VTX-061 changes `orchestration/mutate.py` and no file of this task.
 
 ## Owner approval if applicable
 None needed: no change of the language, of an accepted decision or of governance.

@@ -81,8 +81,7 @@ Still missing before v0.1, from the [release task](orchestration/tasks/board.jso
 - signing. Until then no candidate is for publishing
 - a daily look for fixes of the C library
 - the release workflow
-- more tests of the release build, and two corrections of its record, which have to come before anything is published: [R138-1 and R138-2](docs/handoffs/VTX-050-recipe-forgets-old-builds.md#review-findings-and-resolution), [R138-3](https://github.com/CDierolf/vertex/pull/138#issuecomment-8271134396)
-- three tasks that the release waits for, until the task board has all of them as done: VTX-055, the guide's examples in CI; VTX-060, by which the recipe and the checks say when a build is not the revision alone; and VTX-049, which changes how `vertex` starts where the system refuses `fcntl` or `poll` fails ([RFC-0006](docs/rfcs/0006-start-without-fcntl-or-poll.md))
+- four tasks that the release waits for, until the task board has all of them as done: VTX-055, the guide's examples in CI (done); VTX-060, by which the recipe and the checks say when a build is not the revision alone (done); VTX-063, by which the checks run tests that are compiled from the files that are there ([issue #153](https://github.com/CDierolf/vertex/issues/153)); and VTX-049, which changes how `vertex` starts where the system refuses `fcntl` or `poll` fails ([RFC-0006](docs/rfcs/0006-start-without-fcntl-or-poll.md))
 - the owner's decisions: on the [known limitations and departures](docs/handoffs/VTX-011-conformance.md#what-must-reach-the-owner-before-v01-is-released), on the C library and its [open security entries](docs/handoffs/VTX-036-release-package.md#inventory-by-build-host), on signing, on the repository's settings, on the [contribution policy](GOVERNANCE.md#record-of-the-earlier-arrangement) and on the release itself. Licence handling is not put to the owner as a question: the coordinator settles it, with ChatGPT's review, [in the stricter reading](docs/handoffs/VTX-036-release-materials.md#licences-what-is-shipped-and-why), and the owner adopts that, or not, by approving the release workflow's pull request and authorising the release
 
 ## What is meant to set Vertex apart
@@ -91,7 +90,7 @@ None of this works in v0.1. "Proposed" means that a design is written down and n
 
 | Aim | How far it is |
 | --- | --- |
-| **Memory management** without a garbage collector in v0.2: each value has one owner and is freed at a known point | proposed: [RFC-0001](docs/rfcs/0001-memory-model.md), with types in [RFC-0002](docs/rfcs/0002-types-aggregates-errors-generics.md) and the steps in [RFC-0003](docs/rfcs/0003-v0.2-roadmap.md); their acceptance is open in [#130](https://github.com/CDierolf/vertex/pull/130) |
+| **Memory management** without a garbage collector in v0.2: each value has one owner and is freed at a known point | the design is accepted: [RFC-0001](docs/rfcs/0001-memory-model.md), with types in [RFC-0002](docs/rfcs/0002-types-aggregates-errors-generics.md) and the steps in [RFC-0003](docs/rfcs/0003-v0.2-roadmap.md) ([#130](https://github.com/CDierolf/vertex/pull/130)). No step is built yet |
 | **Actors** for concurrency and fault tolerance | planned: [issue #48](https://github.com/CDierolf/vertex/issues/48), task VTX-013 |
 | **One typed stack** from the database to the browser: typed queries, server rendering, reactive components, WebAssembly | planned: notes on [data](docs/architecture/data.md) and [web and UI](docs/architecture/web-ui.md) |
 | **Target independence**: what belongs to one processor or system is kept apart from what all share | the boundaries are accepted in [RFC-0004](docs/rfcs/0004-target-independence.md); Linux on x86-64 is the only target so far |
