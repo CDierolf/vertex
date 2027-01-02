@@ -123,6 +123,93 @@ fn the_file_tested_is_the_one_checked_whatever_link_leads_to_it() {
     }
 }
 
+#[test]
+fn the_file_to_test_is_never_removed() {
+    // Each is there, and the tests would be compiled where it, or the link
+    // that it is named by, lies.
+    let refusal = "lies in {top}/tree/target/tested, which is removed before the tests are compiled: copy it to another place";
+    let below = [
+        ("tree/target/tested/debug/vertex", "unused", "elsewhere"),
+        (
+            "elsewhere/../tree/target/tested/mine",
+            "tree/target/tested/mine",
+            "elsewhere/vertex",
+        ),
+        ("link", "link", "tree/target/tested/debug/vertex"),
+        ("link/debug/vertex", "link", "tree/target/tested"),
+        ("link/target/tested/debug/vertex", "link", "tree"),
+    ]
+    .map(|(given, link, to)| {
+        (
+            given,
+            link,
+            to,
+            format!("stand-in: before cargo\nrelease build: {{top}}/{given} {refusal}\n"),
+        )
+    });
+    // These are no files to test. What is there is kept all the same.
+    let none = [
+        (
+            "tree/target/tested/none",
+            "unused",
+            "elsewhere",
+            "not a regular file",
+        ),
+        (
+            "elsewhere/missing",
+            "unused",
+            "elsewhere",
+            "not a regular file",
+        ),
+        (
+            "elsewhere/wrong",
+            "unused",
+            "elsewhere",
+            "its entry address is 0x1000, and vertex_entry is at 0x1234",
+        ),
+    ]
+    .map(|(given, link, to, why)| {
+        (
+            given,
+            link,
+            to,
+            format!("stand-in: before cargo\ncheck: {{top}}/{given}: {why}\n"),
+        )
+    });
+    for (given, link, to, err) in below.into_iter().chain(none) {
+        let done = done_by("tree", "", |top| {
+            symlink(top.join(to), top.join(link)).expect("a link");
+            let mut recipe = Command::new(top.join("tree/orchestration/release-build.sh"));
+            recipe.arg("--test").arg(top.join(given));
+            recipe
+        });
+        assert_eq!(
+            seen(&done),
+            (Some(1), String::new(), err, BEFORE),
+            "{given}"
+        );
+        assert_eq!(done.kept("tree"), before(), "{given}");
+        assert!(fs::symlink_metadata(done.top.join(link)).is_ok(), "{given}");
+    }
+
+    // One beside that directory is tested, and is still there.
+    for given in ["tree/target/tested too", "tree/target/debug/vertex"] {
+        let done = done_by("tree", "", |top| {
+            fs::write(top.join("tree/target/tested too"), "good\n").expect("a scratch file");
+            let mut recipe = Command::new(top.join("tree/orchestration/release-build.sh"));
+            recipe.arg("--test").arg(top.join(given));
+            recipe
+        });
+        let (status, _, err, calls) = seen(&done);
+        assert_eq!(
+            (status, calls.to_owned()),
+            (Some(0), format!("{BEFORE}{TEST}")),
+            "{given}: {err}"
+        );
+        assert!(done.top.join(given).is_file(), "{given}");
+    }
+}
+
 /// Where somebody is who starts a script of `tree`, and the name it is started
 /// by, without its last part. `$1` is the case's directory.
 const STARTS: [(&str, &str); 5] = [

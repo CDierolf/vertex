@@ -356,10 +356,13 @@ fn no_commit_is_named_where_it_is_another_than_before() {
 
 #[test]
 fn the_checks_start_without_what_earlier_builds_left_where_they_compile() {
-    let done = checks_with("");
+    // By a `build.target` of the user's, in a directory of that target's name.
+    let own =
+        r#"arrange='cd "$top/tree" && mkdir -p target/own/debug && echo >target/own/debug/older'"#;
+    let done = checks_with(own);
     let left = fs::read_to_string(done.top.join("left")).expect("a check was started");
     let mut wanted = before();
-    wanted.retain(|file| !file.starts_with("target/debug/"));
+    wanted.retain(|file| !file.starts_with("target/") || !file.contains("/debug/"));
     wanted.extend(["orchestration/capped", "orchestration/checks.sh"].map(str::to_owned));
     wanted.sort();
     assert_eq!(left.lines().collect::<Vec<_>>(), wanted);
@@ -373,11 +376,16 @@ fn the_checks_start_without_what_earlier_builds_left_where_they_compile() {
             format!("{link} is a symbolic link, and nothing is removed through one"),
         )
     };
-    let fails = r#"remove='[ "$2" != "$top/tree/target/debug" ] && rm "$@"'"#.to_owned();
+    let fails = r#"remove='case $* in */target/*) false ;; *) rm "$@" ;; esac'"#.to_owned();
     for (stand_ins, why) in [
         link("target"),
         link("target/debug"),
-        (fails, "target/debug cannot be removed".to_owned()),
+        link("target/x86_64-unknown-linux-gnu"),
+        link("target/x86_64-unknown-linux-gnu/debug"),
+        (
+            fails,
+            "target holds an earlier build that cannot be removed".to_owned(),
+        ),
     ] {
         let done = checks_with(&stand_ins);
         let (status, out, _, calls) = seen(&done);
