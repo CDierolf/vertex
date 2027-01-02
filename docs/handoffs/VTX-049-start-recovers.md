@@ -6,7 +6,7 @@ Reviewer: vertex-review (a Claude session that wrote none of this), then ChatGPT
 Branch: `feat/VTX-049-start-code`; the tests come from `feat/VTX-049-start-tests`, joined with the code in `ee905b3`
 Base SHA: `9e071a0` (`main`, with RFC-0006 accepted); `6790537` merged in since
 Head SHA: the branch's head, which the report to the coordinator names
-Status: in work. The code, the tests, the sentences and all measurements but the timing are done. The pull request, #150, is a draft
+Status: ready for the last readings. The code, the tests, the sentences and the measurements are done. The pull request, #150, is a draft
 
 ## Scope and acceptance criteria
 The owner has answered both questions in RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. The board entry of VTX-049 and "What the implementing step must bring" in RFC-0006 say what this step owes. This file covers all of it but `orchestration/checks.sh` and CI on the joined head.
@@ -105,7 +105,7 @@ Since `53b5956` the documents have changed and the tests have joined. `lib.rs` i
 | ADR-0017's starts in secure-execution mode | `VTX-030-secure-end.sh`, 72 starts at limits of 1 to 3, debug and release; VTX-035's 25 faults and none, 11,648 starts, debug and release | the 72: today's rows whole, 0 differ, every end 2. The faults: today's rows whole, and VTX-035's stored rows whole, debug and release, 0 differ. Its checker calls 24 rows a build "not as expected" with both programs, the 24 waits that VTX-035's handoff explains |
 | The harness with a planted difference | `VTX-026-streams-negative.py` on the harness that compared these rows | 21 of 21 as expected, a changed byte of each stream among them. In copies of this run's own rows one byte of standard error, one of standard output and one status were changed: the three checkers that compared them reported each, 5 of 5 |
 | The second search and the three ways, with `build` | RFC-0006's sets q, r, x, y and z, with `build` as the command line, its output compared. Set y's starts with today's two programs and with the new release one ran in a folder on the disk, all others in a folder in memory (`/tmp`), since `build` syncs its output. 4,000 rows of set y, made both ways with today's release program, were the same | see "The search with `build`", below |
-| The timing | 1,000 starts of each, interleaved | not run yet: it needs a quiet machine |
+| The timing, release | 1,000 starts of each program, interleaved, from fork to the end of `waitpid`, in four rounds, while no other session ran anything. `/proc/loadavg` 5.45 9.56 11.06 at the start and 5.57 9.52 11.04 at the end | all 8,000 end with 0. Medians in microseconds, today's and the new one: `check ok.vtx` 613.5 and 614.7, then 627.9 and 626.1; `--help` 608.7 and 606.0; `check ok.vtx` with standard input closed 643.6 and 640.1. No difference that these runs can show: at most 0.6 per cent, in both directions, and less than the two rounds differ from each other |
 
 **The search with `build`.** The command lines are `build` to a plain path, `build` with `-o` a link to `/proc/self/fd/1`, and `build /dev/stdin`; in a part of x also `-o /dev/fd/1`. Status, both streams and the files left were compared. Every start that works today was run with the new command.
 
@@ -232,7 +232,7 @@ The specification guardian's reading of `3e7d838`, also a Claude agent. It found
 | G7-5: the board's entry still waited for the owner's word | It has both answers |
 
 ## Next ready tasks and blockers
-- The timing. Then, on the joined head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
+- On the last head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
 - After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with four cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, issue #141, and the starts that read the process's own memory list as their source (C049-10).
 
 ## Owner approval if applicable
