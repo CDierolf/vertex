@@ -2,7 +2,7 @@
 
 Task ID: VTX-060
 Primary: Claude (Claude Code; the infrastructure session)
-Reviewer: a Claude reviewer agent, a same-vendor agent review, approved `f26a92bbdbfd170e45791dcdfe4356bcad0bdd56` with five suggestions (R060-1 to R060-5), and the coordinator asked for one more round on them. It requested changes at `dad6748db14f28b86f023957262a444860d710a4` for one finding, R060-6, with three smaller ones (R060-7 to R060-9), and approved `049600b09f6946457a6b18cbc4abd15ce9e1eabc` with three suggestions (R060-10 to R060-12). It approved `f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5` with two (R060-13, R060-14), and `bafe245e5724b37f3e400e0ec65bcc5e919d3e47` with one (R060-15). ChatGPT requested changes at that head for one finding, R148-GPT-1.
+Reviewer: a Claude reviewer agent, a same-vendor agent review, approved `f26a92bbdbfd170e45791dcdfe4356bcad0bdd56` with five suggestions (R060-1 to R060-5), and the coordinator asked for one more round on them. It requested changes at `dad6748db14f28b86f023957262a444860d710a4` for one finding, R060-6, with three smaller ones (R060-7 to R060-9), and approved `049600b09f6946457a6b18cbc4abd15ce9e1eabc` with three suggestions (R060-10 to R060-12). It approved `f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5` with two (R060-13, R060-14), and `bafe245e5724b37f3e400e0ec65bcc5e919d3e47` with one (R060-15). ChatGPT requested changes at that head for one finding, R148-GPT-1. The reviewer agent approved the fix, at `b256979df2244876f30c89bc83370ff0707c030a`, with one suggestion (R060-16). Asked by the coordinator about what Git never names, ChatGPT wanted it refused.
 Branch: `fix/VTX-060-clean-means-clean`
 Base SHA: `63341a780f8e47df16ed7ac88a6fec2f352561f8`, the head of pull request #143 (VTX-056). `main` at `8f05549`, which is #143 squashed and has the same tree, is merged in
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
@@ -17,9 +17,11 @@ Commits:
 - `bdb9551`, `6e37413`, `317b9f0`: a case of its own for a Git before 2.41; `049600b`: this file and the board entry, as reviewed the third time;
 - `eceef24`, `3ef31e4`: that case is gone again, the tests first, since such a Git can tell the changes too (R060-10 to R060-12);
 - `9c5b478`, `857edff`, `bafe245`: the coordinator's: `main` at `4362656` and at `3daf7f0`, and the two names that the list of all checks needed;
-- `705bdae`: `main` at `9e071a0` (#149, records only); `848d2c9`, `846c6b3`: R148-GPT-1, the tests first;
+- `705bdae`: `main` at `9e071a0` (#149, records only); `848d2c9`, `846c6b3`: R148-GPT-1, the tests first; `0cc467a`: this file and the board entry;
+- `b256979`: the coordinator's: `main` at `6790537`, records only; `d7a61ef`: the test of R060-13;
+- `f82fdd1`, `d0087bc`: what Git never names is refused, the tests first;
 - then this file and the board entry.
-Status: ready for review after R148-GPT-1. Nobody has reviewed what came after `bafe245e5724b37f3e400e0ec65bcc5e919d3e47` when this is written. `main` at `9e071a0afa8d7f4db73c543fc9db8a3aeda12eb5` is merged in.
+Status: approved at `b256979df2244876f30c89bc83370ff0707c030a` by the reviewer agent. Since then `release-build.sh` refuses what Git never names, with tests, and the acceptance says so. So the head needs a review of its own, by that agent and by ChatGPT. `main` at `679053746cca86ec805de6898cc6213540895e55` is merged in.
 
 ## Scope and acceptance criteria
 VTX-060's entry in `orchestration/tasks/board.json`: R056-9 and R056-10 from the review of pull request #143.
@@ -35,14 +37,15 @@ ADR-0015, condition 2: the official command is what the recipe says it is. ADR-0
 ## Implementation and files changed
 - **`release-build.sh`, `changes()`**: asks `git status` in a repository made for the question, in a temporary directory: a `HEAD` with this commit, the objects of this checkout, and an index made of the names that this checkout tracks (`git ls-files -s`), without the times and marks it keeps of them. So Git reads every file. That repository has no settings, no attributes and no replaced commits, and Git is given no `HOME` and told to leave out the machine's settings and attributes. The `.gitattributes` files in the checkout are left out in two ways (R060-6): the `info/attributes` of that repository undoes each attribute by which Git converts a file, and `GIT_ATTR_SOURCE` names the tree without files in their place.
 - **An empty answer counts only where Git has looked everywhere** (R148-GPT-1). Git passes over a directory that it may not read, with a warning on standard error and status 0. Now one word on standard error from any call of Git in `changes()` means that Git cannot tell. Its own words are shown, then the recipe's reason, and the status is 1. The same holds where the checkout tracks a repository within it: Git then asks that one, by its own index and settings, and says nothing of it.
+- **What Git never names is refused as well**: anything named `.git` below the top, a pipe, a socket, a device. No revision can hold one, and Git passes over it without a word. `find` looks for them by name and type. It opens no file and follows no link. Git is asked of each directory and of each such thing whether the checkout ignores it (`git check-ignore`), in the same repository made for the question and with the same list, so there are no ignore rules of ours. What is ignored is not entered. What is found is named in the reason, with control characters made visible. A directory without files is let pass: it adds no file.
 - **Of the checkout's own** the question takes over one list, `.git/info/exclude`.
 - **`release-build.sh --revision`** is new: it prints the line of the revision, and builds nothing.
 - **`checks.sh`** asks the recipe for that line, and no longer asks Git itself. Its function `git`, its look at the top level and its own count are gone. Where the recipe cannot tell, `checks.sh` prints `FAIL  revision` with the recipe's reason and gives status 1, as before, with Git's words above it. Git may still warn where it names the commit, as it does in a checkout with a branch named `HEAD`; that stands above the revision (R060-8).
 - **What they print**: `<revision>` alone, or `<revision> with 2 uncommitted or untracked file(s): NOT the revision alone`, the words that were there before this task. Every file of an added directory is counted (R060-5).
 - **Temporary directories**: where none can be made, both scripts refuse and say so. Both remove theirs when they are stopped by HUP, INT or TERM; `checks.sh` left its log there in `dash`.
-- **Tests**: `recipe/clean.rs` is new (465 lines). `recipe/mod.rs` has 415 lines, `recipe/identity.rs` 322, `recipe/scripts.rs` 258, `release_recipe.rs` 560. They are one test binary as before. `TMPDIR` is now a directory of the case, and every run of a script has to leave it empty.
+- **Tests**: `recipe/clean.rs` is new (556 lines). `recipe/mod.rs` has 415 lines, `recipe/identity.rs` 322, `recipe/scripts.rs` 258, `release_recipe.rs` 560. They are one test binary as before. `TMPDIR` is now a directory of the case, and every run of a script has to leave it empty.
 
-Against `main` the two scripts together have 39 lines more. In `common/mod.rs` the notice that a test skips itself for root is now seen also where the test passes.
+Against `main` the two scripts together have 54 lines more. In `common/mod.rs` the notice that a test skips itself for root is now seen also where the test passes.
 
 ## Decisions (accepted vs proposed)
 Mine, for the review to accept or not:
@@ -53,6 +56,8 @@ Mine, for the review to accept or not:
 - **One place.** `checks.sh` asks the recipe, so there is one way to ask and one to test. By itself the recipe's `--revision` starts nothing but Git.
 - **No list of harmless warnings**, as the coordinator decided. It costs two cases that are not ordinary, in the limitations below.
 - **A tracked repository within the checkout is refused, changed or not.** Its marks, its settings and its own ignore list can each hide a change, as they could here, and where its `.git` is gone Git does not look at all. To ask each of them in the same way would be a second recipe. This repository has none.
+- **`find` and `git check-ignore`, and not `git ls-files` or a list of our own.** No command of Git names a pipe. `check-ignore` is asked once for each directory that is not ignored, about a hundred here, and not once for a list of them all: that would mean walking through `target/` first, and through worktrees under an ignored path.
+- **An ignored directory that may not be read stays the revision alone.** It is not entered, so nobody is refused for it. What it holds is under the one exception, readable or not.
 - **Say it, and do not refuse**, where Git can tell. The recipe builds with uncommitted files today and says so. A refusal would also shut out a sparse checkout.
 - **A marked file counts where it is changed**, and not for its mark. Git now reads it, so nothing has to be guessed. `candidate.py` still refuses it for the mark alone.
 - **A file that a sparse checkout leaves out is counted**, as one deleted by hand is. It is missing from what is built, and a build can succeed without it: Cargo finds build scripts, tests and binaries by their names.
@@ -99,6 +104,15 @@ By hand, with each of the four on a clone of this repository, the same as above:
 
 At `846c6b3` all 37 pass: with Git 2.53.0, and with 2.34.1, 2.39.5 and 2.43.0, fetched and compared as before. As root the test with the closed directories skips itself and says so, seen in a namespace. The tests that failed left no directory behind: the scratch directory gets its modes back also when a test panics.
 
+**R060-13**, at `d7a61ef`: 38 of 38. With `*.rs` for `*` in the line of `info/attributes`, the new test alone fails, with the revision alone for a changed `Cargo.toml`. Planted in a process space of its own. Since R148-GPT-1 another test fails there too, by accident: Git misses a mark in a file that the line no longer covers, and says so.
+
+**What Git never names**, at `f82fdd1`, before the fix: 36 passed, 4 failed. At `d0087bc` 40 of 40, and the same with 2.34.1, 2.39.5 and 2.43.0, fetched and compared as before.
+- With the real Git, for a build, `--revision` and `checks.sh`, refused and named: a directory and a file `.git` below the top, a pipe in `tools/cli/tests/`, a socket, a name with a blank and a control character, one with a line break, and a pipe that only the user's own list ignores.
+- The revision alone: each of them in an ignored directory, also beside a file of the revision there; each ignored by its own name; links of the revision to a pipe and to a directory with one; directories without files.
+- A `find` that fails without a word is refused. With the stand-in, so is a word from `check-ignore`.
+
+By hand, with each of the four, on a clone: a device and a link named `.git` are refused; a linked worktree of the same repository is refused where it lies in the open, and not in `target/`; names such as `.GIT` or `.git2` are files of no revision for Git, and counted. In `dash`, `bash`, `bash --posix` and `busybox sh` the same. Ten runs of `--revision` on a clone took 1.7 s, and 0.56 s at `b256979`; 6000 entries in `target/` make no difference to either.
+
 *Ordinary checkouts say no word*, by hand with each of the four: a clone, shallow, partial, detached by one commit as in CI, a linked worktree, a submodule's own checkout, a Git directory elsewhere, borrowed objects, a split index, `feature.manyFiles`, packed with a commit graph, `core.autocrlf` set afterwards, an ignored `target/`, and this worktree. A directory that is gone when Git opens it, made so by `strace`: refused. The unreadable directory in `dash`, `bash`, `bash --posix` and `busybox sh`: the same words and status 1.
 
 **What `candidate.py` makes of the line**, tried at `c0cb1a5` with more words than there are now: `recipe.py` reads the line, and `_taken()` takes the revision alone and refuses everything else. Its own tests use the words that are printed now.
@@ -121,15 +135,18 @@ After R148-GPT-1, at `846c6b3`, in the same way: 76, all of them scripts that pa
 
 74 were caught, and no run hit a limit. Of the two that survived one is `filter` again. The other looks for a repository within without `grep`'s `-z`. It makes no difference with GNU grep, which ends a line at a NUL in such a file by itself. The option stays, because the busybox one does not.
 
+For what Git never names, at `d0087bc`, in the same way: 30 defects, all of them scripts that parse: the two conditions of `find` and each part of them, its status, its surroundings, what Git is asked and with which list, and what is said of a find. 27 were caught, and no run hit a limit. The three that survived make no difference to what a test here asks: `check-ignore` with `--no-index`, since all that an ignored directory holds is ignored with it; a `.git` that is told of and entered as well, which only names more; and devices let pass, which were tried by hand.
+
 Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines that are gone.
 
 **`orchestration/checks.sh`** is run in full once, in a fresh worktree of the commit that holds this file. So its result cannot stand here: the coordinator is told it, for the pull request.
 
 ## Why there is no second computation
-`GOVERNANCE.md` asks for one where the output can be computed another way, or for the reason. This output could be: a program could compare each file with the commit's. It was left out because every case in `recipe/clean.rs` makes its change itself, in a repository of a few files, and so has the right answer before the script is asked. What a second program would add is another way to read a checkout. Twice the reading itself was wrong (R060-1, R060-6: Git converted a file before it compared it), and each time what was missing was a way of hiding a change that nobody had thought of. Against that, three reviews by an agent that did not write the change looked for such ways, and found R060-1, R060-2 and R060-6. R148-GPT-1 is of another kind: Git said that it had not looked. That was seen here and written down as a limitation, and it was wrong to leave it there.
+`GOVERNANCE.md` asks for one where the output can be computed another way, or for the reason. This output could be: a program could compare each file with the commit's. It was left out because every case in `recipe/clean.rs` makes its change itself, in a repository of a few files, and so has the right answer before the script is asked. What a second program would add is another way to read a checkout. Twice the reading itself was wrong (R060-1, R060-6: Git converted a file before it compared it), and each time what was missing was a way of hiding a change that nobody had thought of. Against that, three reviews by an agent that did not write the change looked for such ways, and found R060-1, R060-2 and R060-6. R148-GPT-1 is of another kind: Git said that it had not looked. That was seen here and written down as a limitation, and it was wrong to leave it there. The reviewer ran a second computation of their own at `b256979`, over 1100 checkouts changed at random and with three versions of Git: no changed one was called the revision alone.
 
 ## Skipped tests and why
-- **A listing that fails with an input or output error** has no test, and is not held: see the limitations.
+- **A listing that fails with an input or output error** has no test, since it takes `strace`: see the limitations.
+- **A device** was tried by hand only: not every file system lets a user make one.
 - **`checks.sh` as root, and as a whole with an older Git**: not run.
 - **CI**: not run by this session.
 - **Another Git than the four named above**: not tried. Where another version does not hide what a case hides, that case fails in its set-up and not silently.
@@ -140,11 +157,14 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 
 ## Known limitations and outstanding questions
 - **What the checkout's own rules ignore is not counted**: the repository's `.gitignore`, `.git/info/exclude`, and an added `.gitignore` that names itself. Tools keep their state in a checkout under such rules, and counting it would call every checkout changed in which one has run. It leaves a gap: with a rule for it there, an added `build.rs` steers the recipe and is not named. A user's `init.templateDir` can put such a rule into every clone. In `checks.sh` the test of the sources has a rule against build scripts, and `check_before_cargo.sh` looks for Cargo configurations and toolchain files on the disk, not in Git.
-- **R060-7, a `TMPDIR` inside the checkout that no rule ignores**: the recipe then counts its own temporary files, five, and calls a clean checkout changed. It stays: it errs to the safe side, and in `target/` all is well.
-- **What Git passes over without a word**, found in some forty trials and not held:
-  - *an added pipe or socket*: it is no file that a revision could hold. Tried: Cargo takes no pipe for a build script, and where Cargo or rustup would read one at the top, `check_before_cargo.sh` refuses it;
-  - *a listing that the system breaks off with an error*, made by `strace`: Git takes it for the end of the directory, and the revision is named alone;
-  - *a directory without files*, which Git does not know of.
+- **R060-7, a `TMPDIR` inside the checkout that no rule ignores**: the recipe then counts its own temporary files, six, and calls a clean checkout changed. It stays: it errs to the safe side, and in `target/` all is well.
+- **What no revision can hold, under a path that the checkout ignores**, is under the one exception like any file there. What it could do, tried while it was let pass everywhere:
+  - *`.git` below the top*, such as `compiler/.git/build.rs`, and the same in `src/bin/` and `examples/` of the command: Cargo finds no target in it, since it passes over names that begin with a dot. The conformance runner reads such a directory, and refuses the run by its count, as the reviewer found;
+  - *a pipe*: Cargo takes none for a build script, nor one named `src/bin/vertex.rs` or `src/bin/vertex/main.rs` for the command, and with one beside a module's own file rustc refuses the build. But it takes one in `tools/cli/tests/` for a test, as the reviewer found: with a writer at its other end `checks.sh` ran a test of no revision, and without one it waited until the limit. The recipe builds the command alone.
+
+  The whole recipe, on a clone with a `compiler/.git/build.rs`, a file `tools/cli/.git`, a socket, an empty directory, and pipes for a build script, for a test and at `src/bin/vertex.rs`, gave the official executable, the same SHA-256. So none of them reached it. Now such a clone is refused, after the build as everywhere, with all six named.
+- **A directory without files** is not told of. There is nothing in it to read.
+- **A listing that the system breaks off with an error**: Git takes it for the end of the directory and says nothing. `find` reads the same directory and does say so, and no revision is named (made by `strace`). What is left is an error that only Git's own reading meets.
 - **Two checkouts that are refused for a harmless word**: with a sparse index, by Git's hint that it is slow (2.53.0; the three older ones give none), and with `core.fsmonitor=true` by Git 2.34.1, which has no such monitor here. Neither is an ordinary checkout. A sparse checkout without a sparse index is told of as before, each file left out counted. By the rule, and not tried, a user whose own settings make Git warn at every call is refused as well. Settings that may not be read give no word.
 - **R060-4, a refusal that comes late and names no file**: no change here. Part 2 of VTX-036 refuses such a file by its name before the build, as the coordinator reports.
 - **`candidate.py`, `_commit()`**, still asks Git in this checkout, with its settings and replaced commits. What it misses there the recipe's line tells it, after the build.
@@ -163,15 +183,16 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 | R060-5 (P4): an added directory counts as one file | Fixed in `0dfd81e`; `a_change_that_git_shows_is_told` |
 | R060-6 (P2): a `.gitattributes` in the checkout hides a changed file | Fixed in `348a5f7`, and in another way in `3ef31e4`; `a_change_is_told_whatever_attributes_lie_in_the_checkout`, and one more case in `e6e0ae1` |
 | R060-7 (P4): a clean checkout is called changed when `TMPDIR` lies in it | Not changed; see the limitations |
-| R060-8 (P4): `checks.sh` drops what Git warns of | Fixed in `348a5f7`; now `checks_shows_what_git_warns_of_where_it_names_the_commit`. That the file itself was not told of is R148-GPT-1 |
+| R060-8 (P4): `checks.sh` drops what Git warns of | Fixed in `348a5f7`; now `checks_shows_what_git_warns_of_where_it_names_the_commit`. That the file itself was not told of is R148-GPT-1. The reviewer's word on it, at `b256979`: to rate it P4, and to approve later heads with it in place, was wrong, because the acceptance allows one exception and a directory that Git may not read is not it |
 | R060-9 (P4): the tests stop the scripts with TERM only | `2d629a6`; `a_stop_leaves_nothing_behind_and_names_no_revision` |
 | R060-10 (P3): with a Git before 2.41 both scripts tell less than on `main` | Fixed in `3ef31e4`: it is asked like any other, and its failure is refused like any other's |
 | R060-11 (P4): with such a Git the tests in `clean.rs` test nothing, and do not say so | Gone with it: they ask the same of every Git |
 | R060-12 (P4): no test for such a Git that names another top level | Gone with it: there is one way through `revision()`, and the tests of the top level hold it |
-| R060-13 (P4): every case of an attribute in the tests changes the same Rust file, so a line in `info/attributes` that covered only `*.rs` would pass them | Left for the next change of these tests. The line covers every file, and the verdict calls the code right |
+| R060-13 (P4): every case of an attribute in the tests changes the same Rust file, so a line in `info/attributes` that covered only `*.rs` would pass them | Fixed in `d7a61ef`: `a_change_that_attributes_hide_is_told_in_a_file_of_any_kind`, by a Git that is not told of `GIT_ATTR_SOURCE` |
 | R060-14 (P4): "what went wrong here was never the reading" was not true of R060-1 and R060-6 | Corrected above, by the coordinator, with the merge of `main` |
 | R060-15 (P4): this file gave `recipe/identity.rs` two lines too few | Counted again |
 | R148-GPT-1 (P2): where Git may not read a directory its answer is empty, and the revision is named alone | Fixed in `846c6b3`; `a_directory_that_git_may_not_look_into_is_not_taken_for_unchanged`, `a_repository_within_this_one_is_not_taken_for_unchanged`, `a_word_of_git_beside_what_is_changed_is_no_answer` |
+| R060-16 (P3): the list of what Git passes over in silence lacks the name `.git` below the top, and a pipe where Cargo looks for a test | Fixed in `d0087bc`, as ChatGPT decided: both are refused; `what_git_never_names_is_not_taken_for_nothing`, `a_look_for_what_git_never_names_that_fails_is_no_answer`, five cases of the clean checkout. What was tried before is in the limitations |
 
 R056-11 is VTX-055's.
 
