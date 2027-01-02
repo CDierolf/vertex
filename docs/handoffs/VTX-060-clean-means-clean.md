@@ -2,7 +2,7 @@
 
 Task ID: VTX-060
 Primary: Claude (Claude Code; the infrastructure session)
-Reviewer: a Claude reviewer agent, a same-vendor agent review, approved `f26a92bbdbfd170e45791dcdfe4356bcad0bdd56` with five suggestions (R060-1 to R060-5), and the coordinator asked for one more round on them. It requested changes at `dad6748db14f28b86f023957262a444860d710a4` for one finding, R060-6, with three smaller ones (R060-7 to R060-9), and approved `049600b09f6946457a6b18cbc4abd15ce9e1eabc` with three suggestions (R060-10 to R060-12). It approved `f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5` with two (R060-13, R060-14), and `bafe245e5724b37f3e400e0ec65bcc5e919d3e47` with one (R060-15). ChatGPT requested changes at that head for one finding, R148-GPT-1. The reviewer agent approved the fix, at `b256979df2244876f30c89bc83370ff0707c030a`, with one suggestion (R060-16). Asked by the coordinator about what Git never names, ChatGPT wanted it refused. The reviewer agent approved that, at `fbec8f44ce82d8b1b6cd80ce95aeb95a95ade4bb`, with one suggestion (R060-17).
+Reviewer: a Claude reviewer agent, a same-vendor agent review, approved `f26a92bbdbfd170e45791dcdfe4356bcad0bdd56` with five suggestions (R060-1 to R060-5), and the coordinator asked for one more round on them. It requested changes at `dad6748db14f28b86f023957262a444860d710a4` for one finding, R060-6, with three smaller ones (R060-7 to R060-9), and approved `049600b09f6946457a6b18cbc4abd15ce9e1eabc` with three suggestions (R060-10 to R060-12). It approved `f1f8ac744a801cb083afc0a5c5bffa3bfdf17bf5` with two (R060-13, R060-14), and `bafe245e5724b37f3e400e0ec65bcc5e919d3e47` with one (R060-15). ChatGPT requested changes at that head for one finding, R148-GPT-1. The reviewer agent approved the fix, at `b256979df2244876f30c89bc83370ff0707c030a`, with one suggestion (R060-16). Asked by the coordinator about what Git never names, ChatGPT wanted it refused. The reviewer agent approved that, at `fbec8f44ce82d8b1b6cd80ce95aeb95a95ade4bb`, with one suggestion (R060-17), and `0d135d2e8e398228e641f1cbf1b876b5adc7c5e4` with one (R060-18). A Claude agent that stood in for ChatGPT, a same-vendor agent review as well and not ChatGPT's, approved that head with three (S148-1 to S148-3).
 Branch: `fix/VTX-060-clean-means-clean`
 Base SHA: `63341a780f8e47df16ed7ac88a6fec2f352561f8`, the head of pull request #143 (VTX-056). `main` at `8f05549`, which is #143 squashed and has the same tree, is merged in
 Head SHA: the coordinator is told it; a file cannot name the commit that holds it.
@@ -20,8 +20,10 @@ Commits:
 - `705bdae`: `main` at `9e071a0` (#149, records only); `848d2c9`, `846c6b3`: R148-GPT-1, the tests first; `0cc467a`: this file and the board entry;
 - `b256979`: the coordinator's: `main` at `6790537`, records only; `d7a61ef`: the test of R060-13;
 - `f82fdd1`, `d0087bc`: what Git never names is refused, the tests first; `fbec8f4`: this file and the board entry;
-- then this file alone, for R060-17.
-Status: approved at `fbec8f44ce82d8b1b6cd80ce95aeb95a95ade4bb` by the reviewer agent. Since then this file alone has changed. That head needs the same reviewer's confirmation and ChatGPT's formal review. `main` at `679053746cca86ec805de6898cc6213540895e55` is merged in.
+- `0d135d2`: this file alone, for R060-17;
+- `2653daa`, `b853634`: S148-1 and S148-3, the tests first;
+- then this file and the board entry.
+Status: approved at `0d135d2e8e398228e641f1cbf1b876b5adc7c5e4` by both agents. Since then both scripts ask twice, with tests. So the head needs the reviewer's look at the difference, and ChatGPT's formal review. `main` at `679053746cca86ec805de6898cc6213540895e55` is merged in.
 
 ## Scope and acceptance criteria
 VTX-060's entry in `orchestration/tasks/board.json`: R056-9 and R056-10 from the review of pull request #143.
@@ -40,12 +42,13 @@ ADR-0015, condition 2: the official command is what the recipe says it is. ADR-0
 - **What Git never names is refused as well**: anything named `.git` below the top, a pipe, a socket, a device. No revision can hold one, and Git passes over it without a word. `find` looks for them by name and type. It opens no file and follows no link. Git is asked of each directory and of each such thing whether the checkout ignores it (`git check-ignore`), in the same repository made for the question and with the same list, so there are no ignore rules of ours. What is ignored is not entered. What is found is named in the reason, with control characters made visible. A directory without files is let pass: it adds no file.
 - **Of the checkout's own** the question takes over one list, `.git/info/exclude`.
 - **`release-build.sh --revision`** is new: it prints the line of the revision, and builds nothing.
+- **Git is asked twice** (S148-1), before the files are read and after: by the recipe around Cargo, and by `checks.sh` after the check before Cargo and at its end. The revision is named alone only where both answers are that, and of the same commit. Where only the first saw changes, its line is printed, in the words there are. Where both did, the second's. Another commit than before is a failure that names both. Where the first look fails, nothing is removed, built or checked. The rule is in one place: `--revision` takes the line of an earlier look.
 - **`checks.sh`** asks the recipe for that line, and no longer asks Git itself. Its function `git`, its look at the top level and its own count are gone. Where the recipe cannot tell, `checks.sh` prints `FAIL  revision` with the recipe's reason and gives status 1, as before, with Git's words above it. Git may still warn where it names the commit, as it does in a checkout with a branch named `HEAD`; that stands above the revision (R060-8).
 - **What they print**: `<revision>` alone, or `<revision> with 2 uncommitted or untracked file(s): NOT the revision alone`, the words that were there before this task. Every file of an added directory is counted (R060-5).
 - **Temporary directories**: where none can be made, both scripts refuse and say so. Both remove theirs when they are stopped by HUP, INT or TERM; `checks.sh` left its log there in `dash`.
-- **Tests**: `recipe/clean.rs` is new (556 lines). `recipe/mod.rs` has 415 lines, `recipe/identity.rs` 322, `recipe/scripts.rs` 258, `release_recipe.rs` 560. They are one test binary as before. `TMPDIR` is now a directory of the case, and every run of a script has to leave it empty.
+- **Tests**: `recipe/clean.rs` is new (599 lines). `recipe/mod.rs` has 415 lines, `recipe/identity.rs` 456, `recipe/scripts.rs` 258, `release_recipe.rs` 500. They are one test binary as before. `TMPDIR` is now a directory of the case, and every run of a script has to leave it empty.
 
-Against `main` the two scripts together have 54 lines more. In `common/mod.rs` the notice that a test skips itself for root is now seen also where the test passes.
+Against `main` the two scripts together have 72 lines more. In `common/mod.rs` the notice that a test skips itself for root is now seen also where the test passes.
 
 ## Decisions (accepted vs proposed)
 Mine, for the review to accept or not:
@@ -58,6 +61,8 @@ Mine, for the review to accept or not:
 - **A tracked repository within the checkout is refused, changed or not.** Its marks, its settings and its own ignore list can each hide a change, as they could here, and where its `.git` is gone Git does not look at all. To ask each of them in the same way would be a second recipe. This repository has none.
 - **`find` and `git check-ignore`, and not `git ls-files` or a list of our own.** No command of Git names a pipe. `check-ignore` is asked once for each directory that is not ignored, about a hundred here, and not once for a list of them all: that would mean walking through `target/` first, and through worktrees under an ignored path.
 - **An ignored directory that may not be read stays the revision alone.** It is not entered, so nobody is refused for it. What it holds is under the one exception, readable or not.
+- **`checks.sh` asks twice as well.** Its last line names the revision that the checks ran on, and the first of them read the files minutes before. So a change put back in between passes there more easily than in the recipe.
+- **Another commit than before is refused, and not told.** There are no words for it, and neither of the two can be named: part of what was built or checked may be the one's and part the other's.
 - **Say it, and do not refuse**, where Git can tell. The recipe builds with uncommitted files today and says so. A refusal would also shut out a sparse checkout.
 - **A marked file counts where it is changed**, and not for its mark. Git now reads it, so nothing has to be guessed. `candidate.py` still refuses it for the mark alone.
 - **A file that a sparse checkout leaves out is counted**, as one deleted by hand is. It is missing from what is built, and a build can succeed without it: Cargo finds build scripts, tests and binaries by their names.
@@ -113,6 +118,12 @@ At `846c6b3` all 37 pass: with Git 2.53.0, and with 2.34.1, 2.39.5 and 2.43.0, f
 
 By hand, with each of the four, on a clone: a device and a link named `.git` are refused; a linked worktree of the same repository is refused where it lies in the open, and not in `target/`; names such as `.GIT` or `.git2` are files of no revision for Git, and counted. In `dash`, `bash`, `bash --posix` and `busybox sh` the same. Ten runs of `--revision` on a clone took 1.7 s, and 0.56 s at `b256979`; 6000 entries in `target/` make no difference to either.
 
+**S148-1**, with the real build, at `0d135d2`: a word of the usage changed in `tools/cli/src/report.rs`, and put back a second after Cargo had begun with the command. Status 0, the revision alone, and an executable that prints the changed word. At `b853634` the same gives `with 1 uncommitted or untracked file(s): NOT the revision alone`.
+
+At `2653daa`, before the fix: 39 passed, 6 failed. At `b853634` 45 of 45. With stand-ins, for a build and for `checks.sh`: each way in which Git cannot tell, at the first look alone and at the second alone; changes at either look alone, and at both; another commit at the second. With the real Git, a changed file that Cargo's stand-in puts back, and one that a check's does. Not run again with the older Gits: what is new asks Git nothing new.
+
+**S148-3**, the device: refused at `2653daa` already, so only the test was missing.
+
 *Ordinary checkouts say no word*, by hand with each of the four: a clone, shallow, partial, detached by one commit as in CI, a linked worktree, a submodule's own checkout, a Git directory elsewhere, borrowed objects, a split index, `feature.manyFiles`, packed with a commit graph, `core.autocrlf` set afterwards, an ignored `target/`, and this worktree. A directory that is gone when Git opens it, made so by `strace`: refused. The unreadable directory in `dash`, `bash`, `bash --posix` and `busybox sh`: the same words and status 1.
 
 **What `candidate.py` makes of the line**, tried at `c0cb1a5` with more words than there are now: `recipe.py` reads the line, and `_taken()` takes the revision alone and refuses everything else. Its own tests use the words that are printed now.
@@ -137,6 +148,8 @@ After R148-GPT-1, at `846c6b3`, in the same way: 76, all of them scripts that pa
 
 For what Git never names, at `d0087bc`, in the same way: 30 defects, all of them scripts that parse: the two conditions of `find` and each part of them, its status, its surroundings, what Git is asked and with which list, and what is said of a find. 27 were caught, and no run hit a limit. The three that survived make no difference to what a test here asks: `check-ignore` with `--no-index`, since all that an ignored directory holds is ignored with it; a `.git` that is told of and entered as well, which only names more; and devices let pass, which were tried by hand.
 
+For the two looks and the device, at `b853634`, in the same way: 33 defects, all of them scripts that parse: each look left out, put elsewhere, or not told of the other; its failure passed over; what the first or the second saw dropped; another commit let pass; the reason not shown; and devices let pass, which now a test holds. All 33 were caught, and no run hit a limit.
+
 Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines that are gone.
 
 **`orchestration/checks.sh`** is run in full once, in a fresh worktree of the commit that holds this file. So its result cannot stand here: the coordinator is told it, for the pull request.
@@ -146,13 +159,13 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 
 ## Skipped tests and why
 - **A listing that fails with an input or output error** has no test, since it takes `strace`: see the limitations.
-- **A device** was tried by hand only: not every file system lets a user make one.
+- **The test with a device** skips itself, and says so, where the user cannot make one. It makes the one that no driver has.
 - **`checks.sh` as root, and as a whole with an older Git**: not run.
 - **CI**: not run by this session.
 - **Another Git than the four named above**: not tried by this session. The reviewer ran the recipe's tests with 2.30.2 and 2.55.0 as well, and tried 2.17.1 and 2.25.1 by hand, which showed R060-17. The tests hold no case of it: with a newer Git they could not fail.
 
 ## Correctness/security review notes
-- **ADR-0011's X3**: no check is taken out of `checks.sh` and no step moves, and what failed still fails. Its last lines ask the recipe and no longer Git, and the recipe refuses in every case in which they refused. More changes are told of than before. One thing is told of less than at `f26a92b`, and was never on `main`: a marked file that is not changed. So by my reading it is no weakening and needs no amendment, and the reviewer's verdict on `dad6748` says the same. What came after it only tells of more, or refuses.
+- **ADR-0011's X3**: no check is taken out of `checks.sh` and no step moves, and what failed still fails. Its last lines ask the recipe and no longer Git, and the recipe refuses in every case in which they refused. More changes are told of than before. One thing is told of less than at `f26a92b`, and was never on `main`: a marked file that is not changed. So by my reading it is no weakening and needs no amendment, and the reviewer's verdict on `dad6748` says the same. What came after it only tells of more, or refuses. `checks.sh` now asks for the revision at its start too, after the check before Cargo, and stops where there is none to tell. It would have failed at its end.
 - **No defence against somebody who wants to hide a change**: that was not asked for, and the next section says how it could still be done.
 
 ## Known limitations and outstanding questions
@@ -163,7 +176,9 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
   - *a pipe*: Cargo takes none for a build script, nor one named `src/bin/vertex.rs` or `src/bin/vertex/main.rs` for the command, and with one beside a module's own file rustc refuses the build. But it takes one in `tools/cli/tests/` for a test, as the reviewer found: with a writer at its other end `checks.sh` ran a test of no revision, and without one it waited until the limit. The recipe builds the command alone.
 
   The whole recipe, on a clone with a `compiler/.git/build.rs`, a file `tools/cli/.git`, a socket, an empty directory, and pipes for a build script, for a test and at `src/bin/vertex.rs`, gave the official executable, the same SHA-256. So none of them reached it. Now such a clone is refused, after the build as everywhere, with all six named.
-- **R060-17, a Git before 2.26 and a negated ignore rule.** Such a Git ends `git check-ignore -q` with 0, "ignored", also where the rule that matched is a negated one. So what Git never names is let pass there, and the revision is named alone. The reviewer saw it with 2.17.1 and 2.25.1; 2.30.2 and later refuse, and by Git's source the change came with 2.26.0, of 2020. In this repository it concerns one name, `.env.example`, by the one negated rule `!.env.example`; a checkout's own `.git/info/exclude` can hold others. Files of that name are counted rightly with every Git. It does not reach the official executable: nothing in the repository reads that name, and Cargo passes over it, tried with pipes in directories of that name, in `src/bin/`, `tests/` and `examples/` of the command and in `compiler/`, which changed none of its targets. CI and the machine that makes the release have a newer Git. So the coordinator decided that the script gets no more code for it.
+- **R060-17, a Git before 2.26 and a negated ignore rule.** Such a Git ends `git check-ignore -q` with 0, "ignored", also where the rule that matched is a negated one. So what Git never names is let pass there, and the revision is named alone. The reviewer saw it with 2.17.1 and 2.25.1; 2.30.2 and later refuse, and by Git's source the change came with 2.26.0, of 2020. In this repository it concerns one name, `.env.example`, by the one negated rule `!.env.example`; a checkout's own `.git/info/exclude` can hold others. Files of that name are counted rightly with every Git. It does not reach the official executable: nothing that builds it reads that name, and Cargo passes over it, tried with pipes in directories of that name, in `src/bin/`, `tests/` and `examples/` of the command and in `compiler/`, which changed none of its targets. The conformance runner would read a directory of that name among its fixtures, as the reviewer found: it reports a pipe there, or waits on it, and passes nothing wrongly. CI and the machine that makes the release have a newer Git. So the coordinator decided that the script gets no more code for it.
+- **A change that is made after the first look and put back before the second** is seen by neither, and the revision is named alone. In the recipe there are seconds between the two, in `checks.sh` minutes.
+- **S148-2, a pipe named `.gitignore`, or one in the place of `.git/info/exclude`**, is not refused. Git opens it to read the rules and waits, and so does the recipe, until somebody stops it. No revision is named. To look for pipes first does not help: `git check-ignore`, which says whether one is ignored, opens it too (tried).
 - **A directory without files** is not told of. There is nothing in it to read.
 - **A listing that the system breaks off with an error**: Git takes it for the end of the directory and says nothing. `find` reads the same directory and does say so, and no revision is named (made by `strace`). What is left is an error that only Git's own reading meets.
 - **Two checkouts that are refused for a harmless word**: with a sparse index, by Git's hint that it is slow (2.53.0; the three older ones give none), and with `core.fsmonitor=true` by Git 2.34.1, which has no such monitor here. Neither is an ordinary checkout. A sparse checkout without a sparse index is told of as before, each file left out counted. By the rule, and not tried, a user whose own settings make Git warn at every call is refused as well. Settings that may not be read give no word.
@@ -195,6 +210,10 @@ Before `f26a92b`, 180 of 180 were caught at `8d0b066`. 60 of them changed lines 
 | R148-GPT-1 (P2): where Git may not read a directory its answer is empty, and the revision is named alone | Fixed in `846c6b3`; `a_directory_that_git_may_not_look_into_is_not_taken_for_unchanged`, `a_repository_within_this_one_is_not_taken_for_unchanged`, `a_word_of_git_beside_what_is_changed_is_no_answer` |
 | R060-16 (P3): the list of what Git passes over in silence lacks the name `.git` below the top, and a pipe where Cargo looks for a test | Fixed in `d0087bc`, as ChatGPT decided: both are refused; `what_git_never_names_is_not_taken_for_nothing`, `a_look_for_what_git_never_names_that_fails_is_no_answer`, five cases of the clean checkout. What was tried before is in the limitations |
 | R060-17 (P3): with a Git before 2.26, what Git never names is let pass where a negated ignore rule matches it, here a pipe named `.env.example` | Not changed, as the coordinator decided; see the limitations. What this file said of an older Git is corrected |
+| R060-18 (P4): "nothing in the repository reads that name" is too wide, since the conformance runner reads a directory `.env.example` among its fixtures | Corrected in the limitations |
+| S148-1 (P3): a file changed while Cargo reads it, and put back before the build ends, gets the revision alone | Fixed in `b853634`, in `checks.sh` as well: `a_change_that_is_put_back_while_the_sources_are_read_is_told`, `a_change_is_told_that_was_there_before_or_after`, `no_commit_is_named_where_it_is_another_than_before`, `git_is_asked_before_the_sources_are_read_and_again_after`. What stays open is in the limitations |
+| S148-2 (P4): a pipe named `.gitignore` makes the recipe wait | Not changed; see the limitations |
+| S148-3 (P4): nothing in the tests holds devices | `2653daa`; `a_device_is_not_taken_for_nothing` |
 
 R056-11 is VTX-055's.
 
