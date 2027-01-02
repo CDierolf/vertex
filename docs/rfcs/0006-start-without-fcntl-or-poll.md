@@ -52,12 +52,12 @@ W4's rows A, C, D and F stay. These take the place of rows B, E, E′, G and G�
 | B3′ | as B3, but `fcntl(F_GETFD)` is refused for one or more of the three, with an error other than `EBADF` | as B3 | returns, having opened nothing | what the runtime then makes of it: it asks the same again and opens `/dev/null` for each that it is told is closed. The command line's status, or 134 where such an open fails ("What stays") | the same |
 | B4 | as B3, with a true answer or `EBADF` for each of the three, but one or more are closed, and `/dev/null` opens for each | as B3, then one `openat`, a `dup` for each further one, a fresh `openat` where a `dup` fails | returns, all kept | the command line's status, with `/dev/null` on each closed one; one open only as a path stays | the same |
 | B5 | as B4, but an open of `/dev/null` fails | as B4, then `epoll_create1` for that one | returns, each closed one filled | the command line's status, with the placeholder there (W2); 134 where `fcntl` goes on calling a filled one closed (case 2) | 134 |
-| B6 | as B5, but `epoll_create1` is refused, or its descriptor lands on another number | as B5, then two `rt_sigaction`, one `write` if 2 is not closed, `exit_group` | ends | 2; 134 in a debug build where `fcntl` called an open one closed, so that the descriptor landed elsewhere (case 2) | 134 |
+| B6 | as B5, but `epoll_create1` is refused, or its descriptor lands on another number | as B5, then, where it landed on another number, `close` of that one, and in a debug build one `fcntl(F_GETFD)` of it before (corrected on 2027-01-01: these two were not listed), then two `rt_sigaction`, one `write` if 2 is not closed, `exit_group` | ends | 2; 134 in a debug build where `fcntl` called an open one closed, so that the descriptor landed elsewhere (case 2) | 134 |
 | B7 | as B3 to B6, B3′ among them, under a filter that kills `fcntl` | as B3 | is killed | 159 | 159 at the runtime's `fcntl`, if its `poll` fails as well; else the command line's status ("What gets worse", 4) |
 | E | as D, but step 3 fails; `fcntl` of one shows flags without `O_PATH` | as D, then `fcntl(F_GETFL)` | returns | 134: the runtime's opens fail as step 3's did. It takes a false answer of `poll` or `fcntl`, or a refused `close` of what step 3 opened on that number | the same |
 | E1 | as D, but step 3 fails; `fcntl` is refused with an error other than `EBADF` | as E, then `close` of each, `epoll_create1` for each | returns, each filled | the command line's status with the placeholder there, as row F | 134 |
 | E′ | as E1, under a filter that kills `fcntl` or `F_GETFL` | as E | is killed | 159 | 159 |
-| G | as F or E1, but `epoll_create1` is refused for one, or its descriptor lands on another number | as F or E1 up to that one, then two `rt_sigaction`, one `write` if `poll` did not report 2, `exit_group` | ends | 2; 134 in a debug build where it landed elsewhere because `fcntl` answered falsely | 2 from F, 134 from E1; 134 in the same debug case |
+| G | as F or E1, but `epoll_create1` is refused for one, or its descriptor lands on another number | as F or E1 up to that one, then, where it landed on another number, `close` of that one, and in a debug build one `fcntl(F_GETFD)` of it before (corrected on 2027-01-01: these two were not listed), then two `rt_sigaction`, one `write` if `poll` did not report 2, `exit_group` | ends | 2; 134 in a debug build where it landed elsewhere because `fcntl` answered falsely | 2 from F, 134 from E1; 134 in the same debug case |
 | G′ | as F, E1 or B5, under a filter that kills `epoll_create1`; or as E1, under one that kills `close` | as that row | is killed | 159 | 159 from F, 134 from E1 and B5 |
 
 ### The cases that decide the design
@@ -781,7 +781,11 @@ None that this record needs answered. Issues #95, #98 and #120 are other questio
    - If yes: v0.1 is not released before the change is in it.
    - If no: v0.1 does not have to wait if the change is not ready then. What is left of both issues is then in that release.
 
-No answer to these two questions allows a release with anything under "What gets worse" or "What stays". For the 135 starts with a refused `close`, the owner's decision of 2026-12-11 does. (Corrected on 2027-01-01: that decision covers the starts that a policy ends by killing that `close` as well; ADR-0012, line 1090.) The rest is asked separately, before a release, by VTX-011's list.
+No answer to these two questions allows a release with anything under "What gets worse" or "What stays". For the 135 starts with a refused `close`, the owner's decision of 2026-12-11 does. (Corrected on 2027-01-01: that decision is on the `close` of a descriptor that the start itself opened, in step 3, where a policy refuses it at a limit on open files and also where one kills it; ADR-0012, lines 1036 and 1090. It covers nothing new. The `close` calls that this record adds, under "What gets worse", 3 and 5, are still asked about.) The rest is asked separately, before a release, by VTX-011's list.
+
+**The owner's answers**, as the coordinator reports them: both given on 2027-01-01, in the coordinator's session, each to its question alone.
+- To question 1: "Yes" (pull request #149, comment 8294479732).
+- To question 2: "Yes" (pull request #149, comment 8294834242).
 
 The owner's earlier word stands beside both: v0.1 is not released with the defect of issue #69, and issue #79 is "fixed before release" (ADR-0012, lines 5 and 41). With the change too, what "What stays" names of both issues stays. Only the owner can allow v0.1 to be released with either.
 
@@ -821,7 +825,7 @@ The owner's earlier word stands beside both: v0.1 is not released with the defec
    - If v0.1 takes the change, the program is a new file. The conformance run and the release candidate must then be made again.
    - If v0.1 does not take it, the crashes that it would remove stay in v0.1, and the code is not merged before v0.1 is released.
    - If v0.1 takes it and waits for it, there is no v0.1 without the change. If it takes it and does not wait, and the change is late, the crashes that it would remove are in v0.1.
-   - None of these answers allows a release with anything under points 2 and 6, except the 135, which you have decided already. (Corrected on 2027-01-01: that decision of yours also covers a sandbox that kills the program where it closes such a file as it starts.) Before a release you are asked about everything else there, each by itself.
+   - None of these answers allows a release with anything under points 2 and 6, except the 135, which you have decided already. (Corrected on 2027-01-01: that decision of yours is on one moment. As it starts, the program opens `/dev/null` itself to try it, and closes it again. You decided on a sandbox that refuses this close or kills the program for it. With this change the program closes something in more starts than before. A sandbox that kills it there is under point 2, and you are still asked about it.) Before a release you are asked about everything else there, each by itself.
    - The code is not merged before you have answered the first question.
    - You can also overrule the record. Before the second pull request merges, that undoes the short notes in four older records. After it, the file, its copy, the tests and the later notes in older records go back, and the crashes are back.
 
