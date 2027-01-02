@@ -475,14 +475,21 @@ fn writable(path: &Path) {
 
 /// Whether permissions are enforced on this process: false for root, for
 /// which a test of an unreadable file or a read-only directory says
-/// nothing.
+/// nothing. Then it says so, and not by `eprintln!`: that is shown of a test
+/// that fails, and this one will pass.
 pub fn permissions_are_enforced(scratch: &Scratch) -> bool {
     let probe = scratch.write("permission-probe", b"x");
     fs::set_permissions(&probe, fs::Permissions::from_mode(0o000)).expect("chmod");
     let enforced = fs::File::open(&probe).is_err();
     fs::remove_file(&probe).expect("the probe is removed");
     if !enforced {
-        eprintln!("skipped: permissions are not enforced for this user");
+        let test = std::thread::current();
+        let test = test.name().unwrap_or("a test");
+        writeln!(
+            std::io::stderr(),
+            "skipped: {test}: permissions are not enforced for this user"
+        )
+        .expect("standard error");
     }
     enforced
 }

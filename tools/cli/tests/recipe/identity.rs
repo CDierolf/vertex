@@ -2,7 +2,7 @@
 //! is not started where it is not, or where the check before Cargo refuses.
 
 use super::scripts::{seen, with_the_real_checks};
-use super::{Done, copy_while_none_starts, done_by};
+use super::{Done, copy_while_none_starts, done, done_by};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -238,11 +238,45 @@ fn checks_names_no_revision_that_is_not_its_own() {
 }
 
 #[test]
-fn checks_shows_what_git_warns_of_beside_the_revision() {
-    let done = checks_with("during='echo \"warning: could not open a directory\" >&2'");
-    let (status, out, ..) = seen(&done);
+fn a_word_of_git_beside_what_is_changed_is_no_answer() {
+    // Git passes over what it cannot look at, says so, and ends with status 0.
+    let said = |warns: &str| {
+        format!("warning: at {warns}\nrelease build: git cannot tell what is changed here\n")
+    };
+    for warns in ["git-path", "names", "update-index", "status"] {
+        for changes in ["", r"changes=' M a\n'"] {
+            let stand_ins = format!("warns={warns} {changes}");
+            // It is asked for two paths.
+            let twice = if warns == "git-path" {
+                "warning: at git-path\n"
+            } else {
+                ""
+            };
+            let wanted = format!("{twice}{}", said(warns));
+
+            let (status, out, err, _) = seen(&done("--revision", &stand_ins));
+            let refused = (Some(1), String::new(), wanted.clone());
+            assert_eq!((status, out, err), refused, "{stand_ins}");
+
+            let (status, out, ..) = seen(&done("", &stand_ins));
+            assert_eq!((status, out.as_str()), (Some(1), ""), "{stand_ins}");
+
+            let (status, out, ..) = seen(&checks_with(&stand_ins));
+            assert_eq!(status, Some(1), "{stand_ins}: {out}");
+            let shown = wanted.lines().map(|line| format!("      {line}\n"));
+            let shown = format!("FAIL  revision\n{}", shown.collect::<String>());
+            assert!(out.ends_with(&shown), "{stand_ins}: {out}");
+            assert!(!out.contains("\nrevision "), "{stand_ins}: {out}");
+        }
+    }
+}
+
+#[test]
+fn checks_shows_what_git_warns_of_where_it_names_the_commit() {
+    let (status, out, ..) = seen(&checks_with("warns=rev-parse"));
     assert_eq!(status, Some(0), "{out}");
-    let wanted = "\n      warning: could not open a directory\nrevision 0123456789abcdef0123456789abcdef01234567\n";
+    let wanted =
+        "\n      warning: at rev-parse\nrevision 0123456789abcdef0123456789abcdef01234567\n";
     assert!(out.ends_with(wanted), "{out}");
 }
 

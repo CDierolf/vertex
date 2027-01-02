@@ -1,7 +1,9 @@
 //! Whether the recipe and `checks.sh` say that a build is not the revision
 //! alone, whatever Git is told not to show of what is changed or added.
 
-use super::{copy_while_none_starts, done_by};
+use super::scripts::seen;
+use super::{Done, copy_while_none_starts, done_by};
+use crate::common::{Scratch, permissions_are_enforced};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -31,23 +33,28 @@ export HOME="$1/home"
         printf '#!/bin/sh\n' >"$name" && chmod 755 "$name" || exit 99
     done
     old .gitignore compiler/* orchestration/* && git init -q . && commit && eval "$2" || exit 99
-    [ "$3" != hidden ] || [ -z "$(git status --porcelain)" ] || exit 98
+    [ "$3" != hidden ] || [ -z "$(git status --porcelain 2>.git/said)" ] || exit 98
     git rev-parse HEAD >"$1/head"
 ) || exit
 cd "$1/tree/orchestration" && exec ./$4
 "#;
 
-/// The lines that `script` prints of the revision, in a checkout that `change`
-/// has changed, with the commit's name as `HEAD`.
-fn said_by(script: &str, change: &str, hidden: bool) -> Vec<String> {
-    let done = done_by("tree", "", |top| {
+/// What `script` did in a checkout that `change` has changed.
+fn done_after(script: &str, change: &str, hidden: bool) -> Done {
+    done_by("tree", "", |top| {
         let checks = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orchestration/checks.sh");
         copy_while_none_starts(&checks, &top.join("tree/orchestration/checks.sh"));
         let mut shell = Command::new("/bin/sh");
         shell.args(["-c", CHECKOUT, "sh"]).arg(top);
         shell.args([change, if hidden { "hidden" } else { "shown" }, script]);
         shell
-    });
+    })
+}
+
+/// The lines that `script` prints of the revision, in a checkout that `change`
+/// has changed, with the commit's name as `HEAD`.
+fn said_by(script: &str, change: &str, hidden: bool) -> Vec<String> {
+    let done = done_after(script, change, hidden);
     let out = String::from_utf8_lossy(&done.run.stdout);
     assert_eq!(done.run.status, Some(0), "{change}: {out}{:?}", done.run);
     let head = fs::read_to_string(done.top.join("head")).expect("the commit");
@@ -105,6 +112,10 @@ fn a_checkout_as_it_was_committed_is_the_revision_alone() {
         (
             "a file that the checkout ignores, of no revision",
             "echo /notes >.git/info/exclude && echo mine >notes",
+        ),
+        (
+            "a directory that the checkout ignores, and that nobody may read",
+            "mkdir target/closed && echo >target/closed/file && chmod 000 target/closed",
         ),
         (
             "attributes of the revision, and a file whose line ends they leave as they are",
@@ -212,20 +223,6 @@ fn a_change_is_told_whatever_git_is_set_to_show() {
             "printf '#!/bin/sh\\nprintf \"now\\\\0\"\\n' >.git/monitor && chmod 755 .git/monitor &&
              git config core.fsmonitorHookVersion 2 && git config core.fsmonitor .git/monitor &&
              git status >.git/said && git status >.git/said && echo >>compiler/lib.rs",
-        ),
-        (
-            "a change in a repository within",
-            "inner && git config --global diff.ignoreSubmodules all && echo more >inner/file",
-        ),
-        (
-            "the same, by what the revision says of it",
-            "git config -f .gitmodules submodule.inner.path inner &&
-             git config -f .gitmodules submodule.inner.url ./inner &&
-             git config -f .gitmodules submodule.inner.ignore all && inner && echo more >inner/file",
-        ),
-        (
-            "an added file in a repository within",
-            "inner && git config --global status.showUntrackedFiles no && echo >inner/added",
         ),
     ];
     hold(&changes, true, 1);
@@ -354,4 +351,115 @@ fn a_change_is_told_in_a_file_that_git_is_told_not_to_look_at() {
         ),
     ];
     hold(&changes, true, 1);
+}
+
+/// Requires that no revision is named after this change, by any of the three
+/// that name one, and that the reason is given, with `word` of Git's or ours.
+fn hold_refused(what: &str, change: &str, word: &str) {
+    for script in ["release-build.sh", "release-build.sh --revision"] {
+        let (status, out, err, _) = seen(&done_after(script, change, true));
+        assert_eq!(
+            (status, out.as_str()),
+            (Some(1), ""),
+            "{what}, {script}: {err}"
+        );
+        assert!(err.contains(word), "{what}, {script}: {err}");
+        assert!(err.ends_with(CANNOT_TELL), "{what}, {script}: {err}");
+    }
+    let (status, out, ..) = seen(&done_after("checks.sh", change, true));
+    assert_eq!(status, Some(1), "{what}: {out}");
+    let (_, last) = out.split_once("FAIL  revision\n").expect(what);
+    assert!(last.contains(word), "{what}: {out}");
+    assert!(
+        last.ends_with(&format!("      {CANNOT_TELL}")),
+        "{what}: {out}"
+    );
+    assert!(!out.contains("\nrevision "), "{what}: {out}");
+}
+
+const CANNOT_TELL: &str = "release build: git cannot tell what is changed here\n";
+
+#[test]
+fn a_directory_that_git_may_not_look_into_is_not_taken_for_unchanged() {
+    // The same directory where it may look: with a file of no revision, and
+    // with none. A directory alone is nothing to Git.
+    let open = [("a file", "mkdir hidden && echo >hidden/untracked.txt")];
+    hold(&open, false, 1);
+    hold(&[("no file", "mkdir hidden")], true, 0);
+    if !permissions_are_enforced(&Scratch::new()) {
+        return;
+    }
+    let cases = [
+        (
+            "it may not be read",
+            "mkdir hidden && echo >hidden/untracked.txt && chmod 000 hidden",
+            "warning: could not open directory 'hidden/'",
+        ),
+        (
+            "it may be entered, and not read",
+            "mkdir hidden && echo >hidden/untracked.txt && chmod 311 hidden",
+            "warning: could not open directory 'hidden/'",
+        ),
+        (
+            "it may be read, and not entered",
+            "mkdir -p hidden/below && echo >hidden/below/untracked.txt && chmod 644 hidden",
+            "warning: could not open directory 'hidden/below/'",
+        ),
+        (
+            "one that holds files of the revision",
+            "echo >compiler/build.rs && chmod 311 compiler",
+            "warning: could not open directory 'compiler/'",
+        ),
+        (
+            "the checkout itself",
+            "echo >untracked.txt && chmod 311 .",
+            "warning: could not open directory './'",
+        ),
+        (
+            "the list of what the checkout ignores",
+            "chmod 000 .git/info/exclude",
+            "warning: unable to access '",
+        ),
+    ];
+    for (what, change, word) in cases {
+        hold_refused(what, change, word);
+    }
+}
+
+#[test]
+fn a_repository_within_this_one_is_not_taken_for_unchanged() {
+    // Git asks it what has changed there, by its own settings and marks.
+    let within = "a repository within this one";
+    let cases = [
+        ("nothing is changed", "inner"),
+        (
+            "nobody is asked, as it is none any more",
+            "inner && rm -rf inner/.git && echo more >inner/file",
+        ),
+        (
+            "a changed file, in the user's settings",
+            "inner && git config --global diff.ignoreSubmodules all && echo more >inner/file",
+        ),
+        (
+            "a changed file, by what the revision says of it",
+            "git config -f .gitmodules submodule.inner.path inner &&
+          git config -f .gitmodules submodule.inner.url ./inner &&
+          git config -f .gitmodules submodule.inner.ignore all && inner && echo more >inner/file",
+        ),
+        (
+            "a changed file, by a mark that it has there",
+            "inner && git -C inner update-index --assume-unchanged file && echo more >inner/file",
+        ),
+        (
+            "an added file, in the list that it has there",
+            "inner && echo /added >inner/.git/info/exclude && echo >inner/added",
+        ),
+        (
+            "an added file, in the settings that it has there",
+            "inner && git -C inner config status.showUntrackedFiles no && echo >inner/added",
+        ),
+    ];
+    for (what, change) in cases {
+        hold_refused(what, change, within);
+    }
 }
