@@ -177,7 +177,8 @@ fn where_the_answer_for_an_open_descriptor_is_refused_the_closed_ones_get_dev_nu
 
 /// The refusal meets the start's question and no longer the runtime's, so the
 /// runtime is told of that descriptor too, and puts `/dev/null` on it. Before
-/// VTX-049 it stayed closed.
+/// VTX-049 it stayed closed, and the status was 2, but in the second case: what
+/// the runtime opened for 1 landed on 0, and 1 stayed closed.
 #[test]
 fn where_the_answer_for_a_closed_descriptor_is_refused_once_it_gets_dev_null_too() {
     let cases = [
