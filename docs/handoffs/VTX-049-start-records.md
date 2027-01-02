@@ -203,7 +203,7 @@ The readings of 7f2ff43, 8ba04a9 and 0e76b26, by both. Text only, corrected by t
 | R049-11: item 6 at a limit below three changes ends where the call is killed | With the reviewer's runs, as is the sentence in item 1 that was by reading |
 | R049-12: the sentence for a user in row 25 lacked the descriptor that stays closed | In row 25 |
 | R049-13: row 30 and ADR-0016's pointer lacked `fcntl` refused once by its count | In both |
-| R049-14, R049-15: three sentences for the owner | Points 6 and 9. The 60 starts that look like issue #79 and are counted under #98 are named |
+| R049-14, R049-15: three sentences for the owner | Points 6 and 9. "What stays" names the 60 starts that look like issue #79 and are counted under #98 (corrected on 2027-01-01: this row said that the two points name them, which they have not done since c4bcd6f; R049-25) |
 | G4-1 and R049-17, found separately, on 8ba04a9: the owner was told that all crashes that stay would be asked about | Points 6 and 9, "What stays" and VTX-011's list have the two groups: 135 starts that the decision of 2026-12-11 covers, the 60 among them, and 75 that no question names yet |
 | R049-16: a false answer that comes once, at a limit below three | "One failure that comes once and goes", and "What the search does not show" |
 | R049-18, G5-3 and R049-21: requirement 2 has more exceptions than it named | It refers to "What stays", without a count |
