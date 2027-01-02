@@ -2,6 +2,7 @@
 
 use super::{BEFORE, CC, before, done, done_by, done_in};
 use std::fs;
+use std::path::Path;
 use std::process::Command;
 
 /// Each way to have Cargo compile, and the directory that it compiles into.
@@ -9,7 +10,7 @@ const COMPILES: [(&str, &str); 4] = [
     ("release", "target/x86_64-unknown-linux-gnu/release"),
     ("debug", "target/x86_64-unknown-linux-gnu/debug"),
     ("--lint", "target/x86_64-unknown-linux-gnu/debug"),
-    ("--test vertex", "target/tested"),
+    ("--test vertex", "target/tested/debug"),
 ];
 
 #[test]
@@ -22,6 +23,22 @@ fn cargo_starts_without_what_earlier_builds_left_where_it_compiles() {
         let left = fs::read_to_string(done.top.join("left")).expect("cargo was started");
         assert_eq!(left.lines().collect::<Vec<_>>(), wanted, "{arguments}");
     }
+}
+
+#[test]
+fn what_is_no_build_of_the_tests_is_kept_where_they_are_compiled() {
+    // And what a `build.target` of the user's had Cargo leave there is not.
+    let arrange = r#"arrange='cd "$top/tree/target/tested" && mkdir -p own/debug && echo | tee mine own/mine >own/debug/older'"#;
+    let done = done("--test vertex", arrange);
+    assert_eq!(done.run.status, Some(0), "{:?}", done.run.lines());
+    let left = fs::read_to_string(done.top.join("left")).expect("cargo was started");
+    let tested = left
+        .lines()
+        .filter(|file| file.starts_with("target/tested/"));
+    assert_eq!(
+        tested.collect::<Vec<_>>(),
+        ["target/tested/mine", "target/tested/own/mine"]
+    );
 }
 
 #[test]
@@ -39,10 +56,13 @@ fn nothing_is_compiled_where_an_earlier_build_cannot_be_removed() {
 
 #[test]
 fn nothing_is_removed_through_a_symbolic_link() {
+    // Of the directory itself, and of each above it in the checkout.
     let links = |(arguments, removed): (&'static str, &'static str)| {
-        ["target", "target/x86_64-unknown-linux-gnu", removed].map(|link| (arguments, link))
+        let above = Path::new(removed).ancestors();
+        above.map(move |link| (arguments, link.display().to_string()))
     };
-    for (arguments, link) in COMPILES.into_iter().flat_map(links) {
+    let links = COMPILES.into_iter().flat_map(links);
+    for (arguments, link) in links.filter(|(_, link)| !link.is_empty()) {
         let link = format!("tree/{link}");
         let done = done(
             arguments,

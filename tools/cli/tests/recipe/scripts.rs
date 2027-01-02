@@ -127,7 +127,7 @@ fn the_file_tested_is_the_one_checked_whatever_link_leads_to_it() {
 fn the_file_to_test_is_never_removed() {
     // The first five lie, or the link that names them does, where the tests are
     // compiled. Of the last, nothing tells where it lies.
-    let lies = "release build: {given} lies in {top}/tree/target/tested, which is removed before the tests are compiled: copy it to another place";
+    let lies = "release build: {given} lies in {top}/tree/target/tested, where the tests are compiled and older builds are removed: copy it to another place";
     let none = "check: {given}: not a regular file";
     let wrong = "check: {given}: its entry address is 0x1000, and vertex_entry is at 0x1234";
     let untold = "release build: {given}: readlink -f cannot tell where it lies";

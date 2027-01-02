@@ -73,11 +73,13 @@ library 'What [`is_missing`] gives.' 'one == true' && tests '!command.is_ascii()
 /// Puts the files of `$1/$2` in their place, with their times.
 const PUT: &str = r#"cp -pR "$1/$2/cli/src" "$1/$2/cli/tests" "$1/tree/tools/cli""#;
 
-/// What Cargo does for `checks.sh`, by its own lines, and nothing removed.
+/// What Cargo does for `checks.sh`, by its own lines, and nothing removed; and
+/// the test of the release build that is there.
 const BUILD: &str = r#"
 cd "$1/tree" && grep -E '^check .* cargo (clippy|test|doc) ' orchestration/checks.sh >../lines &&
     [ "$(wc -l <../lines)" -eq 3 ] && sed 's/^check "[^"]*"//' ../lines >../build &&
-    CARGO_TARGET_DIR="$1/tree/target" CARGO_BUILD_BUILD_DIR="$1/tree/target" sh -e ../build
+    CARGO_TARGET_DIR="$1/tree/target" CARGO_BUILD_BUILD_DIR="$1/tree/target" sh -e ../build &&
+    orchestration/release-build.sh --test target/x86_64-unknown-linux-gnu/release/vertex
 "#;
 
 /// What `command` gives with the real Cargo, and with the user's own settings.
