@@ -74,16 +74,16 @@ v0.1 is not published. The [task board](orchestration/tasks/board.json) has the 
 | [Specification of v0.1](docs/specification/language-v0.1.md) | accepted |
 | Compiler, from source to executable, for Linux on x86-64 | merged |
 | Conformance (VTX-011 and VTX-037) | done: 491 of 491 fixtures pass on the official command. Counted apart, so do 17 of 17 sources with two errors each. [CI run on main](https://github.com/CDierolf/vertex/actions/runs/53078474010), [handoff](docs/handoffs/VTX-011-conformance.md), follow-ups in [#135](https://github.com/CDierolf/vertex/pull/135) |
-| Release package (VTX-036) | first part merged ([#136](https://github.com/CDierolf/vertex/pull/136)): the list of components, licence texts and a tested local candidate. The build takes nothing from an earlier one ([#138](https://github.com/CDierolf/vertex/pull/138)). The check whether a commit may be released is merged too ([#140](https://github.com/CDierolf/vertex/pull/140)), and nothing calls it yet |
+| Release package (VTX-036) | merged: a tested local candidate, with the list of components and the licence texts ([#136](https://github.com/CDierolf/vertex/pull/136)), the sources of the C library and of GCC, what somebody needs to [link the command again](docs/release/RELINK.md) with another C library, the page on [how to verify a release](docs/release/VERIFY.md), a [record of the C library](docs/release/c-library.json) and the release's text. The build takes nothing from an earlier one ([#138](https://github.com/CDierolf/vertex/pull/138)). The check whether a commit may be released is merged too ([#140](https://github.com/CDierolf/vertex/pull/140)), and nothing calls it yet |
 
 Still missing before v0.1, from the [release task](orchestration/tasks/board.json) (VTX-036) and the records linked here:
 
-- what the licences ask for beside the executable: the C library's sources, and what somebody needs to link the command again with another C library. Until then a candidate [is not for publishing](docs/handoffs/VTX-036-release-package.md#known-limitations-and-outstanding-questions)
-- signing, and the page on how to verify a release
-- a record of the C library, and a daily look for its fixes
-- the release workflow, and the release's text
+- signing. Until then no candidate is for publishing
+- a daily look for fixes of the C library
+- the release workflow
 - more tests of the release build, and two corrections of its record, which have to come before anything is published: [R138-1 and R138-2](docs/handoffs/VTX-050-recipe-forgets-old-builds.md#review-findings-and-resolution), [R138-3](https://github.com/CDierolf/vertex/pull/138#issuecomment-8271134396)
-- the owner's decisions: on the [known limitations and departures](docs/handoffs/VTX-011-conformance.md#what-must-reach-the-owner-before-v01-is-released), on the C library and its [open security entries](docs/handoffs/VTX-036-release-package.md#inventory-by-build-host), on licences and signing, on the repository's settings, on the [contribution policy](GOVERNANCE.md#record-of-the-earlier-arrangement) and on the release itself
+- three tasks that the release waits for, until the task board has all of them as done: VTX-055, the guide's examples in CI; VTX-060, by which the recipe and the checks say when a build is not the revision alone; and VTX-049, which changes how `vertex` starts where the system refuses `fcntl` or `poll` fails ([RFC-0006](docs/rfcs/0006-start-without-fcntl-or-poll.md))
+- the owner's decisions: on the [known limitations and departures](docs/handoffs/VTX-011-conformance.md#what-must-reach-the-owner-before-v01-is-released), on the C library and its [open security entries](docs/handoffs/VTX-036-release-package.md#inventory-by-build-host), on signing, on the repository's settings, on the [contribution policy](GOVERNANCE.md#record-of-the-earlier-arrangement) and on the release itself. Licence handling is not put to the owner as a question: the coordinator settles it, with ChatGPT's review, [in the stricter reading](docs/handoffs/VTX-036-release-materials.md#licences-what-is-shipped-and-why), and the owner adopts that, or not, by approving the release workflow's pull request and authorising the release
 
 ## What is meant to set Vertex apart
 
@@ -182,3 +182,5 @@ To contribute, start with [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGE
 ## License
 
 Vertex is released under the [MIT License](LICENSE).
+
+The executable `vertex` also contains the GNU C Library. That library and its use are covered by the GNU Lesser General Public License, version 2.1 or later. GCC's runtime files and Rust's standard library are in it too, with terms of their own: [NOTICE](docs/release/NOTICE). You may change the C library and link `vertex` with it again: [RELINK.md](docs/release/RELINK.md). A release has the sources for that beside the executable.

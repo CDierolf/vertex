@@ -15,7 +15,9 @@ A file is known by the place it comes from, not by its name alone:
   toolchain  in the Rust toolchain's library, with the name and the SHA-256
              that the list has. Another toolchain needs another list
   package    installed by a package that the list names. Its version is read
-             from the host, since the release's host decides it
+             from the host, since the release's host decides it. Whether the
+             file is the archive's own is asked for a release alone, by
+             candidate.py
 """
 
 import dataclasses
@@ -53,6 +55,7 @@ class Found:
     texts: tuple
     files: tuple
     package: packages.Package | None
+    taken: dict  # each file that was opened, and its package or None
 
 
 def read(materials=MATERIALS):
@@ -92,16 +95,14 @@ def check(files, listing, target, toolchain, owner):
         except Refused as reason:
             problems.append(f"{path}: {reason}")
             continue
-        names, owners = taken.setdefault(component["name"], (set(), {}))
-        names.add(path.resolve().name)
-        owners[package] = None
+        taken.setdefault(component["name"], {})[path.resolve()] = package
     if not problems:
         problems = [f"{one['name']}: on the list, and no file of it was linked"
                     for one in listing["components"] if one["name"] not in taken]
     found = []
     for one in listing["components"] if not problems else ():
         try:
-            found.append(_found(one, *taken[one["name"]]))
+            found.append(_found(one, taken[one["name"]]))
         except Refused as reason:
             problems.append(f"{one['name']}: {reason}")
     if problems:
@@ -136,8 +137,8 @@ def _by_name(path, listed, place, words):
     raise Refused(f"no component {words} has this file")
 
 
-def _found(one, names, owners):
-    versions = sorted({package.version for package in owners if package})
+def _found(one, taken):
+    versions = sorted({package.version for package in taken.values() if package})
     if len(versions) > 1:
         raise Refused(f"its files are of {' and '.join(versions)}")
     version = versions[0] if versions else one.get("version")
@@ -145,7 +146,8 @@ def _found(one, names, owners):
     if any("version" in text for text in one["texts"]) and not any(
             text.get("version") == upstream(version) for text in one["texts"]):
         raise Refused(f"no licence text on the list is for version {upstream(version)}")
-    return Found(one["name"], version, one["licence"], tuple(texts), tuple(sorted(names)), next(iter(owners)))
+    return Found(one["name"], version, one["licence"], tuple(texts), tuple(sorted({path.name for path in taken})),
+                 next(iter(taken.values())), taken)
 
 
 def upstream(version):
@@ -162,10 +164,10 @@ def toolchain_library(root):
     return pathlib.Path(done.stdout.rstrip("\n")).resolve()
 
 
-def of_release(root, scratch, listing):
+def of_release(root, scratch, listing, pack=None):
     """Links the release build again. Returns what the recipe says of it, the
-    files the linker opened, and their components."""
-    said, text = recipe.link(root, scratch)
+    files the linker opened, and their components. `pack` is recipe.link's."""
+    said, text = recipe.link(root, scratch, pack)
     output, files = linked(text)
     if pathlib.PurePath(output).name != "vertex":
         raise Refused(f"the linker's list is of another file: {output}")
