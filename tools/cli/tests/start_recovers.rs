@@ -99,6 +99,14 @@ fn where_fcntl_and_the_placeholder_are_refused_the_command_ends_with_2_and_its_l
             2,
             Error::Only(cannot_start(0, TOO_MANY)),
         ),
+        // Of two the first: nothing is tried for the other, for which the
+        // placeholder would not be refused.
+        case(
+            "ccu",
+            "check ok.vtx",
+            2,
+            Error::Only(cannot_start(0, TOO_MANY)),
+        ),
         case("upu", "--help", 2, Error::Only(cannot_start(1, TOO_MANY))),
         case("uuc", "check ok.vtx", 2, Error::Nothing),
         case("cup", "build ok.vtx -o out", 2, Error::Nothing),

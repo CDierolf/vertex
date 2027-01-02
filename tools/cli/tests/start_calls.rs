@@ -124,6 +124,21 @@ fn after_a_failed_poll_the_start_asks_of_all_three_and_then_opens_for_the_closed
     ];
     require_calls(&log, 1, &[&asked[..], &ended].concat());
 
+    // With two closed the first ends it: the line names that one, and nothing
+    // is tried for the other.
+    let log = log_of(
+        Where::Absent,
+        &[failed, every("epoll_create1", "EMFILE")],
+        case(
+            "ccu",
+            "check ok.vtx",
+            2,
+            Error::Only(cannot_start(0, TOO_MANY)),
+        ),
+    );
+    let asked = [("poll(", "-1"), (first, "-1"), (second, "-1"), (third, "0")];
+    require_calls(&log, 1, &[&asked[..], &ended].concat());
+
     // With descriptor 2 closed the same, and no write.
     let log = log_of(
         Where::Absent,
@@ -201,6 +216,36 @@ fn an_interrupted_poll_is_asked_again_until_it_answers() {
             interrupted + 1,
             &[&again[..], &[("poll(", "0")]].concat(),
         );
+    }
+}
+
+/// Row B1, "as often as it comes" (case 8). No number shows that there is no
+/// bound; this one is past those that somebody would choose, 1,024 among
+/// them. A start that gave up would leave the rest to the runtime, which asks
+/// as often: then one `poll` fewer is made in all.
+#[test]
+fn a_poll_interrupted_more_than_a_thousand_times_is_still_asked_again() {
+    const TIMES: usize = 1_100;
+    let cases = ["cuu", "uuu"].map(|state| case(state, "check ok.vtx", 0, Error::Nothing));
+    let filled = [
+        ("poll(", "1"),
+        (OPEN, "-1"),
+        (IS_0_A_PATH, "-1"),
+        (PLACEHOLDER, "0"),
+    ];
+    let ends = [&filled[..], &[("poll(", "0")]];
+
+    let interrupted = every("poll", "EINTR").at("1..1100");
+    for (log, end) in logs_of(Where::Absent, &[interrupted], &cases)
+        .iter()
+        .zip(ends)
+    {
+        require_calls(
+            log,
+            TIMES + 1,
+            &[&vec![("poll(", "-1"); TIMES][..], end].concat(),
+        );
+        assert_eq!(calls_of(log, "poll").len(), TIMES + 2);
     }
 }
 
