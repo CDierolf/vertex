@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "package": "libc6-dev",
+  "source": "glibc",
+  "addresses": [
+    "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/glibc/{version}/{file}"
+  ],
+  "osv": "https://api.osv.dev/v1/query",
+  "keep": "The version that the newest release links stays in this list until a newer release is out, also when Ubuntu offers another one: the daily look for fixes asks about that version, by this file on main. Without its entry the look can say nothing of the release that people have.",
+  "assessment_and_acceptance": "Each entry under `open` has two things that stand apart. `assessment` is this project's own, and technical. `accepted` is the owner's acceptance of the risk. It has three fields: `words`, one line with the entry's own name in it; `day`, such as 2027-01-02; and `given_for`, a copy of the entry's `about`, `fixed_by_glibc` and whole `assessment`, `a_candidate_shows` with it, as the owner was shown them. When a field is not there, or one of the three that were copied is another now, the acceptance counts for nothing until the owner accepts the entry again. Whether the words say yes and whether the day has come is for the reviewer of the change that enters them: no program looks at that. An acceptance is not tied to a release: it counts for each one, for as long as all of this holds. It may come together with the approval of a release, and never from silence or from a general instruction. null: not accepted. `about`, `fixed_by_glibc`, `result`, `a_candidate_shows` and the owner's `words` are each one line without `<`, so that no entry's line can look like two where it is displayed. When the evidence on what is reached gets weaker, the assessment is made again, also when its summary would stay the same: no program notices that, and the reviewer of the change looks for it. `not yet shown` stays in this file also when a candidate has shown more: what holds of one executable is in that candidate's manifest.json, under c_library.open, with the names it was shown for. With `a_candidate_shows`, orchestration/release/candidate.py says those words of its own executable alone, and only when its link takes none of `not_linked`, its libc.a has each name or the record says that it has not, and nothing linked refers to one of `not_referred_to`. To make that evidence again, unpack the link's inputs of the same release and run there, with the Rust toolchain's ld.lld: `ld.lld @response.txt --trace` (the members that are linked), `ar t` on its libc.a (the members it has), and `ld.lld @response.txt -o asked --trace-symbol=NAME` for each function (what refers to it). In what that prints, the line `<internal>: reference to NAME` is the question itself, and no file of the link. A release is blocked by an entry that is not here, by one without an assessment or an acceptance, and by one for which a fix is out",
+  "versions": [
+    {
+      "version": "2.39-0ubuntu8.14",
+      "of": "Ubuntu 24.04, the release's build host",
+      "digests_from": "the signed index (InRelease, Sources, Packages) of noble-updates and noble-security, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
+      "package": {
+        "name": "libc6-dev",
+        "version": "2.39-0ubuntu8.14",
+        "sha256": "1ee6a7cef6d2ee9afb84dad70f68723ec749110503d0ea70485beec2d1487d54",
+        "linked": {
+          "crti.o": "077ccb6c68db1794da3ee262c4a16a3c6f8e902845dd0829110ad4b7065e5aa3",
+          "crtn.o": "a2266079f95b84ccc2162ebbf279bcd78858a748aa1882e0bdb912316c76a58f",
+          "libc.a": "3f9afadbae3a820a7d2d91295daffdaff8d6c812eb681debd0b7f51ed7db2ca9",
+          "libdl.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "libm-2.39.a": "07f819a1dde208fd783513a9cc5d4df87ecfd7cd93b748079db73a5967333a4e",
+          "libm.a": "420cd3c406f6f8c12deb3d1291146e9c091ee015a7c39eaf2237f01e80d6f0ae",
+          "libmvec.a": "a775c33f9d7a18c547a111467b7f855340da8a38e454adb5e869f11ca4036abf",
+          "libpthread.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "librt.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "libutil.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "rcrt1.o": "9438d15c4bac893a0e3aad2c2c86ccbceb59d5872bd07101949f237ee1c92a8b"
+        }
+      },
+      "files": [
+        {
+          "file": "glibc_2.39-0ubuntu8.14.dsc",
+          "sha256": "9db037d32a855ec75008ffa69c049b6e6f9c554e51556afaf018f5ef63b7dcd1",
+          "bytes": 9391
+        },
+        {
+          "file": "glibc_2.39.orig.tar.xz",
+          "sha256": "f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926",
+          "bytes": 18520988
+        },
+        {
+          "file": "glibc_2.39.orig.tar.xz.asc",
+          "sha256": "2cce427ef7933c17379f5514e4f0ccf8dffae5bf8c72f0f7e0bf8b8401f34be5",
+          "bytes": 833
+        },
+        {
+          "file": "glibc_2.39-0ubuntu8.14.debian.tar.xz",
+          "sha256": "fa738c986c5d63cfa82f3f184f52e9b779dff5c914d26bf3af58bd79077b9b3c",
+          "bytes": 524016
+        }
+      ],
+      "ecosystem": "Ubuntu:24.04:LTS",
+      "open_asked": "2026-12-31",
+      "open": [
+        {
+          "id": "CVE-2016-20013",
+          "ubuntu": "negligible, ignored",
+          "about": "sha256crypt and sha512crypt take time that grows with the square of the password's length",
+          "fixed_by_glibc": null,
+          "not_linked": [
+            "sha256-crypt.o",
+            "sha512-crypt.o"
+          ],
+          "not_referred_to": [
+            "crypt",
+            "crypt_r"
+          ],
+          "not_in_libc_a": [
+            "sha256-crypt.o",
+            "sha512-crypt.o",
+            "crypt",
+            "crypt_r"
+          ],
+          "in_the_executable": "glibc 2.39 no longer builds these functions, and libc.a of this version has no such member. Ubuntu has them in another package, libxcrypt, which is not linked",
+          "reached": "By itself this entry says nothing of an executable: a candidate shows it of its own. On 2026-12-31 a Claude reviewer agent linked main at 6e41ce0 with 2.39-0ubuntu8.14 and read that link: neither the members nor the functions were in it",
+          "assessment": {
+            "result": "not yet shown",
+            "a_candidate_shows": "not affected"
+          },
+          "accepted": null
+        },
+        {
+          "id": "CVE-2026-121757",
+          "ubuntu": "medium, deferred",
+          "about": "the converter from CP949 can read past the end of its input",
+          "fixed_by_glibc": "291aa680d8d24fe391e49f2c3b08dd8228e769da on glibc's 2.39 branch, 2026-12-04. Not among the patches of 2.39-0ubuntu8.14",
+          "not_linked": [
+            "iconv_open.o",
+            "newlocale.o",
+            "uselocale.o"
+          ],
+          "not_referred_to": [
+            "setlocale",
+            "iconv_open",
+            "newlocale",
+            "uselocale",
+            "fopen",
+            "fopen64",
+            "_IO_fopen",
+            "_IO_fopen64",
+            "__new_fopen",
+            "__fopen_internal",
+            "freopen",
+            "freopen64",
+            "setmntent"
+          ],
+          "in_the_executable": "the converter itself is not: glibc has this converter as a module of its own, UHC.so, a shared object outside libc.a. The code that loads such modules is in the executable",
+          "reached": "no way was found, which is argued and not shown: whether the converter can be reached stays uncertain. A module is loaded once a program leaves the C locale, asks for a conversion or opens a file with `,ccs=`. The first two need setlocale, iconv_open, newlocale or uselocale; setlocale is linked, and nothing refers to it. The third needs one of the functions from fopen on in not_referred_to: nothing else in glibc hands on a mode that somebody else chose. glibc's own members open files by a name that is not for others, _IO_new_fopen, which the look at the link does not decide. In the source of 2.39 with Ubuntu's patches, a Claude session read each of the 18 members of libc.a that refer to it: 17 have a mode of their own, without `,ccs=`, and the last one is setmntent. Linked and read by a Claude reviewer agent on 2026-12-31, with 2.39-0ubuntu8.14 and main at 6e41ce0; candidate.py checks not_linked and not_referred_to for each candidate",
+          "assessment": {
+            "result": "no reachable path demonstrated; uncertainty remains",
+            "a_candidate_shows": null
+          },
+          "accepted": null
+        },
+        {
+          "id": "CVE-2026-145112",
+          "ubuntu": "medium, deferred",
+          "about": "regcomp and regexec can read freed memory and free it twice when an allocation fails",
+          "fixed_by_glibc": "99bab4aa753d28c8fa081ba67063dc9b07b54f0c on glibc's 2.39 branch, 2026-12-15. Not among the patches of 2.39-0ubuntu8.14",
+          "not_linked": [
+            "regex.o",
+            "rpmatch.o"
+          ],
+          "not_referred_to": [
+            "regcomp",
+            "regexec",
+            "re_search",
+            "re_match",
+            "rpmatch"
+          ],
+          "in_the_executable": "libc.a has the member regex.o, which a link takes only when something refers to it",
+          "reached": "By itself this entry says nothing of an executable: a candidate shows it of its own. On 2026-12-31 a Claude reviewer agent linked main at 6e41ce0 with 2.39-0ubuntu8.14 and read that link: it took neither regex.o nor rpmatch.o, and nothing referred to the functions",
+          "assessment": {
+            "result": "not yet shown",
+            "a_candidate_shows": "not affected"
+          },
+          "accepted": null
+        }
+      ]
+    },
+    {
+      "version": "2.43-2ubuntu2.9",
+      "of": "the development host; not for a release",
+      "digests_from": "the signed index (InRelease, Sources, Packages) of its release's updates and security suites, read on 2026-12-31. The files in `linked` were read from the package as the archive serves it, once its SHA-256 was the one in that index",
+      "package": {
+        "name": "libc6-dev",
+        "version": "2.43-2ubuntu2.9",
+        "sha256": "369a136f17d4a6962249a46f6088ef0d9efa9b7f5af495e613aa412d70378aac",
+        "linked": {
+          "crti.o": "077ccb6c68db1794da3ee262c4a16a3c6f8e902845dd0829110ad4b7065e5aa3",
+          "crtn.o": "a2266079f95b84ccc2162ebbf279bcd78858a748aa1882e0bdb912316c76a58f",
+          "libc.a": "e40497ee886d5e52b0cc95c460563dd69ee869abe6148917847bda79320de271",
+          "libdl.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "libm-2.43.a": "6517ee333d7410b77f8a36b3841a7d95510c8643d50f6a50f8afbf361a428cff",
+          "libm.a": "a3e037975e7fb816d8a1d69f4a8aec71071700539aa2eb8743b805a905179e7a",
+          "libmvec.a": "85ac05390efeaf0bdf59b1ce61e70d09c8e8c716e30b722127a7a7c8d145c757",
+          "libpthread.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "librt.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "libutil.a": "f0a17a43c74d2fe5474fa2fd29c8f14799e777d7d75a2cc4d11c20a6e7b161c5",
+          "rcrt1.o": "75c40260f996747732aeaac415985947403f7992916bc5d35465e1f9e6c93082"
+        }
+      },
+      "files": [
+        {
+          "file": "glibc_2.43-2ubuntu2.9.dsc",
+          "sha256": "8aba6e16af8ccfdf52bbbbe6304f1a31020e9d3587933a4935ffe88c884723f5",
+          "bytes": 9078
+        },
+        {
+          "file": "glibc_2.43.orig.tar.xz",
+          "sha256": "d9c86c6b5dbddb43a3e08270c5844fc5177d19442cf5b8df4be7c07cd5fa3831",
+          "bytes": 20297012
+        },
+        {
+          "file": "glibc_2.43.orig.tar.xz.asc",
+          "sha256": "0a725eb20ceb526abf52d3129f03e0399afa0d97ffa1dd779bed42958ab23326",
+          "bytes": 1018
+        },
+        {
+          "file": "glibc_2.43-2ubuntu2.9.debian.tar.xz",
+          "sha256": "527606cbb3554357616563798dd2c5ee90c63a88c443b2a8e159bd88befe0963",
+          "bytes": 561288
+        }
+      ],
+      "ecosystem": null,
+      "open_asked": null,
+      "open": null
+    }
+  ]
+}

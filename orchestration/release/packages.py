@@ -13,14 +13,18 @@ import re
 import subprocess
 
 
-# How far from now the date may lie that the archive signed into a list. In 33
-# days with two Christmases (December 2025 and 2026), looked at once a day,
-# neither pocket of noble's was ever older than 22 hours, and nothing says how
-# long a pocket may stay as it is. When nothing is published in one for longer
-# than this, `offered` gives no answer though apt fetched the list just now:
-# then there is no release until something is.
-OLDEST = datetime.timedelta(days=2)
+# How far from now the date may lie that the archive signed into a list. It is
+# the time of the last change in that pocket, and nothing says how long there
+# may be none. By Ubuntu's snapshots noble-updates stood still for 74 hours
+# from 2026-04-30, 19:25 UTC, and noble-security for 69 from 05-01, 0:59; in
+# the other 55 weekends that review R136-7 looked at, neither did for 48. When
+# one stands still for longer than this, `offered` gives no answer though apt
+# fetched the list just now: then there is no release until something is
+# published there.
+OLDEST = datetime.timedelta(days=4)
 POCKETS = ("updates", "security")
+# The line of a version in the table of `apt-cache policy`
+ENTRY = r" (?:\*\*\*|   ) {} -?\d+(?: \(phased \d+%\))?"
 
 
 class Unknown(Exception):
@@ -65,13 +69,18 @@ def altered(package):
 
 
 def offered(package, now=None):
-    """The version that apt would install now, by the lists it has.
+    """The version that apt would install now, by the lists it has, or the
+    installed one, or a newer one that apt knows and is told to leave.
 
-    Unknown, when no repository offers that version, and when the lists of
-    the release's two pockets are not there or not of these days. Without
-    lists apt names the installed version, from dpkg's own file, so its
-    answer alone lets every version pass. The list of the release itself is
-    not asked for its date: it never changes."""
+    Unknown, when no repository offers the version that apt would install,
+    and when the lists of the release's two pockets are not there or not of
+    these days. Without lists apt names the installed version, from dpkg's
+    own file, so its answer alone lets every version pass. The list of the
+    release itself is not asked for its date: it never changes.
+
+    Whose repository offers the version is not looked at, and neither is
+    whether the two pockets' lists have this package at all. What stands
+    against a foreign or an old one is materials.as_on_record."""
     code, said, error = _ask("apt-cache", "policy", package.name)
     installed, candidate = (re.findall(rf"^  {word}: (\S+)$", said, re.M) for word in ("Installed", "Candidate"))
     if code != 0 or installed != [package.version] or len(candidate) != 1 or candidate == ["(none)"]:
@@ -83,13 +92,24 @@ def offered(package, now=None):
     for release in sorted({re.sub(r"-(updates|security|backports|proposed)\Z", "", suite) for suite in suites}):
         for name in (f"{release}-{pocket}" for pocket in POCKETS):
             _of_these_days(name, dates.get(name), now or datetime.datetime.now(datetime.timezone.utc))
-    return candidate[0]
+    return _newest(said, package.version) if candidate[0] == package.version else candidate[0]
+
+
+def _newest(said, newest):
+    """The newest of `newest` and the versions in the table that `apt-cache
+    policy` prints, whatever priority they have there."""
+    for version in re.findall("^" + ENTRY.format(r"(\S+)") + "$", said, re.M):
+        code, words, error = _ask("dpkg", "--compare-versions", version, "gt", newest)
+        if code not in (0, 1) or words or error:
+            raise Unknown(f"dpkg --compare-versions {version} gt {newest} gives status {code} and says: {(words + error).strip()}")
+        newest = version if code == 0 else newest
+    return newest
 
 
 def _suites(said, version):
     """The suites from which a repository offers the version, by the table
     that `apt-cache policy` prints."""
-    table = re.search(rf"^ (?:\*\*\*|   ) {re.escape(version)} -?\d+(?: \(phased \d+%\))?\n((?: {{6,}}.*\n?)*)", said, re.M)
+    table = re.search("^" + ENTRY.format(re.escape(version)) + r"\n((?: {6,}.*\n?)*)", said, re.M)
     return set(re.findall(r"^ +-?\d+ \S+ (\S+)/\S+ \S+ Packages$", table[1], re.M)) if table else set()
 
 
@@ -124,7 +144,8 @@ def _of_these_days(name, date, now):
     if date is None:
         raise Unknown(f"apt has no list of {name} from Ubuntu: {advice}")
     if abs(now - date) > OLDEST:
-        raise Unknown(f"apt's list of {name} is of {date:%Y-%m-%d %H:%M} UTC, more than {OLDEST.days} days from now: {advice}")
+        raise Unknown(f"apt's list of {name} is of {date:%Y-%m-%d %H:%M} UTC, more than {OLDEST.days} days from now: {advice}; "
+                      f"if the date stays, nothing has been published in {name} since, and there is no release until something is")
 
 
 def _ask(*command):
