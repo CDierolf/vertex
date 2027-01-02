@@ -289,7 +289,7 @@ The specification guardian's reading of `3e7d838`, also a Claude agent. It read 
 | G7-1, blocking: by its words, RFC-0006's correction on the decision of 2026-12-11 covered the 75 starts of row E too | Both places now have the decision's limit, starts that the command without the fix ran, and say whose reading it is. See "Decisions" |
 | G7-2: ADR-0012, line 1054 (1055 now), did not say what row 28 gives, and shut out issue #95 and the refused second `openat` | It has row 28's words |
 | G7-3: the 76 starts were not among the cases owed to VTX-011's list | They are, in RFC-0006 in two places and below |
-| G7-4: the record did not say that it was corrected after its acceptance | Its header does, and points 6 and 9 say that the owner was not told of the corrections at acceptance. The coordinator tells the owner before the merge |
+| G7-4: the record did not say that it was corrected after its acceptance | Its header does, and points 6 and 9 say that the owner was not told of the corrections at acceptance. The owner has been told since: "Owner approval if applicable" |
 | G7-5: the board's entry still waited for the owner's word | It has both answers |
 
 The guardian's second reading, of `5b029c3`, finds G7-1 to G7-5 closed and nothing that blocks. It ran nothing and did not review the tests.
@@ -315,7 +315,7 @@ The guardian's fourth reading, of `ad7d5a9`. The decision is unchanged, and it a
 
 | Finding | Resolution |
 | --- | --- |
-| G10-1: what the owner was told in point 2, that the status stays right where nothing is read or printed, does not hold in the starts that the start itself ends with 2 | Marked at point 2. The coordinator tells the owner |
+| G10-1: what the owner was told in point 2, that the status stays right where nothing is read or printed, does not hold in the starts that the start itself ends with 2 | Marked at point 2. The owner has been told: "Owner approval if applicable" |
 | G10-2: the false answer there is that `poll` leaves out a closed descriptor and names a higher one. The records named only an open one called closed | Named in RFC-0006, requirement 1, item 8 and the table of calls, and in ADR-0012, line 1052. vertex-verification-engineer had found item 8's sentence too wide, and made the 1,890 starts again to see where each ends: the start itself ends 420, as the corrected sentence says |
 | G10-3: two places in ADR-0012, lines 1029 and 1102, go beyond RFC-0006's list and were not named as such | They are in the list that ChatGPT reads |
 | G10-4: the limits in items 5 and 7 hold with nothing open above 2 | Both say so |
@@ -327,3 +327,5 @@ The guardian's fourth reading, of `ad7d5a9`. The decision is unchanged, and it a
 
 ## Owner approval if applicable
 The owner has answered both questions of RFC-0006 with "Yes", as the coordinator reports: v0.1 takes this change, and waits for it. Neither answer is on the crashes that stay or on what gets worse. Those are asked separately, by VTX-011's list.
+
+**The corrections after the acceptance.** The coordinator reports that it told the owner of them in its session on 2027-01-01 at 23:12: of what this step's runs and readings found beyond the record, with the correction to point 2 of what the owner was told at acceptance, and the 420 starts that the start itself ends with status 2. The owner has not answered so far. That report approves nothing, and no answer is not an answer. What is found after it, as by the two searches under G9-1, is not in it.
