@@ -101,7 +101,7 @@ Run through `orchestration/capped` with two jobs and two test threads.
 | R060-19 (P2), issue #153: `checks.sh` and `--test` can pass over tests that they never compiled | `c7cf0fc`; `a_file_put_back_with_its_old_time_is_compiled_again` |
 
 ## Next ready tasks and blockers
-It waits for VTX-060 (#148), which it is based on. VTX-061 changes `orchestration/mutate.py` and no file of this task.
+It waits for VTX-060 (#148), which it is based on. So the board says `blocked`: `orchestration/check_board.py` takes no task as `in_progress` before those it depends on are done. When #148 has merged, the entry changes to `in_progress`. VTX-061 changes `orchestration/mutate.py` and no file of this task.
 
 ## Owner approval if applicable
 None needed: no change of the language, of an accepted decision or of governance.
