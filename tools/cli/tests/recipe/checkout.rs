@@ -4,28 +4,48 @@ use super::{BEFORE, CC, before, done, done_by, done_in};
 use std::fs;
 use std::process::Command;
 
+/// Each way to have Cargo compile, and the directory that it compiles into.
+const COMPILES: [(&str, &str); 4] = [
+    ("release", "target/x86_64-unknown-linux-gnu/release"),
+    ("debug", "target/x86_64-unknown-linux-gnu/debug"),
+    ("--lint", "target/x86_64-unknown-linux-gnu/debug"),
+    ("--test vertex", "target/tested"),
+];
+
 #[test]
-fn a_build_starts_without_what_earlier_ones_left_for_its_target_and_profile() {
+fn cargo_starts_without_what_earlier_builds_left_where_it_compiles() {
     // And with all the rest: the other profile's, the host's, the sources.
-    for profile in ["release", "debug"] {
-        let removed = format!("target/x86_64-unknown-linux-gnu/{profile}/");
+    for (arguments, removed) in COMPILES {
         let mut wanted = before();
-        wanted.retain(|file| !file.starts_with(&removed));
-        let done = done(profile, "");
-        let left = fs::read_to_string(done.top.join("left")).expect("cargo build was started");
-        assert_eq!(left.lines().collect::<Vec<_>>(), wanted, "{profile}");
+        wanted.retain(|file| !file.starts_with(&format!("{removed}/")));
+        let done = done(arguments, "");
+        let left = fs::read_to_string(done.top.join("left")).expect("cargo was started");
+        assert_eq!(left.lines().collect::<Vec<_>>(), wanted, "{arguments}");
+    }
+}
+
+#[test]
+fn nothing_is_compiled_where_an_earlier_build_cannot_be_removed() {
+    for (arguments, removed) in COMPILES {
+        let fails = format!("remove='[ \"$2\" != \"$top/tree/{removed}\" ] && rm \"$@\"'");
+        let done = done(arguments, &fails);
+        let (top, err) = (done.top.display(), done.run.lines().join("\n"));
+        let wanted = format!("\nrelease build: {top}/tree/{removed} cannot be removed");
+        assert!(err.ends_with(&wanted), "{arguments}: {err}");
+        assert_eq!(done.run.status, Some(1), "{arguments}");
+        assert!(!done.top.join("left").exists(), "{arguments}");
     }
 }
 
 #[test]
 fn nothing_is_removed_through_a_symbolic_link() {
-    for link in [
-        "tree/target",
-        "tree/target/x86_64-unknown-linux-gnu",
-        "tree/target/x86_64-unknown-linux-gnu/release",
-    ] {
+    let links = |(arguments, removed): (&'static str, &'static str)| {
+        ["target", "target/x86_64-unknown-linux-gnu", removed].map(|link| (arguments, link))
+    };
+    for (arguments, link) in COMPILES.into_iter().flat_map(links) {
+        let link = format!("tree/{link}");
         let done = done(
-            "release",
+            arguments,
             &format!("arrange='cd \"$top\" && mv {link} away && ln -s \"$top/away\" {link}'"),
         );
         let wanted = format!(
@@ -34,7 +54,8 @@ fn nothing_is_removed_through_a_symbolic_link() {
         );
         assert_eq!(done.run.lines().join("\n"), wanted);
         assert_eq!(done.run.status, Some(1), "{link}");
-        assert_eq!(done.calls, format!("{BEFORE}{CC}"), "{link}");
+        let library = if arguments.starts_with("--") { "" } else { CC };
+        assert_eq!(done.calls, format!("{BEFORE}{library}"), "{link}");
         // Found through the link, so that the link is still there too.
         assert_eq!(done.kept("tree"), before(), "{link}");
     }

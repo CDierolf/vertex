@@ -139,7 +139,13 @@ fn checks_with(stand_ins: &str) -> Done {
         copy_while_none_starts(&checks, &top.join("tree/orchestration/checks.sh"));
         let text = r#"
             for name in tree/orchestration/capped bin/python3; do
-                printf '#!/bin/sh\n. "%s/case"\necho "${0##*/} $*" >>"%s/calls"\nexit "${capped_status:-0}"\n' "$1" "$1" >"$1/$name"
+                printf '#!/bin/sh\ntop="%s"\n' "$1" >"$1/$name"
+                cat >>"$1/$name" <<'END'
+. "$top/case"
+[ -e "$top/left" ] || (cd "$top/tree" && find * ! -type d | LC_ALL=C sort) >"$top/left"
+echo "${0##*/} $*" >>"$top/calls"
+exit "${capped_status:-0}"
+END
                 chmod 755 "$1/$name"
             done
             exec env "$2" "$1/tree/orchestration/checks.sh"
@@ -252,6 +258,12 @@ fn git_is_asked_before_the_sources_are_read_and_again_after() {
         let wanted = format!("pass  before cargo\n{refused}");
         assert_eq!((status, out), (Some(1), wanted), "{what}");
         assert_eq!(calls, BEFORE, "{what}");
+        assert!(
+            before()
+                .iter()
+                .all(|file| checks.kept("tree").contains(file)),
+            "{what}"
+        );
 
         // After: no revision is named for what was built and checked.
         let late = format!("{LATER}{{ {stand_ins}; }}");
@@ -339,6 +351,37 @@ fn no_commit_is_named_where_it_is_another_than_before() {
         let (status, out, err, _) = seen(&done);
         assert_eq!((status, out.as_str()), (Some(1), ""), "{line:?}: {err}");
         assert!(err.contains("the commit is not the one it was"), "{err}");
+    }
+}
+
+#[test]
+fn the_checks_start_without_what_earlier_builds_left_where_they_compile() {
+    let done = checks_with("");
+    let left = fs::read_to_string(done.top.join("left")).expect("a check was started");
+    let mut wanted = before();
+    wanted.retain(|file| !file.starts_with("target/debug/"));
+    wanted.extend(["orchestration/capped", "orchestration/checks.sh"].map(str::to_owned));
+    wanted.sort();
+    assert_eq!(left.lines().collect::<Vec<_>>(), wanted);
+
+    // Where that cannot be, none is started.
+    let link = |link| {
+        (
+            format!("arrange='cd \"$top/tree\" && mv {link} ../away && ln -s ../away {link}'"),
+            format!("{link} is a symbolic link, and nothing is removed through one"),
+        )
+    };
+    let fails = r#"remove='[ "$2" != target/debug ] && rm "$@"'"#.to_owned();
+    for (stand_ins, why) in [
+        link("target"),
+        link("target/debug"),
+        (fails, "target/debug cannot be removed".to_owned()),
+    ] {
+        let done = checks_with(&stand_ins);
+        let (status, out, _, calls) = seen(&done);
+        let wanted = format!("pass  before cargo\nstopped: {{top}}/tree/{why}\n");
+        assert_eq!((status, out), (Some(1), wanted));
+        assert_eq!((calls, done.kept("tree")), (BEFORE, before()));
     }
 }
 

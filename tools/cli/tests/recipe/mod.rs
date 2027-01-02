@@ -4,6 +4,7 @@
 
 mod checkout;
 mod clean;
+mod fresh;
 mod identity;
 mod scripts;
 
@@ -30,7 +31,7 @@ use std::process::Command;
 /// `rm` refuses a path outside the case's directory, and one with a `..` in
 /// it, which could lead there: so an `rm` that the recipe finds by PATH
 /// removes only what is the case's own, whatever a defect makes of its paths.
-/// When Cargo starts to build, `$top/left` gets every file of the checkout.
+/// When Cargo starts to compile, `$top/left` gets every file of the checkout.
 /// What a stand-in says itself begins with `stand-in:`.
 pub const STAND_IN: &str = r#"#!/bin/sh
 name=${0##*/}
@@ -69,6 +70,10 @@ case "$name $1" in
     esac
     env | grep -v -E '^(PWD|OLDPWD|SHLVL|_)=' | sort >"$top/environment-$note"
     [ "$note" != "$warns" ] || echo "warning: at $note" >&2
+    case $name:$note in cargo:build | cargo:test | cargo:clippy)
+        (cd "$top/tree" && find * ! -type d | LC_ALL=C sort) >"$top/left"
+        ;;
+    esac
     ;;
 esac
 case "$name $1" in
@@ -86,7 +91,6 @@ case "$name $1" in
     ;;
 "cargo build")
     echo "stand-in: builds"
-    (cd "$top/tree" && find * ! -type d | LC_ALL=C sort) >"$top/left"
     case " $* " in *" --release "*) profile=release ;; *) profile=debug ;; esac
     built=$top/tree/target/x86_64-unknown-linux-gnu/$profile/vertex
     eval "$build"
@@ -157,13 +161,14 @@ pub const BUILD: &str =
 pub const TEST: &str = "cargo test -p vertex-cli --locked --no-fail-fast\n";
 pub const LINT: &str = "cargo clippy --target x86_64-unknown-linux-gnu --workspace --all-targets --locked -- -D warnings\n";
 
-/// The directories in which earlier builds left something, for the host and
-/// for the target, and what Cargo leaves in each: its locks, a library that it
+/// The directories in which earlier builds left something, for the host, for
+/// the tests of a given file and for the target, and what Cargo leaves in each: its locks, a library that it
 /// would link again when it takes it for fresh by the times of its sources,
 /// and an executable linked with an older C library.
-const BUILT: [&str; 4] = [
+const BUILT: [&str; 5] = [
     "target/debug",
     "target/release",
+    "target/tested/debug",
     "target/x86_64-unknown-linux-gnu/debug",
     "target/x86_64-unknown-linux-gnu/release",
 ];
