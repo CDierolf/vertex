@@ -36,6 +36,14 @@ DESCRIPTION = f"glibc_{stand_ins.LIBC6}.dsc"
 # As somebody has them open, without that person's own settings. zsh ends a script at a name that
 # matches no file, and goes on in an open shell
 SHELLS = {name: words for name, words in {"sh": ["sh", "-i"], "bash": ["bash", "--norc", "--noprofile", "-i"], "zsh": ["zsh", "-f", "-i"]}.items() if shutil.which(name)}
+# What another sha256sum does (finding MT-40): GNU's has its words in the reader's language, and BusyBox's knows -c and no long option
+CHECKS = {"in French": """said=$(%s "$@"); status=$?
+[ "${LC_ALL:-}" = C ] || said=$(printf '%%s\\n' "$said" | sed 's/: OK$/: Réussi/')
+[ -z "$said" ] || printf '%%s\\n' "$said"
+exit $status
+""", "of BusyBox": """case " $*" in *" --"*) echo "sha256sum: unrecognized option" >&2; exit 1 ;; esac
+exec %s "$@"
+"""}
 ASKS_CC = ": >none.o && cc -print-file-name=libc.a && cc '-###' none.o 2>&1 | grep -o -e '--sysroot=[^ \"]*'\n"
 ASKED = f"""#!/bin/sh
 unpacked=packed
@@ -274,6 +282,10 @@ class WhereTheyStop(Downloads):
         return {**{page: (PAGES / page).read_text(encoding="utf-8") for page in ("VERIFY.md", "RELINK.md")},
                 "release-notes.md": (self.world.out / "release-notes.md").read_text(encoding="utf-8")}
 
+    def try_it(self):
+        """The release's text, its blocks that start `vertex`."""
+        return re.findall(r"^```sh\n(.*?)^```$", self.texts()["release-notes.md"].partition("\n## Try it\n")[2].partition("\n## ")[0], re.M | re.S)
+
     def test_these_are_all_the_blocks_that_unpack_something(self):
         found = [(page, part.partition("\n")[0], file) for page, text in self.texts().items() for part in re.split(r"^## ", text, flags=re.M)[1:]
                  for block in re.findall(r"^```sh\n(.*?)^```$", part, re.M | re.S) for file in re.findall(r"\b(?:tar -x\w*|dpkg-source -x) (\S+)", block)]
@@ -285,13 +297,14 @@ class WhereTheyStop(Downloads):
     def test_each_command_hangs_on_the_one_before_it(self):
         """So nothing runs after one that failed, also where the tests here
         have no way to make that one fail."""
-        for page, heading in [*((page, heading) for page, heading, _ in UNPACKS), ("release-notes.md", "Try it")]:
-            with self.subTest(page, heading=heading):
-                [block] = re.findall(r"^```sh\n(.*?)^```$", self.texts()[page].partition(f"\n## {heading}\n")[2].partition("\n## ")[0].partition("\n```text\n")[0], re.M | re.S)
+        blocks = [(page, heading, commands(page, heading)) for page, heading, _ in UNPACKS] + [("release-notes.md", "Try it", block) for block in self.try_it()]
+        for page, heading, block in blocks:
+            with self.subTest(page, heading=heading, block=block):
+                # The last one prints the status, whatever it is
                 block = re.sub(r"^END &&\n.*?^END\n", "", block.replace(listed("VERIFY.md"), "").replace("<<END &&\n", "<<END &&\nEND &&\n"), flags=re.M | re.S)
-                *chained, last = re.sub(r"\A(?:[A-Z]=\S+\n)+", "", block).splitlines()
+                *chained, last = re.sub(r"\A(?:[A-Z]=\S+\n)+|^echo \$\?\n\Z", "", block, flags=re.M).splitlines()
                 self.assertEqual([line for line in chained if not line.endswith(" &&")], [])
-                self.assertNotRegex(" ".join([*chained, last]), r"[;|](?! sha256sum --check --strict &&)|(?<!&)&(?!&)|&&$")
+                self.assertNotRegex(" ".join([*chained, last]), r"[;|](?! LC_ALL=C sha256sum -c &&)|(?<!&)&(?!&)|&&$")
 
     def test_both_pages_look_in_the_list_in_the_same_way(self):
         self.assertEqual(listed("VERIFY.md"), listed("RELINK.md"))
@@ -304,7 +317,7 @@ class WhereTheyStop(Downloads):
                 ("VERIFY.md", "Where the executable was built", "The last line must print `0`. If it prints anything else, go no further."),
                 ("VERIFY.md", "Building it again", f"The first line that you see must be `{SOURCE}: OK`", "in a new shell, run the commands of \"The files are the ones on the list\" first"),
                 ("RELINK.md", LIST, "If one is not named, or its line ends in something else, go no further", "the first line that you see must be that file's, with `OK`", "In a new shell, run the commands above first"),
-                ("release-notes.md", "Try it", "If one of them fails, go no further", "The first line that you see must be `vertex: OK`")):
+                ("release-notes.md", "Try it", "If one of them fails, go no further", "The first line that you see must be `vertex: OK`. If it is not, go no further", "The first line is `vertex: OK` once more, and the last one is `120`. If the first is another one, go no further")):
             section = self.texts()[page].partition(f"\n## {heading}\n")[2].partition("\n## ")[0]
             for words in said:
                 with self.subTest(page, heading=heading, words=words):
@@ -339,17 +352,20 @@ class WhereTheyStop(Downloads):
                 ("a second line before it", lambda: self.sums(lambda lines: [other, *lines])),
                 ("a second line after it", lambda: self.sums(lambda lines: [*lines, other])),
                 ("a line of a file whose name only looks like it", lambda: self.sums(lambda lines: [line.replace(file, file.replace(".", "x")) for line in lines])),
+                ("a line for the name with one blank and a sign before it, and that file is the right one", lambda: self.elsewhere(file, self.packed(top), "  ", " x", "x")),
+                ("its line in the form for a binary file", lambda: self.sums(lambda lines: [line.replace(f"  {file}", f" *{file}") for line in lines])),
                 ("a line of a file in a directory", lambda: self.sums(lambda lines: [line.replace(f"  {file}", f"  old/{file}") for line in lines])),
                 ("another one, and the right one in a directory that the list names", lambda: self.elsewhere(file, self.packed(top))),
                 ("no list", (self.here / "SHA256SUMS").unlink),
                 ("an empty list", lambda: self.sums(lambda lines: [])))
 
-    def elsewhere(self, file, data):
-        """The list has a line for old/FILE alone, which is there and right."""
+    def elsewhere(self, file, data, before="  ", after="  old/", place="old/"):
+        """The list has a line for old/FILE alone, or for another name that
+        ends in FILE. That one is there and right, and FILE is another."""
         (self.here / "old").mkdir()
-        (self.here / file).rename(self.here / "old" / file)
+        (self.here / file).rename(self.here / f"{place}{file}")
         (self.here / file).write_bytes(data)
-        self.sums(lambda lines: [line.replace(f"  {file}", f"  old/{file}") for line in lines])
+        self.sums(lambda lines: [line.replace(f"{before}{file}", f"{after}{file}") for line in lines])
 
     def each(self, *files):
         """Every block that unpacks one of the files, in every shell."""
@@ -445,21 +461,45 @@ class WhereTheyStop(Downloads):
                 self.fresh(*self.world.files)
                 self.assertEqual((self.paste(text, shell), self.asked()), (([f"{file}: OK"], 0), [["dpkg-source", "packed", "-x", file]]))
 
+    # Finding MT-38: the first block looked at the executable, and the next one ran it whatever that had said.
     def test_the_releases_text_runs_no_other_executable_than_its_own(self):
-        """Its first block, with a program that can run here in the place of
-        the stand-in, and the text made for that one."""
-        block = re.findall(r"^```sh\n(.*?)^```$", self.texts()["release-notes.md"].partition("\n## Try it\n")[2], re.M | re.S)[0]
-        self.assertEqual(block.count(stand_ins.digest(stand_ins.EXECUTABLE)), 1)
-        ours, other = '#!/bin/sh\necho "ours $*"\n', '#!/bin/sh\necho "another $*"\n'
-        text = block.replace(stand_ins.digest(stand_ins.EXECUTABLE), stand_ins.digest(ours.encode()))
+        """All its blocks, pasted in a row by somebody who reads nothing
+        between them. A program that can run here is in the place of the
+        stand-in, and the text is made for that one."""
+        program = '#!/bin/sh\necho "{} $*"\n[ "$1" != build ] || {{ printf "#!/bin/sh\\nexit 120\\n" >"$4" && chmod +x "$4"; }}\n'
+        ours, other = program.format("ours"), program.format("another")
+        text, of_it = "".join(self.try_it()), stand_ins.digest(stand_ins.EXECUTABLE)
         for shell in SHELLS:
-            for case, program, expected in (("right", ours, (["vertex: OK", "ours --help"], 0)), ("another", other, (["vertex: FAILED"], 1)), ("nothing unpacked", None, ([], 1))):
+            for case, there, expected in (("right", ours, ["vertex: OK", "ours --help", "vertex: OK", "ours build factorial.vtx -o factorial", "120"]),
+                                          ("another", other, ["vertex: FAILED", "vertex: FAILED", "1"]), ("nothing unpacked", None, ["vertex: FAILED open or read", "1"])):
                 with self.subTest(case, shell=shell):
                     self.fresh()
-                    if program:
-                        self.world.write(self.here / NAME / "vertex", program, 0o755)
-                    said, status = self.paste(text, shell)
-                    self.assertEqual((said, min(status, 1)), expected)
+                    if there:
+                        self.world.write(self.here / NAME / "vertex", there, 0o755)
+                    self.assertEqual(self.paste(text.replace(of_it, stand_ins.digest(ours.encode())), shell), (expected, 0))
+
+    # Finding MT-40
+    def test_the_words_are_the_same_in_every_language_and_with_every_sha256sum(self):
+        found = [(page, line) for page, text in self.texts().items() for block in re.findall(r"^```sh\n(.*?)^```$", text, re.M | re.S) for line in block.splitlines() if "sha256sum" in line]
+        with self.subTest("each line that has it"):
+            self.assertEqual([one for one in found if "LC_ALL=C sha256sum -" not in one[1]], [])
+        bins, real = self.here.parent / f"{self.here.name}-bins", shutil.which("sha256sum")
+        self.addCleanup(shutil.rmtree, bins)
+        names = [f"{NAME}.tar.gz", "manifest.json", SOURCE, INPUTS, *self.world.files]
+        for which, script in CHECKS.items():
+            self.world.write(bins / "sha256sum", "#!/bin/sh\n" + script % real, 0o755)
+            for page, text, seen in (("VERIFY.md", commands("VERIFY.md", LIST), [f"{NAME}.tar.gz: OK", "manifest.json: OK", f"{NAME}/vertex: OK"]),
+                                     *((page, listed(page) + f"listed {name}\n", [f"{name}: OK"]) for page in ("VERIFY.md", "RELINK.md") for name in names),
+                                     ("release-notes.md", self.try_it()[0].replace("./vertex --help", "true"), ["vertex: OK"])):
+                with self.subTest(page, seen=seen, sha256sum=which):
+                    self.fresh(*names)
+                    self.world.write(self.here / NAME / "vertex", "")
+                    (self.here / NAME / "vertex").write_bytes(stand_ins.EXECUTABLE)
+                    self.assertEqual(self.paste(text, PATH=f"{bins}:{self.world.environment['PATH']}", LC_ALL="", LANG="fr_FR.UTF-8"), (seen, 0))
+        self.world.write(bins / "sha256sum", "#!/bin/sh\n" + CHECKS["in French"] % real, 0o755)
+        self.fresh(*names)
+        said, status = self.paste(commands("RELINK.md", LIST), PATH=f"{bins}:{self.world.environment['PATH']}", LANG="fr_FR.UTF-8")
+        self.assertEqual((sorted(said), status), (sorted(f"{name}: OK" for name in names), 0))
 
 
 if __name__ == "__main__":
