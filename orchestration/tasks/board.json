@@ -834,7 +834,7 @@
       "status": "in_progress",
       "base_sha": "6e41ce0758bf1cd7e9086f4485709e596637ecc3",
       "branch": "feat/VTX-049-start-code",
-      "head_sha": null,
+      "head_sha": "d4faaaacee7d7194d0aac9b29fd0545010697cbd",
       "review": null,
       "blocker": null
     },
