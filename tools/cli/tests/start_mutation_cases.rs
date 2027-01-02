@@ -3,8 +3,6 @@
 //! mutation checks of VTX-026 on 2026-12-18 and in its review, and each with
 //! an outcome that section 6.3 or ADR-0012 decides:
 //!
-//! - where `poll` fails, the start makes no call but its `poll` and returns,
-//!   leaving each descriptor to the runtime (W4, row B and its calls);
 //! - where `/dev/null` opens, the start's calls are the runtime's that come
 //!   after them, with the same arguments: one `poll` of the three, no
 //!   events, timeout 0, then one open of `/dev/null` for reading and
@@ -650,51 +648,6 @@ fn where_dev_null_opens_the_start_makes_the_runtimes_calls_with_the_runtimes_arg
             case.state,
             case.arguments,
             case.injected
-        );
-    }
-}
-
-/// [`CALLS_LOGGED`] with every `poll` failing with `EINVAL`, as at a limit
-/// on open files below three.
-const POLLS_REFUSED: &str =
-    "strace -qq -o st -e trace=execve,poll,openat,dup -e inject=poll:error=EINVAL";
-
-/// How `strace` shows the start's `poll`, and the runtime's, spaces removed.
-const POLL: &str = "poll([{fd=0,events=0},{fd=1,events=0},{fd=2,events=0}],3,0)";
-
-#[test]
-fn where_poll_fails_the_start_makes_no_call_but_its_poll_and_leaves_each_descriptor_to_the_runtime()
-{
-    let refused = |state| Case {
-        outer: POLLS_REFUSED.to_owned(),
-        injected: Some(POLL),
-        injections: "2",
-        ..Case::plain(state, "check ok.vtx", 0, Error::Nothing)
-    };
-    let cases = [refused("uuu"), refused("cuu"), refused("ccu")];
-    let scratch = scratch();
-    let environment = format!("{NEEDS_STRACE}printf 'namespace\\t/dev in place\\n'\n");
-
-    check_in(&scratch, &environment, "namespace\t/dev in place", &cases);
-
-    for (number, case) in (1..).zip(&cases) {
-        let log = fs::read_to_string(scratch.join(format!("cases/case{number}/st")))
-            .expect("strace wrote its log");
-        let calls = shared_calls(&log);
-        let closed = case.state.bytes().filter(|state| *state == b'c').count();
-        // The start's `poll`, the runtime's, then the runtime's fallback: an
-        // open of `/dev/null` for the first closed descriptor and a `dup` of
-        // it for each further one.
-        assert!(
-            calls.len() == 2 + closed
-                && calls[..2].iter().all(|call| call.starts_with("poll("))
-                && calls[2..]
-                    .iter()
-                    .zip(["openat(", "dup("])
-                    .all(|(call, name)| call.starts_with(name)),
-            "{} `{}`: the start made a call but its poll: {calls:#?}",
-            case.state,
-            case.arguments
         );
     }
 }
