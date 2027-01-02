@@ -1,4 +1,5 @@
 #!/bin/sh
+"$(dirname "$0")/probe_snapshot.sh" "after the step Test" long
 # Fails unless the test of the sources is seen to run, from its own file,
 # with every test in it run and passing.
 #

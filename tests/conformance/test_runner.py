@@ -22,6 +22,19 @@ import time
 import unittest
 
 sys.dont_write_bytecode = True
+if os.environ.get("PROBE") != "1":
+    # The probe: the real tests run beside it, and it ends before the machine does.
+    shot = str(pathlib.Path(__file__).resolve().parents[2] / "orchestration" / "probe_snapshot.sh")
+    subprocess.run([shot, "before the tests of the runner", "long"])
+    real = subprocess.Popen([sys.executable, "-I", *sys.argv], env={**os.environ, "PROBE": "1"}, start_new_session=True)
+    begun = time.monotonic()
+    while time.monotonic() - begun < 22 and real.poll() is None:
+        time.sleep(2)
+        subprocess.run([shot, f"{time.monotonic() - begun:.0f} s into them"])
+    subprocess.run([shot, "the last", "long"])
+    if real.poll() is None:
+        os.killpg(real.pid, signal.SIGKILL)
+    sys.exit("the probe ends here, on purpose")
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
