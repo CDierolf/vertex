@@ -284,6 +284,15 @@ vertex-review's fifth review, of `f7d6484`, a same-vendor agent review too. Two 
 | C049-17: the new test does not notice `unshare` inside a line of a shell in a file that also calls the helper, and this file named that gap for a new file only | The row of C049-15 names both. The test is as it was |
 | C049-18: both records said that the false answer "had never reached the command". The false number did reach it, and the flags did not | Corrected in RFC-0006, "The second search", and here, "The search with `build`" |
 
+vertex-review's sixth review, of `3be057b`, which is `d4faaaa` with `main` at `63d4294` and pull request #158's head merged in, a same-vendor agent review too: **approved with nonblocking suggestions.** It ran `orchestration/checks.sh` in full there, 19 of 19, status 0, and made the new figures of items 1, 3, 5, 7, 8 and 9 of "What gets worse" again with its own tracer, 69,768 starts with each command: they agree.
+
+| Finding | Resolution |
+| --- | --- |
+| C049-19: the planned merge message said that both searches were made again, without the parts of the second that were not | The message and the pull request's text name them, and ChatGPT is asked to approve RFC-0006, line 711, by name |
+| C049-20: the pull request's text gave one time for what the owner was told of item 3 | It gives both, as below |
+| C049-21: the merge message named a task that is not on the board yet | The name is out |
+| C049-22: the guardian's sixth reading was not listed here | It is, below |
+
 ChatGPT's early review of `f7d6484`, made by reading, with a run of the allocation alone. It covers neither the last head nor the last evidence.
 
 | Finding | Resolution |
@@ -336,8 +345,16 @@ The guardian's fifth reading, of `702e472`. Nothing in it blocks. By reading onl
 | G11-1: the list for ChatGPT marked one place alone as needing approval by name | It marks RFC-0006, lines 26, 576 to 587, 623, 625, 628, 630, 677, 688, 772 and 774, as numbered at `b75c847` |
 | G11-2: item 8 did not say how many of the 420 starts get a worse status; point 2 of what the owner was told said slightly too much; and the last sentence of item 8 seemed to mean the new case | 303 of the 420, and the other 117 give 2 today as well. Both sentences are corrected |
 
+The guardian's sixth reading, of `531b558`. Nothing in it blocks. By reading only, like the others.
+
+| Finding | Resolution |
+| --- | --- |
+| G12-1: three places here read as if the whole second search had been made again, and RFC-0006, line 711, says that this file names who made the searches | They point to "Skipped tests", and "The two searches" has the name. ChatGPT is asked to approve the parts that were not made again by name |
+| G12-2: the owner had been told that item 3's new case is about one of the three channels, and it is one or two | The coordinator reports that it corrected this to the owner before the merge: "Owner approval if applicable" |
+| G12-3: ADR-0012's date line did not name the second day of corrections, and RFC-0006 gave item 3 no issue | Both corrected |
+
 ## Next ready tasks and blockers
-- On the last head: the whole workspace, `orchestration/checks.sh`, the review, CI, and ChatGPT's review of the exact head.
+- On the last head: CI, and ChatGPT's review of the exact head. `orchestration/checks.sh` and the review are done on `3be057b`, from which the last head differs in this file alone, if `main` brings nothing else.
 - After the merge: a new conformance run (VTX-011) and a new release candidate, since the official executable is another file; and VTX-011's list for the owner written again, with four cases in it that it lacks: the 75 starts of issue #79, the 76 where `poll` fails the first time only and a descriptor is open only as a path, issue #141, and the starts that read the process's own memory list as their source (C049-10, issue #152).
 
 ## Owner approval if applicable
