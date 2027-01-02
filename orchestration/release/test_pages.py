@@ -340,8 +340,16 @@ class WhereTheyStop(Downloads):
                 ("a second line after it", lambda: self.sums(lambda lines: [*lines, other])),
                 ("a line of a file whose name only looks like it", lambda: self.sums(lambda lines: [line.replace(file, file.replace(".", "x")) for line in lines])),
                 ("a line of a file in a directory", lambda: self.sums(lambda lines: [line.replace(f"  {file}", f"  old/{file}") for line in lines])),
+                ("another one, and the right one in a directory that the list names", lambda: self.elsewhere(file, self.packed(top))),
                 ("no list", (self.here / "SHA256SUMS").unlink),
                 ("an empty list", lambda: self.sums(lambda lines: [])))
+
+    def elsewhere(self, file, data):
+        """The list has a line for old/FILE alone, which is there and right."""
+        (self.here / "old").mkdir()
+        (self.here / file).rename(self.here / "old" / file)
+        (self.here / file).write_bytes(data)
+        self.sums(lambda lines: [line.replace(f"  {file}", f"  old/{file}") for line in lines])
 
     def each(self, *files):
         """Every block that unpacks one of the files, in every shell."""
