@@ -26,10 +26,11 @@
 #       Runs the tests of the command against FILE, a start in
 #       secure-execution mode among them, and fails unless every test that
 #       starts the command says that FILE is what it started, and FILE has
-#       the same SHA-256 afterwards.
+#       the same SHA-256 afterwards. It compiles them each time, into
+#       target/tested/, which it removes first.
 #   orchestration/release-build.sh --lint
 #       Runs clippy on the static build, since the ordinary build leaves the
-#       entry out.
+#       entry out. It first removes what `debug` and earlier lints left.
 #   orchestration/release-build.sh --revision [LINE]
 #       Prints the line that names the revision, as a build does, and how many
 #       files here are not as that revision has them. It builds nothing. LINE
@@ -292,9 +293,10 @@ revision() {
     printf '%s\n' "$now"
 }
 
-# Removes the directory of this target and profile, so that the file found
+# Removes the directory that Cargo is to compile into, so that the file found
 # there afterwards is one this run put there, of crates it compiled, linked
-# now. Cargo cannot be asked what is old:
+# now, and so that what it lints and tests is what the files here hold (issue
+# #153). Cargo cannot be asked what is old:
 # - it goes by the times of the sources. Where one was changed, built and put
 #   back with its old time, it took the changed code for fresh and linked it,
 #   under the name of a revision that does not hold it (issue #137);
@@ -373,14 +375,17 @@ started_by() {
 
 # By the path it was given, an absolute one, for the check, the digest and the
 # tests: one that a `cd` makes of it can be another file's, past a symbolic
-# link or a line break.
+# link or a line break. The tests get a directory of their own: the file may
+# lie in any other that Cargo compiles into, and would be removed with it.
 test_file() {
     file=$1
+    tested=$root/target/tested
+    remove_older "$tested"
     checked=$(check_file "$file") || exit 1
     printf '%s\n' "$checked"
     before=$(sha256 "$file") || exit 1
     out=$(VERTEX_COMMAND=$file CARGO_TERM_COLOR=never CARGO_TERM_QUIET=false \
-        CARGO_TARGET_DIR=$root/target CARGO_BUILD_BUILD_DIR=$root/target \
+        CARGO_TARGET_DIR=$tested CARGO_BUILD_BUILD_DIR=$tested \
         cargo test -p vertex-cli --locked --no-fail-fast 2>&1)
     status=$?
     printf '%s\n' "$out"
@@ -416,6 +421,7 @@ case $#:${1:-release} in
 1:--lint)
     enter_root
     before_cargo
+    remove_older "$root/target/$target/debug"
     with_flags "$static" cargo clippy --target "$target" --workspace --all-targets --locked -- -D warnings ||
         fail "clippy refuses the static build"
     ;;

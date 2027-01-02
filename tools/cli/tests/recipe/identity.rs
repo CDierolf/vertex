@@ -367,11 +367,13 @@ fn the_checks_start_without_what_earlier_builds_left_where_they_compile() {
     // Where that cannot be, none is started.
     let link = |link| {
         (
-            format!("arrange='cd \"$top/tree\" && mv {link} ../away && ln -s ../away {link}'"),
+            format!(
+                "arrange='cd \"$top/tree\" && mv {link} ../away && ln -s \"$top/away\" {link}'"
+            ),
             format!("{link} is a symbolic link, and nothing is removed through one"),
         )
     };
-    let fails = r#"remove='[ "$2" != target/debug ] && rm "$@"'"#.to_owned();
+    let fails = r#"remove='[ "$2" != "$top/tree/target/debug" ] && rm "$@"'"#.to_owned();
     for (stand_ins, why) in [
         link("target"),
         link("target/debug"),

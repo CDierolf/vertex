@@ -7,7 +7,8 @@
 #
 # It builds into target/ of this checkout and nowhere else: cargo reuses a
 # build made from another worktree when the files it looks at are older,
-# so a shared target directory can report another revision's results.
+# so a shared target directory can report another revision's results. For the
+# same reason it first removes target/debug/, which the checks compile into.
 set -u
 # The root by its whole path: `$(dirname "$0")` or `$(pwd)` would lose a line
 # break at the end of a name and give what lies beside it. A root with a line
@@ -78,6 +79,20 @@ if [ "$passed" -eq 0 ]; then
     exit 1
 fi
 ask_revision
+# Cargo goes by the times of the files, and takes one that was put back with
+# its old time for what it compiled last (issue #153). So nothing of an earlier
+# build is left to it. Removed before the revision was asked for, it could come
+# back: an editor may build here too, of files that no look has seen.
+for path in "$root/target" "$root/target/debug"; do
+    if [ -L "$path" ]; then
+        echo "stopped: $path is a symbolic link, and nothing is removed through one"
+        exit 1
+    fi
+done
+if ! rm -rf "$root/target/debug"; then
+    echo "stopped: $root/target/debug cannot be removed"
+    exit 1
+fi
 check "format"        orchestration/capped cargo fmt --all --check
 check "lint"          orchestration/capped cargo clippy --workspace --all-targets --locked -- -D warnings
 check "test"          orchestration/capped cargo test --workspace --locked
