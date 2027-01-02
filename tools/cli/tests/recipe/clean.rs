@@ -413,7 +413,7 @@ fn a_directory_that_git_may_not_look_into_is_not_taken_for_unchanged() {
         (
             "the checkout itself",
             "echo >untracked.txt && chmod 311 .",
-            "warning: could not open directory './'",
+            "warning: could not open directory '.'",
         ),
         (
             "the list of what the checkout ignores",

@@ -215,20 +215,33 @@ c_library() {
 # - GIT_ATTR_SOURCE names the tree without files, which git knows, to be read in
 #   their place. So none that a later git adds can hide a change either. A git
 #   before 2.41 passes over it.
+#
+# An empty answer is one only where git has looked everywhere. A directory that
+# it may not read it passes over, with a warning and status 0. So one word on
+# standard error, whatever it is, and git cannot tell. Without a word it asks a
+# repository within this one, which goes by settings and marks of its own, so
+# that is said here for it.
 changes() {
     asked=$(mktemp -d 2>/dev/null) ||
         fail "no temporary directory can be made in ${TMPDIR:-/tmp}, to ask git there what is changed here"
+    exec 3>&2
     trap 'rm -rf "$asked"' EXIT
-    trap 'fail stopped' HUP INT TERM
-    objects=$(with_flags "" git rev-parse --git-path objects) &&
-        ignored=$(with_flags "" git rev-parse --git-path info/exclude) &&
-        with_flags "" git ls-files -s -z >"$asked/names" &&
-        mkdir "$asked/refs" "$asked/info" && printf '%s\n' "$head" >"$asked/HEAD" &&
-        echo '* !text !crlf !eol !ident !filter !working-tree-encoding' >"$asked/info/attributes" &&
-        in_asked update-index -z --index-info <"$asked/names" &&
-        in_asked -c core.excludesFile="$ignored" \
-            status --porcelain --untracked-files=all --ignore-submodules=none ||
-        fail "git cannot tell what is changed here"
+    trap 'fail stopped 2>&3' HUP INT TERM
+    {
+        objects=$(with_flags "" git rev-parse --git-path objects) &&
+            ignored=$(with_flags "" git rev-parse --git-path info/exclude) &&
+            with_flags "" git ls-files -s -z >"$asked/names" &&
+            mkdir "$asked/refs" "$asked/info" && printf '%s\n' "$head" >"$asked/HEAD" &&
+            echo '* !text !crlf !eol !ident !filter !working-tree-encoding' >"$asked/info/attributes" &&
+            in_asked update-index -z --index-info <"$asked/names" &&
+            in_asked -c core.excludesFile="$ignored" \
+                status --porcelain --untracked-files=all --ignore-submodules=none &&
+            if grep -qz '^160000 ' "$asked/names"; then
+                echo "a repository within this one says itself what is changed in it" >&2
+            fi
+    } 2>"$asked/said" && [ ! -s "$asked/said" ] && return
+    cat "$asked/said" >&2
+    fail "git cannot tell what is changed here"
 }
 
 in_asked() {
