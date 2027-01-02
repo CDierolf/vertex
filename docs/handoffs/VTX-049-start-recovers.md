@@ -36,6 +36,7 @@ The owner has answered both questions in RFC-0006 with "Yes", as the coordinator
 - `a913d47`: what the first review found in the records (C049-2 to C049-7).
 - `6f23194`: a correction in RFC-0006, "What gets worse", 1, on a question from the author of the tests.
 - `8494bea`, merged in: the tests for C049-8 and C049-9.
+- `e7ae03e`, merged in: the test for C049-15.
 - `5b029c3`: `main` at `30ef70c` merged in, by the coordinator.
 - `1713271`: the tests' crashes start no crash handler ("The tests' crashes on GitHub's runner").
 - `ee905b3`: the tests and the code joined, by the coordinator: `tools/` is the tests' branch file for file, the documents are this one's.
@@ -203,9 +204,9 @@ The command that `cargo build` links cannot be started at a limit of 0: its load
 
 ## The tests' crashes on GitHub's runner
 CI lost its runner twice on this pull request, in the step after the tests. vertex-implementor3 found the cause and made the change, `1713271`, in the tests alone. What follows is its report and the coordinator's, and was not checked by the author of the code.
-- **The cause.** On GitHub's runner a crash goes to `systemd-coredump`, which starts `apport`. The start's tests end 81 cases by SIGABRT or SIGSYS with the debug command and 79 with the release one, by vertex-review's count, and CI runs both. `strace` repeats the signal on itself, so each case under it counted twice. The handlers did not get done in time. In a diagnostic run before the change (pull request #154, run 53236727603), right after the last test, less than a second after its step had ended, there were 373 processes and a load of 220 on four processors, and the handlers' numbers had reached 404. Some handlers had been running for 255 seconds.
+- **The cause.** On GitHub's runner a crash goes to `systemd-coredump`, which starts `apport`. The start's tests end 81 cases by SIGABRT or SIGSYS with the debug command and 79 with the release one in the tests before that change, by the counts of vertex-review and of vertex-implementor3, and CI runs both. `strace` repeats the signal on itself, so each case under it counted twice. The handlers did not get done in time. In a diagnostic run before the change (pull request #154, run 53236727603), right after the last test, less than a second after its step had ended, there were 373 processes and a load of 220 on four processors, and the handlers' numbers had reached 404. Some handlers had been running for 255 seconds.
 - **The change.** These cases run with a core limit of exactly one byte. It is the one value for which the kernel starts no handler behind a pipe (`fs/coredump.c`, since Linux 2.6.35; `core(5)` does not say so). `strace` lowers its own limit to 0 before it repeats the signal. So it runs as process 1 of a PID namespace, where that signal does not end it, and exits with the same status.
-- No expected status changed. Two tests hold the change, and both failed before it.
+- No expected status changed. Two tests hold the change, and both failed before it. A third, in `e7ae03e`, holds that every test file gets its namespace from the helper that sets the limit (C049-15). Its author reports for that commit: the workspace's tests in debug 850 passed and 3 ignored, and the recipe's `--test` 437 passed and 2 ignored, on `ec26ce28…`.
 - **On GitHub's runner** CI passed at `1713271`, every job: run 53238072898, merged into `main` at `30ef70c`, with 491 of 491 conformance fixtures and 17 of 17 with two errors, on CI's own executable. The two steps that start the command's tests, "Test" and "Test of the release build", took 40 and 15 seconds, and 115 and 151 in the diagnostic run before the change. Runners differ in speed, so the times are a sign only. It is one run, after two that lost their runner.
 - **What it does not cover.** Where the hard limit is already 0 it cannot be raised, and a handler still starts.
 
@@ -263,9 +264,9 @@ vertex-review's fourth review, of `2a70364`, the difference since `5b029c3` and 
 
 | Finding | Resolution |
 | --- | --- |
-| C049-13, blocking: no start in which `poll` answers falsely for good had been run, and both records counted such starts. Found by vertex-verification-engineer | The starts are made again, and the figures corrected, in RFC-0006, "The second search", and here, "The search with `build`". None that works today ends otherwise. The review has 106,776 such starts of its own that work today, by another tracer, with the same result |
+| C049-13, blocking: no start in which `poll` answers falsely for good had been run, and both records counted such starts. Found by vertex-verification-engineer | The starts are made again, and the figures corrected, in RFC-0006, "The second search", and here, "The search with `build`". None that works today ends otherwise. The review has 75,969 starts of its own under such an answer that work today, by another tracer, with the same result |
 | C049-14: "What gets worse", 8, names a limit of three, and it happens at four and five too | In item 8 and in the safety argument. Run again here, `poll` false for the start alone and `fcntl` refused, with `/dev/null` in place: 20,412 starts a build, debug and release, at limits of 3 to 7 and none. Every start that differs has fewer free numbers than `poll` reports descriptors, and none differs at 6, at 7 or without a limit |
-| C049-15: no test holds the core limit in `start_namespace.rs` and `secure_execution.rs` | Open. The tests are not this author's, and the coordinator decides who adds it |
+| C049-15: no test holds the core limit in `start_namespace.rs` and `secure_execution.rs` | A test, in `e7ae03e`, by vertex-implementor3: no test file names `unshare` as a program to start, and the helper that sets the limit is called in exactly three files. Its author saw it fail with a plain `unshare` put back in each of the three. It does not see a new file that starts `unshare` only inside a line of a shell |
 | C049-16: 81 cases end by a signal with the debug command, and 79 with the release one | Corrected in "The tests' crashes on GitHub's runner" |
 
 The specification guardian's reading of `3e7d838`, also a Claude agent. It read the records. Of the code it checked only that `lib.rs` has the accepted SHA-256, and it reviewed neither the code nor the tests. It asks for no new RFC.
