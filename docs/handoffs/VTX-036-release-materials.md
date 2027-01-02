@@ -2,10 +2,10 @@
 
 Task ID: VTX-036
 Primary: Claude (a session in the implementer's role)
-Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7`, `f62742e`, `12b1967`, `928603e` and `db8183a`, each with suggestions.
+Reviewer: a Claude reviewer agent, a same-vendor agent review; then a formal review on GitHub by `GOVERNANCE.md`, "Review and merge". Neither has seen this head. The reviewer agent approved `0e3fcb7`, `f62742e`, `12b1967`, `928603e`, `db8183a` and `8900c30`, each with suggestions. ChatGPT asked for changes at `8900c30` (pull request #147): R147-GPT-1 below.
 Branch: `feat/VTX-036-release-materials`
-Base SHA: `3daf7f02f355cd06de8edc11019ec2e5592e58c4`, `main` with pull request #146, merged in by `134e015`. Before it came `4362656` (#145) by `928603e`, `8f05549` (#143) by `12b1967`, `02402ec` (#138) by `8e7251b`, `76f0a2e` (#135) by `4eceae2`, and `e9b0691`, with the first part (#136), by `7a0c882`. The branch was made from that part's branch, at `e47567e` since `dc2e35e`; what #136 changed after it is `NOTICE` and the first handoff alone.
-Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but this file and the board's entry is that of `debc911`.
+Base SHA: `679053746cca86ec805de6898cc6213540895e55`, `main` with pull request #130, merged in by `8900c30`. Before it came `9e071a0` (#149) by `a7ba651`, `3daf7f0` (#146) by `134e015`, `4362656` (#145) by `928603e`, `8f05549` (#143) by `12b1967`, `02402ec` (#138) by `8e7251b`, `76f0a2e` (#135) by `4eceae2`, and `e9b0691`, with the first part (#136), by `7a0c882`. The branch was made from that part's branch, at `e47567e` since `dc2e35e`; what #136 changed after it is `NOTICE` and the first handoff alone.
+Head SHA: the commit that adds this revision of the file, named in the report to the coordinator. Everything but this file and two fields of the board's entry is that of `f00e04f`, which has one sentence of `RELINK.md` in another place than `de67756`.
 Status: second part. A candidate now holds everything that a release is to publish, but for the signatures. Nothing was published, signed or uploaded. The task is not done: see "Next".
 
 The first part has a handoff of its own, `VTX-036-release-package.md`. What stands there is not said again here.
@@ -51,7 +51,7 @@ All commands are `python3 -I orchestration/release/NAME`.
 | `candidate.py OUT SOURCES` | as before, and with the materials |
 | `materials.py`, `host.py`, `notes.py`, `protection.py` | the materials and what is asked of the link; the machine, for the record; the release's text; the executable's own segments |
 | `docs/release/RELINK.md`, `VERIFY.md`, `release-notes.md`; parts of `NOTICE`; a paragraph in `README.md`, "License" | for the reader of a release. `release-notes.md` was written by another Claude session, on `feat/VTX-036-release-notes` |
-| `test_*.py`, `stand_ins.py` | 243 tests, those of the first part and of the release gate (#140) among them |
+| `test_*.py`, `stand_ins.py` | 262 tests, those of the first part and of the release gate (#140) among them |
 
 A candidate, here of version 0.1.0, is a directory with these files, all but the last one listed in it:
 
@@ -97,6 +97,27 @@ The changed library is a copy of this host's `libc.a` in which one member, `xpg-
 
 All three relinked files pass the recipe's `--check`, and compile a program that runs. GNU `ld` warns of `getaddrinfo` and `getpwuid_r`, and the page says so. Conformance was not run on its result: it is the reader's own file, and no release. The reviewer agent did the same with a whole glibc 2.43 built from the candidate's source files, both ways, and with 2.39-0ubuntu8.14 built from the files on record, the first way; its report is the first one on MT below. The prober's own build is under "Second computation". **Not tried:** an LLD other than Rust's; another version of GNU `ld`; any of this on Ubuntu 24.04.
 
+## Where the pages' commands stop
+ChatGPT's finding R147-GPT-1, which the coordinator reproduced: the second block of `VERIFY.md` ran `tar` whatever the check before it had said, and `--ignore-missing` passes over a file that is not there. The same held wherever a block had a command on a line of its own.
+
+- **The rule:** nothing is unpacked, built from or run before the file has exactly one line in the list and its digest is right. The executable is looked at in the same way right after the unpacking. Each command hangs on the one before it by `&&`, so the status of the block is that of the first failure, in the reader's own shell, which stays open and as it was.
+- **How:** a shell function of four lines, `listed FILE`, the same in both pages. `awk` takes the line whose name is the file's, and prints it only if there is one; `sha256sum --check --strict` looks at that. With none or two it gets nothing, and fails with a message of its own.
+- **Where:** `VERIFY.md`, the list and "Building it again"; `RELINK.md`, both blocks of the first way, the second way, and glibc's source, which had no block and now has one. `dpkg-source` compares the other files with the `.dsc` by itself, and unpacks nothing when one differs (tried on a small package made for it). The release's text does not unpack any more: it sends to `VERIFY.md`, which does, and looks at the executable by its digest before it runs it.
+- **Between two sections no shell stops anybody.** So each section says what is seen when all is well, and "go no further" when it is not. That goes for the signature too: whoever goes on after `cosign` has failed is checking files against a list that nobody vouches for.
+- The list check of `RELINK.md` keeps `--ignore-missing`, because the reader has only some of the files. It unpacks nothing, and the page says that a missing file is passed over without a word.
+
+What the new tests say of the pages as they were at `8900c30` (`planted/gpt1/old-page-final-rows.txt`; there `listed` is taken as empty, so that the old blocks run as they stood). Each case was run in an open `sh`, `bash` and `zsh`:
+
+| Test, in `test_pages.py` | On the old pages |
+| --- | --- |
+| a file is another valid archive, is missing, has no line, has two (beside each other, or a wrong one before or after), has one for a similar name or for the name in a directory; there is no list, or an empty one | fails in 75 of 77 cases: the archive was unpacked, the recipe was started, or the status was 0. Eleven of the 75 are glibc's source, for which the page had a sentence and no block, so nothing ran there. The two that passed are `RELINK.md`'s first way without its file, in both blocks, where `tar` failed and the rest hung on it |
+| a file that is on the list and is no archive, is cut short, or holds another directory | fails for `VERIFY.md`'s list, which ended with 0, and for both builds from the source, which went on and made a Git repository in the directory of the downloads. The first way of `RELINK.md` passed |
+| `git` fails in one of its three steps | fails for both builds |
+| another executable in the archive; no line for it; two | fails. Of another executable the old block did give a status that is not 0; of one without a line, or with two, it did not |
+| the blocks without `listed` | fails: none of them had looked at its file |
+| the release's text with another `vertex` in the directory | fails at its first line: the block had no look at the executable, and no digest. So the old block was not run with another one |
+| the right case | passes on the old pages too, but for the lines that are printed |
+
 ## CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112
 These are the entries on 2.39-0ubuntu8.14 that had no fix from Ubuntu on 2026-12-31. `c-library.json` has each with what Ubuntu says, what is known of it in the executable, and what must not be linked or called.
 
@@ -108,7 +129,9 @@ These are the entries on 2.39-0ubuntu8.14 that had no fix from Ubuntu on 2026-12
   - Not in it: the names under `not_linked`, `not_referred_to` and `not_in_libc_a`, which the manifest has under `shown`. They are how a candidate shows its assessment, each one anew, and the text does not have them. One name more makes that look stricter, and would end an acceptance without a reason. One name less does weaken it, and a test holds the names of each entry, for every version on record that has entries (MT-33). `ubuntu`, `in_the_executable` and `reached` are in neither the text nor the manifest. `reached` has the argument behind an assessment: if it falls, `result` has to change with it, and only a reviewer sees to that.
   - Whether the words say yes, and whether the day has come, no program looks at. That is for the reviewer of the change that enters them.
   - It is not tied to a release. It counts for each one as long as all of that holds, and the release's text says no more than this (MT-28).
-- **Nothing may stand twice in a record:** no key, and no entry for one version. The gate for a tag, a rehearsal, the daily look and the candidate all read the records through `materials.read`, which refuses them and names what it found (MT-32).
+- **Nothing may stand twice in a record:** no key, no version, and no entry for one version. The gate for a tag, a rehearsal, the daily look and the candidate all read the records through `materials.read`, which refuses them and names what it found (MT-32 and MT-35).
+- **What is printed of an entry is one line, without `<`:** its name, `about`, `fixed_by_glibc`, `result`, `a_candidate_shows`, and the day on which OSV was asked. `materials.read` refuses anything else, so no line of one entry can look like one of another, in the release's text, in the gate's output or in an issue of the daily look, and no tag such as `<br>` can do it where the text is displayed (MT-36 and CW-19). The owner's `words` are held to the same rule in `acceptance`: they do not count, and are not printed.
+- **When the evidence on what is reached gets weaker, the assessment is made again, also when its summary would stay the same** (ChatGPT's review of #147). `c-library.json` says so, and that no program notices it. Of CVE-2026-121757 it says in plain words that it stays uncertain whether the converter can be reached: in `result`, which the release's text prints, and in `reached`.
 - An entry that is not on record, one without an assessment, and one for which a fix is out each block a release, accepted or not. They stop a rehearsal too.
 
 | Entry | Assessment on record | What a candidate says of its own executable |
@@ -163,10 +186,14 @@ All on the development host.
 
 | Command | Observed |
 | --- | --- |
+| `orchestration/checks.sh` at `de67756` | exit 0; 19 of 19 checks pass, in a fresh clone, in 352 s, and the tree is clean after it. 491 of 491 conformance fixtures, and 17 of 17 with two errors |
+| the release package's tests at `de67756` | 262 tests, OK, 270 s, as a part of the line above |
+| `candidate.py OUT SOURCES` at `de67756` | status 0; the executable is `40118329…`, and every line of `SHA256SUMS` is `OK` |
+| the blocks of `VERIFY.md`, `RELINK.md` and the release's text on that candidate, as they stand, pasted into an open `sh`, `bash` and `zsh` (`planted/gpt1/real.py`) | all as the pages say: three lines with `OK`; `vertex: OK`, and then 120; "Building it again" gives `40118329…`, and so does the first way of `RELINK.md` with the release's linker. With another archive in place of the right one, and without the manifest, each shell stays open, the status is 1 and nothing is unpacked. `cosign` and `gh` were not run: nothing is signed. The second way of `RELINK.md` and the building of glibc were run with stand-ins alone this time |
 | `orchestration/checks.sh` at `db8183a`, before MT-30 to MT-34 and #146 | exit 0; 17 of 17 checks pass, in a fresh clone, in 303 s, and the tree is clean after it |
 | the release package's tests at `db8183a` | 240 tests, OK, 241 s, as a part of the line above |
 | `candidate.py OUT SOURCES` at `db8183a` | status 0; the executable is `40118329…`, and every line of `SHA256SUMS` is `OK` |
-| both once more, and `candidate.py`, at the commit that adds this revision of the file | in the report to the coordinator: a file cannot hold the result of its own commit |
+| `orchestration/checks.sh` at the commit that adds this revision of the file | in the report to the coordinator: a file cannot hold the result of its own commit |
 | `sources.py OUT` at `8b9441a` | status 0, 17 s: seven files, of glibc 2.43-2ubuntu2.9 and gcc-15 15.2.0-16ubuntu1, all from Launchpad |
 | `candidate.py OUT SOURCES` at `b63cced`, with those files | status 0. The executable is `40118329…`, that of the first part's candidates; every file is in `SHA256SUMS` with its digest; 491 of 491 conformance fixtures, with those of #135 |
 | the same in a clone of `4eceae2` whose records are wrong on purpose for two files that the linker takes here: another digest for `crtendS.o`, and none for `libm.a` (`notes/wrong-record.sh`) | status 1, and no `OUT`. Both files are named, each with its package, the version and the reason |
@@ -185,6 +212,10 @@ All on the development host.
 
 - **Tests first**, but for `c_library.py`: its first version was written before its tests. The planted defects are what checks them.
 - **Planted defects on CW-14 and MT-25 to MT-29**, at `5ab3d52` and, for the texts, at `9d5fdbf`: 49, and 49 were noticed, in four lists that each began with an unchanged copy, which passed (`planted/final/mt25.py`). One passed at first: the record could leave out that `a_candidate_shows` belongs to what is copied. `9d5fdbf` holds it. The list takes the place of the 23 on CW-14 alone (`planted/final/cw14.py`, all noticed at `511fc81`), whose lines this change wrote again.
+- **Planted defects on R147-GPT-1, MT-35 to MT-37 and CW-19**, at `cff2d4c`, `c752284` and `de67756`, each at the last commit that changed what it is about: 119, and 116 were noticed, in six lists that each began with an unchanged copy, which passed (`planted/gpt1/gpt1.py`). Every `&&` at the end of a line was taken away by itself, in every block, and every check.
+  - The three others change no result. A name is split from its digest at a blank, and none of the names here has one. `--strict` is left out, and there is one line to look at. `--ignore-missing` is put in, and with one file that is missing `sha256sum` fails all the same.
+  - In the first runs 19 more passed. Most were an `&&` in the middle of a block, where a later command failed by itself; a test now holds that each command hangs on the one before it. The others: a doubled entry in a version that is not the last; a second run in the same directory; and a line of the list for `old/NAME`, which a looser comparison would take for the file's own.
+  - Thirteen rows on `RELINK.md`'s first way were run on the real link too. That test sees the right case and a library that is not there, and noticed 3; the 10 others are noticed by `test_pages.py`, in the lists above.
 - **Planted defects on MT-30 to MT-34**, at `47bb4ef` and, for what stands twice, at `debc911`: 41 new ones, and the 49 above again on the text of today. All 90 were noticed, in six lists that each began with an unchanged copy, which passed (`planted/final/mt30.py`). One passed at first: a refusal of neighbours alone. `debc911` has cases with something between. Among the 41 are a second version on record with a name less, for five names.
 - **Planted defects of the round on MT-20, MT-22 and MT-24**, at `b396402`: 39, and 39 were noticed. They are four lists, and each began with an unchanged copy, which passed. Among the rows are the reviewer agent's six, and each name of the three entries taken from the record by itself. No test holds what `README.md` says is missing (MT-21). `planted/final/mt20.py` has the lists, with their logs beside it. Two earlier logs there end at the time limit of `capped`, 600 s; their rows were all run again.
 - **Planted defects of the round before** (MT-14 to MT-18, Git's root, assessment and acceptance): 64, and a control with nothing planted, which passed. At `8b9441a` 62 were noticed. The other two showed gaps: nothing held which address `sources.py` asks for GCC's files, and nothing held that only the texts of what comes from packages lie beside the pack. Both have a test since `1f60a0e` and are noticed.
@@ -208,7 +239,7 @@ It made one candidate, marked as not for a release, and agrees on all eight poin
 
 | Point | By which means |
 | --- | --- |
-| `VERIFY.md` | All checksums OK. A stand-in for `gh` got 14 arguments, the commit among them; status 0. With a file left out: without the archive, `tar` has errors but the commands end with 0, as the page warns; without the list they fail; without the manifest the last line is `1` and `gh` is not called; without either signature bundle, nothing that it could run notices |
+| `VERIFY.md` | All checksums OK. A stand-in for `gh` got 14 arguments, the commit among them; status 0. With a file left out: without the archive, `tar` has errors but the commands end with 0, as the page warned (since `ffc966f` they stop: R147-GPT-1); without the list they fail; without the manifest the last line is `1` and `gh` is not called; without either signature bundle, nothing that it could run notices |
 | Building it again | the same bytes, `40118329…` |
 | `RELINK.md` | Unchanged: the same bytes. It built glibc from the release's sources with a message added to `open64.c`; both ways, the new `vertex` prints it, and builds `factorial`, which gives 120 |
 | Vertex's source archive | 1173 files match `git ls-tree`, in their bytes and execute bits |
@@ -248,7 +279,7 @@ None are skipped. Not covered: a host without `systemd-detect-virt`, where a can
 - `README.md` does not name the download yet: there is none. Its notice on the C library stands under "License" until then. Whoever adds the section on the download puts the notice there too.
 
 ## Review findings and resolution
-The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to MT-13, at `f62742e`, with MT-14 to MT-18, at `12b1967`, with MT-19 to MT-24, at `928603e`, with MT-25 to MT-29, and at `db8183a`, with MT-30 to MT-34. This head is not reviewed. The findings came from reviews of the first part at `e47567e` (R136), of the daily look (CW), and of this part at `702be13` without `c_library.py` and at `0e3fcb7` (MT), same-vendor agent reviews all, and from the second computation (SC). The reports are `reviewer-036package-e47567e-session.md`, `reviewer-036watch-e8cd8d1-session.md`, `reviewer-036watch-4b2a9f3-session.md`, `reviewer-036materials-702be13-session.md`, `reviewer-036materials-0e3fcb7-session.md`, `reviewer-036part2-f62742e-session.md`, `reviewer-036part2-12b1967.md`, `reviewer-036part2-928603e.md` and `reviewer-036part2-db8183a.md` in `vertex-evidence/coordinator/`, and the one named under "Second computation". Each finding that changed a program had its tests before the change. The two after SC-5 and R136-6 are the coordinator's, who read the code and the texts at `df25710`. The last one is this session's own.
+The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to MT-13, at `f62742e`, with MT-14 to MT-18, at `12b1967`, with MT-19 to MT-24, at `928603e`, with MT-25 to MT-29, at `db8183a`, with MT-30 to MT-34, and at `8900c30`, with MT-35 to MT-37. This head is not reviewed. The findings came from reviews of the first part at `e47567e` (R136), of the daily look (CW), and of this part at `702be13` without `c_library.py` and at `0e3fcb7` (MT), same-vendor agent reviews all, and from the second computation (SC). The reports are `reviewer-036package-e47567e-session.md`, `reviewer-036watch-e8cd8d1-session.md`, `reviewer-036watch-4b2a9f3-session.md`, `reviewer-036materials-702be13-session.md`, `reviewer-036materials-0e3fcb7-session.md`, `reviewer-036part2-f62742e-session.md`, `reviewer-036part2-12b1967.md`, `reviewer-036part2-928603e.md` and `reviewer-036part2-db8183a.md` in `vertex-evidence/coordinator/`, and the one named under "Second computation". Each finding that changed a program had its tests before the change. The two after SC-5 and R136-6 are the coordinator's, who read the code and the texts at `df25710`. The last one is this session's own.
 
 | Finding | Resolution |
 | --- | --- |
@@ -295,6 +326,13 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to M
 | MT-32: a key or an entry that stands twice in the record was not noticed, and the last one counted | Refused where the records are read, in one place, for both of them |
 | MT-33: the names were held for the first version on record alone | For every version that has entries. An entry that the test does not know fails it, until it has a line of its own |
 | MT-34: five defects that no test noticed | All five have a test. The one on `README.md`'s list takes the two tasks from the release task's own words, and asks for nothing once the board has both as done. The comment on MT-2 is over its own test again |
+| MT-35: a version that stands twice was not refused. `as_on_record()` took the last of the two, and all else the first | Refused where the records are read, in both files: by the version, and by the package with its version. The tests came first |
+| MT-36: a line end in `about` or `result` split a line of the release's text, and `<br>` in `words` passed | Refused where the records are read, in every field that is printed anywhere, and in `words`: see "CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112". Any `<` is refused, and not `<br>` alone: another tag can end a line too |
+| CW-19, from the review of the daily look: with an acceptance that does not count, four texts of an entry are printed, and not two | The rule has all four. A test takes each of them through the gate and a rehearsal, with such an acceptance in place |
+| MT-37: four defects that no test noticed | Each has a test, in `test_records.py`: an entry that stands twice in a later version, and a doubled key for each function that reads a record, `gcc.json` among them |
+| R147-GPT-1, ChatGPT's, P2: `VERIFY.md` unpacked the archive after its check had failed, and passed over a file that was missing | Fixed for every block that unpacks, builds from or runs a file of the release: see "Where the pages' commands stop" |
+| ChatGPT, in the same review: the uncertainty on CP949 stays explicit, and weaker evidence on what is reached means another assessment | Both are in `c-library.json`, and a test holds them |
+| The coordinator: the release waits for VTX-049 too | On 2027-01-01 the owner said that v0.1 takes RFC-0006's change and waits for it (pull request #149, comments 8294479732 and 8294834242, as the coordinator reports them; this session did not read them). It is the third task in the board's acceptance of VTX-036 and in `README.md`, and the test that holds both has all three names |
 | R143-GPT-3, ChatGPT's finding on pull request #143, which the coordinator had applied here too: with `core.worktree` set, in a worktree's own configuration or in the shared one, Git answers about another checkout, and no variable is set | Fixed: decision 16. Two tests with a real linked worktree inside another checkout, one for each configuration, and one with a checkout whose name ends in a line break |
 | The coordinator, on the same hardening: does `candidate.py` hold `core.fileMode` too | It did not. Fixed: decision 16. The test came first, and the code before it made a candidate from a checkout in which `LICENSE` had the execute bit |
 | ChatGPT's decision on the three entries | Done: "CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112" |
@@ -310,7 +348,8 @@ The reviewer agent approved this part at `0e3fcb7`, with suggestions, MT-10 to M
 
 ## Next ready tasks and blockers
 - The workflow of the release and the daily look are in work in another session. They call the three commands above.
-- Once `VERIFY.md` and `release.yml` are on one branch, a test that they have the same commands.
+- The release workflow's branch has a test that `VERIFY.md` and `release.yml` have the same commands. It was written for the old block, so both change when that branch takes this head.
+- The release waits for VTX-055, VTX-060 and the implementing step of VTX-049.
 - The rehearsal on GitHub's runner, which the owner starts.
 - The owner's: CVE-2016-20013, CVE-2026-121757 and CVE-2026-145112, each by its name; the repository's settings; and the release itself.
 - **ADR-0015's three adoption answers are not adopted, and no text here reads as if they were.** The rule for the C library (question 2) and signing (the rest of question 6) stay with the owner by name: they are asked as one packet together with the release workflow, and each is answered by itself. Licence handling has no question of its own: the owner adopts it, or not, by approving that workflow's pull request and authorising the release.
